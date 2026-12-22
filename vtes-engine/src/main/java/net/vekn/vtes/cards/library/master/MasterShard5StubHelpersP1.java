@@ -107,17 +107,7 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
 public final class MasterShard5StubHelpersP1 {
 
     private static final String CARD_AYE = "100120";
-    private static final String CLAN_CAITIFF = "Caitiff";
-    private static final String CLAN_DAUGHTER = MasterCardHelpers.CLAN_DAUGHTER;
-    private static final String CLAN_GURUHI = "Guruhi";
-    private static final String CLAN_ISHTARRI = "Ishtarri";
-    private static final String CLAN_LASOMBRA = "Lasombra";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_SALUBRI = "Salubri";
-    private static final String CLAN_TOREADOR_ANTITRIBU = MasterCardHelpers.CLAN_TOREADOR_ANTITRIBU;
-    private static final String CLAN_VENTRUE = MasterCardHelpers.CLAN_VENTRUE;
-
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
+private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String OPT_DECLINE = "DECLINE";
     private static final String OPT_GAIN = "GAIN";
     private static final String OPT_INTERCEPT = "INTERCEPT";
@@ -142,12 +132,12 @@ public final class MasterShard5StubHelpersP1 {
         return CardBuilder.create(id)
                 .name("Palace Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_GURUHI)
+                .clan(Clan.GURUHI)
                 .poolCost(1)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_GURUHI, 1))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.GURUHI, 1))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood(
                         allOf(hasClan(Clan.GURUHI), hasBlood(1))));
     }
@@ -167,7 +157,7 @@ public final class MasterShard5StubHelpersP1 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_CAITIFF)
+                .clan(Clan.CAITIFF)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.CAITIFF)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":support")
@@ -263,7 +253,7 @@ public final class MasterShard5StubHelpersP1 {
                 .name("Palla Grande")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_TOREADOR_ANTITRIBU)
+                .clan(Clan.TOREADOR_ANTITRIBU)
                 .usesCounters()
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -458,7 +448,7 @@ public final class MasterShard5StubHelpersP1 {
                 .name("Paragon")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_VENTRUE)
+                .clan(Clan.VENTRUE)
                 .referendumModifier(new ReferendumModifier() {
                     @Override
                     public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -553,7 +543,7 @@ public final class MasterShard5StubHelpersP1 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_DAUGHTER)
+                .clan(Clan.DAUGHTER_OF_CACOPHONY)
                 .poolCost(2)
                 .burnOption()
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.DAUGHTER_OF_CACOPHONY)))
@@ -678,12 +668,12 @@ public final class MasterShard5StubHelpersP1 {
         return CardBuilder.create(id)
                 .name("Park Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_RAVNOS, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.RAVNOS, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -715,7 +705,7 @@ public final class MasterShard5StubHelpersP1 {
     public static CardBuilder thePathOfBlood(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
-                id, "The Path of Blood", MasterCardHelpers.CLAN_BANU_HAQIM, "qui", false);
+                id, "The Path of Blood", Clan.BANU_HAQIM, "qui", false);
     }
 
     /**
@@ -1141,7 +1131,7 @@ public final class MasterShard5StubHelpersP1 {
     public static CardBuilder thePathOfNight(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
-                id, "The Path of Night", CLAN_LASOMBRA, "obt", false);
+                id, "The Path of Night", Clan.LASOMBRA, "obt", false);
     }
 
     /**
@@ -1153,7 +1143,7 @@ public final class MasterShard5StubHelpersP1 {
     public static CardBuilder thePathOfParadox(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         return MasterCardHelpers.pathCostReductionMaster(
-                id, "The Path of Paradox", CLAN_RAVNOS, "chi", false);
+                id, "The Path of Paradox", Clan.RAVNOS, "chi", false);
     }
 
     /**
@@ -1199,7 +1189,7 @@ public final class MasterShard5StubHelpersP1 {
                 .name("The Path of Tears")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .pathSubtype()
-                .clan(CLAN_SALUBRI)
+                .clan(Clan.SALUBRI)
                 .poolCost(1)
                 .costModifier(ctx -> {
                     if (ctx == null || ctx.game() == null || ctx.card() == null || ctx.payingMinion() == null) {
@@ -1874,12 +1864,12 @@ public final class MasterShard5StubHelpersP1 {
         return CardBuilder.create(id)
                 .name("Political Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_LASOMBRA)
+                .clan(Clan.LASOMBRA)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_LASOMBRA, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.LASOMBRA, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1897,7 +1887,7 @@ public final class MasterShard5StubHelpersP1 {
         return CardBuilder.create(id)
                 .name("Political Seizure")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_LASOMBRA)
+                .clan(Clan.LASOMBRA)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1944,12 +1934,12 @@ public final class MasterShard5StubHelpersP1 {
         return CardBuilder.create(id)
                 .name("Port Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_ISHTARRI)
+                .clan(Clan.ISHTARRI)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_ISHTARRI, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.ISHTARRI, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 

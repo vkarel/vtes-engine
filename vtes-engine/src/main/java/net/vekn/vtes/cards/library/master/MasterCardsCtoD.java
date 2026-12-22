@@ -216,7 +216,7 @@ public final class MasterCardsCtoD {
                 "100424",
                 "Coroner's Contact",
                 1,
-                c -> c.isVampire() && MasterCardHelpers.CLAN_SAMEDI.equalsIgnoreCase(c.get(Card.CLAN)),
+                c -> c.isVampire() && Clan.SAMEDI.displayName().equalsIgnoreCase(c.get(Card.CLAN)),
                 1));
 
         add(cards, MasterShard2StubHelpersC.corporalReservoir("100425"));
@@ -371,7 +371,7 @@ public final class MasterCardsCtoD {
         return CardBuilder.create(id)
                 .name("Carthage Remembered")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(MasterCardHelpers.CLAN_BRUJAH)
+                .clan(Clan.BRUJAH)
                 .poolCost(1)
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -428,6 +428,6 @@ public final class MasterCardsCtoD {
                 allOf(isVampire(), hasClan(Clan.BANU_HAQIM)),
                 isReady(),
                 false,
-                MasterCardHelpers.CLAN_BANU_HAQIM);
+                Clan.BANU_HAQIM);
     }
 }

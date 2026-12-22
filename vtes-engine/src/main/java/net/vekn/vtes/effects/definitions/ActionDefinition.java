@@ -801,6 +801,16 @@ public interface ActionDefinition {
         }
 
         /**
+         * Tags this action as explicitly requiring the specified {@link Clan} ({@code [LSJ 20080604]}).
+         *
+         * @param clan required clan, may be {@code null}
+         * @return this builder
+         */
+        public Builder requiredClan(net.vekn.vtes.enums.Clan clan) {
+            return requiredClan(clan != null ? clan.displayName() : null);
+        }
+
+        /**
          * Tags this action as explicitly requiring the specified clan ({@code [LSJ 20080604]}).
          *
          * @param clan required clan name, may be {@code null}
@@ -809,6 +819,27 @@ public interface ActionDefinition {
         public Builder requiredClan(String clan) {
             this.requiredClan = clan;
             this.requiredClans = (clan == null || clan.isBlank()) ? Set.of() : Set.of(clan);
+            return this;
+        }
+
+        /**
+         * Tags this action as explicitly requiring any of the specified {@link Clan}s
+         * ({@code [LSJ 20080604]}).
+         *
+         * @param clans one or more accepted clans
+         * @return this builder
+         */
+        public Builder requiredClans(net.vekn.vtes.enums.Clan... clans) {
+            if (clans == null || clans.length == 0) {
+                this.requiredClan = null;
+                this.requiredClans = Set.of();
+            } else {
+                String[] names = Arrays.stream(clans)
+                        .filter(Objects::nonNull)
+                        .map(net.vekn.vtes.enums.Clan::displayName)
+                        .toArray(String[]::new);
+                requiredClans(names);
+            }
             return this;
         }
 

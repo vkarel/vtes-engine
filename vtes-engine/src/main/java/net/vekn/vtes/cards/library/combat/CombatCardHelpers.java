@@ -27,8 +27,6 @@ public final class CombatCardHelpers {
     private CombatCardHelpers() {
     }
 
-    static final String BLOOD_BROTHER_CLAN = "Blood Brother";
-
     static final Set<CombatRange> BOTH_RANGES = Set.of(CombatRange.CLOSE, CombatRange.LONG);
 
     static final Set<CombatRange> CLOSE_ONLY = Set.of(CombatRange.CLOSE);
@@ -386,7 +384,7 @@ public final class CombatCardHelpers {
     }
 
     static CardBuilder combatCard(
-            String id, String name, String disciplines, String clan, int bloodCost,
+            String id, String name, String disciplines, Clan clan, int bloodCost,
             boolean frenzy, boolean reflex, boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
@@ -394,7 +392,7 @@ public final class CombatCardHelpers {
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
-        if (clan != null && !clan.isBlank()) {
+        if (clan != null) {
             b.clan(clan);
         }
         if (bloodCost > 0) {
@@ -416,7 +414,7 @@ public final class CombatCardHelpers {
             String id,
             String name,
             String disciplines,
-            String clan,
+            Clan clan,
             int bloodCost,
             boolean reflex,
             boolean frenzy,
@@ -427,7 +425,7 @@ public final class CombatCardHelpers {
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
-        if (clan != null && !clan.isBlank()) {
+        if (clan != null) {
             b.clan(clan);
         }
         if (bloodCost > 0) {
@@ -449,7 +447,7 @@ public final class CombatCardHelpers {
             String id,
             String name,
             String disciplines,
-            String clan,
+            Clan clan,
             int bloodCost,
             boolean burnOption) {
         CardBuilder b = CardBuilder.create(id)
@@ -458,7 +456,7 @@ public final class CombatCardHelpers {
         if (disciplines != null && !disciplines.isBlank()) {
             b.disciplines(disciplines);
         }
-        if (clan != null && !clan.isBlank()) {
+        if (clan != null) {
             b.clan(clan);
         }
         if (bloodCost > 0) {

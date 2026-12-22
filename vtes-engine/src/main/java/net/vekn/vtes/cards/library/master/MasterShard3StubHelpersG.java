@@ -95,14 +95,6 @@ import static net.vekn.vtes.cards.CardRequirements.vampireWithTitle;
 public final class MasterShard3StubHelpersG {
 
     private static final String CARD_ID_AYE = "100120";
-    private static final String CLAN_BRUJAH_ANTITRIBU = "Brujah antitribu";
-    private static final String CLAN_GANGREL = "Gangrel";
-    private static final String CLAN_GANGREL_ANTITRIBU = "Gangrel antitribu";
-    private static final String CLAN_GIOVANNI = "Giovanni";
-    private static final String CLAN_ISHTARRI = "Ishtarri";
-    private static final String CLAN_KIASYD = "Kiasyd";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_RAVNOS = "Ravnos";
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
     private static final String TYPE_EQUIPMENT = "Equipment";
@@ -200,7 +192,7 @@ public final class MasterShard3StubHelpersG {
         return CardBuilder.create(id)
                 .name("Game of Malkav")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(MasterCardHelpers.CLAN_MALKAVIAN)
+                .clan(Clan.MALKAVIAN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .usable(controlsReadyClan(Clan.MALKAVIAN))
@@ -218,7 +210,7 @@ public final class MasterShard3StubHelpersG {
     public static CardBuilder gangTerritory(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         return MasterCardHelpers.uncontrolledBloodLocation(
-                id, "Gang Territory", CLAN_BRUJAH_ANTITRIBU, 2, CLAN_BRUJAH_ANTITRIBU, null, true);
+                id, "Gang Territory", Clan.BRUJAH_ANTITRIBU, 2, Clan.BRUJAH_ANTITRIBU, null, true);
     }
 
     /**
@@ -271,7 +263,7 @@ public final class MasterShard3StubHelpersG {
         return CardBuilder.create(id)
                 .name("Gangrel Conspiracy")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_GANGREL_ANTITRIBU)
+                .clan(Clan.GANGREL_ANTITRIBU)
                 .subtype(SUBTYPE_OUT_OF_TURN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
@@ -305,7 +297,7 @@ public final class MasterShard3StubHelpersG {
                 .name("Gangrel Revel")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_GANGREL)
+                .clan(Clan.GANGREL)
                 .poolCost(1)
                 .attributeEffect(gangrelRevelStrengthEffect())
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -561,7 +553,7 @@ public final class MasterShard3StubHelpersG {
                 .name("Glass Walker Pact")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":move_blood")
@@ -629,7 +621,7 @@ public final class MasterShard3StubHelpersG {
                 .name("Glutton")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_ISHTARRI)
+                .clan(Clan.ISHTARRI)
                 .poolCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -720,7 +712,7 @@ public final class MasterShard3StubHelpersG {
         return CardBuilder.create(id)
                 .name("Goodnight, Sweet Prince")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -771,7 +763,7 @@ public final class MasterShard3StubHelpersG {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .poolCost(2)
                 .usesCounters()
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.MINISTRY)))
@@ -870,7 +862,7 @@ public final class MasterShard3StubHelpersG {
         return CardBuilder.create(id)
                 .name("Great Symposium")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_KIASYD)
+                .clan(Clan.KIASYD)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -885,7 +877,7 @@ public final class MasterShard3StubHelpersG {
                                 .candidates(av -> MasterCardHelpers.cryptMatching(
                                         av.game(),
                                         av.controllerId(),
-                                        c -> c.isVampire() && CLAN_KIASYD.equalsIgnoreCase(c.get(Card.CLAN))))
+                                        c -> c.isVampire() && Clan.KIASYD.displayName().equalsIgnoreCase(c.get(Card.CLAN))))
                                 .build())
                         .evaluate((game, av) -> resolveGreatSymposiumPlay(game, av, id, distributePromptId)))
                 .providedGameAction(GameActionDefinitionBuilder.create(distributePromptId)
@@ -1512,7 +1504,7 @@ public final class MasterShard3StubHelpersG {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.CRYPT
                         && ctrl.id().equals(v.ownerId())
                         && v.optionalCard()
-                        .map(c -> c.isVampire() && CLAN_KIASYD.equalsIgnoreCase(c.get(Card.CLAN)))
+                        .map(c -> c.isVampire() && Clan.KIASYD.displayName().equalsIgnoreCase(c.get(Card.CLAN)))
                         .orElse(false))
                 .ifPresent(moved -> {
                     moved.set(Attributes.INDEX, ctrl.uncontrolled().size());

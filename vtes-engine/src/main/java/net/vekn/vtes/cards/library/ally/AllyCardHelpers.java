@@ -37,7 +37,7 @@ public final class AllyCardHelpers {
             int strength,
             int bleed,
             boolean unique,
-            String clan,
+            Clan clan,
             int bloodCost,
             int poolCost,
             BiPredicate<Game, View> recruitAssignable,

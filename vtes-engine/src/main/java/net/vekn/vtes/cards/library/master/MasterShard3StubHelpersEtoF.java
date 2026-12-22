@@ -42,18 +42,7 @@ public final class MasterShard3StubHelpersEtoF {
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
     private static final String SUBTYPE_NOD_FRAGMENT = "Nod fragment";
 
-    private static final String CLAN_GANGREL = "Gangrel";
-    private static final String CLAN_GANGREL_ANTITRIBU = "Gangrel antitribu";
-    private static final String CLAN_HECATA = "Hecata";
-    private static final String CLAN_LASOMBRA = "Lasombra";
-    private static final String CLAN_MALKAVIAN = "Malkavian";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_TOREADOR_ANTITRIBU = "Toreador antitribu";
-    private static final String CLAN_TZIMISCE = "Tzimisce";
-    private static final String CLAN_VENTRUE = "Ventrue";
-    private static final String CLAN_VENTRUE_ANTITRIBU = "Ventrue antitribu";
-    private static final String PATH_CATHARI = "Cathari";
+private static final String PATH_CATHARI = "Cathari";
 
     private static final String TYPE_EQUIPMENT = "Equipment";
     private static final String TYPE_EVENT = "Event";
@@ -111,7 +100,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_GANGREL)
+                .clan(Clan.GANGREL)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.GANGREL)))
                 .providedGameAction(StandardGameActions.ecoterroristsAddBlood());
@@ -175,7 +164,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_LASOMBRA)
+                .clan(Clan.LASOMBRA)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.LASOMBRA)))
                 .providedGameAction(StandardGameActions.locationStealthUse(
@@ -495,7 +484,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .name("Ephor")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_VENTRUE)
+                .clan(Clan.VENTRUE)
                 .poolCost(1)
                 .attributeEffect(NumericAttributeEffect.delta(Attributes.INTERCEPT, 1, "Ephor (+1 intercept)"))
                 .attributeEffect(NumericAttributeEffect.delta(Attributes.VOTES, 1, "Ephor (+1 vote)"))
@@ -526,7 +515,7 @@ public final class MasterShard3StubHelpersEtoF {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(true)
-                                .requiredClan(CLAN_VENTRUE)
+                                .requiredClan(Clan.VENTRUE)
                                 .resolveAction((game, action) -> action.targetMinionId()
                                         .flatMap(tid -> findViewSafe(game, tid))
                                         .filter(v -> isContestedTitleVampire(game, v))
@@ -1008,7 +997,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .name("Family Gathering")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .trifle()
-                .clan(CLAN_HECATA)
+                .clan(Clan.HECATA)
                 .gameAction(StandardGameActions.familyGatheringPlay());
     }
 
@@ -1123,7 +1112,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .name("Ferraille")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(votesId)
                         .name("Ferraille: Burn 1 Pool for +3 Votes")
@@ -1249,12 +1238,12 @@ public final class MasterShard3StubHelpersEtoF {
         return CardBuilder.create(id)
                 .name("Fetish Club Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_TOREADOR_ANTITRIBU)
+                .clan(Clan.TOREADOR_ANTITRIBU)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_TOREADOR_ANTITRIBU, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.TOREADOR_ANTITRIBU, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1414,7 +1403,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TZIMISCE)))
                 .trigger(TriggerDefinitionBuilder.create(id + ":leave_play")
                         .name("Fleshforge Chamber: Burn Stored Ghouls on Leave Play")
@@ -1451,7 +1440,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_MALKAVIAN)
+                .clan(Clan.MALKAVIAN)
                 .poolCost(1)
                 .actionModifier(new ActionModifier() {
                     @Override
@@ -1593,7 +1582,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.RAVNOS)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
@@ -1681,7 +1670,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_TOREADOR_ANTITRIBU)
+                .clan(Clan.TOREADOR_ANTITRIBU)
                 .attributeEffect(new AttributeEffect() {
                     @Override
                     public boolean isGlobal() {
@@ -1755,7 +1744,7 @@ public final class MasterShard3StubHelpersEtoF {
         return CardBuilder.create(id)
                 .name("Framing an Ancient Grudge")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_VENTRUE_ANTITRIBU)
+                .clan(Clan.VENTRUE_ANTITRIBU)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())

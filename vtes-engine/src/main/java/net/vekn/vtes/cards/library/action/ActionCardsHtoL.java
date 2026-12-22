@@ -1494,11 +1494,11 @@ public final class ActionCardsHtoL {
                                                 unc.optionalInteger(Attributes.BLOOD, 0) + 2))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)
-                                .candidates(av -> LibraryCardSupport.youngerUncontrolledClanIds(av.game(), av.subject().orElse(null), "Banu Haqim"))
+                                .candidates(av -> LibraryCardSupport.youngerUncontrolledClanIds(av.game(), av.subject().orElse(null), Clan.BANU_HAQIM))
                                 .build())
                         .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(isReadyAndUnlocked(),
-                                (game, subject) -> !LibraryCardSupport.youngerUncontrolledClanIds(game, subject, "Banu Haqim").isEmpty())));
+                                (game, subject) -> !LibraryCardSupport.youngerUncontrolledClanIds(game, subject, Clan.BANU_HAQIM).isEmpty())));
     }
 
     /**
@@ -1612,7 +1612,7 @@ public final class ActionCardsHtoL {
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
                                     StandardGameActions.gainBloodCapped(actor, 1);
-                                    for (UUID uncId : LibraryCardSupport.youngerUncontrolledClanIds(game, actor, "Samedi")) {
+                                    for (UUID uncId : LibraryCardSupport.youngerUncontrolledClanIds(game, actor, Clan.SAMEDI)) {
                                         LibraryCardSupport.findView_ActionWave14(game, uncId).ifPresent(unc -> unc.set(Attributes.BLOOD,
                                                 unc.optionalInteger(Attributes.BLOOD, 0) + 1));
                                     }

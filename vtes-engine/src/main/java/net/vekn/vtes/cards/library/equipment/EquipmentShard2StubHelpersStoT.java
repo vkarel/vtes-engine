@@ -155,14 +155,6 @@ public final class EquipmentShard2StubHelpersStoT {
     private static final String CARD_SOUL_GEM_OF_ETRIUS = "101832";
     private static final String CARD_UNLEASH_HELLS_FURY = "102076";
     private static final String CARD_NON_EQUIP_ALLY = "102326";
-    private static final String CLAN_BRUJAH = "Brujah";
-    private static final String CLAN_BRUJAH_ANTI = "Brujah antitribu";
-    private static final String CLAN_GANGREL = "Gangrel";
-    private static final String CLAN_HARBINGER = "Harbinger of Skulls";
-    private static final String CLAN_LASOMBRA = "Lasombra";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_SALUBRI = "Salubri";
-    private static final String CLAN_TREMERE = "Tremere";
 
     // =========================================================================
     // Public Shared Engine Hooks (Soul Gem of Etrius, Sword of Nuln, San Nicolás)
@@ -491,7 +483,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "San Nicol\u00e1s de los Servitas", 0, 2, true, true, false,
-                        CLAN_LASOMBRA, vampireOfClan(Clan.LASOMBRA),
+                        Clan.LASOMBRA, vampireOfClan(Clan.LASOMBRA),
                         (game, action) -> action.sourceCard()
                                 .filter(View::isInPlay)
                                 .ifPresent(loc -> loc.set(SAN_NICOLAS_LAST_BEARER, action.actingMinionId())))
@@ -654,7 +646,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Shaal Fragment", 0, 0, true, false, true,
-                        CLAN_HARBINGER, vampireOfClan(Clan.HARBINGER_OF_SKULLS), null)
+                        Clan.HARBINGER_OF_SKULLS, vampireOfClan(Clan.HARBINGER_OF_SKULLS), null)
                 .attributeEffect(Attributes.HAND_SIZE, 2)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":steal")
                         .name("Shaal Fragment: Steal Equipment")
@@ -695,7 +687,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Shackles of Enkidu", 2, 0, true, false, false,
-                        CLAN_GANGREL, vampireOfClan(Clan.GANGREL),
+                        Clan.GANGREL, vampireOfClan(Clan.GANGREL),
                         (game, action) -> action.sourceCard().ifPresent(shackles -> {
                             shackles.set(Attributes.SHACKLES_OF_ENKIDU_ACTIVATED, false);
                             shackles.set(Attributes.SHACKLES_OF_ENKIDU_CONTROLLER, action.actingPlayerId());
@@ -819,7 +811,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Shilmulo Tarot", 0, 0, true, false, false,
-                        CLAN_RAVNOS, vampireOfClan(Clan.RAVNOS), null)
+                        Clan.RAVNOS, vampireOfClan(Clan.RAVNOS), null)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":store")
                         .name("Shilmulo Tarot: Store Top Library Card")
                         .use()
@@ -1218,7 +1210,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sword of Judgment", 2, 0, true, false, false,
-                        CLAN_BRUJAH_ANTI, vampireOfClan(Clan.BRUJAH_ANTITRIBU), null)
+                        Clan.BRUJAH_ANTITRIBU, vampireOfClan(Clan.BRUJAH_ANTITRIBU), null)
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.meleeBonus(id + ":strike", 1, DamageType.NORMAL, false))
                         .weaponType(WeaponDefinition.WeaponType.MELEE)
@@ -1315,7 +1307,7 @@ public final class EquipmentShard2StubHelpersStoT {
 
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sword of Nuln", 1, 0, true, false, false,
-                        CLAN_TREMERE, vampireOfClan(Clan.TREMERE), null)
+                        Clan.TREMERE, vampireOfClan(Clan.TREMERE), null)
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.MELEE))
                 .combatEffect(CombatEffectDefinition.builder(doubleMendDefId)
                         .duration(CombatEffectDuration.STRIKE)
@@ -1372,7 +1364,7 @@ public final class EquipmentShard2StubHelpersStoT {
 
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sword of the Archangel", 2, 0, true, false, false,
-                        CLAN_SALUBRI, vampireOfClan(Clan.SALUBRI), null)
+                        Clan.SALUBRI, vampireOfClan(Clan.SALUBRI), null)
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.MELEE))
                 .combatEffect(CombatEffectDefinition.builder(id + ":burn_tracker")
                         .duration(CombatEffectDuration.COMBAT)
@@ -1476,7 +1468,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sword of Troile", 3, 0, true, false, false,
-                        CLAN_BRUJAH, vampireOfClan(Clan.BRUJAH), null)
+                        Clan.BRUJAH, vampireOfClan(Clan.BRUJAH), null)
                 .attributeEffect(Disciplines.POTENCE, DisciplineLevel.SUPERIOR,
                         host -> host != null && isVampire().test(host.game(), host))
                 .attributeEffect(Disciplines.PRESENCE, DisciplineLevel.SUPERIOR,
@@ -1631,7 +1623,7 @@ public final class EquipmentShard2StubHelpersStoT {
 
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Talith", 0, 0, false, false, false,
-                        CLAN_RAVNOS, vampireOfClan(Clan.RAVNOS), null)
+                        Clan.RAVNOS, vampireOfClan(Clan.RAVNOS), null)
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.meleeBonus(id + ":strike", 1, DamageType.NORMAL, false))
                         .weaponType(WeaponDefinition.WeaponType.MELEE))

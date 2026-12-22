@@ -48,13 +48,7 @@ public final class MasterShard1StubHelpersA {
     private static final String CARD_ORUN = "101331";
     private static final String CARD_SECURE_HAVEN = "101711";
 
-    private static final String CLAN_BLOOD_BROTHER = "Blood Brother";
-    private static final String CLAN_GARGOYLE = "Gargoyle";
-    private static final String CLAN_GIOVANNI = "Giovanni";
-    private static final String CLAN_OSEBO = "Osebo";
-    private static final String CLAN_TOREADOR = "Toreador";
-
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
+private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
     private static final String TYPE_EQUIPMENT = "Equipment";
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String PROMPT_CHOOSE_HAND_DISCARD = "Choose a card from your hand to discard";
@@ -195,7 +189,7 @@ public final class MasterShard1StubHelpersA {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(MasterCardHelpers.CLAN_BRUJAH)
+                .clan(Clan.BRUJAH)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.BRUJAH)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":recycle")
                         .name("Academia de Campe\u00f5es: Move up to 2 [pot] Combat Cards to Bottom of Library")
@@ -265,7 +259,7 @@ public final class MasterShard1StubHelpersA {
                 .name("Achilles' Heel")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_BLOOD_BROTHER)
+                .clan(Clan.BLOOD_BROTHER)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int bleedDelta(
@@ -353,7 +347,7 @@ public final class MasterShard1StubHelpersA {
         return CardBuilder.create(id)
                 .name("Aching Beauty")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_TOREADOR)
+                .clan(Clan.TOREADOR)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -403,7 +397,7 @@ public final class MasterShard1StubHelpersA {
         return CardBuilder.create(id)
                 .name("Acquired Ventrue Assets")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -712,7 +706,7 @@ public final class MasterShard1StubHelpersA {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(MasterCardHelpers.CLAN_BRUJAH)
+                .clan(Clan.BRUJAH)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.BRUJAH)))
                 .providedGameAction(discardPrompt)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":search_weapon")
@@ -777,7 +771,7 @@ public final class MasterShard1StubHelpersA {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(MasterCardHelpers.CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .poolCost(1)
                 .trigger(TriggerDefinitionBuilder.create(id + ":bleed_counters")
                         .name("Alamut: Gain Counters on Banu Haqim Bleed")
@@ -883,7 +877,7 @@ public final class MasterShard1StubHelpersA {
                 .name("Alvusia")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(MasterCardHelpers.CLAN_TREMERE)
+                .clan(Clan.TREMERE)
                 .attributeEffect(MasterCardHelpers.actionScopedStrengthEffect(id, "Alvusia"))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1538,7 +1532,7 @@ public final class MasterShard1StubHelpersA {
     public static CardBuilder arcaneLibrary(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         return clanUncontrolledBloodLocation(
-                id, "Arcane Library", MasterCardHelpers.CLAN_TREMERE, 2);
+                id, "Arcane Library", Clan.TREMERE, 2);
     }
 
     /**
@@ -1672,7 +1666,7 @@ public final class MasterShard1StubHelpersA {
      */
     public static CardBuilder artMuseum(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
-        return clanUncontrolledBloodLocation(id, "Art Museum", CLAN_TOREADOR, 2);
+        return clanUncontrolledBloodLocation(id, "Art Museum", Clan.TOREADOR, 2);
     }
 
     /**
@@ -1692,7 +1686,7 @@ public final class MasterShard1StubHelpersA {
                 && !v.isAnyContested()
                 && isAlly().test(game, v);
         return MasterCardHelpers.masterCard(
-                        id, "The Art of Love", MasterCardHelpers.CLAN_TOREADOR_ANTITRIBU, 0, false, false, false, false)
+                        id, "The Art of Love", Clan.TOREADOR_ANTITRIBU, 0, false, false, false, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1747,7 +1741,7 @@ public final class MasterShard1StubHelpersA {
                 && isVampire().test(game, v)
                 && hasClan(Clan.BRUJAH).test(game, v);
         return MasterCardHelpers.masterCard(
-                        id, "Artistically Inept", MasterCardHelpers.CLAN_BRUJAH, 1, false, false, false, false)
+                        id, "Artistically Inept", Clan.BRUJAH, 1, false, false, false, false)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public boolean isBlockingForbidden(
@@ -1792,7 +1786,7 @@ public final class MasterShard1StubHelpersA {
                             game.reconcile();
                         }))
                 .providedGameAction(burnPermanentDirectedActionStrict(
-                        id + ":burn", "Burn Artistically Inept", vampireOfClan(Clan.TOREADOR), CLAN_TOREADOR));
+                        id + ":burn", "Burn Artistically Inept", vampireOfClan(Clan.TOREADOR), Clan.TOREADOR));
     }
 
     /**
@@ -2359,7 +2353,7 @@ public final class MasterShard1StubHelpersA {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .subtype(SUBTYPE_OUT_OF_TURN)
                 .frenzy()
-                .clan(CLAN_OSEBO)
+                .clan(Clan.OSEBO)
                 .combatEffect(combatEff)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
@@ -2588,8 +2582,9 @@ public final class MasterShard1StubHelpersA {
     // =========================================================================
 
     private static CardBuilder clanUncontrolledBloodLocation(
-            String id, String name, String clan, int poolCost) {
-        Clan requiredClan = MasterCardHelpers.parseClanOrThrow(clan);
+            String id, String name, Clan requiredClan, int poolCost) {
+        Objects.requireNonNull(requiredClan, "requiredClan");
+        String clanName = requiredClan.displayName();
         BiPredicate<Game, View> uncClanVamp = (game, v) -> v != null
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
                 && isVampire().test(game, v)
@@ -2597,13 +2592,13 @@ public final class MasterShard1StubHelpersA {
         return CardBuilder.create(id)
                 .name(name)
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(clan)
+                .clan(requiredClan)
                 .poolCost(poolCost)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(poolCost, controlsReadyClan(requiredClan)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
-                        .name(name + ": Put Blood on Uncontrolled " + clan)
+                        .name(name + ": Put Blood on Uncontrolled " + clanName)
                         .use()
                         .assignable(isPlayer())
                         .usable(allOf(
@@ -2615,7 +2610,7 @@ public final class MasterShard1StubHelpersA {
                                 && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
                                         && uncClanVamp.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                                .description("Choose a " + clan + " in your uncontrolled region to gain 1 blood")
+                                .description("Choose a " + clanName + " in your uncontrolled region to gain 1 blood")
                                 .entityTypes(EntityType.CARD, EntityType.MINION)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> av.game().views()
@@ -2644,7 +2639,7 @@ public final class MasterShard1StubHelpersA {
     }
 
     private static GameActionDefinitionBuilder burnPermanentDirectedActionStrict(
-            String actionId, String actionName, BiPredicate<Game, View> actorFilter, String requiredClan) {
+            String actionId, String actionName, BiPredicate<Game, View> actorFilter, Clan requiredClan) {
         ActionDefinition.Builder ad = ActionDefinition.builder()
                 .directed(true)
                 .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
@@ -2652,7 +2647,7 @@ public final class MasterShard1StubHelpersA {
                         .flatMap(cid -> findViewSafe(game, cid))
                         .filter(View::isInPlay)
                         .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card)));
-        if (requiredClan != null && !requiredClan.isBlank()) {
+        if (requiredClan != null) {
             ad.requiredClan(requiredClan);
         }
         return GameActionDefinitionBuilder.create(actionId)
@@ -2797,7 +2792,7 @@ public final class MasterShard1StubHelpersA {
             return explicit.equalsIgnoreCase(trimmed);
         }
         boolean printedBloodBrother = bb.optionalCard()
-                .map(c -> CLAN_BLOOD_BROTHER.equalsIgnoreCase(c.get(Card.CLAN)))
+                .map(c -> Clan.BLOOD_BROTHER.displayName().equalsIgnoreCase(c.get(Card.CLAN)))
                 .orElse(false);
         if (!printedBloodBrother) {
             return false;

@@ -34,8 +34,6 @@ public final class ActionCardHelpers {
 
     static final String ACTION_TYPE = "Action";
 
-    static final String BLOOD_BROTHER_CLAN = "Blood Brother";
-
     static final String CHOIR_CARD_ID = "100345";
 
     static final String EQUIPMENT_TYPE = "Equipment";

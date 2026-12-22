@@ -121,10 +121,7 @@ public final class MasterShard1StubHelpersB {
     private static final String BLESSING_OF_THE_BEAST_LOADED = "blessingOfTheBeastLoaded";
     private static final String BLOOD_TURNIP_LAST_COMBAT = "bloodTurnipLastCombatId";
     private static final String CARD_BLESSING_OF_THE_BEAST = "100184";
-    private static final String CLAN_AHRIMANE = "Ahrimane";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_SALUBRI_ANTITRIBU = "Salubri antitribu";
-    private static final String EQUIPMENT_TYPE = "Equipment";
+private static final String EQUIPMENT_TYPE = "Equipment";
     private static final String PATH_DEATH_AND_THE_SOUL = "Death and the Soul";
     private static final String SUBTYPE_CHANGELING = "Changeling";
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
@@ -214,7 +211,7 @@ public final class MasterShard1StubHelpersB {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .usable(controlsReadyClan(Clan.RAVNOS))
@@ -289,7 +286,7 @@ public final class MasterShard1StubHelpersB {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(MasterCardHelpers.CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.BANU_HAQIM)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":votes")
@@ -503,7 +500,7 @@ public final class MasterShard1StubHelpersB {
         return CardBuilder.create(id)
                 .name("Blessing of the Beast")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_AHRIMANE)
+                .clan(Clan.AHRIMANE)
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -611,7 +608,7 @@ public final class MasterShard1StubHelpersB {
                 .name("Blessings of the Loa")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(MasterCardHelpers.CLAN_SAMEDI)
+                .clan(Clan.SAMEDI)
                 .burnOption()
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -992,7 +989,7 @@ public final class MasterShard1StubHelpersB {
         return CardBuilder.create(id)
                 .name("Blooding by the Code")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_SALUBRI_ANTITRIBU)
+                .clan(Clan.SALUBRI_ANTITRIBU)
                 .poolCost(1)
                 .disciplineEffect(Disciplines.VALEREN)
                 .attributeEffect(Attributes.STRENGTH, 1)
@@ -1388,7 +1385,7 @@ public final class MasterShard1StubHelpersB {
         return CardBuilder.create(id)
                 .name("Brujah Debate")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(MasterCardHelpers.CLAN_BRUJAH)
+                .clan(Clan.BRUJAH)
                 .poolCost(1)
                 .combatModifier(LibraryActionModifiers.brujahDebateStrength())
                 .gameAction(GameActionDefinitionBuilder.create()

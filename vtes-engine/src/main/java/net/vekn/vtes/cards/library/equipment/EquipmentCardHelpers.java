@@ -46,7 +46,7 @@ public final class EquipmentCardHelpers {
             boolean unique,
             boolean location,
             boolean burnOption,
-            String clan,
+            Clan clan,
             BiPredicate<Game, View> assignable,
             BiConsumer<Game, ActionView> afterEquip) {
         CardBuilder builder = CardBuilder.create(id)
@@ -67,7 +67,7 @@ public final class EquipmentCardHelpers {
         if (burnOption) {
             builder.burnOption();
         }
-        if (clan != null && !clan.isBlank()) {
+        if (clan != null) {
             builder.clan(clan);
         }
         BiPredicate<Game, View> usable;

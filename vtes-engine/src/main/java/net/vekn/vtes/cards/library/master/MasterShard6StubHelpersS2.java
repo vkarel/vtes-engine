@@ -78,19 +78,6 @@ public final class MasterShard6StubHelpersS2 {
     private static final String CARD_TERRIFYING_VISAGE = "102343";
     private static final String CARD_TOY_CHEST_IMMUNE_VAMPIRE = "201385";
 
-    private static final String CLAN_BAALI = "Baali";
-    private static final String CLAN_BANU_HAQIM = "Banu Haqim";
-    private static final String CLAN_BLOOD_BROTHER = "Blood Brother";
-    private static final String CLAN_GANGREL_ANTITRIBU = "Gangrel antitribu";
-    private static final String CLAN_GIOVANNI = "Giovanni";
-    private static final String CLAN_LASOMBRA = "Lasombra";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_NOSFERATU = "Nosferatu";
-    private static final String CLAN_NOSFERATU_ANTITRIBU = "Nosferatu antitribu";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TRUE_BRUJAH = "True Brujah";
-
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String OPTION_ACCEPT = "ACCEPT";
     private static final String OPTION_BLOOD = "BLOOD";
@@ -219,7 +206,7 @@ public final class MasterShard6StubHelpersS2 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_LASOMBRA)
+                .clan(Clan.LASOMBRA)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.LASOMBRA)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":scry")
@@ -358,7 +345,7 @@ public final class MasterShard6StubHelpersS2 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_NOSFERATU_ANTITRIBU)
+                .clan(Clan.NOSFERATU_ANTITRIBU)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.NOSFERATU_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":peek")
                         .name("Steam Tunnels: Look at Top 3 Cards of Prey's Library")
@@ -421,7 +408,7 @@ public final class MasterShard6StubHelpersS2 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_NOSFERATU)
+                .clan(Clan.NOSFERATU)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":close_range")
                         .name("Storm Sewers: Lock for Close Range Combat")
@@ -778,7 +765,7 @@ public final class MasterShard6StubHelpersS2 {
         return CardBuilder.create(id)
                 .name("Svadharma")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -815,7 +802,7 @@ public final class MasterShard6StubHelpersS2 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .investment()
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .usesCounters(Attributes.BLOOD)
                 .burnsAtZeroBlood()
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -899,7 +886,7 @@ public final class MasterShard6StubHelpersS2 {
                 .name("Tabriz Assembly")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_TRUE_BRUJAH)
+                .clan(Clan.TRUE_BRUJAH)
                 .burnOption()
                 .attributeEffect(Attributes.HAND_SIZE, 1)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TRUE_BRUJAH)))
@@ -949,7 +936,7 @@ public final class MasterShard6StubHelpersS2 {
         return CardBuilder.create(id)
                 .name("Tajdid")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -985,7 +972,7 @@ public final class MasterShard6StubHelpersS2 {
                 .name("Talons of the Dead")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_GANGREL_ANTITRIBU)
+                .clan(Clan.GANGREL_ANTITRIBU)
                 .poolCost(2)
                 .attributeEffect(CryptCardHelpers.aggravatedHandDamage())
                 .costModifier(talonsDirectedActionCostModifier(id))
@@ -1045,12 +1032,12 @@ public final class MasterShard6StubHelpersS2 {
         return CardBuilder.create(id)
                 .name("Temple Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_MINISTRY, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.MINISTRY, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1129,7 +1116,7 @@ public final class MasterShard6StubHelpersS2 {
         return CardBuilder.create(id)
                 .name("Tend the Flock")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_BAALI)
+                .clan(Clan.BAALI)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1305,7 +1292,7 @@ public final class MasterShard6StubHelpersS2 {
         return CardBuilder.create(id)
                 .name("Thicker than Blood")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_BLOOD_BROTHER)
+                .clan(Clan.BLOOD_BROTHER)
                 .poolCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -1492,7 +1479,7 @@ public final class MasterShard6StubHelpersS2 {
         return CardBuilder.create(id)
                 .name("Toreador Grand Ball")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_TOREADOR)
+                .clan(Clan.TOREADOR)
                 .poolCost(1)
                 .actionModifier(LibraryActionModifiers.grandBallUnblockable())
                 .attributeEffect(grandBallDoesNotUnlockEffect())
@@ -1572,7 +1559,7 @@ public final class MasterShard6StubHelpersS2 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(TOWER_OF_LONDON_LOCK_POOL)

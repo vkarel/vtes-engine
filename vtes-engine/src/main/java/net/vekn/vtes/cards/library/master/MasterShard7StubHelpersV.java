@@ -34,13 +34,7 @@ public final class MasterShard7StubHelpersV {
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
 
-    private static final String CLAN_BRUJAH = "Brujah";
-    private static final String CLAN_DEFENDER = "Defender";
-    private static final String CLAN_TZIMISCE = "Tzimisce";
-    private static final String CLAN_VENTRUE = "Ventrue";
-    private static final String CLAN_VENTRUE_ANTITRIBU = "Ventrue antitribu";
-
-    private static final String DISC_VICISSITUDE = "vic";
+private static final String DISC_VICISSITUDE = "vic";
 
     private MasterShard7StubHelpersV() {
     }
@@ -189,7 +183,7 @@ public final class MasterShard7StubHelpersV {
         return CardBuilder.create(id)
                 .name("Ventrue Directorate Assembly")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_VENTRUE)
+                .clan(Clan.VENTRUE)
                 .poolCost(2)
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -250,7 +244,7 @@ public final class MasterShard7StubHelpersV {
         return CardBuilder.create(id)
                 .name("Ventrue Headquarters")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_VENTRUE)
+                .clan(Clan.VENTRUE)
                 .poolCost(1)
                 .unique()
                 .location()
@@ -310,7 +304,7 @@ public final class MasterShard7StubHelpersV {
                 id,
                 "Ventrue Investment",
                 0,
-                CLAN_VENTRUE_ANTITRIBU,
+                Clan.VENTRUE_ANTITRIBU,
                 (game, av) -> {
                     UUID ctrlId = av.controllerId();
                     return (int) game.views()
@@ -435,7 +429,7 @@ public final class MasterShard7StubHelpersV {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .hunterList()
-                .clan(CLAN_DEFENDER)
+                .clan(Clan.DEFENDER)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())

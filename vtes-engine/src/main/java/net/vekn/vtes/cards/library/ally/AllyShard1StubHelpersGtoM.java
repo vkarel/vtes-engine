@@ -127,7 +127,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder gypsies(String id) {
-        return AllyCardHelpers.allyBase(id, "Gypsies", SUBTYPE_MORTAL, 1, 1, 1, true, "Gangrel", 0, 3,
+        return AllyCardHelpers.allyBase(id, "Gypsies", SUBTYPE_MORTAL, 1, 1, 1, true, Clan.GANGREL, 0, 3,
                         vampireOfClan(Clan.GANGREL), readyWithPool(3))
                 .banned()
                 .attributeEffect(Attributes.STEALTH, 1);
@@ -263,7 +263,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder heraldOfTopheth(String id) {
-        return AllyCardHelpers.allyBase(id, "Herald of Topheth", SUBTYPE_DEMON, 5, 3, 1, false, "Baali", 0, 3,
+        return AllyCardHelpers.allyBase(id, "Herald of Topheth", SUBTYPE_DEMON, 5, 3, 1, false, Clan.BAALI, 0, 3,
                         vampireOfClan(Clan.BAALI), readyWithPool(3))
                 .infernal()
                 .attributeEffect(flightAttributeEffect("Herald of Topheth"))
@@ -278,7 +278,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder hexaped(String id) {
-        return AllyCardHelpers.allyBase(id, "Hexaped", null, 3, 1, 0, false, "Tremere antitribu", 0, 1,
+        return AllyCardHelpers.allyBase(id, "Hexaped", null, 3, 1, 0, false, Clan.TREMERE_ANTITRIBU, 0, 1,
                         vampireOfClan(Clan.TREMERE_ANTITRIBU), readyWithPool(1))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":link_counter")
                         .name("Hexaped: Give Link Counter (+1 Stealth)")
@@ -327,7 +327,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder highTop(String id) {
-        return AllyCardHelpers.allyBase(id, "High Top", SUBTYPE_WEREWOLF, 3, 1, 0, true, "Ahrimane", 0, 4,
+        return AllyCardHelpers.allyBase(id, "High Top", SUBTYPE_WEREWOLF, 3, 1, 0, true, Clan.AHRIMANE, 0, 4,
                         vampireOfClan(Clan.AHRIMANE), readyWithPool(4))
                 .intercept(1)
                 .playDisciplineCardsAsVampire("cel", 4)
@@ -347,7 +347,7 @@ public final class AllyShard1StubHelpersGtoM {
 
     private static CardBuilder iara(String id) {
         String interceptEffectId = id + ":minus_intercept";
-        return AllyCardHelpers.allyBase(id, "Iara", SUBTYPE_CHANGELING, 3, 1, 1, true, "Malkavian", 0, 2,
+        return AllyCardHelpers.allyBase(id, "Iara", SUBTYPE_CHANGELING, 3, 1, 1, true, Clan.MALKAVIAN, 0, 2,
                         vampireOfClan(Clan.MALKAVIAN), readyWithPool(2))
                 .actionEffectDefinition(ActionEffectDefinition.modifier(interceptEffectId)
                         .conditionalDelta(
@@ -528,7 +528,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder informant(String id) {
-        return AllyCardHelpers.allyBase(id, "Informant", SUBTYPE_MORTAL, 1, 0, 0, false, "Ishtarri", 0, 0,
+        return AllyCardHelpers.allyBase(id, "Informant", SUBTYPE_MORTAL, 1, 0, 0, false, Clan.ISHTARRI, 0, 0,
                         vampireOfClan(Clan.ISHTARRI), isReadyAndUnlocked())
                 .cannotAct()
                 .cannotBlock()
@@ -583,7 +583,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder kherebutu(String id) {
-        return AllyCardHelpers.allyBase(id, "Kherebutu", SUBTYPE_MUMMY, 3, 3, 2, true, "Ministry", 0, 5,
+        return AllyCardHelpers.allyBase(id, "Kherebutu", SUBTYPE_MUMMY, 3, 3, 2, true, Clan.MINISTRY, 0, 5,
                         vampireOfClan(Clan.MINISTRY), readyWithPool(5))
                 .playDisciplineCardsAsVampire("nec", 3)
                 .gameAction(GameActionDefinitionBuilder.create(id + ":burn_tremere")
@@ -656,7 +656,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder theKnights(String id) {
-        return AllyCardHelpers.allyBase(id, "The Knights", SUBTYPE_MORTAL, 2, 2, 0, true, "Brujah", 0, 1,
+        return AllyCardHelpers.allyBase(id, "The Knights", SUBTYPE_MORTAL, 2, 2, 0, true, Clan.BRUJAH, 0, 1,
                 vampireOfClan(Clan.BRUJAH), readyWithPool(1));
     }
 
@@ -665,7 +665,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder leonardoMortician(String id) {
-        return AllyCardHelpers.allyBase(id, "Leonardo, Mortician", SUBTYPE_MORTAL, 2, 1, 0, true, "Giovanni", 0, 1,
+        return AllyCardHelpers.allyBase(id, "Leonardo, Mortician", SUBTYPE_MORTAL, 2, 1, 0, true, Clan.GIOVANNI, 0, 1,
                         vampireOfClan(Clan.GIOVANNI), readyWithPool(1))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":add_blood")
                         .name("Leonardo, Mortician: Add 1 Blood to Ready Vampire (+1 Stealth)")
@@ -707,7 +707,7 @@ public final class AllyShard1StubHelpersGtoM {
     // =========================================================================
 
     private static CardBuilder loyalStreetGang(String id) {
-        return AllyCardHelpers.allyBase(id, "Loyal Street Gang", SUBTYPE_MORTAL, 2, 1, 0, false, "Brujah", 0, 1,
+        return AllyCardHelpers.allyBase(id, "Loyal Street Gang", SUBTYPE_MORTAL, 2, 1, 0, false, Clan.BRUJAH, 0, 1,
                 vampireOfClan(Clan.BRUJAH), readyWithPool(1));
     }
 
@@ -872,7 +872,7 @@ public final class AllyShard1StubHelpersGtoM {
     private static CardBuilder memberOfTheEntourage(String id) {
         return AllyCardHelpers.allyBase(
                         id, "Member of the Entourage", SUBTYPE_MORTAL, 2, 0, 0, false,
-                        "Daughter of Cacophony", 0, 0,
+                        Clan.DAUGHTER_OF_CACOPHONY, 0, 0,
                         vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY), isReadyAndUnlocked())
                 .cannotAct()
                 .gameAction(GameActionDefinitionBuilder.create(id + ":intercept")
@@ -1181,7 +1181,7 @@ public final class AllyShard1StubHelpersGtoM {
 
     private static CardBuilder muddledVampireHunter(String id) {
         return AllyCardHelpers.allyBase(id, "Muddled Vampire Hunter", SUBTYPE_MORTAL, 1, 4, 0, true,
-                        "Malkavian", 0, 2, vampireOfClan(Clan.MALKAVIAN), readyWithPool(2))
+                        Clan.MALKAVIAN, 0, 2, vampireOfClan(Clan.MALKAVIAN), readyWithPool(2))
                 .combatEffect(CombatEffectDefinition.builder(id + ":first_strike")
                         .duration(CombatEffectDuration.COMBAT)
                         .firstStrikeScope(CombatEffectDefinition.FirstStrikeScope.ALL))

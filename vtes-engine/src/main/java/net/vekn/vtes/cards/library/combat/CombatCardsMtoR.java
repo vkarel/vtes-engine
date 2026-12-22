@@ -1740,7 +1740,7 @@ public final class CombatCardsMtoR {
      */
     private static CardBuilder olidLoa(String id) {
         String oppIdDef = id + ":opp";
-        return CombatCardHelpers.combatCard(id, "Olid Loa", null, "Samedi", 0, false, false, false)
+        return CombatCardHelpers.combatCard(id, "Olid Loa", null, Clan.SAMEDI, 0, false, false, false)
                 .combatEffect(CombatEffectDefinition.builder(oppIdDef)
                         .duration(CombatEffectDuration.COMBAT)
                         .maneuverToCloseForbidden(true)
@@ -2350,7 +2350,7 @@ public final class CombatCardsMtoR {
     private static CardBuilder realityMirror(String id) {
         BiPredicate<Game, View> eligible = (g, s) -> !CombatShard4StubHelpers.isRealityMirrorPlayedThisGame(g)
                 && !CombatShard4StubHelpers.eligibleRealityMirrorAshCards(g, s).isEmpty();
-        return CombatCardHelpers.combatCard(id, "Reality Mirror", null, "Malkavian antitribu", 0, false)
+        return CombatCardHelpers.combatCard(id, "Reality Mirror", null, Clan.MALKAVIAN_ANTITRIBU, 0, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":mirror")
                                 .duration(CombatEffectDuration.COMBAT)
@@ -2566,7 +2566,7 @@ public final class CombatCardsMtoR {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder righteousAura(String id) {
-        return CombatCardHelpers.combatCard(id, "Righteous Aura", null, "Salubri antitribu", 0, false, false, false)
+        return CombatCardHelpers.combatCard(id, "Righteous Aura", null, Clan.SALUBRI_ANTITRIBU, 0, false, false, false)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":play")

@@ -836,13 +836,26 @@ public final class MasterLocationActions {
      * @param poolCost pool cost paid when playing the card
      * @return configured Master play action builder
      */
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for playing a clan Hunting Ground
+     * requiring control of a ready vampire of {@code clan}.
+     *
+     * @param clan     required clan, must not be null
+     * @param poolCost pool cost paid when playing the card
+     * @return configured Master play action builder
+     */
+    public static GameActionDefinitionBuilder clanHuntingGroundPlay(Clan clan, int poolCost) {
+        Objects.requireNonNull(clan, "Clan is null");
+        return huntingGroundPlay(
+                poolCost,
+                CardRequirements.controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(clan))));
+    }
+
     public static GameActionDefinitionBuilder clanHuntingGroundPlay(String clan, int poolCost) {
         Objects.requireNonNull(clan, "Clan is null");
         Clan parsedClan = Clan.fromName(clan)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
-        return huntingGroundPlay(
-                poolCost,
-                CardRequirements.controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(parsedClan))));
+        return clanHuntingGroundPlay(parsedClan, poolCost);
     }
 
     /**

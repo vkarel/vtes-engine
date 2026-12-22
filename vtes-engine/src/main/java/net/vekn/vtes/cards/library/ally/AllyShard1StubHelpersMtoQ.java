@@ -76,13 +76,6 @@ import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
  */
 public final class AllyShard1StubHelpersMtoQ {
 
-    private static final String CLAN_AHRIMANE = "Ahrimane";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_TREMERE = "Tremere";
-    private static final String CLAN_TREMERE_ANTITRIBU = "Tremere antitribu";
-    private static final String CLAN_VENTRUE = "Ventrue";
-    private static final String CLAN_VENTRUE_ANTITRIBU = "Ventrue antitribu";
-
     private static final String SUBTYPE_CHANGELING = "Changeling";
     private static final String SUBTYPE_DEMON = "Demon";
     private static final String SUBTYPE_GHOUL = "Ghoul";
@@ -270,7 +263,7 @@ public final class AllyShard1StubHelpersMtoQ {
 
         String actionId = id + ":burn_torpor";
         return AllyCardHelpers.allyBase(id, "Nephandus", SUBTYPE_MAGE, 2, 0, 1,
-                        false, CLAN_TREMERE_ANTITRIBU, 0, 2,
+                        false, Clan.TREMERE_ANTITRIBU, 0, 2,
                         vampireOfClan(Clan.TREMERE_ANTITRIBU), readyWithPool(2))
                 .combatEffect(AllyCardHelpers.allyCombatKit(
                         id, 1, DamageType.NORMAL, false, PressDirection.EITHER))
@@ -320,7 +313,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder nephrenKa(String id) {
         return AllyCardHelpers.allyBase(id, "Nephren-Ka", SUBTYPE_MUMMY, 5, 2, 0,
-                        true, CLAN_MINISTRY, 0, 3, vampireOfClan(Clan.MINISTRY), readyWithPool(3))
+                        true, Clan.MINISTRY, 0, 3, vampireOfClan(Clan.MINISTRY), readyWithPool(3))
                 .playDisciplineCardsAsVampire("nec", 0)
                 .combatEffect(CombatEffectDefinition.builder(id + ":prevent")
                         .duration(CombatEffectDuration.COMBAT)
@@ -445,7 +438,7 @@ public final class AllyShard1StubHelpersMtoQ {
     private static CardBuilder ohoyoHopoksia(String id) {
         String actionId = id + ":intercept_combat";
         return AllyCardHelpers.allyBase(id, "Ohoyo Hopoksia (Bastet)", SUBTYPE_WEREWOLF, 3, 3, 0,
-                        true, CLAN_AHRIMANE, 0, 3, vampireOfClan(Clan.AHRIMANE), readyWithPool(3))
+                        true, Clan.AHRIMANE, 0, 3, vampireOfClan(Clan.AHRIMANE), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 0, DamageType.NORMAL, true, null))
                 .gameAction(GameActionDefinitionBuilder.create(actionId)
                         .name("Ohoyo Hopoksia (Bastet): Lock to Intercept Combat")
@@ -546,7 +539,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder outcastMage(String id) {
         return AllyCardHelpers.allyBase(id, "Outcast Mage", SUBTYPE_MAGE, 2, 0, 1,
-                        false, CLAN_TREMERE, 0, 3, vampireOfClan(Clan.TREMERE), readyWithPool(3))
+                        false, Clan.TREMERE, 0, 3, vampireOfClan(Clan.TREMERE), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 2, DamageType.NORMAL, true, null));
     }
 
@@ -558,7 +551,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder politicalAlly(String id) {
         return AllyCardHelpers.allyBase(id, "Political Ally", SUBTYPE_MORTAL, 1, 0, 3,
-                true, CLAN_VENTRUE, 0, 2, vampireOfClan(Clan.VENTRUE), readyWithPool(2));
+                true, Clan.VENTRUE, 0, 2, vampireOfClan(Clan.VENTRUE), readyWithPool(2));
     }
 
     /**
@@ -572,7 +565,7 @@ public final class AllyShard1StubHelpersMtoQ {
     private static CardBuilder politicalAntagonist(String id) {
         BiPredicate<Game, View> blockerFilter = vampireOfClan(Clan.VENTRUE_ANTITRIBU);
         return AllyCardHelpers.allyBase(id, "Political Antagonist", SUBTYPE_MORTAL, 1, 1, 1,
-                        false, CLAN_VENTRUE_ANTITRIBU, 0, 2,
+                        false, Clan.VENTRUE_ANTITRIBU, 0, 2,
                         vampireOfClan(Clan.VENTRUE_ANTITRIBU), readyWithPool(2))
                 .providedGameAction(ownClanInterceptGrant(
                         id + ":intercept",
@@ -599,7 +592,7 @@ public final class AllyShard1StubHelpersMtoQ {
     private static CardBuilder ponticulus(String id) {
         BiPredicate<Game, View> tremereFilter = vampireOfClan(Clan.TREMERE);
         return AllyCardHelpers.allyBase(id, "Ponticulus", SUBTYPE_WRAITH, 1, 0, 0,
-                        true, CLAN_TREMERE, 0, 2, vampireOfClan(Clan.TREMERE), readyWithPool(2))
+                        true, Clan.TREMERE, 0, 2, vampireOfClan(Clan.TREMERE), readyWithPool(2))
                 .cannotAct()
                 .cannotHaveOrUseEquipment()
                 .immuneToNonAggravated()
@@ -815,7 +808,7 @@ public final class AllyShard1StubHelpersMtoQ {
      */
     private static CardBuilder qetuTheEvilDoer(String id) {
         return AllyCardHelpers.allyBase(id, "Qetu the Evil Doer", SUBTYPE_MUMMY, 3, 1, 2,
-                        true, CLAN_MINISTRY, 0, 3, vampireOfClan(Clan.MINISTRY), readyWithPool(3))
+                        true, Clan.MINISTRY, 0, 3, vampireOfClan(Clan.MINISTRY), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(
                         id, 0, DamageType.NORMAL, false, PressDirection.END))
                 .trigger(shuffleIntoOwnerLibraryOnBurnTrigger(id, "Qetu the Evil Doer"));

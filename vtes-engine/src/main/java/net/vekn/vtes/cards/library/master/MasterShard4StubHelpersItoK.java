@@ -111,19 +111,7 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
  */
 public final class MasterShard4StubHelpersItoK {
 
-    private static final String CLAN_AKUNANSE = "Akunanse";
-    private static final String CLAN_BANU_HAQIM = "Banu Haqim";
-    private static final String CLAN_ISHTARRI = "Ishtarri";
-    private static final String CLAN_MALKAVIAN_ANTITRIBU = "Malkavian antitribu";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_NOSFERATU_ANTITRIBU = "Nosferatu antitribu";
-    private static final String CLAN_PANDER = "Pander";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TREMERE_ANTITRIBU = MasterCardHelpers.CLAN_TREMERE_ANTITRIBU;
-    private static final String CLAN_VENTRUE = MasterCardHelpers.CLAN_VENTRUE;
-
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
+private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String MODE_BLEED = "BLEED";
     private static final String MODE_BURN_BLOOD = "BURN_BLOOD";
     private static final String MODE_MOVE = "MOVE";
@@ -686,7 +674,7 @@ public final class MasterShard4StubHelpersItoK {
                 .name("Infernal Pact")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_TREMERE_ANTITRIBU)
+                .clan(Clan.TREMERE_ANTITRIBU)
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -759,7 +747,7 @@ public final class MasterShard4StubHelpersItoK {
                 .name("Information Network")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_NOSFERATU_ANTITRIBU)
+                .clan(Clan.NOSFERATU_ANTITRIBU)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")
@@ -866,12 +854,12 @@ public final class MasterShard4StubHelpersItoK {
         return CardBuilder.create(id)
                 .name("Institution Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_MALKAVIAN_ANTITRIBU)
+                .clan(Clan.MALKAVIAN_ANTITRIBU)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_MALKAVIAN_ANTITRIBU, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.MALKAVIAN_ANTITRIBU, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1003,7 +991,7 @@ public final class MasterShard4StubHelpersItoK {
         return CardBuilder.create(id)
                 .name("Ishtarri Warlord")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_ISHTARRI)
+                .clan(Clan.ISHTARRI)
                 .poolCost(1)
                 .combatEffect(CombatEffectDefinition.builder(id + ":combat")
                         .duration(CombatEffectDuration.COMBAT)
@@ -1019,7 +1007,7 @@ public final class MasterShard4StubHelpersItoK {
                 .gameAction(MasterCardHelpers.attachMasterToControlledMinion(
                         id,
                         1,
-                        CLAN_ISHTARRI,
+                        Clan.ISHTARRI,
                         allOf(anyOf(isReady(), isInTorpor()), vampireOfClan(Clan.ISHTARRI)),
                         1));
     }
@@ -1041,7 +1029,7 @@ public final class MasterShard4StubHelpersItoK {
         return CardBuilder.create(id)
                 .name("Island of Yiaros")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_VENTRUE)
+                .clan(Clan.VENTRUE)
                 .poolCost(2)
                 .unique()
                 .location()
@@ -1215,7 +1203,7 @@ public final class MasterShard4StubHelpersItoK {
                 .name("Joseph Pander")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_PANDER)
+                .clan(Clan.PANDER)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.PANDER)))
                 .trigger(TriggerDefinitionBuilder.create(id + ":clear_chosen_pander")
                         .name("Joseph Pander: Clear Chosen Pander at End of Turn")
@@ -1317,7 +1305,7 @@ public final class MasterShard4StubHelpersItoK {
                         .action(ActionDefinition.builder(rushActionId)
                                 .enterCombat()
                                 .directed(true)
-                                .requiredClans(CLAN_PANDER)
+                                .requiredClans(Clan.PANDER)
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
                         .assignable(vampireOfClan(Clan.PANDER))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
@@ -1358,13 +1346,13 @@ public final class MasterShard4StubHelpersItoK {
         return CardBuilder.create(id)
                 .name("Jungle Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_AKUNANSE)
+                .clan(Clan.AKUNANSE)
                 .poolCost(1)
                 .unique()
                 .location()
                 .huntingGround()
                 .usesCounters(Attributes.BLOOD)
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_AKUNANSE, 1))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.AKUNANSE, 1))
                 .providedGameAction(StandardGameActions.jungleHuntingGroundAddBlood())
                 .providedGameAction(StandardGameActions.jungleHuntingGroundMoveBlood());
     }
@@ -1444,7 +1432,7 @@ public final class MasterShard4StubHelpersItoK {
                 .name("The Khabar: Community")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .poolCost(2)
                 .actionModifier(LibraryActionModifiers.khabarCommunityStealth())
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.BANU_HAQIM)))
@@ -1472,7 +1460,7 @@ public final class MasterShard4StubHelpersItoK {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":remove_for_pool")
@@ -1626,7 +1614,7 @@ public final class MasterShard4StubHelpersItoK {
         return CardBuilder.create(id)
                 .name("Kindred Society Games")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_TOREADOR)
+                .clan(Clan.TOREADOR)
                 .attributeEffect(MasterCardHelpers.booleanTrueEffect(
                         Attributes.SKIP_NORMAL_UNLOCK, "Kindred Society Games"))
                 .providedGameAction(unlockChoicePrompt)
@@ -1836,7 +1824,7 @@ public final class MasterShard4StubHelpersItoK {
                 .name("Kumpania")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.RAVNOS)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")

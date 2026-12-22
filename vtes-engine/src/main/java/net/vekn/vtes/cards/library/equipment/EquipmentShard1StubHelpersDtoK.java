@@ -237,12 +237,6 @@ public final class EquipmentShard1StubHelpersDtoK {
     private static final String CARD_GIFT_OF_BELLONA = "100825";
     private static final String CARD_CONCEALED_WEAPON = "100392";
     private static final String CARD_DISGUISED_WEAPON = "100557";
-    private static final String CLAN_KIASYD = "Kiasyd";
-    private static final String CLAN_MALKAVIAN_ANTI = "Malkavian antitribu";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_SALUBRI = "Salubri";
-    private static final String CLAN_TREMERE = "Tremere";
-    private static final String CLAN_TREMERE_ANTI = "Tremere antitribu";
     private static final String SUBTYPE_HAVEN = "Haven";
     private static final String SUBTYPE_WEREWOLF = "Werewolf";
 
@@ -1527,8 +1521,9 @@ public final class EquipmentShard1StubHelpersDtoK {
 
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Jar of Skin Eaters", 0, 0, false, false, false,
-                        CLAN_TREMERE + " / " + CLAN_TREMERE_ANTI,
+                        null,
                         allOf(isVampire(), hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)), null)
+                .clan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)
                 .notGun()
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.RANGED))
                 .combatModifier(new CombatModifier() {
@@ -1699,7 +1694,7 @@ public final class EquipmentShard1StubHelpersDtoK {
     public static CardBuilder journalOfHrorsh(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Journal of Hrorsh", 0, 0, true, false, true, CLAN_SALUBRI,
+                        id, "Journal of Hrorsh", 0, 0, true, false, true, Clan.SALUBRI,
                         vampireOfClan(Clan.SALUBRI),
                         (game, action) -> action.sourceCard().ifPresent(j -> {
                             j.set(Attributes.COUNTERS, 0);
@@ -1925,7 +1920,7 @@ public final class EquipmentShard1StubHelpersDtoK {
     public static CardBuilder enchantedMarionette(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Enchanted Marionette", 3, 0, true, false, false, CLAN_MALKAVIAN_ANTI,
+                        id, "Enchanted Marionette", 3, 0, true, false, false, Clan.MALKAVIAN_ANTITRIBU,
                         vampireOfClan(Clan.MALKAVIAN_ANTITRIBU), null)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1,
                         host -> host != null
@@ -2489,7 +2484,7 @@ public final class EquipmentShard1StubHelpersDtoK {
     public static CardBuilder karavalanishaVrana(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Karavalanisha Vrana", 2, 0, true, false, false, CLAN_RAVNOS,
+                        id, "Karavalanisha Vrana", 2, 0, true, false, false, Clan.RAVNOS,
                         vampireOfClan(Clan.RAVNOS), null)
                 .costModifier(new CostModifier() {
                     @Override
@@ -2522,7 +2517,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .requiredClan(CLAN_RAVNOS)
+                                .requiredClan(Clan.RAVNOS)
                                 .variableBloodCost((g, a) -> 1)
                                 .resolveAction((game, action) -> {
                                     if (!isEquipmentStillAttachedToActor(game, action, id)) {
@@ -2546,14 +2541,14 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 .entityTypes(EntityType.CARD)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> LibraryCardSupport.youngerUncontrolledClanIds(
-                                        av.game(), av.subject().orElse(null), CLAN_RAVNOS))
+                                        av.game(), av.subject().orElse(null), Clan.RAVNOS))
                                 .build())
                         .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable((game, provider, subject) ->
                                 EquipmentCardHelpers.isAttachedReadyUnlockedBearer(game, provider, subject)
                                         && readyWithBlood(1).test(game, subject)
                                         && !LibraryCardSupport.youngerUncontrolledClanIds(
-                                        game, subject, CLAN_RAVNOS).isEmpty()));
+                                        game, subject, Clan.RAVNOS).isEmpty()));
     }
 
     // =========================================================================

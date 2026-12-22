@@ -110,7 +110,31 @@ public final class CardBuilder {
      * @return this builder
      */
     public CardBuilder clan(Clan clan) {
-        attributes.put(Card.CLAN, clan.displayName());
+        if (clan != null) {
+            attributes.put(Card.CLAN, clan.displayName());
+        }
+        return this;
+    }
+
+    /**
+     * Sets multiple allowed clans on a card requirement (e.g., {@code Tremere / Tremere antitribu}).
+     *
+     * @param first  first clan
+     * @param second second clan
+     * @param rest   any additional clans
+     * @return this builder
+     */
+    public CardBuilder clan(Clan first, Clan second, Clan... rest) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(first.displayName()).append(" / ").append(second.displayName());
+        if (rest != null) {
+            for (Clan c : rest) {
+                if (c != null) {
+                    sb.append(" / ").append(c.displayName());
+                }
+            }
+        }
+        attributes.put(Card.CLAN, sb.toString());
         return this;
     }
 
@@ -1353,6 +1377,16 @@ public final class CardBuilder {
     /**
      * Upgrades normal combat damage inflicted by this minion against {@code clan} to aggravated damage.
      *
+     * @param clan target clan
+     * @return this builder
+     */
+    public CardBuilder aggravatedDamageAgainstClan(Clan clan) {
+        return clan != null ? aggravatedDamageAgainstClan(clan.displayName()) : this;
+    }
+
+    /**
+     * Upgrades normal combat damage inflicted by this minion against {@code clan} to aggravated damage.
+     *
      * @param clan target clan name
      * @return this builder
      */
@@ -2335,17 +2369,17 @@ public final class CardBuilder {
     /**
      * Marks a retainer card as automatically dealing normal damage to the opposing minion during
      * normal strike resolution via the pre-strike snapshotted retainer combat pipeline, with
-     * optional superior-level damage, required host clan, and acting-minion-only target filter.
+     * optional superior-level damage, required host {@link Clan}, and acting-minion-only target filter.
      *
      * @param amount         positive normal damage dealt at base/inferior level
      * @param closeRangeOnly {@code true} if damage applies only at close range
      * @param superiorAmount superior-level normal damage (0 to use {@code amount})
-     * @param hostClan       optional required clan on the employing minion (e.g., {@code "Gargoyle"}), or null
+     * @param hostClan       optional required clan on the employing minion, or {@code null}
      * @param vsActingOnly   {@code true} if damage applies only against the acting minion
      * @return this builder
      */
     public CardBuilder retainerCombatDamage(
-            int amount, boolean closeRangeOnly, int superiorAmount, String hostClan, boolean vsActingOnly) {
+            int amount, boolean closeRangeOnly, int superiorAmount, Clan hostClan, boolean vsActingOnly) {
         if (amount > 0) {
             this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_DAMAGE, Integer.toString(amount));
             if (closeRangeOnly) {
@@ -2356,8 +2390,8 @@ public final class CardBuilder {
                         net.vekn.vtes.views.Attributes.RETAINER_COMBAT_SUPERIOR_DAMAGE,
                         Integer.toString(superiorAmount));
             }
-            if (hostClan != null && !hostClan.isBlank()) {
-                this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_HOST_CLAN, hostClan);
+            if (hostClan != null) {
+                this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_HOST_CLAN, hostClan.displayName());
             }
             if (vsActingOnly) {
                 this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_VS_ACTING_ONLY, "true");

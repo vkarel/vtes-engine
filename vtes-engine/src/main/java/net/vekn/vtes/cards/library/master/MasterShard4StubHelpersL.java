@@ -83,12 +83,7 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
  */
 public final class MasterShard4StubHelpersL {
 
-    private static final String CLAN_HARBINGER = "Harbinger of Skulls";
-    private static final String CLAN_NOSFERATU = "Nosferatu";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TREMERE = "Tremere";
-    private static final String CLAN_TZIMISCE = "Tzimisce";
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
+private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String LAST_STAND_PENDING_END = "PENDING_TURN_END";
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
     private static final String UNIT_BLOOD = "blood";
@@ -109,7 +104,7 @@ public final class MasterShard4StubHelpersL {
         return CardBuilder.create(id)
                 .name("The Labyrinth")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_NOSFERATU)
+                .clan(Clan.NOSFERATU)
                 .poolCost(1)
                 .unique()
                 .location()
@@ -190,7 +185,7 @@ public final class MasterShard4StubHelpersL {
                 .name("Lazarene Inquisitor")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_HARBINGER)
+                .clan(Clan.HARBINGER_OF_SKULLS)
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -222,7 +217,7 @@ public final class MasterShard4StubHelpersL {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(true)
-                                .requiredClans(CLAN_HARBINGER)
+                                .requiredClans(Clan.HARBINGER_OF_SKULLS)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
                                         .flatMap(tid -> findViewSafe(game, tid))
                                         .filter(target -> validReadyVampire.test(game, target))
@@ -646,12 +641,12 @@ public final class MasterShard4StubHelpersL {
         return CardBuilder.create(id)
                 .name("Library Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_TZIMISCE, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.TZIMISCE, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -929,7 +924,7 @@ public final class MasterShard4StubHelpersL {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_TOREADOR)
+                .clan(Clan.TOREADOR)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TOREADOR)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":lock")
                         .name("The Louvre, Paris: Lock Toreador (or Minion with Prince of Paris)")

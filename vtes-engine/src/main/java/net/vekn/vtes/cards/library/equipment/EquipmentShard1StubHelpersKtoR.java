@@ -1455,7 +1455,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         Objects.requireNonNull(id, "Card id is null");
         BiPredicate<Game, View> anyReadyVampire = allOf(isVampire(), isReady());
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Mummy's Tongue", 1, 0, true, false, false, "Ministry", vampireOfClan(Clan.MINISTRY), null)
+                        id, "Mummy's Tongue", 1, 0, true, false, false, Clan.MINISTRY, vampireOfClan(Clan.MINISTRY), null)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":lock")
                         .name("Mummy's Tongue: Burn to Lock Vampire (Skip Next Unlock)")
                         .use()
@@ -2249,7 +2249,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder reliquaryAkunanseRemains(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Reliquary: Akunanse Remains", 1, 0, true, false, false, "Akunanse",
+                        id, "Reliquary: Akunanse Remains", 1, 0, true, false, false, Clan.AKUNANSE,
                         vampireOfClan(Clan.AKUNANSE), null)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1,
                         host -> host != null && hasClan(Clan.AKUNANSE).test(host.game(), host))
@@ -2443,7 +2443,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         };
 
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Reliquary: Shango Remains", 0, 0, false, false, false, "Banu Haqim",
+                        id, "Reliquary: Shango Remains", 0, 0, false, false, false, Clan.BANU_HAQIM,
                         vampireOfClan(Clan.BANU_HAQIM),
                         (game, action) -> action.sourceCard().filter(View::isInPlay).ifPresent(rel -> {
                             if (eligibleShangoBanuHaqimIds(game, action.actingPlayerId()).isEmpty()) {
@@ -2629,7 +2629,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder righteousBlade(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Righteous Blade", 0, 0, false, false, false, "Salubri", vampireOfClan(Clan.SALUBRI), null)
+                        id, "Righteous Blade", 0, 0, false, false, false, Clan.SALUBRI, vampireOfClan(Clan.SALUBRI), null)
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.meleeBonus(id + ":strike", 1, DamageType.NORMAL, false))
                         .weaponType(WeaponDefinition.WeaponType.MELEE)
@@ -2724,7 +2724,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder ritualScalpel(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Ritual Scalpel", 0, 0, true, false, true, "Nagaraja", vampireOfClan(Clan.NAGARAJA), null)
+                        id, "Ritual Scalpel", 0, 0, true, false, true, Clan.NAGARAJA, vampireOfClan(Clan.NAGARAJA), null)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int huntDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -2837,7 +2837,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder ruinsOfCeoris(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Ruins of Ceoris", 0, 0, true, true, false, "Tremere antitribu",
+                        id, "Ruins of Ceoris", 0, 0, true, true, false, Clan.TREMERE_ANTITRIBU,
                         vampireOfClan(Clan.TREMERE_ANTITRIBU), null)
                 .combatEffect(CombatEffectDefinition.builder(id + ":combat")
                         .duration(CombatEffectDuration.COMBAT)

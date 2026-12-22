@@ -120,15 +120,6 @@ public final class MasterShard4StubHelpersNtoO {
     private static final String CARD_AYE = "100120";
     private static final String CARD_ORUN = "101331";
 
-    private static final String CLAN_BANU_HAQIM = "Banu Haqim";
-    private static final String CLAN_BRUJAH = "Brujah";
-    private static final String CLAN_BRUJAH_ANTITRIBU = "Brujah antitribu";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_NOSFERATU = "Nosferatu";
-    private static final String CLAN_NOSFERATU_ANTITRIBU = "Nosferatu antitribu";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TOREADOR_ANTITRIBU = "Toreador antitribu";
-
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String ERR_OATH_OF_LOYALTY_BLEED = "This Banu Haqim cannot attempt to bleed the Oath of Loyalty holder";
     private static final String SUBTYPE_MORTAL = "Mortal";
@@ -178,7 +169,7 @@ public final class MasterShard4StubHelpersNtoO {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_BRUJAH)
+                .clan(Clan.BRUJAH)
                 .poolCost(3)
                 .actionModifier(LibraryActionModifiers.newCarthageBleedBonus())
                 .referendumModifier(LibraryActionModifiers.newCarthageVoteModifier())
@@ -347,7 +338,7 @@ public final class MasterShard4StubHelpersNtoO {
         return CardBuilder.create(id)
                 .name("Nosferatu Hosting")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_NOSFERATU)
+                .clan(Clan.NOSFERATU)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":peek")
@@ -396,9 +387,9 @@ public final class MasterShard4StubHelpersNtoO {
         return MasterCardHelpers.uncontrolledBloodLocation(
                 id,
                 "Nosferatu Kingdom",
-                CLAN_NOSFERATU_ANTITRIBU,
+                Clan.NOSFERATU_ANTITRIBU,
                 2,
-                CLAN_NOSFERATU_ANTITRIBU,
+                Clan.NOSFERATU_ANTITRIBU,
                 null,
                 true);
     }
@@ -561,7 +552,7 @@ public final class MasterShard4StubHelpersNtoO {
                         .name("Burn Oath of Loyalty")
                         .action(ActionDefinition.builder()
                                 .directed(true)
-                                .requiredClans(CLAN_BANU_HAQIM)
+                                .requiredClans(Clan.BANU_HAQIM)
                                 .resolveAction((game, action) -> MasterCardHelpers.findActionSource(game, action)
                                         .filter(src -> src.isInPlay() && !src.isAnyContested())
                                         .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
@@ -746,7 +737,7 @@ public final class MasterShard4StubHelpersNtoO {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(MasterLocationActions.locationStealthUse(
@@ -953,7 +944,7 @@ public final class MasterShard4StubHelpersNtoO {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_BRUJAH)
+                .clan(Clan.BRUJAH)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.BRUJAH)))
                 .providedGameAction(StandardGameActions.oxfordUniversityVotes());
     }

@@ -162,12 +162,7 @@ public final class MasterShard4StubHelpersM {
     private static final String CARD_MUNDANE = "101253";
     private static final String CARD_SECURE_HAVEN = "101711";
     private static final String CARD_VILLEIN = "102121";
-    private static final String CLAN_AKUNANSE = "Akunanse";
-    private static final String CLAN_GIOVANNI = "Giovanni";
-    private static final String CLAN_HARBINGER = "Harbinger of Skulls";
-    private static final String CLAN_MALKAVIAN_ANTI = "Malkavian antitribu";
-    private static final String CLAN_SALUBRI = "Salubri";
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
+private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String MITHRAS_NAME = "Mithras";
     private static final String OPTION_DECLINE = "DECLINE";
     private static final String OPTION_PAPER = "PAPER";
@@ -215,7 +210,7 @@ public final class MasterShard4StubHelpersM {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_HARBINGER)
+                .clan(Clan.HARBINGER_OF_SKULLS)
                 .trigger(TriggerDefinitionBuilder.create(id + ":leave_play_burn_stored")
                         .name("Maabara: Burn Stored Cards When Leaving Play")
                         .onCardLeavePlay()
@@ -330,7 +325,7 @@ public final class MasterShard4StubHelpersM {
                 .name("Madness Network")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(MasterCardHelpers.CLAN_MALKAVIAN)
+                .clan(Clan.MALKAVIAN)
                 .allowsCrossTableBlock((game, action, candidate) -> isMadnessNetworkBurnAction(action, burnId)
                         && candidate != null
                         && !candidate.isAnyContested()
@@ -430,7 +425,7 @@ public final class MasterShard4StubHelpersM {
                 .name("Madness of the Bard")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(MasterCardHelpers.CLAN_MALKAVIAN)
+                .clan(Clan.MALKAVIAN)
                 .poolCost(2)
                 .banned()
                 .gameAction(putInPlayMasterClean(2, controlsReadyClan(Clan.MALKAVIAN)))
@@ -783,7 +778,7 @@ public final class MasterShard4StubHelpersM {
         return CardBuilder.create(id)
                 .name("Malkavian Game")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_MALKAVIAN_ANTI)
+                .clan(Clan.MALKAVIAN_ANTITRIBU)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -844,7 +839,7 @@ public final class MasterShard4StubHelpersM {
         return CardBuilder.create(id)
                 .name("Malkavian Prank")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(MasterCardHelpers.CLAN_MALKAVIAN)
+                .clan(Clan.MALKAVIAN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -911,7 +906,7 @@ public final class MasterShard4StubHelpersM {
         return CardBuilder.create(id)
                 .name("The Malkavian Seven Miseries")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(MasterCardHelpers.CLAN_MALKAVIAN)
+                .clan(Clan.MALKAVIAN)
                 .poolCost(1)
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -964,7 +959,7 @@ public final class MasterShard4StubHelpersM {
         return CardBuilder.create(id)
                 .name("Malkavian Time Auction")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(MasterCardHelpers.CLAN_MALKAVIAN)
+                .clan(Clan.MALKAVIAN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1065,7 +1060,7 @@ public final class MasterShard4StubHelpersM {
                 .name("Mapatano Utando")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_AKUNANSE)
+                .clan(Clan.AKUNANSE)
                 .gameAction(putInPlayMasterClean(0, controlsReadyClan(Clan.AKUNANSE)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":reduce_bleed")
                         .name("Mapatano Utando: Lock to Reduce Bleed by 1")
@@ -1122,7 +1117,7 @@ public final class MasterShard4StubHelpersM {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(MasterCardHelpers.CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(
                         1, controlsReadyClan(Clan.BANU_HAQIM)))
@@ -1288,7 +1283,7 @@ public final class MasterShard4StubHelpersM {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(StandardGameActions.mausoleumVeniceVotes());
@@ -1331,9 +1326,9 @@ public final class MasterShard4StubHelpersM {
                 .unique()
                 .location()
                 .huntingGround()
-                .clan(CLAN_SALUBRI)
+                .clan(Clan.SALUBRI)
                 .poolCost(2)
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_SALUBRI, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.SALUBRI, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood(hasClan(Clan.SALUBRI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":cancel_frenzy")
                         .name("Meditative Grove: Lock to Cancel Frenzy Card")
@@ -2335,12 +2330,12 @@ public final class MasterShard4StubHelpersM {
         return CardBuilder.create(id)
                 .name("Morgue Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_GIOVANNI, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.GIOVANNI, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 

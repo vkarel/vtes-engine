@@ -102,15 +102,7 @@ public final class MasterShard7StubHelpersWtoZ {
 
     private static final String ERR_CARD_ID_NULL = "Card id is null";
 
-    private static final String CLAN_BANU_HAQIM = "Banu Haqim";
-    private static final String CLAN_BRUJAH = "Brujah";
-    private static final String CLAN_BRUJAH_ANTITRIBU = "Brujah antitribu";
-    private static final String CLAN_GANGREL = "Gangrel";
-    private static final String CLAN_NOSFERATU = "Nosferatu";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_TREMERE = "Tremere";
-
-    private static final String OPTION_PAY = "PAY";
+private static final String OPTION_PAY = "PAY";
     private static final String OPTION_BURN = "BURN";
 
     /**
@@ -332,7 +324,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_NOSFERATU)
+                .clan(Clan.NOSFERATU)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_nosferatu")
@@ -412,12 +404,12 @@ public final class MasterShard7StubHelpersWtoZ {
         return CardBuilder.create(id)
                 .name("Warzone Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_BRUJAH)
+                .clan(Clan.BRUJAH)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_BRUJAH, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.BRUJAH, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -459,7 +451,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_TREMERE)
+                .clan(Clan.TREMERE)
                 .usesCounters()
                 .survivesZeroCounters()
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TREMERE)))
@@ -487,7 +479,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_BRUJAH_ANTITRIBU)
+                .clan(Clan.BRUJAH_ANTITRIBU)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.BRUJAH_ANTITRIBU)))
                 .providedGameAction(StandardGameActions.wasteManagementReturn());
@@ -806,7 +798,7 @@ public final class MasterShard7StubHelpersWtoZ {
         return CardBuilder.create(id)
                 .name("Week of Nightmares")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .usesCounters(Attributes.NIGHTMARE_COUNTERS)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -826,7 +818,7 @@ public final class MasterShard7StubHelpersWtoZ {
                                 .hunt()
                                 .directed(true)
                                 .baseStealth(1)
-                                .requiredClans(CLAN_RAVNOS)
+                                .requiredClans(Clan.RAVNOS)
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
                                     View target = action.targetMinion().orElse(null);
@@ -1157,7 +1149,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.BANU_HAQIM)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":fail_action")
@@ -1442,12 +1434,12 @@ public final class MasterShard7StubHelpersWtoZ {
         return CardBuilder.create(id)
                 .name("Zoo Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_GANGREL)
+                .clan(Clan.GANGREL)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_GANGREL, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.GANGREL, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 

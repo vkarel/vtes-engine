@@ -815,9 +815,7 @@ public final class CombatCardsFtoL {
                         .usable(StandardGameActions.handProviderUsable())));
     }
 
-    private static final String BANU_HAQIM_CLAN = "Banu Haqim";
-
-    private static int countOrunOn(View subject) {
+private static int countOrunOn(View subject) {
         return (int) subject.attachedViews().stream()
                 .filter(v -> v.isInPlay() && "101331".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .count();
@@ -1136,7 +1134,7 @@ public final class CombatCardsFtoL {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder focusTheBlood(String id) {
-        return CombatCardHelpers.combatCard_Wave19(id, "Focus the Blood", null, BANU_HAQIM_CLAN, 0, false, false, false)
+        return CombatCardHelpers.combatCard_Wave19(id, "Focus the Blood", null, Clan.BANU_HAQIM, 0, false, false, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":attach")
                                 .duration(CombatEffectDuration.ROUND)
@@ -3014,7 +3012,7 @@ public final class CombatCardsFtoL {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder theKhabarHonor(String id) {
-        return CombatCardHelpers.combatCard_Wave19(id, "The Khabar: Honor", null, BANU_HAQIM_CLAN, 0, false, false, false)
+        return CombatCardHelpers.combatCard_Wave19(id, "The Khabar: Honor", null, Clan.BANU_HAQIM, 0, false, false, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":strike")
                                 .duration(CombatEffectDuration.STRIKE)

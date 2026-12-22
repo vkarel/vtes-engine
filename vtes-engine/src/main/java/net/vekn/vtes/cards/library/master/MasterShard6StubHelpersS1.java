@@ -107,15 +107,6 @@ public final class MasterShard6StubHelpersS1 {
     private static final String ATTR_SERMON_VISITED = "sermonVisited";
     private static final String ATTR_SPECIAL_REPORT_CARD_ID = "specialReportCardId";
 
-    private static final String CLAN_HARBINGER = "Harbinger of Skulls";
-    private static final String CLAN_NOSFERATU = "Nosferatu";
-    private static final String CLAN_NOSFERATU_ANTITRIBU = "Nosferatu antitribu";
-    private static final String CLAN_SALUBRI = "Salubri";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TREMERE = MasterCardHelpers.CLAN_TREMERE;
-    private static final String CLAN_TREMERE_ANTITRIBU = MasterCardHelpers.CLAN_TREMERE_ANTITRIBU;
-    private static final String CLAN_VENTRUE = MasterCardHelpers.CLAN_VENTRUE;
-
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String OPT_BURN_BLOOD = "BURN_BLOOD";
     private static final String OPT_BURN_VAMPIRE = "BURN_VAMPIRE";
@@ -182,7 +173,7 @@ public final class MasterShard6StubHelpersS1 {
         return CardBuilder.create(id)
                 .name("Saulot's Avenging Fist")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_SALUBRI)
+                .clan(Clan.SALUBRI)
                 .poolCost(2)
                 .unique()
                 .archetype()
@@ -205,7 +196,7 @@ public final class MasterShard6StubHelpersS1 {
         return CardBuilder.create(id)
                 .name("Saulot's Guiding Wisdom")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_SALUBRI)
+                .clan(Clan.SALUBRI)
                 .poolCost(1)
                 .unique()
                 .archetype()
@@ -229,7 +220,7 @@ public final class MasterShard6StubHelpersS1 {
         return CardBuilder.create(id)
                 .name("Saulot's Healing Touch")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_SALUBRI)
+                .clan(Clan.SALUBRI)
                 .unique()
                 .archetype()
                 .gameAction(StandardGameActions.salubriArchetypeMaster(0, false))
@@ -399,7 +390,7 @@ public final class MasterShard6StubHelpersS1 {
         return CardBuilder.create(id)
                 .name("The Secret Library of Alexandria")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_NOSFERATU)
+                .clan(Clan.NOSFERATU)
                 .poolCost(1)
                 .unique()
                 .location()
@@ -1057,12 +1048,12 @@ public final class MasterShard6StubHelpersS1 {
         return CardBuilder.create(id)
                 .name("Shanty Town Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_NOSFERATU_ANTITRIBU)
+                .clan(Clan.NOSFERATU_ANTITRIBU)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_NOSFERATU_ANTITRIBU, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.NOSFERATU_ANTITRIBU, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1193,7 +1184,7 @@ public final class MasterShard6StubHelpersS1 {
         return CardBuilder.create(id)
                 .name("Sight Beyond Sight")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_SALUBRI)
+                .clan(Clan.SALUBRI)
                 .burnOption()
                 .unique()
                 .attributeEffect(Attributes.INTERCEPT, 1)
@@ -1234,7 +1225,7 @@ public final class MasterShard6StubHelpersS1 {
                 .name("The Slaughterhouse")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .location()
-                .clan(CLAN_HARBINGER)
+                .clan(Clan.HARBINGER_OF_SKULLS)
                 .poolCost(1)
                 .burnOption()
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.HARBINGER_OF_SKULLS)))
@@ -1317,12 +1308,12 @@ public final class MasterShard6StubHelpersS1 {
         return CardBuilder.create(id)
                 .name("Slum Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_NOSFERATU)
+                .clan(Clan.NOSFERATU)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_NOSFERATU, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.NOSFERATU, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1634,12 +1625,12 @@ public final class MasterShard6StubHelpersS1 {
         return CardBuilder.create(id)
                 .name("Society Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_TOREADOR)
+                .clan(Clan.TOREADOR)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_TOREADOR, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.TOREADOR, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1819,7 +1810,7 @@ public final class MasterShard6StubHelpersS1 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_NOSFERATU)
+                .clan(Clan.NOSFERATU)
                 .usesCounters(Attributes.BLOOD)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(storeBloodId)
@@ -2065,7 +2056,7 @@ public final class MasterShard6StubHelpersS1 {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_TREMERE_ANTITRIBU)
+                .clan(Clan.TREMERE_ANTITRIBU)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.TREMERE_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":search")

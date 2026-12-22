@@ -38,19 +38,6 @@ public final class MasterShard6StubHelpersTtoU {
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
     private static final String SUBTYPE_HUNTER_LIST = "Hunter-list";
 
-    private static final String CLAN_BANU_HAQIM = "Banu Haqim";
-    private static final String CLAN_GANGREL_ANTITRIBU = "Gangrel antitribu";
-    private static final String CLAN_MALKAVIAN = "Malkavian";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_NOSFERATU_ANTITRIBU = "Nosferatu antitribu";
-    private static final String CLAN_PANDER = "Pander";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TREMERE = "Tremere";
-    private static final String CLAN_TREMERE_ANTITRIBU = "Tremere antitribu";
-    private static final String CLAN_VENTRUE = "Ventrue";
-    private static final String CLAN_VISIONARY = "Visionary";
-
     private static final String CARD_AYE = "100120";
     private static final String CARD_ORUN = "101331";
 
@@ -374,7 +361,7 @@ public final class MasterShard6StubHelpersTtoU {
         return CardBuilder.create(id)
                 .name("The Treatment")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .poolCost(1)
                 .trigger(TriggerDefinitionBuilder.create(id + ":unlock_phase_damage")
                         .name("The Treatment: Environmental Damage on Unlock Phase")
@@ -502,7 +489,7 @@ public final class MasterShard6StubHelpersTtoU {
                 .name("Tremere Convocation")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_TREMERE)
+                .clan(Clan.TREMERE)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -824,7 +811,7 @@ public final class MasterShard6StubHelpersTtoU {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_GANGREL_ANTITRIBU)
+                .clan(Clan.GANGREL_ANTITRIBU)
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(
                         2,
@@ -913,7 +900,7 @@ public final class MasterShard6StubHelpersTtoU {
 
                     @Override
                     public Value<String> alter(Value<String> current) {
-                        return current.alter(CLAN_PANDER, "Unacceptable Appearance");
+                        return current.alter(Clan.PANDER.displayName(), "Unacceptable Appearance");
                     }
                 })
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -941,7 +928,7 @@ public final class MasterShard6StubHelpersTtoU {
                         .action(ActionDefinition.builder(enterCombatId)
                                 .enterCombat()
                                 .directed(true)
-                                .requiredClans(CLAN_NOSFERATU_ANTITRIBU)
+                                .requiredClans(Clan.NOSFERATU_ANTITRIBU)
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
                         .assignable(vampireOfClan(Clan.NOSFERATU_ANTITRIBU))
                         .usable(allOf(
@@ -1010,12 +997,12 @@ public final class MasterShard6StubHelpersTtoU {
         return CardBuilder.create(id)
                 .name("Underworld Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_BANU_HAQIM, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.BANU_HAQIM, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1083,7 +1070,7 @@ public final class MasterShard6StubHelpersTtoU {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .hunterList()
-                .clan(CLAN_VISIONARY)
+                .clan(Clan.VISIONARY)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1185,12 +1172,12 @@ public final class MasterShard6StubHelpersTtoU {
         return CardBuilder.create(id)
                 .name("University Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_TREMERE_ANTITRIBU)
+                .clan(Clan.TREMERE_ANTITRIBU)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_TREMERE_ANTITRIBU, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.TREMERE_ANTITRIBU, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1250,12 +1237,12 @@ public final class MasterShard6StubHelpersTtoU {
         return CardBuilder.create(id)
                 .name("Uptown Hunting Ground")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_VENTRUE)
+                .clan(Clan.VENTRUE)
                 .poolCost(2)
                 .unique()
                 .location()
                 .huntingGround()
-                .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_VENTRUE, 2))
+                .gameAction(StandardGameActions.clanHuntingGroundPlay(Clan.VENTRUE, 2))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood());
     }
 
@@ -1275,7 +1262,7 @@ public final class MasterShard6StubHelpersTtoU {
         return CardBuilder.create(id)
                 .name("Using the Advantage")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_NOSFERATU_ANTITRIBU)
+                .clan(Clan.NOSFERATU_ANTITRIBU)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":edge_pool")

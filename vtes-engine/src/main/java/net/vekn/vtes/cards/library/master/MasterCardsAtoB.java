@@ -305,6 +305,7 @@ public final class MasterCardsAtoB {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
+                        .description("Gain 1 pool")
                         .evaluate((game, actionView) -> {
                             PlayerView player = actionView.controller().as(PlayerView.class);
                             player.set(Attributes.POOL, player.pool() + 1);

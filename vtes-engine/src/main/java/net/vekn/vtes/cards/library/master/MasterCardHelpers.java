@@ -37,24 +37,6 @@ public final class MasterCardHelpers {
     private MasterCardHelpers() {
     }
 
-    static final String CLAN_BANU_HAQIM = "Banu Haqim";
-
-    static final String CLAN_BRUJAH = "Brujah";
-
-    static final String CLAN_DAUGHTER = "Daughter of Cacophony";
-
-    static final String CLAN_MALKAVIAN = "Malkavian";
-
-    static final String CLAN_SAMEDI = "Samedi";
-
-    static final String CLAN_TOREADOR_ANTITRIBU = "Toreador antitribu";
-
-    static final String CLAN_TREMERE = "Tremere";
-
-    static final String CLAN_TREMERE_ANTITRIBU = "Tremere antitribu";
-
-    static final String CLAN_VENTRUE = "Ventrue";
-
     static final String MASTER_TYPE = "Master";
 
     static final List<ArgumentPromptSpec.OptionItem> VAMPIRE_DISCIPLINE_OPTIONS = List.of(
@@ -212,16 +194,6 @@ public final class MasterCardHelpers {
         };
     }
 
-    static void addBloodUpToCapacity(View minion, int amount) {
-        if (amount <= 0) {
-            return;
-        }
-        int cur = minion.optionalInteger(Attributes.BLOOD, 0);
-        int cap = capacityOf(minion);
-        int next = cap > 0 ? Math.min(cap, cur + amount) : cur + amount;
-        minion.set(Attributes.BLOOD, Math.max(cur, next));
-    }
-
     static void applyTopLibraryOrder(PlayerView ctrl, List<CardView> orderedTop) {
         List<Integer> topIndices = orderedTop.stream()
                 .map(c -> c.optionalInteger(Attributes.INDEX, 0))
@@ -272,7 +244,7 @@ public final class MasterCardHelpers {
     static GameActionDefinitionBuilder attachMasterToControlledMinion(
             String cardId,
             int poolCost,
-            String requiredClan,
+            Clan requiredClan,
             BiPredicate<Game, View> targetFilter,
             int maxCopies) {
         GameActionDefinitionBuilder builder = GameActionDefinitionBuilder.create()
@@ -282,7 +254,7 @@ public final class MasterCardHelpers {
             builder.usable(canPayCardPool(poolCost));
         }
         if (requiredClan != null) {
-            builder.usable(controlsReadyClan(parseClanOrThrow(requiredClan)));
+            builder.usable(controlsReadyClan(requiredClan));
         }
         builder.usable((game, s) -> s instanceof PlayerView p && game.views()
                 .anyMatch(v -> v.isInPlay() && !v.isAnyContested()
@@ -350,35 +322,6 @@ public final class MasterCardHelpers {
                 });
     }
 
-    static GameActionDefinitionBuilder attachMasterToMinionAction(
-            int poolCost,
-            BiPredicate<Game, View> extraReq,
-            BiPredicate<Game, View> targetFilter,
-            Consumer<CardView> customizer) {
-        GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create().master();
-        BiPredicate<Game, View> hasTarget = (game, s) -> game.views()
-                .anyMatch(v -> v.isInPlay() && !v.isAnyContested() && targetFilter.test(game, v));
-        if (poolCost > 0) {
-            b.usable(canPayCardPool(poolCost));
-        }
-        BiPredicate<Game, View> usable = extraReq != null ? allOf(hasTarget, extraReq) : hasTarget;
-        return b.usable(usable)
-                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                        .description("Choose a target minion")
-                        .entityTypes(EntityType.MINION, EntityType.CARD)
-                        .regions(Region.READY, Region.TORPOR)
-                        .candidates(av -> av.game().views()
-                                .filter(v -> v.isInPlay() && !v.isAnyContested() && targetFilter.test(av.game(), v))
-                                .map(View::id).toList())
-                        .build())
-                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
-                        .flatMap(tid -> findView_Wave21(game, tid))
-                        .filter(target -> target.isInPlay() && !target.isAnyContested() && targetFilter.test(game, target))
-                        .ifPresentOrElse(
-                                target -> attachMasterToView(game, av, target, customizer),
-                                () -> StandardGameActions.discardPlayedMasterCard(game, av)));
-    }
-
     static void attachMasterToView(
             Game game, GameActionView av, View host, Consumer<CardView> customizer) {
         av.provider().or(av::subject).ifPresent(v -> {
@@ -394,36 +337,6 @@ public final class MasterCardHelpers {
                 game.reconcile();
             }
         });
-    }
-
-    static GameActionDefinitionBuilder attachToAnyMinionAction(
-            int poolCost, BiPredicate<Game, View> targetPred, BiPredicate<Game, View> extraUsable) {
-        GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create()
-                .master()
-                .assignable(isPlayer());
-        if (poolCost > 0) {
-            b.usable(canPayCardPool(poolCost));
-        }
-        if (extraUsable != null) {
-            b.usable(extraUsable);
-        }
-        return b.usable((game, subject) -> game.views()
-                        .anyMatch(v -> v.isInPlay() && !v.isAnyContested() && targetPred.test(game, v)))
-                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                        .description("Choose a target minion")
-                        .entityTypes(EntityType.MINION, EntityType.CARD)
-                        .regions(Region.READY, Region.TORPOR)
-                        .candidates(av -> av.game().views()
-                                .filter(v -> v.isInPlay() && !v.isAnyContested() && targetPred.test(av.game(), v))
-                                .map(View::id)
-                                .toList())
-                        .build())
-                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
-                        .flatMap(tid -> findView(game, tid))
-                        .filter(host -> host.isInPlay() && !host.isAnyContested() && targetPred.test(game, host))
-                        .ifPresentOrElse(
-                                host -> StandardGameActions.putPlayedMasterInPlay(game, av, host),
-                                () -> StandardGameActions.discardPlayedMasterCard(game, av)));
     }
 
     static AttributeEffect booleanTrueEffect(String attributeName, String description) {
@@ -470,7 +383,7 @@ public final class MasterCardHelpers {
             int bloodCost,
             boolean burnsLocation,
             boolean requiresTitled,
-            String requiredClan,
+            Clan requiredClan,
             Sect... requiredSects) {
         ActionDefinition.Builder ad = ActionDefinition.builder()
                 .directed(true)
@@ -497,7 +410,7 @@ public final class MasterCardHelpers {
         if (requiresTitled) {
             ad.requiresTitled(true);
         }
-        if (requiredClan != null && !requiredClan.isBlank()) {
+        if (requiredClan != null) {
             ad.requiredClans(requiredClan);
         }
         if (requiredSects != null && requiredSects.length > 0) {
@@ -615,7 +528,7 @@ public final class MasterCardHelpers {
     static CardBuilder chosenVampireContract(
             String id,
             String name,
-            String clanReq,
+            Clan clanReq,
             boolean trifle,
             boolean burnOption,
             BiPredicate<Game, View> chosenFilter,
@@ -628,13 +541,13 @@ public final class MasterCardHelpers {
     static CardBuilder chosenVampireContract(
             String id,
             String name,
-            String clanReq,
+            Clan clanReq,
             boolean trifle,
             boolean burnOption,
             BiPredicate<Game, View> chosenFilter,
             BiPredicate<Game, View> hostFilter,
             boolean forbidSameController,
-            String actionRequiredClan) {
+            Clan actionRequiredClan) {
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
                 .type(MASTER_TYPE)
@@ -652,7 +565,7 @@ public final class MasterCardHelpers {
                 .master()
                 .assignable(isPlayer());
         if (clanReq != null) {
-            play.usable(controlsReadyClan(parseClanOrThrow(clanReq)));
+            play.usable(controlsReadyClan(clanReq));
         }
         play.usable((game, subject) -> game.views().anyMatch(v -> v.isInPlay() && !v.isAnyContested() && chosenFilter.test(game, v))
                         && game.views().anyMatch(v -> v.isInPlay() && !v.isAnyContested()
@@ -716,6 +629,11 @@ public final class MasterCardHelpers {
      * @param clan required clan name
      * @return configured {@link CardBuilder}
      */
+    public static CardBuilder clanBloodToUncontrolledMaster(String id, String name, Clan clan) {
+        Objects.requireNonNull(clan, "Clan is null");
+        return clanBloodToUncontrolledMaster(id, name, clan.displayName());
+    }
+
     public static CardBuilder clanBloodToUncontrolledMaster(String id, String name, String clan) {
         Clan requiredClan = parseClanOrThrow(clan);
         return CardBuilder.create(id)
@@ -781,7 +699,7 @@ public final class MasterCardHelpers {
             BiPredicate<Game, View> actorFilter,
             boolean requireChosenMatch,
             boolean forbidSameController,
-            String requiredClan) {
+            Clan requiredClan) {
         return contractEnterCombatAction(
                 actionId, actionName, actorFilter, requireChosenMatch, forbidSameController, requiredClan, new Sect[0]);
     }
@@ -792,13 +710,13 @@ public final class MasterCardHelpers {
             BiPredicate<Game, View> actorFilter,
             boolean requireChosenMatch,
             boolean forbidSameController,
-            String requiredClan,
+            Clan requiredClan,
             Sect... requiredSects) {
         ActionDefinition.Builder ad = ActionDefinition.builder()
                 .enterCombat()
                 .baseStealth(1)
                 .resolveAction(StandardGameActions::resolveEnterCombatAction);
-        if (requiredClan != null && !requiredClan.isBlank()) {
+        if (requiredClan != null) {
             ad.requiredClans(requiredClan);
         }
         if (requiredSects != null && requiredSects.length > 0) {
@@ -1012,7 +930,7 @@ public final class MasterCardHelpers {
             String id,
             String name,
             int poolCost,
-            String requiredClan,
+            Clan requiredClan,
             BiFunction<Game, GameActionView, Integer> initialBloodSupplier) {
         Objects.requireNonNull(id, "Card id is null");
         Objects.requireNonNull(name, "Card name is null");
@@ -1026,12 +944,12 @@ public final class MasterCardHelpers {
         if (poolCost > 0) {
             b.poolCost(poolCost);
         }
-        if (requiredClan != null && !requiredClan.isBlank()) {
+        if (requiredClan != null) {
             b.clan(requiredClan);
         }
         BiPredicate<Game, View> usable = (game, subject) -> true;
-        if (requiredClan != null && !requiredClan.isBlank()) {
-            usable = allOf(usable, controlsReadyClan(parseClanOrThrow(requiredClan)));
+        if (requiredClan != null) {
+            usable = allOf(usable, controlsReadyClan(requiredClan));
         }
         GameActionDefinitionBuilder playBuilder = GameActionDefinitionBuilder.create()
                 .master()
@@ -1116,7 +1034,7 @@ public final class MasterCardHelpers {
     static CardBuilder masterCard(
             String id,
             String name,
-            String clan,
+            Clan clan,
             int poolCost,
             boolean unique,
             boolean location,
@@ -1125,7 +1043,7 @@ public final class MasterCardHelpers {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
                 .type(MASTER_TYPE);
-        if (clan != null && !clan.isBlank()) {
+        if (clan != null) {
             b.clan(clan);
         }
         if (poolCost > 0) {
@@ -1187,6 +1105,16 @@ public final class MasterCardHelpers {
      * @param slaveOnly      {@code true} for {@code The Path of Service} (slave Gargoyles only)
      * @return configured {@link CardBuilder}
      */
+    public static CardBuilder pathCostReductionMaster(
+            String id,
+            String name,
+            Clan clan,
+            String disciplineCode,
+            boolean slaveOnly) {
+        Objects.requireNonNull(clan, "Clan is null");
+        return pathCostReductionMaster(id, name, clan.displayName(), disciplineCode, slaveOnly);
+    }
+
     public static CardBuilder pathCostReductionMaster(
             String id,
             String name,
@@ -1654,15 +1582,14 @@ public final class MasterCardHelpers {
     static CardBuilder uncontrolledBloodLocation(
             String id,
             String name,
-            String requiredClan,
+            Clan requiredClan,
             int poolCost,
-            String targetClan,
+            Clan targetClan,
             Sect targetSect,
             boolean influencePhaseOnly) {
-        Clan parsedTargetClan = targetClan != null ? parseClanOrThrow(targetClan) : null;
         BiPredicate<Game, View> targetPred = (game, v) -> isVampire().test(game, v)
                 && inRegion(Region.UNCONTROLLED).test(game, v)
-                && (parsedTargetClan == null || hasClan(parsedTargetClan).test(game, v))
+                && (targetClan == null || hasClan(targetClan).test(game, v))
                 && (targetSect == null || hasSect(targetSect).test(game, v));
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
@@ -1690,7 +1617,7 @@ public final class MasterCardHelpers {
         }
         return cb
                 .gameAction(StandardGameActions.locationPlay(
-                        poolCost, requiredClan != null ? controlsReadyClan(parseClanOrThrow(requiredClan)) : null))
+                        poolCost, requiredClan != null ? controlsReadyClan(requiredClan) : null))
                 .providedGameAction(useBuilder
                         .usable((game, provider, subject) -> unlockedLocationControlledByPlayer().test(game, provider, subject)
                                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)

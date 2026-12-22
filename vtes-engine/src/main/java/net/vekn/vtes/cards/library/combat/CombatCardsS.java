@@ -1484,7 +1484,7 @@ public final class CombatCardsS {
     private static CardBuilder spiritualGuidance(String id) {
         BiPredicate<Game, View> hasPlayableAshCombat = (g, s) ->
                 !CombatShard5StubHelpers.eligibleSpiritualGuidanceAshCards(g, s).isEmpty();
-        return CombatCardHelpers.combatCard(id, "Spiritual Guidance", null, "Giovanni", 0, false)
+        return CombatCardHelpers.combatCard(id, "Spiritual Guidance", null, Clan.GIOVANNI, 0, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":guidance")
                                 .duration(CombatEffectDuration.COMBAT)

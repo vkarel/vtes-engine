@@ -79,11 +79,6 @@ import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
  */
 public final class AllyShard2StubHelpersVtoZ {
 
-    private static final String CLAN_BAALI = "Baali";
-    private static final String CLAN_GANGREL = "Gangrel";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_TZIMISCE = "Tzimisce";
-
     private static final String SUBTYPE_DEMON = "Demon";
     private static final String SUBTYPE_GHOUL = "Ghoul";
     private static final String SUBTYPE_MAGE = "Mage";
@@ -353,7 +348,7 @@ public final class AllyShard2StubHelpersVtoZ {
     private static CardBuilder veneficti(String id) {
         String actionId = id + ":steal_or_burn_demon";
         return AllyCardHelpers.allyBase(id, "Veneficti", SUBTYPE_MAGE, 2, 1, 2,
-                        true, CLAN_BAALI, 0, 1,
+                        true, Clan.BAALI, 0, 1,
                         allOf(vampireOfClan(Clan.BAALI), isInfernal()), readyWithPool(1))
                 .stealth(1)
                 .burnOption()
@@ -541,7 +536,7 @@ public final class AllyShard2StubHelpersVtoZ {
                 .strength(4)
                 .bleed(0)
                 .unique()
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .poolCost(4)
                 .combatEffect(CombatEffectDefinition.builder(id + ":prevent_1")
                         .duration(CombatEffectDuration.COMBAT)
@@ -636,7 +631,7 @@ public final class AllyShard2StubHelpersVtoZ {
                 .strength(4)
                 .bleed(0)
                 .unique()
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .poolCost(3)
                 .playDisciplineCardsAsVampire("ani", 5)
                 .gameAction(warGhoulRecruitAction(3))
@@ -755,7 +750,7 @@ public final class AllyShard2StubHelpersVtoZ {
                 .strength(3)
                 .bleed(0)
                 .unique()
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .poolCost(3)
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 3, DamageType.NORMAL, false, null))
                 .gameAction(warGhoulRecruitAction(3))
@@ -847,7 +842,7 @@ public final class AllyShard2StubHelpersVtoZ {
                 .strength(4)
                 .bleed(0)
                 .unique()
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .poolCost(4)
                 .gameAction(warGhoulRecruitAction(4))
                 .trigger(warGhoulEnterPlaySacrificeTrigger(id, "The Vozhd of Szczecin"))
@@ -1047,7 +1042,7 @@ public final class AllyShard2StubHelpersVtoZ {
                 .life(5)
                 .strength(4)
                 .bleed(0)
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .poolCost(3)
                 .combatEffect(CombatEffectDefinition.builder(id + ":prevent_1")
                         .duration(CombatEffectDuration.COMBAT)
@@ -1231,7 +1226,7 @@ public final class AllyShard2StubHelpersVtoZ {
      */
     private static CardBuilder werewolfPack(String id) {
         return AllyCardHelpers.allyBase(id, "Werewolf Pack", SUBTYPE_WEREWOLF, 3, 3, 0,
-                        true, CLAN_GANGREL, 0, 4, vampireOfClan(Clan.GANGREL), readyWithPool(4))
+                        true, Clan.GANGREL, 0, 4, vampireOfClan(Clan.GANGREL), readyWithPool(4))
                 .combatModifier(new CombatModifier() {
                     @Override
                     public boolean isImmuneToDamage(

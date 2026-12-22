@@ -1212,7 +1212,7 @@ public final class CombatCardsTtoZ {
         BiPredicate<Game, View> sameCircleInCombat = (game, subject) -> CombatCardHelpers.findSameCircleCombatant(game, subject)
                 .isPresent();
         String pressDefId = id + ":press_def";
-        return CombatCardHelpers.combatCard_Wave19(id, "Three's a Crowd", null, CombatCardHelpers.BLOOD_BROTHER_CLAN, 1, false, false, false)
+        return CombatCardHelpers.combatCard_Wave19(id, "Three's a Crowd", null, Clan.BLOOD_BROTHER, 1, false, false, false)
                 .combatEffect(CombatEffectDefinition.builder(pressDefId)
                         .duration(CombatEffectDuration.ROUND)
                         .pressGrant(PressGrant.builder("press_continue")
@@ -1334,7 +1334,7 @@ public final class CombatCardsTtoZ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder trackersMark(String id) {
-        return CombatCardHelpers.combatCard(id, "Tracker's Mark", null, "Salubri antitribu", 0, true)
+        return CombatCardHelpers.combatCard(id, "Tracker's Mark", null, Clan.SALUBRI_ANTITRIBU, 0, true)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":mark")
                                 .duration(CombatEffectDuration.COMBAT)

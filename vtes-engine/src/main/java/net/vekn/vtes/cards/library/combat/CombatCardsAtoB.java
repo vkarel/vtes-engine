@@ -2298,7 +2298,7 @@ public final class CombatCardsAtoB {
         BiPredicate<Game, View> vsCamarilla = (game, subject) -> CombatCardHelpers.opposingCombatant(game, subject)
                 .map(opp -> isVampire().test(game, opp) && hasSect(Sect.CAMARILLA).test(game, opp))
                 .orElse(false);
-        return CombatCardHelpers.combatCard(id, "The Black Beast", null, "Salubri antitribu", 0, false, false, true)
+        return CombatCardHelpers.combatCard(id, "The Black Beast", null, Clan.SALUBRI_ANTITRIBU, 0, false, false, true)
                 .attributeEffect(Attributes.STRENGTH, 1, host -> host != null
                         && host.game().view().currentCombat()
                         .filter(c -> c.isCombatant(host.id()))

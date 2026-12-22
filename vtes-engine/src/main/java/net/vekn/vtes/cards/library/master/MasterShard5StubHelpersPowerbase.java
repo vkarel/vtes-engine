@@ -89,12 +89,7 @@ import static net.vekn.vtes.cards.library.LibraryMasterHelpers.armBlackThroneFor
  */
 public final class MasterShard5StubHelpersPowerbase {
 
-    private static final String CLAN_BANU_HAQIM = "Banu Haqim";
-    private static final String CLAN_GIOVANNI = "Giovanni";
-    private static final String CLAN_HECATA = "Hecata";
-    private static final String CLAN_LASOMBRA = "Lasombra";
-    private static final String CLAN_VENTRUE = "Ventrue";
-    private static final String ERR_CARD_ID_NULL = "Card id is null";
+private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String OPTION_BURN = "BURN";
     private static final String OPTION_DECLINE = "DECLINE";
     private static final String PATH_POWER_INNER_VOICE = "Power and the Inner Voice";
@@ -120,7 +115,7 @@ public final class MasterShard5StubHelpersPowerbase {
         return CardBuilder.create(id)
                 .name("Power Structure")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_LASOMBRA)
+                .clan(Clan.LASOMBRA)
                 .unique()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(Clan.LASOMBRA)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
@@ -304,7 +299,7 @@ public final class MasterShard5StubHelpersPowerbase {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_VENTRUE)
+                .clan(Clan.VENTRUE)
                 .usesCounters(Attributes.BLOOD)
                 .referendumDefinition(ReferendumDefinition.builder(stealId + ":ref")
                         .resolvePassed((game, ref) -> ref.action().ifPresent(action -> findActionSourceSafe(game, action)
@@ -329,7 +324,7 @@ public final class MasterShard5StubHelpersPowerbase {
                         .action(ActionDefinition.builder(id + ":move_blood")
                                 .baseStealth(1)
                                 .directed(false)
-                                .requiredClans(CLAN_VENTRUE)
+                                .requiredClans(Clan.VENTRUE)
                                 .resolveAction((game, action) -> findActionSourceSafe(game, action)
                                         .filter(loc -> loc.isInPlay() && !loc.isAnyContested())
                                         .ifPresent(loc -> {
@@ -428,7 +423,7 @@ public final class MasterShard5StubHelpersPowerbase {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":blood_to_pool")
                         .name("Powerbase: Cape Verde: Move 1 Blood to Pool")
@@ -532,7 +527,7 @@ public final class MasterShard5StubHelpersPowerbase {
                         "Steal Powerbase: Cape Verde (+1 Stealth)",
                         giovanniOrLaibon,
                         (g, a) -> 1,
-                        new String[]{CLAN_GIOVANNI},
+                        new String[]{Clan.GIOVANNI.displayName()},
                         new Sect[]{Sect.LAIBON}));
     }
 
@@ -1146,7 +1141,7 @@ public final class MasterShard5StubHelpersPowerbase {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_HECATA)
+                .clan(Clan.HECATA)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.HECATA)))
                 .providedGameAction(StandardGameActions.powerbaseMunichToPool())
                 .providedGameAction(StandardGameActions.powerbaseMunichToVampire())
@@ -1280,7 +1275,7 @@ public final class MasterShard5StubHelpersPowerbase {
                         .action(ActionDefinition.builder(id + ":move_blood")
                                 .baseStealth(1)
                                 .directed(false)
-                                .requiredClans(CLAN_GIOVANNI)
+                                .requiredClans(Clan.GIOVANNI)
                                 .resolveAction((game, action) -> findActionSourceSafe(game, action)
                                         .filter(loc -> loc.isInPlay() && !loc.isAnyContested())
                                         .ifPresent(loc -> {
@@ -1802,7 +1797,7 @@ public final class MasterShard5StubHelpersPowerbase {
                 .subtype("Contract")
                 .unique()
                 .trifle()
-                .clan(CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1859,7 +1854,7 @@ public final class MasterShard5StubHelpersPowerbase {
                                 .enterCombat()
                                 .baseStealth(1)
                                 .directed(true)
-                                .requiredClans(CLAN_BANU_HAQIM)
+                                .requiredClans(Clan.BANU_HAQIM)
                                 .resolveAction((game, action) -> action.sourceCard()
                                         .filter(c -> isActivePermanent(game, c))
                                         .flatMap(View::attachedToId)
@@ -2148,7 +2143,7 @@ public final class MasterShard5StubHelpersPowerbase {
                 .name("Proxy Kissed")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .subtype(SUBTYPE_OUT_OF_TURN)
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .attributeEffect(StandardGameActions.disciplineLevelEffect(Disciplines.POTENCE, "Proxy Kissed"))
                 .attributeEffect(StandardGameActions.disciplineLevelEffect(Disciplines.FORTITUDE, "Proxy Kissed"))
                 .attributeEffect(NumericAttributeEffect.delta(

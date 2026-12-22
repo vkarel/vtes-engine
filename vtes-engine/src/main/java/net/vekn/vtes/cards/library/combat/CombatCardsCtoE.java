@@ -1593,7 +1593,7 @@ public final class CombatCardsCtoE {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder coordinateAttacks(String id) {
-        return CombatCardHelpers.combatCard(id, "Coordinate Attacks", "san", CombatCardHelpers.BLOOD_BROTHER_CLAN, 0, false)
+        return CombatCardHelpers.combatCard(id, "Coordinate Attacks", "san", Clan.BLOOD_BROTHER, 0, false)
                 .combatEffect(CombatEffectDefinition.builder(id + ":no_strike_cards_r1")
                         .duration(CombatEffectDuration.ROUND)
                         .onAttach((game, combat, eff) -> eff.subjectId()
@@ -2245,7 +2245,7 @@ public final class CombatCardsCtoE {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder deathSeeker(String id) {
-        return CombatCardHelpers.combatCard(id, "Death Seeker", null, "Salubri antitribu", 1, false, false, false)
+        return CombatCardHelpers.combatCard(id, "Death Seeker", null, Clan.SALUBRI_ANTITRIBU, 1, false, false, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .cancelWindow()

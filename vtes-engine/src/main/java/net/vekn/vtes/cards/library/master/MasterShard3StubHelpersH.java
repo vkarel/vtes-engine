@@ -90,8 +90,6 @@ public final class MasterShard3StubHelpersH {
      */
     public static final String HOSTILE_TAKEOVER_BID = "100939:bid";
 
-    private static final String CLAN_DAUGHTER_OF_CACOPHONY = "Daughter of Cacophony";
-    private static final String CLAN_TZIMISCE = "Tzimisce";
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String SUBTYPE_CONTRACT = "Contract";
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
@@ -245,7 +243,7 @@ public final class MasterShard3StubHelpersH {
                 .name("Hanging Fermata")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .subtype(SUBTYPE_OUT_OF_TURN)
-                .clan(CLAN_DAUGHTER_OF_CACOPHONY)
+                .clan(Clan.DAUGHTER_OF_CACOPHONY)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
                         .assignable(isPlayer())
@@ -291,7 +289,7 @@ public final class MasterShard3StubHelpersH {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .subtype(SUBTYPE_CONTRACT)
                 .trifle()
-                .clan(MasterCardHelpers.CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -348,7 +346,7 @@ public final class MasterShard3StubHelpersH {
                         indOrAnarchBanu,
                         false,
                         false,
-                        MasterCardHelpers.CLAN_BANU_HAQIM,
+                        Clan.BANU_HAQIM,
                         Sect.INDEPENDENT,
                         Sect.ANARCH));
     }
@@ -367,7 +365,7 @@ public final class MasterShard3StubHelpersH {
         return CardBuilder.create(id)
                 .name("Haqim's Law: Retribution")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(MasterCardHelpers.CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -450,7 +448,7 @@ public final class MasterShard3StubHelpersH {
                 .name("Haven Affinity")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -591,7 +589,7 @@ public final class MasterShard3StubHelpersH {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(MasterCardHelpers.CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .poolCost(1)
                 .usesCounters(Attributes.BLOOD)
                 .gameAction(StandardGameActions.locationPlay(
@@ -600,7 +598,7 @@ public final class MasterShard3StubHelpersH {
                         .name("Heartblood of the Clan: Add 1 Blood")
                         .action(ActionDefinition.builder()
                                 .directed(false)
-                                .requiredClans(MasterCardHelpers.CLAN_BANU_HAQIM)
+                                .requiredClans(Clan.BANU_HAQIM)
                                 .resolveAction((game, action) -> action.sourceCard()
                                         .or(() -> action.optionalId(Attributes.PROVIDER)
                                                 .flatMap(lid -> MasterCardHelpers.findView(game, lid)))
@@ -823,7 +821,7 @@ public final class MasterShard3StubHelpersH {
         return CardBuilder.create(id)
                 .name("Hostile Takeover")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(MasterCardHelpers.CLAN_VENTRUE)
+                .clan(Clan.VENTRUE)
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
@@ -890,10 +888,10 @@ public final class MasterShard3StubHelpersH {
                 .name("Houngan")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(MasterCardHelpers.CLAN_SAMEDI)
+                .clan(Clan.SAMEDI)
                 .poolCost(1)
                 .gameAction(MasterCardHelpers.attachMasterToControlledMinion(
-                        id, 1, MasterCardHelpers.CLAN_SAMEDI,
+                        id, 1, Clan.SAMEDI,
                         allOf(isReady(), vampireOfClan(Clan.SAMEDI)), 0))
                 .providedGameAction(GameActionDefinitionBuilder.create(unlockGainId)
                         .name("Houngan: Attached Samedi Gains 1 Blood")
@@ -961,7 +959,7 @@ public final class MasterShard3StubHelpersH {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .requiredClans(MasterCardHelpers.CLAN_SAMEDI)
+                                .requiredClans(Clan.SAMEDI)
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
                                     if (actor == null || !actor.isInPlay() || actor.isAnyContested()

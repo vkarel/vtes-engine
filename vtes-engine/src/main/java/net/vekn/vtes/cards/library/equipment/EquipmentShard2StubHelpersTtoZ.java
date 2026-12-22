@@ -120,13 +120,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
     private static final String MASTER_TYPE = "Master";
     private static final String RETAINER_TYPE = "Retainer";
     private static final String VEHICLE_SUBTYPE = "Vehicle";
-    private static final String CLAN_LASOMBRA = "Lasombra";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_TREMERE = "Tremere";
-    private static final String CLAN_TREMERE_ANTITRIBU = "Tremere antitribu";
-    private static final String CLAN_TZIMISCE = "Tzimisce";
-
-    private static final List<String> SORTED_VAMPIRE_DISCIPLINES = Disciplines.VAMPIRE_DISCIPLINES.stream()
+private static final List<String> SORTED_VAMPIRE_DISCIPLINES = Disciplines.VAMPIRE_DISCIPLINES.stream()
             .sorted(Comparator.naturalOrder())
             .toList();
 
@@ -252,7 +246,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
     public static CardBuilder treasuredSamadji(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Treasured Samadji", 1, 0, true, false, false, CLAN_RAVNOS,
+                        id, "Treasured Samadji", 1, 0, true, false, false, Clan.RAVNOS,
                         vampireOfClan(Clan.RAVNOS), null)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1,
                         host -> host != null && vampireOfClan(Clan.RAVNOS).test(host.game(), host))
@@ -351,7 +345,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
                         .action(ActionDefinition.builder()
                                 .enterCombat()
                                 .directed(true)
-                                .requiredClans(CLAN_TREMERE, CLAN_TREMERE_ANTITRIBU)
+                                .requiredClans(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)
                                 .resolveAction((game, action) ->
                                         StandardGameActions.resolveEnterCombatAction(game, action)))
                         .assignable(tremereReq)
@@ -552,7 +546,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
         return CardBuilder.create(id)
                 .name("Vial of Zapathasura's Vitae")
                 .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .poolCost(1)
                 .unique()
                 .attributeEffect(Attributes.STRENGTH, 1,
@@ -751,7 +745,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
     public static CardBuilder weirdingStone(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Weirding Stone", 0, 1, false, false, false, CLAN_TZIMISCE,
+                        id, "Weirding Stone", 0, 1, false, false, false, Clan.TZIMISCE,
                         vampireOfClan(Clan.TZIMISCE), null)
                 .trigger(TriggerDefinitionBuilder.create(id + ":cleanup_unlock")
                         .name("Weirding Stone: Clear Unlock Phase Peek State")
@@ -997,7 +991,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
         return CardBuilder.create(id)
                 .name("Zaire River Ferry")
                 .type(EquipmentCardHelpers.EQUIPMENT_TYPE)
-                .clan(CLAN_LASOMBRA)
+                .clan(Clan.LASOMBRA)
                 .bloodCost(2)
                 .unique()
                 .location()

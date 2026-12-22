@@ -472,7 +472,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         Set<String> tracked = Set.of("dom", "pre");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "The Ancestor's Talisman", 0, 0, true, false, false,
-                        "Banu Haqim", vampireOfClan(Clan.BANU_HAQIM), null)
+                        Clan.BANU_HAQIM, vampireOfClan(Clan.BANU_HAQIM), null)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int blockerInterceptDelta(
@@ -498,7 +498,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "The Ankara Citadel, Turkey", 0, 2, true, true, false,
-                        "Tremere", vampireOfClan(Clan.TREMERE), null)
+                        Clan.TREMERE, vampireOfClan(Clan.TREMERE), null)
                 .costModifier(new CostModifier() {
                     @Override
                     public CostDelta delta(CostContext context) {
@@ -941,7 +941,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         String preventId = id + ":prevent";
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Blood Shield", 2, 0, true, false, false,
-                        "Osebo", vampireOfClan(Clan.OSEBO), null)
+                        Clan.OSEBO, vampireOfClan(Clan.OSEBO), null)
                 .combatEffect(CombatEffectDefinition.builder(preventId)
                         .duration(CombatEffectDuration.COMBAT)
                         .autoAttachInCombat(true)

@@ -2982,6 +2982,18 @@ public final class StandardGameActions {
      * @param poolCost pool cost paid when playing the card
      * @return configured Master play action builder
      */
+    /**
+     * Creates a {@link GameActionDefinitionBuilder} for playing a clan Hunting Ground
+     * requiring control of a ready vampire of {@code clan}.
+     *
+     * @param clan     required clan, must not be null
+     * @param poolCost pool cost paid when playing the card
+     * @return configured Master play action builder
+     */
+    public static GameActionDefinitionBuilder clanHuntingGroundPlay(Clan clan, int poolCost) {
+        return MasterLocationActions.clanHuntingGroundPlay(clan, poolCost);
+    }
+
     public static GameActionDefinitionBuilder clanHuntingGroundPlay(String clan, int poolCost) {
         return MasterLocationActions.clanHuntingGroundPlay(clan, poolCost);
     }

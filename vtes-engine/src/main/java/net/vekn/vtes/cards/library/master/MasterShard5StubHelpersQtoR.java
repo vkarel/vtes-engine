@@ -34,12 +34,6 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 public final class MasterShard5StubHelpersQtoR {
 
-    private static final String CLAN_BAALI = "Baali";
-    private static final String CLAN_CAITIFF = "Caitiff";
-    private static final String CLAN_KIASYD = "Kiasyd";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_SAMEDI = "Samedi";
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
 
@@ -150,7 +144,7 @@ public final class MasterShard5StubHelpersQtoR {
         return CardBuilder.create(id)
                 .name("Ravager")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_KIASYD)
+                .clan(Clan.KIASYD)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public boolean isBlockingForbidden(
@@ -215,7 +209,7 @@ public final class MasterShard5StubHelpersQtoR {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .usesCounters()
                 .survivesZeroCounters()
                 .alternateCostSource(StandardGameActions.ravnosCacheAlternateCostSource())
@@ -245,7 +239,7 @@ public final class MasterShard5StubHelpersQtoR {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_RAVNOS)
+                .clan(Clan.RAVNOS)
                 .poolCost(1)
                 .usesCounters()
                 .alternateCostSource(StandardGameActions.ravnosCarnivalAlternateCostSource())
@@ -271,7 +265,7 @@ public final class MasterShard5StubHelpersQtoR {
                 .name("The Realm of the Black Sun")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -746,7 +740,7 @@ public final class MasterShard5StubHelpersQtoR {
                 .name("Regenerative Blood")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_SAMEDI)
+                .clan(Clan.SAMEDI)
                 .poolCost(1)
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1279,7 +1273,7 @@ public final class MasterShard5StubHelpersQtoR {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_BAALI)
+                .clan(Clan.BAALI)
                 .usesCounters()
                 .survivesZeroCounters()
                 .gameAction(StandardGameActions.locationPlay(

@@ -38,16 +38,7 @@ import static net.vekn.vtes.cards.CardRequirements.*;
 public final class MasterShard2StubHelpersC {
 
     private static final String ERR_CARD_ID_NULL = "Card id is null";
-    private static final String CLAN_DAUGHTER = "Daughter of Cacophony";
-    private static final String CLAN_GANGREL_ANTITRIBU = "Gangrel antitribu";
-    private static final String CLAN_KIASYD = "Kiasyd";
-    private static final String CLAN_MALKAVIAN_ANTITRIBU = "Malkavian antitribu";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_SALUBRI_ANTITRIBU = "Salubri antitribu";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TREMERE = "Tremere";
-    private static final String CLAN_VENTRUE = "Ventrue";
-    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
+private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
 
     private static final String OPT_UNLOCK = "UNLOCK";
     private static final String OPT_LOCK = "LOCK";
@@ -592,14 +583,14 @@ public final class MasterShard2StubHelpersC {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .poolCost(3)
                 .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":corrupt")
                         .name("Cave of Apples: Place Corruption Counter")
                         .action(ActionDefinition.builder()
                                 .directed(true)
-                                .requiredClan(CLAN_MINISTRY)
+                                .requiredClan(Clan.MINISTRY)
                                 .resolveAction(StandardGameActions::resolveCaveOfApplesAction))
                         .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(allOf(
@@ -755,7 +746,7 @@ public final class MasterShard2StubHelpersC {
         return CardBuilder.create(id)
                 .name("Chanjelin Ward")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_KIASYD)
+                .clan(Clan.KIASYD)
                 .burnOption()
                 .costModifier(new CostModifier() {
                     @Override
@@ -878,7 +869,7 @@ public final class MasterShard2StubHelpersC {
         return CardBuilder.create(id)
                 .name("Chantry")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_TREMERE)
+                .clan(Clan.TREMERE)
                 .unique()
                 .location()
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TREMERE)))
@@ -1215,7 +1206,7 @@ public final class MasterShard2StubHelpersC {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_GANGREL_ANTITRIBU)
+                .clan(Clan.GANGREL_ANTITRIBU)
                 .attributeEffect(new AttributeEffect() {
                     @Override
                     public String attribute() {
@@ -1376,7 +1367,7 @@ public final class MasterShard2StubHelpersC {
                 .name("Code of Samiel")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_SALUBRI_ANTITRIBU)
+                .clan(Clan.SALUBRI_ANTITRIBU)
                 .poolCost(2)
                 .burnOption()
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.SALUBRI_ANTITRIBU)))
@@ -1497,7 +1488,7 @@ public final class MasterShard2StubHelpersC {
                 .name("Command Performance")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_DAUGHTER)
+                .clan(Clan.DAUGHTER_OF_CACOPHONY)
                 .poolCost(2)
                 .burnOption()
                 .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.DAUGHTER_OF_CACOPHONY)))
@@ -1568,7 +1559,7 @@ public final class MasterShard2StubHelpersC {
                 .name("Conductor")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_DAUGHTER)
+                .clan(Clan.DAUGHTER_OF_CACOPHONY)
                 .poolCost(1)
                 .attributeEffect(new AttributeEffect() {
                     @Override
@@ -1971,7 +1962,7 @@ public final class MasterShard2StubHelpersC {
         return CardBuilder.create(id)
                 .name("Cracking the Wall")
                 .type(MasterCardHelpers.MASTER_TYPE)
-                .clan(CLAN_MALKAVIAN_ANTITRIBU)
+                .clan(Clan.MALKAVIAN_ANTITRIBU)
                 .poolCost(1)
                 .providedGameAction(targetPrompt)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2034,7 +2025,7 @@ public final class MasterShard2StubHelpersC {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":smite")
                         .name("The Crocodile Temple: Lock for 1 Environmental Damage")

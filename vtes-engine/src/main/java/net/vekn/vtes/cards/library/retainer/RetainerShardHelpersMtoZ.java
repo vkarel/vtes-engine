@@ -109,14 +109,7 @@ import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.stealthFo
  */
 public final class RetainerShardHelpersMtoZ {
 
-    private static final String CLAN_BANU_HAQIM = "Banu Haqim";
-    private static final String CLAN_GARGOYLE = "Gargoyle";
-    private static final String CLAN_GIOVANNI = "Giovanni";
-    private static final String CLAN_HARBINGER_OF_SKULLS = "Harbinger of Skulls";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TZIMISCE = "Tzimisce";
-    private static final String OPTION_BURN_BLOOD = "BURN_BLOOD";
+private static final String OPTION_BURN_BLOOD = "BURN_BLOOD";
     private static final String OPTION_BURN_CARTER = "BURN_CARTER";
 
     private RetainerShardHelpersMtoZ() {
@@ -284,7 +277,7 @@ public final class RetainerShardHelpersMtoZ {
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_WRAITH)
                 .unique()
-                .clan(CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .poolCost(1)
                 .life(1)
                 .attributeEffect(LibraryActionModifiers.narShepthaCombatHandSizeBonus())
@@ -312,7 +305,7 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Omael Kuman")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_GHOUL)
-                .clan(CLAN_BANU_HAQIM)
+                .clan(Clan.BANU_HAQIM)
                 .unique()
                 .poolCost(1)
                 .life(1)
@@ -397,7 +390,7 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Priestess of Sekhmet")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_MORTAL)
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .bloodCost(1)
                 .life(1)
                 .maxOnePerMinion()
@@ -520,12 +513,12 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Razor Bat")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_GARGOYLE_CREATURE)
-                .clan(CLAN_GARGOYLE)
+                .clan(Clan.GARGOYLE)
                 .poolCost(2)
                 .life(2)
                 .attributeEffect(conditionalHostDelta(
                         Attributes.INTERCEPT, 1, "+1 intercept from Razor Bat", hasClan(Clan.GARGOYLE)))
-                .retainerCombatDamage(1, false, 0, CLAN_GARGOYLE, false)
+                .retainerCombatDamage(1, false, 0, Clan.GARGOYLE, false)
                 .gameAction(employRetainerAction(0, 2, 2, null,
                         vampireOfClan(Clan.GARGOYLE), readyWithPool(2)));
     }
@@ -579,7 +572,7 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Resplendent Protector")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_MORTAL)
-                .clan(CLAN_TOREADOR)
+                .clan(Clan.TOREADOR)
                 .life(1)
                 .combatEffect(CombatEffectDefinition.builder(id + ":prevent")
                         .duration(CombatEffectDuration.COMBAT)
@@ -606,7 +599,7 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Revenant")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_GHOUL)
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .bloodCost(1)
                 .life(2)
                 .attributeEffect(Attributes.INTERCEPT, 1)
@@ -757,7 +750,7 @@ public final class RetainerShardHelpersMtoZ {
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_WRAITH)
                 .unique()
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .bloodCost(3)
                 .life(1)
                 .immuneToNonAggravated()
@@ -782,10 +775,10 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Stone Dog")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_GARGOYLE_CREATURE)
-                .clan(CLAN_GARGOYLE)
+                .clan(Clan.GARGOYLE)
                 .poolCost(3)
                 .life(4)
-                .retainerCombatDamage(1, true, 0, CLAN_GARGOYLE, false)
+                .retainerCombatDamage(1, true, 0, Clan.GARGOYLE, false)
                 .gameAction(employRetainerAction(0, 3, 4, null,
                         vampireOfClan(Clan.GARGOYLE), readyWithPool(3)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":rush")
@@ -927,7 +920,7 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Szlachta Assistant")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_GHOUL)
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .life(2)
                 .alternateCostSource(szlachtaAssistantAlternateCostSource(id))
                 .gameAction(employRetainerAction(0, 0, 2, null,
@@ -990,7 +983,7 @@ public final class RetainerShardHelpersMtoZ {
         return card != null
                 && card.isAlly()
                 && card.hasSubtype(SUBTYPE_GHOUL)
-                && CLAN_TZIMISCE.equalsIgnoreCase(card.get(Card.CLAN));
+                && Clan.TZIMISCE.displayName().equalsIgnoreCase(card.get(Card.CLAN));
     }
 
     private static CostModifier.AlternateCostSource szlachtaAssistantAlternateCostSource(String cardId) {
@@ -1051,7 +1044,7 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Szlachta Bodyguard")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_GHOUL)
-                .clan(CLAN_TZIMISCE)
+                .clan(Clan.TZIMISCE)
                 .bloodCost(1)
                 .life(2)
                 .gameAction(employRetainerAction(1, 0, 2, null,
@@ -1238,7 +1231,7 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Vengeful Spirit")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_WRAITH)
-                .clan(CLAN_HARBINGER_OF_SKULLS)
+                .clan(Clan.HARBINGER_OF_SKULLS)
                 .bloodCost(1)
                 .life(2)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1)
@@ -1285,7 +1278,7 @@ public final class RetainerShardHelpersMtoZ {
                 .name("Zombie")
                 .type(RETAINER_TYPE)
                 .subtype(SUBTYPE_ZOMBIE)
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .bloodCost(1)
                 .life(2)
                 .retainerCombatDamage(1, true)

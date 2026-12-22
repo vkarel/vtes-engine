@@ -109,10 +109,6 @@ public final class MasterShard2StubHelpersD {
      */
     public static final String DANSE_MACABRE_UNLOCK_ACTION = "100491:unlock";
 
-    private static final String CLAN_GIOVANNI = "Giovanni";
-    private static final String CLAN_LASOMBRA = "Lasombra";
-    private static final String CLAN_NOSFERATU = "Nosferatu";
-    private static final String CLAN_VENTRUE_ANTITRIBU = "Ventrue antitribu";
     private static final String OPTION_ADD = "ADD";
     private static final String OPTION_DECLINE = "DECLINE";
     private static final String OPTION_UNLOCK = "UNLOCK";
@@ -394,7 +390,7 @@ public final class MasterShard2StubHelpersD {
                 .name("Dead Pool")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_LASOMBRA)
+                .clan(Clan.LASOMBRA)
                 .usesCounters()
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(Clan.LASOMBRA)))
                 .providedGameAction(optionalCounterPromptAction(
@@ -493,7 +489,7 @@ public final class MasterShard2StubHelpersD {
                 .name("Demonstration")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_VENTRUE_ANTITRIBU)
+                .clan(Clan.VENTRUE_ANTITRIBU)
                 .poolCost(1)
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(1, controlsReadyClan(Clan.VENTRUE_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":silence")
@@ -588,7 +584,7 @@ public final class MasterShard2StubHelpersD {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
-                .clan(CLAN_NOSFERATU)
+                .clan(Clan.NOSFERATU)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU)))
                 .combatEffect(CombatEffectDefinition.builder(combatCarryoverId)
@@ -836,7 +832,7 @@ public final class MasterShard2StubHelpersD {
         return MasterCardHelpers.chosenVampireContract(
                 id,
                 "Dirty Contract",
-                MasterCardHelpers.CLAN_SAMEDI,
+                Clan.SAMEDI,
                 false,
                 true,
                 allOf(isVampire(), hasClan(Clan.SAMEDI)),
@@ -862,7 +858,7 @@ public final class MasterShard2StubHelpersD {
                 .name("Dis Pater")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
-                .clan(CLAN_GIOVANNI)
+                .clan(Clan.GIOVANNI)
                 .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bleed_boost")
                         .name("Dis Pater: Remove 7 Ash Heap Cards for +1 Bleed")

@@ -114,19 +114,6 @@ public final class AllyShard1StubHelpersAtoC {
     private static final String SUBTYPE_ZOMBIE = "Zombie";
     private static final String SUBTYPE_DHAMPIR = "Dhampir";
 
-    private static final String CLAN_BRUJAH = "Brujah";
-    private static final String CLAN_BRUJAH_ANTITRIBU = "Brujah antitribu";
-    private static final String CLAN_GANGREL_ANTITRIBU = "Gangrel antitribu";
-    private static final String CLAN_GIOVANNI = "Giovanni";
-    private static final String CLAN_GURUHI = "Guruhi";
-    private static final String CLAN_HECATA = "Hecata";
-    private static final String CLAN_LASOMBRA = "Lasombra";
-    private static final String CLAN_MINISTRY = "Ministry";
-    private static final String CLAN_NOSFERATU_ANTITRIBU = "Nosferatu antitribu";
-    private static final String CLAN_RAVNOS = "Ravnos";
-    private static final String CLAN_TOREADOR = "Toreador";
-    private static final String CLAN_TZIMISCE = "Tzimisce";
-
     private static final String CARD_AARON_FLETCHER = "102367";
     private static final String CARD_BONE_SHAMBLER = "102293";
 
@@ -185,7 +172,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder fortySeventhStreetRoyals(String id) {
         return AllyCardHelpers.allyBase(id, "47th Street Royals", SUBTYPE_MORTAL, 2, 1, 0, true,
-                        CLAN_BRUJAH, 0, 0, vampireOfClan(Clan.BRUJAH), isReadyAndUnlocked())
+                        Clan.BRUJAH, 0, 0, vampireOfClan(Clan.BRUJAH), isReadyAndUnlocked())
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":reduce_bleed")
                         .name("47th Street Royals: Burn to Reduce Bleed by 3")
                         .reaction(ActionEffectDefinition.reaction()
@@ -477,7 +464,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .build();
 
         return AllyCardHelpers.allyBase(id, "Abyssal Hunter", SUBTYPE_DEMON, 4, 3, 0, false,
-                        CLAN_LASOMBRA, 0, 2, vampireOfClan(Clan.LASOMBRA), readyWithPool(2))
+                        Clan.LASOMBRA, 0, 2, vampireOfClan(Clan.LASOMBRA), readyWithPool(2))
                 .providedGameAction(unlockDamagePrompt)
                 .gameAction(GameActionDefinitionBuilder.create(id + ":inflict_damage")
                         .name("Abyssal Hunter: Inflict 1 Damage on Any Minion")
@@ -530,7 +517,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder aggressiveCorpse(String id) {
         return AllyCardHelpers.allyBase(id, "Aggressive Corpse", SUBTYPE_ZOMBIE, 3, 2, 0, false,
-                        CLAN_HECATA, 2, 0, vampireOfClan(Clan.HECATA), readyWithBlood(2))
+                        Clan.HECATA, 2, 0, vampireOfClan(Clan.HECATA), readyWithBlood(2))
                 .cannotGainLife()
                 .untargetableByDirectedActionDisciplines("dom", "pre")
                 .combatEffect(CombatEffectDefinition.builder(id + ":undodgeable")
@@ -548,7 +535,7 @@ public final class AllyShard1StubHelpersAtoC {
         return AllyCardHelpers.allyBase(id, "Akhenaten, The Sun Pharaoh", SUBTYPE_MUMMY, 3, 3, 1, true,
                         null, 0, 4, isMinion(), readyWithPool(4))
                 .playDisciplineCardsAsVampire("nec", 3)
-                .aggravatedDamageAgainstClan(CLAN_MINISTRY)
+                .aggravatedDamageAgainstClan(Clan.MINISTRY)
                 .gameAction(GameActionDefinitionBuilder.create(id + ":burn_ministry")
                         .name("Akhenaten: Burn Self to Burn Prey's Ministry")
                         .action(ActionDefinition.builder(id + ":burn_ministry")
@@ -682,7 +669,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder amamTheDevourer(String id) {
         return AllyCardHelpers.allyBase(id, "Amam the Devourer", SUBTYPE_MUMMY, 3, 2, 0, true,
-                        CLAN_MINISTRY, 0, 2, vampireOfClan(Clan.MINISTRY), readyWithPool(2))
+                        Clan.MINISTRY, 0, 2, vampireOfClan(Clan.MINISTRY), readyWithPool(2))
                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":burn_torpor")
                         .name("Amam the Devourer: Burn Vampire in Torpor (+1 Life)")
@@ -741,7 +728,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder ambrosiusTheFerryman(String id) {
         return AllyCardHelpers.allyBase(id, "Ambrosius, The Ferryman", SUBTYPE_WRAITH, 2, 1, 0, true,
-                        CLAN_GIOVANNI, 0, 3, vampireOfClan(Clan.GIOVANNI), readyWithPool(3))
+                        Clan.GIOVANNI, 0, 3, vampireOfClan(Clan.GIOVANNI), readyWithPool(3))
                 .immuneToNonAggravated()
                 .combatEffect(CombatEffectDefinition.builder(id + ":immune_non_agg")
                         .duration(CombatEffectDuration.COMBAT)
@@ -892,7 +879,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .life(4)
                 .strength(2)
                 .bleed(1)
-                .clan(CLAN_GURUHI)
+                .clan(Clan.GURUHI)
                 .poolCost(4)
                 .playDisciplineCardsAsVampire("ani", 0)
                 .attributeEffect(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN, "true")
@@ -979,7 +966,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder arcaneAppraiser(String id) {
         return AllyCardHelpers.allyBase(id, "Arcane Appraiser", SUBTYPE_GHOUL, 1, 0, 1, true,
-                        CLAN_TOREADOR, 0, 0, vampireOfClan(Clan.TOREADOR), isReadyAndUnlocked())
+                        Clan.TOREADOR, 0, 0, vampireOfClan(Clan.TOREADOR), isReadyAndUnlocked())
                 .gameAction(GameActionDefinitionBuilder.create(id + ":move_equip")
                         .name("Arcane Appraiser: Move Equipment from Torpor Vampire (+1 Stealth)")
                         .action(ActionDefinition.builder(id + ":move_equip")
@@ -1247,7 +1234,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .build();
 
         return AllyCardHelpers.allyBase(id, "Arms Dealer", SUBTYPE_MORTAL, 1, 1, 0, false,
-                        CLAN_BRUJAH, 0, 0, vampireOfClan(Clan.BRUJAH), isReadyAndUnlocked())
+                        Clan.BRUJAH, 0, 0, vampireOfClan(Clan.BRUJAH), isReadyAndUnlocked())
                 .providedGameAction(searchPrompt)
                 .providedGameAction(discardPrompt)
                 .gameAction(GameActionDefinitionBuilder.create(id + ":find_weapon")
@@ -1322,7 +1309,7 @@ public final class AllyShard1StubHelpersAtoC {
             }
         };
         return AllyCardHelpers.allyBase(id, "Asanbonsam Ghoul", SUBTYPE_GHOUL, 3, 2, 0, false,
-                        CLAN_TZIMISCE, 2, 0, vampireOfClan(Clan.TZIMISCE), readyWithBlood(2))
+                        Clan.TZIMISCE, 2, 0, vampireOfClan(Clan.TZIMISCE), readyWithBlood(2))
                 .attributeEffect(directedIntercept)
                 .combatEffect(CombatEffectDefinition.builder(id + ":set_close")
                         .duration(CombatEffectDuration.COMBAT)
@@ -1369,7 +1356,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .life(2)
                 .strength(2)
                 .bleed(1)
-                .clan(CLAN_MINISTRY)
+                .clan(Clan.MINISTRY)
                 .bloodCost(1)
                 .attributeEffect(Attributes.PLAY_AS_VAMPIRE_ATTACHED_DISCIPLINE, "true")
                 .providedGameAction(attachDiscPrompt)
@@ -1475,7 +1462,7 @@ public final class AllyShard1StubHelpersAtoC {
     private static CardBuilder blackSpiralBuddy(String id) {
         // Mandatory limited additional strike per [PIB 20121028] is wired directly in CombatView.
         return AllyCardHelpers.allyBase(id, "Black Spiral Buddy", SUBTYPE_WEREWOLF, 3, 1, 0, false,
-                        CLAN_GANGREL_ANTITRIBU, 0, 4, vampireOfClan(Clan.GANGREL_ANTITRIBU), readyWithPool(4))
+                        Clan.GANGREL_ANTITRIBU, 0, 4, vampireOfClan(Clan.GANGREL_ANTITRIBU), readyWithPool(4))
                 .attributeEffect(CryptCardHelpers.aggravatedHandDamage())
                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1));
     }
@@ -1492,7 +1479,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .life(1)
                 .strength(1)
                 .bleed(1)
-                .clan(CLAN_HECATA)
+                .clan(Clan.HECATA)
                 .disciplines("obl")
                 .bloodCost(1)
                 .cannotHaveEquipmentOrRetainers()
@@ -1623,7 +1610,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder brigitteGebauer(String id) {
         return AllyCardHelpers.allyBase(id, "Brigitte Gebauer", SUBTYPE_WRAITH, 3, 1, 2, true,
-                        CLAN_GIOVANNI, 0, 3, vampireOfClan(Clan.GIOVANNI), readyWithPool(3))
+                        Clan.GIOVANNI, 0, 3, vampireOfClan(Clan.GIOVANNI), readyWithPool(3))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bleed_boost")
                         .name("Brigitte Gebauer: Lock for +1 Bleed")
                         .modifier(ActionEffectDefinition.modifier()
@@ -1656,7 +1643,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder theBruisers(String id) {
         return AllyCardHelpers.allyBase(id, "The Bruisers", SUBTYPE_MORTAL, 2, 2, 0, true,
-                        CLAN_BRUJAH_ANTITRIBU, 0, 3, vampireOfClan(Clan.BRUJAH_ANTITRIBU), readyWithPool(3))
+                        Clan.BRUJAH_ANTITRIBU, 0, 3, vampireOfClan(Clan.BRUJAH_ANTITRIBU), readyWithPool(3))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":burn_location")
                         .name("The Bruisers: Burn Prey Location")
                         .action(ActionDefinition.builder(id + ":burn_location")
@@ -1799,7 +1786,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder cityStarTaxi(String id) {
         return AllyCardHelpers.allyBase(id, "City Star Taxi", SUBTYPE_MORTAL, 2, 0, 0, false,
-                        CLAN_RAVNOS, 0, 3, vampireOfClan(Clan.RAVNOS), readyWithPool(3))
+                        Clan.RAVNOS, 0, 3, vampireOfClan(Clan.RAVNOS), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 1, DamageType.NORMAL, true, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":stealth")
                         .name("City Star Taxi: Lock for +1 Stealth")
@@ -2036,7 +2023,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .build();
 
         return AllyCardHelpers.allyBase(id, "Courier", SUBTYPE_MORTAL, 1, 0, 1, false,
-                        CLAN_NOSFERATU_ANTITRIBU, 2, 0, vampireOfClan(Clan.NOSFERATU_ANTITRIBU), readyWithBlood(2))
+                        Clan.NOSFERATU_ANTITRIBU, 2, 0, vampireOfClan(Clan.NOSFERATU_ANTITRIBU), readyWithBlood(2))
                 .actionModifier(interceptVsVampiresModifier(-1))
                 .providedGameAction(discardChoicePrompt)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":peek_discard")

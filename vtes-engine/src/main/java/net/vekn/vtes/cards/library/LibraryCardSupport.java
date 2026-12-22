@@ -886,12 +886,8 @@ public final class LibraryCardSupport {
     /**
      * Shared library card helper (youngerUncontrolledClanIds).
      */
-    public static List<UUID> youngerUncontrolledClanIds(Game game, View actor, String clan) {
-        if (game == null || actor == null) {
-            return List.of();
-        }
-        Clan requiredClan = Clan.fromName(clan).orElse(null);
-        if (requiredClan == null) {
+    public static List<UUID> youngerUncontrolledClanIds(Game game, View actor, Clan requiredClan) {
+        if (game == null || actor == null || requiredClan == null) {
             return List.of();
         }
         int actorCap = capacityOf(actor);

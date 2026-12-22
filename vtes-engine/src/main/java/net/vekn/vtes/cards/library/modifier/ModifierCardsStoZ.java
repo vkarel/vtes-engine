@@ -917,10 +917,6 @@ public final class ModifierCardsStoZ {
         add(cards, zephyr("102205"));
     }
 
-    private static final String BLOOD_BROTHERS_CLAN = "Blood Brother";
-
-    private static final String BRUJAH_ANTITRIBU = "Brujah antitribu";
-
     private static final String VEIL_LEGIONS_SUP_PLAYED_THIS_TURN =
             MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("veilLegionsSupPlayedThisTurn");
 
@@ -1772,7 +1768,7 @@ public final class ModifierCardsStoZ {
         return CardBuilder.create(id)
                 .name("Unexpected Coalition")
                 .type("Action Modifier / Reaction")
-                .clan(BRUJAH_ANTITRIBU)
+                .clan(Clan.BRUJAH_ANTITRIBU)
                 .gameAction(GameActionDefinitionBuilder.create(id + ":mod")
                         .name("Unexpected Coalition (Action Modifier)")
                         .modifier(ActionEffectDefinition.modifier()
