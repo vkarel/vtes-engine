@@ -1502,6 +1502,22 @@ public final class CombatCardsMtoR {
      */
     private static CardBuilder mummify(String id) {
         return CombatCardHelpers.combatCard(id, "Mummify", "ser", null, 0, false, false, false)
+                .attributeEffect(new AttributeEffect() {
+                    @Override
+                    public String attribute() {
+                        return Attributes.CANNOT_RESCUE_SELF;
+                    }
+
+                    @Override
+                    public String effectLevel() {
+                        return Attributes.EFFECT_LEVEL_INFERIOR;
+                    }
+
+                    @Override
+                    public Value<String> alter(Value<String> current) {
+                        return current.alter("true", "Mummify [ser]: cannot rescue self from torpor");
+                    }
+                })
                 .gameAction(CombatCardHelpers.discOption_Wave15(mummifyEffect(id + ":inf", Attributes.EFFECT_LEVEL_INFERIOR), "ser", false, 0, null))
                 .gameAction(CombatCardHelpers.discOption_Wave15(mummifyEffect(id + ":sup", Attributes.EFFECT_LEVEL_SUPERIOR), "ser", true, 0, null));
     }
@@ -2027,6 +2043,7 @@ public final class CombatCardsMtoR {
                 .duration(CombatEffectDuration.STRIKE)
                 .usableSteps(CombatStep.CHOOSE_STRIKES)
                 .initialUses(1)
+                .allowsCommittedGun(true)
                 .strikeDefinition(StrikeDefinition.builder(id, StrikeKind.SPECIAL)
                         .allowedRanges(CombatCardHelpers.BOTH_RANGES)
                         .fixedDamage(1)

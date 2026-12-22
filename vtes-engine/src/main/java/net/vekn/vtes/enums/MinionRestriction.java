@@ -17,5 +17,10 @@ public enum MinionRestriction {
     /**
      * Minion cannot cast votes or ballots in referendums.
      */
-    CANNOT_CAST_VOTES_OR_BALLOTS
+    CANNOT_CAST_VOTES_OR_BALLOTS,
+
+    /**
+     * Minion cannot take actions for the duration of this restriction.
+     */
+    CANNOT_ACT
 }

@@ -5021,6 +5021,41 @@ public final class CardRequirements {
         };
     }
 
+    /**
+     * Returns the number of oath counters placed on {@code target} by {@code sourceVampireId}
+     * (stored in {@link Attributes#OATH_COUNTERS}).
+     *
+     * @param target          vampire view carrying oath counters, may be {@code null}
+     * @param sourceVampireId UUID of the vampire that placed the oath counters, may be {@code null}
+     * @return non-negative oath counter count
+     */
+    public static int oathCountersFrom(View target, UUID sourceVampireId) {
+        if (target == null || sourceVampireId == null) {
+            return 0;
+        }
+        String raw = target.optionalString(Attributes.OATH_COUNTERS).orElse("");
+        if (raw.isBlank()) {
+            return 0;
+        }
+        int total = 0;
+        for (String entry : raw.split(",")) {
+            String[] parts = entry.trim().split(":", 2);
+            if (parts.length == 2) {
+                try {
+                    if (sourceVampireId.equals(UUID.fromString(parts[0].trim()))) {
+                        int count = Integer.parseInt(parts[1].trim());
+                        if (count > 0) {
+                            total += count;
+                        }
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // ignore malformed entry
+                }
+            }
+        }
+        return total;
+    }
+
     private record DisciplineTaggedPredicate(
             BiPredicate<Game, View> delegate,
             java.util.List<String> disciplines) implements BiPredicate<Game, View> {

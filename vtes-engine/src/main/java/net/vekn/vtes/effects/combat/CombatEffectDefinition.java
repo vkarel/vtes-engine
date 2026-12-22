@@ -518,6 +518,26 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this strike effect may be declared when the acting combatant is
+     * already committed to a melee weapon strike (e.g., {@code Blessed Blade}).
+     *
+     * @return {@code true} when usable with a committed melee weapon
+     */
+    default boolean allowsCommittedMeleeWeapon() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if this strike effect may be declared when the acting combatant is
+     * already committed to a ranged gun strike (e.g., {@code Projectile}).
+     *
+     * @return {@code true} when usable with a committed gun
+     */
+    default boolean allowsCommittedGun() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if the effect forbids its subject minion from using maneuvers to
      * maneuver to close range.
      *
@@ -776,6 +796,8 @@ public interface CombatEffectDefinition {
         private FirstStrikeScope firstStrikeScope = FirstStrikeScope.NONE;
         private boolean endCombatAfterStrike;
         private boolean autoAttachInCombat = true;
+        private boolean allowsCommittedMeleeWeapon;
+        private boolean allowsCommittedGun;
         private final List<CostModifier> costModifiers = new ArrayList<>();
         private CombatEffectConsumer onAttachConsumer;
         private CombatEffectConsumer onRoundEndConsumer;
@@ -809,6 +831,28 @@ public interface CombatEffectDefinition {
          */
         public Builder id(String id) {
             this.id = Objects.requireNonNull(id, "ID is null");
+            return this;
+        }
+
+        /**
+         * Configures whether this strike effect may be declared while committed to a melee weapon.
+         *
+         * @param allowsCommittedMeleeWeapon {@code true} to allow with a committed melee weapon
+         * @return this builder
+         */
+        public Builder allowsCommittedMeleeWeapon(boolean allowsCommittedMeleeWeapon) {
+            this.allowsCommittedMeleeWeapon = allowsCommittedMeleeWeapon;
+            return this;
+        }
+
+        /**
+         * Configures whether this strike effect may be declared while committed to a gun.
+         *
+         * @param allowsCommittedGun {@code true} to allow with a committed gun
+         * @return this builder
+         */
+        public Builder allowsCommittedGun(boolean allowsCommittedGun) {
+            this.allowsCommittedGun = allowsCommittedGun;
             return this;
         }
 
@@ -1560,6 +1604,8 @@ public interface CombatEffectDefinition {
             FirstStrikeScope builtFirstStrikeScope = firstStrikeScope;
             boolean builtEndCombatAfterStrike = endCombatAfterStrike;
             boolean builtAutoAttachInCombat = autoAttachInCombat;
+            boolean builtAllowsCommittedMeleeWeapon = allowsCommittedMeleeWeapon;
+            boolean builtAllowsCommittedGun = allowsCommittedGun;
             List<CostModifier> builtCostModifiers = List.copyOf(costModifiers);
             CombatEffectConsumer builtOnAttach = onAttachConsumer;
             CombatEffectConsumer builtOnRoundEnd = onRoundEndConsumer;
@@ -1801,6 +1847,16 @@ public interface CombatEffectDefinition {
                 @Override
                 public boolean autoAttachInCombat() {
                     return builtAutoAttachInCombat;
+                }
+
+                @Override
+                public boolean allowsCommittedMeleeWeapon() {
+                    return builtAllowsCommittedMeleeWeapon;
+                }
+
+                @Override
+                public boolean allowsCommittedGun() {
+                    return builtAllowsCommittedGun;
                 }
 
                 @Override

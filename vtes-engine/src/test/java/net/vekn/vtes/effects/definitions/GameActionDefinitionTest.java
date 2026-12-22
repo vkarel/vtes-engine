@@ -302,4 +302,47 @@ class GameActionDefinitionTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Expected REACTION ActionEffectDefinition");
     }
+
+    @Test
+    void shouldEnforceDeclarativeUsabilityFlagsAndOathCounters() {
+        ActionEffectDefinition bleedReducer = ActionEffectDefinition.reaction("reduce_bleed")
+                .delta(Attributes.BLEED_AMOUNT, -2, "-2 bleed")
+                .build();
+        assertThat(bleedReducer.reducesBleed()).isTrue();
+        ActionEffectDefinition bleedBooster = ActionEffectDefinition.modifier("boost_bleed")
+                .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed")
+                .build();
+        assertThat(bleedBooster.reducesBleed()).isFalse();
+
+        net.vekn.vtes.effects.combat.CombatEffectDefinition committedCombo =
+                net.vekn.vtes.effects.combat.CombatEffectDefinition.builder("combo")
+                        .allowsCommittedMeleeWeapon(true)
+                        .allowsCommittedGun(true)
+                        .build();
+        assertThat(committedCombo.allowsCommittedMeleeWeapon()).isTrue();
+        assertThat(committedCombo.allowsCommittedGun()).isTrue();
+
+        // MinionRestriction.CANNOT_ACT blocks ACTION usability via GameActionUsabilityGuards
+        GameActionDefinition bleedAction = GameActionDefinitionBuilder.create("test_bleed_act")
+                .action(ActionDefinition.builder().bleed(1))
+                .build();
+        net.vekn.vtes.effects.TimedMinionRestrictions.apply(
+                minion1, MinionRestriction.CANNOT_ACT, EffectDuration.END_OF_TURN, null, "test");
+        assertThat(bleedAction.isUsable(game, minion1)).isFalse();
+
+        // CANNOT_PLAY_SUPERIOR_DISCIPLINES blocks superior discipline modes via GameActionUsabilityGuards
+        GameActionDefinition supAction = GameActionDefinitionBuilder.create("test_sup_mod")
+                .disciplines(List.of("DOM"))
+                .modifier()
+                .build();
+        minion1.set(Attributes.CANNOT_PLAY_SUPERIOR_DISCIPLINES, true);
+        assertThat(supAction.isUsable(game, minion1)).isFalse();
+
+        // CardRequirements.oathCountersFrom parses comma-separated UUID:count entries
+        java.util.UUID oathSource = java.util.UUID.randomUUID();
+        minion1.set(Attributes.OATH_COUNTERS, oathSource + ":2");
+        assertThat(net.vekn.vtes.cards.CardRequirements.oathCountersFrom(minion1, oathSource)).isEqualTo(2);
+        assertThat(net.vekn.vtes.cards.CardRequirements.oathCountersFrom(minion1, java.util.UUID.randomUUID()))
+                .isZero();
+    }
 }

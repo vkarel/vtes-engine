@@ -283,6 +283,17 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this effect reduces the bleed amount of the host action
+     * (e.g., negative {@link Attributes#BLEED_AMOUNT} delta reactions), used to enforce
+     * {@code Spying Mission} bleed-reduction prohibitions per {@code [TOM 19960303]}.
+     *
+     * @return {@code true} if this effect reduces bleed
+     */
+    default boolean reducesBleed() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if this effect modifies {@link Attributes#STEALTH} or
      * {@link Attributes#INTERCEPT}.
      *
@@ -456,6 +467,7 @@ public interface ActionEffectDefinition {
         private ActionEffectConsumer onAttachEffect;
         private ActionContextCondition skipsBlockerLockPredicate;
         private boolean changesBleedTarget;
+        private boolean reducesBleed;
 
         private Builder() {
         }
@@ -584,6 +596,8 @@ public interface ActionEffectDefinition {
                 } else if (Attributes.INTERCEPT.equals(attribute)) {
                     this.grantsPositiveIntercept = true;
                 }
+            } else if (delta < 0 && Attributes.BLEED_AMOUNT.equals(attribute)) {
+                this.reducesBleed = true;
             }
             return attributeEffect(NumericAttributeEffect.delta(attribute, delta, description));
         }
@@ -610,9 +624,22 @@ public interface ActionEffectDefinition {
                 } else if (Attributes.INTERCEPT.equals(attribute)) {
                     this.grantsPositiveIntercept = true;
                 }
+            } else if (delta < 0 && Attributes.BLEED_AMOUNT.equals(attribute)) {
+                this.reducesBleed = true;
             }
             return attributeEffect(
                     ConditionalActionAttributeEffect.delta(attribute, delta, description, condition));
+        }
+
+        /**
+         * Explicitly marks this action effect as reducing bleed amount (automatically set by
+         * negative {@link Attributes#BLEED_AMOUNT} deltas).
+         *
+         * @return this builder
+         */
+        public Builder reducesBleed() {
+            this.reducesBleed = true;
+            return this;
         }
 
         /**
@@ -1078,6 +1105,7 @@ public interface ActionEffectDefinition {
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
             final ActionContextCondition skipLockPred = this.skipsBlockerLockPredicate;
             final boolean redirectsBleed = this.changesBleedTarget;
+            final boolean bleedReducer = this.reducesBleed;
 
             return new ActionEffectDefinition() {
                 @Override
@@ -1221,6 +1249,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean changesBleedTarget() {
                     return redirectsBleed;
+                }
+
+                @Override
+                public boolean reducesBleed() {
+                    return bleedReducer;
                 }
 
                 @Override

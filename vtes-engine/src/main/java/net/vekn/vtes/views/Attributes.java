@@ -4196,6 +4196,18 @@ public interface Attributes {
     String CANNOT_ACT = "cannotAct";
 
     /**
+     * Boolean attribute indicating that this minion cannot play cards requiring superior Disciplines
+     * (e.g., {@code Fata Amria} {@code 100706}).
+     */
+    String CANNOT_PLAY_SUPERIOR_DISCIPLINES = "cannotPlaySuperiorDisciplines";
+
+    /**
+     * Boolean attribute indicating that this vampire cannot perform the standard self-rescue action
+     * from torpor (e.g., inferior {@code Mummify} {@code 101251}).
+     */
+    String CANNOT_RESCUE_SELF = "cannotRescueSelf";
+
+    /**
      * UUID of the minion that recruited this ally into play (e.g., {@code Hexaped} {@code 100914}).
      */
     String RECRUITED_BY_MINION = "recruitedByMinion";

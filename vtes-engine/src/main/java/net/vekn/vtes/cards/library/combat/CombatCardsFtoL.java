@@ -5,6 +5,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.cards.library.LibraryCombatHelpers;
+import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.combat.*;
@@ -889,6 +890,17 @@ public final class CombatCardsFtoL {
                 .type(CombatCardHelpers.COMBAT_REACT_TYPE)
                 .disciplines("chi")
                 .bloodCost(1)
+                .attributeEffect(new AttributeEffect() {
+                    @Override
+                    public String attribute() {
+                        return Attributes.CANNOT_PLAY_SUPERIOR_DISCIPLINES;
+                    }
+
+                    @Override
+                    public Value<String> alter(Value<String> current) {
+                        return current.alter("true", "Fata Amria: cannot play cards requiring superior Disciplines");
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder(id + ":strike")
                                 .duration(CombatEffectDuration.STRIKE)

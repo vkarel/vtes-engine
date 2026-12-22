@@ -627,6 +627,31 @@ public interface ActionModifier {
     }
 
     /**
+     * Tests whether any active uncontested in-play {@link ActionModifier} forbids {@code subject}
+     * from playing reaction cards in the current game state.
+     *
+     * @param game    current game instance
+     * @param subject candidate reacting minion view, may be null
+     * @return {@code true} if reaction cards are forbidden for {@code subject}
+     */
+    static boolean isReactionCardForbidden(Game game, View subject) {
+        if (game == null || subject == null) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            for (ActionModifier mod : modifiersOf(source)) {
+                if (mod.isReactionCardForbidden(game, source, subject)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Tests whether any active uncontested in-play {@link ActionModifier} forbids
      * {@code candidateBlocker} from blocking {@code action}.
      *
@@ -679,6 +704,19 @@ public interface ActionModifier {
                 }
             }
         }
+        return false;
+    }
+
+    /**
+     * Tests whether {@code source} forbids {@code subject} from playing reaction cards in the
+     * current game state (e.g., {@code Polaris Coach} during undirected or non-self-directed actions).
+     *
+     * @param game    current game instance
+     * @param source  uncontested in-play entity providing this modifier
+     * @param subject candidate reacting minion view
+     * @return {@code true} if playing reaction cards is forbidden for {@code subject}
+     */
+    default boolean isReactionCardForbidden(Game game, View source, View subject) {
         return false;
     }
 

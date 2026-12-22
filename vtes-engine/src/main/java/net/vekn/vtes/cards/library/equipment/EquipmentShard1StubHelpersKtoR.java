@@ -2109,6 +2109,14 @@ public final class EquipmentShard1StubHelpersKtoR {
                         return LibraryCardSupport.isAttachedReadyBearer(game, source, candidateBlocker)
                                 && isPolarisCoachActionForbidden(game, action, candidateBlocker);
                     }
+
+                    @Override
+                    public boolean isReactionCardForbidden(Game game, View source, View subject) {
+                        return LibraryCardSupport.isAttachedReadyBearer(game, source, subject)
+                                && game.view().currentAction()
+                                .map(action -> isPolarisCoachActionForbidden(game, action, subject))
+                                .orElse(false);
+                    }
                 });
     }
 

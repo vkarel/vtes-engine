@@ -520,11 +520,7 @@ public final class LibraryCardSupport {
      * @return non-negative oath counter count
      */
     public static int oathCountersFrom(View target, UUID sourceVampireId) {
-        if (target == null || sourceVampireId == null) {
-            return 0;
-        }
-        return parseOathCounters(target.optionalString(Attributes.OATH_COUNTERS).orElse(""))
-                .getOrDefault(sourceVampireId, 0);
+        return CardRequirements.oathCountersFrom(target, sourceVampireId);
     }
 
     /**

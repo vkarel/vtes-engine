@@ -397,6 +397,7 @@ public final class CombatShard1StubHelpers {
                         .duration(CombatEffectDuration.STRIKE)
                         .usableSteps(CombatStep.CHOOSE_STRIKES)
                         .initialUses(1)
+                        .allowsCommittedMeleeWeapon(true)
                         .strikeDefinition(StrikeDefinition.builder(defId + ":s", StrikeKind.SPECIAL)
                                 .allowedRanges(CombatCardHelpers.CLOSE_ONLY)
                                 .resolver((game, combat, striker, source, declared, opposing) -> {

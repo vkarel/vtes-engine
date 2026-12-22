@@ -1335,6 +1335,12 @@ public final class CombatShard3StubHelpers {
             ally.set(Attributes.LIFE, Math.min(Math.max(1, startLife), lifeGain));
         }
         ally.markUsedThisTurn("100907:restricted");
+        net.vekn.vtes.effects.TimedMinionRestrictions.apply(
+                ally,
+                net.vekn.vtes.enums.MinionRestriction.CANNOT_ACT,
+                net.vekn.vtes.enums.EffectDuration.END_OF_TURN,
+                null,
+                "100907");
         combat.enterEndOfCombat();
     }
 

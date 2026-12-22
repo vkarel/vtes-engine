@@ -108,7 +108,13 @@ public final class CombatCardsTtoZ {
                                     int lost = combat.bloodLostToDamageThisRound(
                                             combat.opposingMinionId(subject.id()));
                                     if (lost > 0) {
+                                        int before = subject.optionalInteger(Attributes.BLOOD, 0);
                                         StandardGameActions.gainBloodCapped(subject, lost);
+                                        if (subject.optionalInteger(Attributes.BLOOD, 0) > before
+                                                && combat.isCombatant(subject.id())) {
+                                            combat.recordOathEligiblePair(
+                                                    subject.id(), combat.opposingMinionId(subject.id()));
+                                        }
                                     }
                                 })))
                         .assignable(isVampire())
