@@ -396,7 +396,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .orElse(false)) {
             if (optionalCard().map(c -> c.isElectronic() || c.isVehicle()
                     || net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB
-                            .isBritishMuseumEligibleEquipment(c)).orElse(false)) {
+                    .isBritishMuseumEligibleEquipment(c)).orElse(false)) {
                 game().view().currentAction()
                         .ifPresent(act -> set(Attributes.EQUIPPED_FROM_HAND_ACTION_ID, act.id()));
             }
@@ -1238,7 +1238,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (Attributes.STRENGTH.equals(attribute)) {
             int alvusiaBonus = game() != null && game().hasView(game().id())
                     ? net.vekn.vtes.cards.library.master.MasterShard1StubHelpersA
-                            .alvusiaBurnedActionStrengthBonus(game(), this)
+                    .alvusiaBurnedActionStrengthBonus(game(), this)
                     : 0;
             if (alvusiaBonus > 0) {
                 evaluated = evaluated.alter(evaluated.value() + alvusiaBonus, "+" + alvusiaBonus + " strength from Alvusia");

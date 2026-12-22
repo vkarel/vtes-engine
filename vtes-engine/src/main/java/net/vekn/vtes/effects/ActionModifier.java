@@ -1,13 +1,13 @@
 package net.vekn.vtes.effects;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
 import net.vekn.vtes.cards.crypt.CryptCardsD;
 import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.views.ActionView;
@@ -355,18 +355,18 @@ public interface ActionModifier {
                 && actingMinion.booleanValue(Attributes.CRY_WOLF_MUST_ENTER_COMBAT, false).value()
                 && !"100475:enter_combat".equals(actionDefId)
                 && game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isAnyContested()
-                        && !v.id().equals(actingMinion.id())
-                        && net.vekn.vtes.cards.CardRequirements.isMinion().test(game, v)
-                        && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
+                && !v.isAnyContested()
+                && !v.id().equals(actingMinion.id())
+                && net.vekn.vtes.cards.CardRequirements.isMinion().test(game, v)
+                && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
             return Optional.of("Cry Wolf must enter combat with a minion controlled by another Methuselah");
         }
         // XTC-Laced Blood (102198): attached vampire must hunt (even at full capacity) during its controller's minion phase.
         if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
                 && actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value())) {
+                && !att.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, att)
+                && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value())) {
             var actionDef = game.actionDefinitions().findById(actionDefId).orElse(null);
             if (!net.vekn.vtes.effects.standard.StandardGameActions.HUNT.equals(actionDefId)
                     && (actionDef == null || actionDef.actionKind() != ActionKind.HUNT)) {
@@ -476,18 +476,18 @@ public interface ActionModifier {
                 && actingMinion.booleanValue(Attributes.CRY_WOLF_MUST_ENTER_COMBAT, false).value()
                 && !"100475:enter_combat".equals(action.actionDefinitionId())
                 && game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isAnyContested()
-                        && !v.id().equals(actingMinion.id())
-                        && net.vekn.vtes.cards.CardRequirements.isMinion().test(game, v)
-                        && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
+                && !v.isAnyContested()
+                && !v.id().equals(actingMinion.id())
+                && net.vekn.vtes.cards.CardRequirements.isMinion().test(game, v)
+                && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
             return Optional.of("Cry Wolf must enter combat with a minion controlled by another Methuselah");
         }
         if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
                 && action.actionKind() != ActionKind.HUNT
                 && actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value())) {
+                && !att.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, att)
+                && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value())) {
             return Optional.of("This vampire must hunt (XTC-Laced Blood)");
         }
         for (View source : game.views().toList()) {
@@ -694,8 +694,8 @@ public interface ActionModifier {
                     String chosenClan = att.optionalString(Attributes.TROPHY_CLAN_RESPECT).orElse(null);
                     if (CardRequirements.isVampire().test(game, candidateBlocker)
                             && net.vekn.vtes.enums.Clan.fromName(chosenClan)
-                                    .map(c -> CardRequirements.hasClan(c).test(game, candidateBlocker))
-                                    .orElse(false)) {
+                            .map(c -> CardRequirements.hasClan(c).test(game, candidateBlocker))
+                            .orElse(false)) {
                         return true;
                     }
                 } else if ("102040".equals(attCardId)

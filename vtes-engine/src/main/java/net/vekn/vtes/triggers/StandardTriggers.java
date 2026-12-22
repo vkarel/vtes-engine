@@ -1,17 +1,13 @@
 package net.vekn.vtes.triggers;
 
 import net.vekn.vtes.Constants;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.MarkerLifetime;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.MarkerLifetimes;

@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.combat;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -12,57 +11,17 @@ import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.effects.CostModifier.CostDelta;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DeclaredStrike;
-import net.vekn.vtes.effects.combat.PendingRegionChange;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.standard.CombatContinuationActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiPredicate;
 
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isImbued;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Helper implementations for complex cards in Combat Shard 3 ({@link CombatCardsFtoL}).

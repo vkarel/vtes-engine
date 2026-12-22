@@ -1,9 +1,9 @@
 package net.vekn.vtes.cards.library;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.ReferendumView;

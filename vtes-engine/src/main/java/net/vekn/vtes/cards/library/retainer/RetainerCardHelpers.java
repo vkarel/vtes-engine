@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.retainer;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
@@ -16,7 +15,6 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.triggers.TriggerType;
-import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.Value;
@@ -34,34 +32,54 @@ import static net.vekn.vtes.cards.CardRequirements.isMinion;
  */
 public final class RetainerCardHelpers {
 
-    /** Library card type string for Retainers. */
+    /**
+     * Library card type string for Retainers.
+     */
     public static final String RETAINER_TYPE = "Retainer";
 
-    /** Subtype constant for Animal retainers. */
+    /**
+     * Subtype constant for Animal retainers.
+     */
     public static final String SUBTYPE_ANIMAL = "Animal";
 
-    /** Subtype constant for Changeling retainers. */
+    /**
+     * Subtype constant for Changeling retainers.
+     */
     public static final String SUBTYPE_CHANGELING = "Changeling";
 
-    /** Subtype constant for Demon retainers. */
+    /**
+     * Subtype constant for Demon retainers.
+     */
     public static final String SUBTYPE_DEMON = "Demon";
 
-    /** Subtype constant for Gargoyle creature retainers. */
+    /**
+     * Subtype constant for Gargoyle creature retainers.
+     */
     public static final String SUBTYPE_GARGOYLE_CREATURE = "Gargoyle creature";
 
-    /** Subtype constant for Ghoul retainers. */
+    /**
+     * Subtype constant for Ghoul retainers.
+     */
     public static final String SUBTYPE_GHOUL = "Ghoul";
 
-    /** Subtype constant for Mage retainers. */
+    /**
+     * Subtype constant for Mage retainers.
+     */
     public static final String SUBTYPE_MAGE = "Mage";
 
-    /** Subtype constant for Mortal retainers. */
+    /**
+     * Subtype constant for Mortal retainers.
+     */
     public static final String SUBTYPE_MORTAL = "Mortal";
 
-    /** Subtype constant for Wraith retainers. */
+    /**
+     * Subtype constant for Wraith retainers.
+     */
     public static final String SUBTYPE_WRAITH = "Wraith";
 
-    /** Subtype constant for Zombie retainers. */
+    /**
+     * Subtype constant for Zombie retainers.
+     */
     public static final String SUBTYPE_ZOMBIE = "Zombie";
 
     private RetainerCardHelpers() {

@@ -2413,11 +2413,11 @@ public final class StandardMinionLifecycleActions {
                     .orElse(false)
                     && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
                     && !net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT
-                            .isDiablerieTransferForbidden(attached)
+                    .isDiablerieTransferForbidden(attached)
                     && !(diablerist.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
                     && attached.optionalCard()
-                            .map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
-                            .orElse(false));
+                    .map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                    .orElse(false));
             boolean transfersToSect = attached.optionalCard()
                     .map(c -> c.get(Attributes.TRANSFER_ON_DIABLERIE_SECT))
                     .filter(s -> !s.isBlank())

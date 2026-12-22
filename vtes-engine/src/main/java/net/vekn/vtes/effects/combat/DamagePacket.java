@@ -10,25 +10,25 @@ import java.util.*;
  * and source attribution so dodge and prevention filters can distinguish minion vs. environmental
  * damage accurately.
  *
- * @param packetId               non-negative monotonic packet identifier within the combat
- * @param targetMinionId         UUID of the target minion receiving the damage, must not be null
- * @param sourceKind             attribution classifying minion vs. retainer vs. card damage, must not be null
- * @param sourceEntityId         UUID of the damage-dealing entity (minion, retainer, or card), must not be null
- * @param sourceCardId           optional card definition identifier backing the source, or {@code null}
- * @param damageType             {@link DamageType#NORMAL} or {@link DamageType#AGGRAVATED}, must not be null
- * @param initialAmount          strictly positive initial damage amount
- * @param preventedAmount        cumulative prevented points in {@code [0, initialAmount]}
- * @param fortitudeUnpreventable {@code true} if this damage cannot be prevented by cards requiring Fortitude
- * @param unpreventable          {@code true} if this damage cannot be prevented at all
- * @param burnsIfSentToTorpor         {@code true} if a vampire that would be sent to torpor by this damage is burned instead ({@code Ahriman's Demesne [OBT]})
- * @param fromHandStrike              {@code true} if this damage originated from a hand strike ({@code Basilisk's Touch})
- * @param weaponEntityId              optional equipped weapon entity UUID that dealt this damage, or {@code null}
- * @param ignoresNonAggravatedImmunity {@code true} if this normal damage bypasses non-aggravated damage immunity ({@code Cleave} {@code 100358})
- * @param onlyPreventableByDisciplines optional comma-separated discipline allowlist (e.g. {@code "for,vis"} for {@code Death of the Drum} {@code 100508}), or {@code null}
- * @param usedDisciplines              optional comma-separated lowercase discipline codes used to play the strike card (e.g. {@code "pot"} per {@code [LSJ 20011204-3]}), or {@code null}
- * @param equipmentUnpreventable            {@code true} if this damage cannot be prevented by equipment ({@code Personal Scourge} {@code 101395})
- * @param cannotBeAggravated                {@code true} if effects that would make this damage aggravated leave it normal instead ({@code Psychic Assault} {@code 101508})
- * @param onlyEquipmentOrStrikePreventable  {@code true} if this damage can only be prevented by equipment or by other strikes ({@code Strike at the True Flesh} {@code 101885})
+ * @param packetId                         non-negative monotonic packet identifier within the combat
+ * @param targetMinionId                   UUID of the target minion receiving the damage, must not be null
+ * @param sourceKind                       attribution classifying minion vs. retainer vs. card damage, must not be null
+ * @param sourceEntityId                   UUID of the damage-dealing entity (minion, retainer, or card), must not be null
+ * @param sourceCardId                     optional card definition identifier backing the source, or {@code null}
+ * @param damageType                       {@link DamageType#NORMAL} or {@link DamageType#AGGRAVATED}, must not be null
+ * @param initialAmount                    strictly positive initial damage amount
+ * @param preventedAmount                  cumulative prevented points in {@code [0, initialAmount]}
+ * @param fortitudeUnpreventable           {@code true} if this damage cannot be prevented by cards requiring Fortitude
+ * @param unpreventable                    {@code true} if this damage cannot be prevented at all
+ * @param burnsIfSentToTorpor              {@code true} if a vampire that would be sent to torpor by this damage is burned instead ({@code Ahriman's Demesne [OBT]})
+ * @param fromHandStrike                   {@code true} if this damage originated from a hand strike ({@code Basilisk's Touch})
+ * @param weaponEntityId                   optional equipped weapon entity UUID that dealt this damage, or {@code null}
+ * @param ignoresNonAggravatedImmunity     {@code true} if this normal damage bypasses non-aggravated damage immunity ({@code Cleave} {@code 100358})
+ * @param onlyPreventableByDisciplines     optional comma-separated discipline allowlist (e.g. {@code "for,vis"} for {@code Death of the Drum} {@code 100508}), or {@code null}
+ * @param usedDisciplines                  optional comma-separated lowercase discipline codes used to play the strike card (e.g. {@code "pot"} per {@code [LSJ 20011204-3]}), or {@code null}
+ * @param equipmentUnpreventable           {@code true} if this damage cannot be prevented by equipment ({@code Personal Scourge} {@code 101395})
+ * @param cannotBeAggravated               {@code true} if effects that would make this damage aggravated leave it normal instead ({@code Psychic Assault} {@code 101508})
+ * @param onlyEquipmentOrStrikePreventable {@code true} if this damage can only be prevented by equipment or by other strikes ({@code Strike at the True Flesh} {@code 101885})
  */
 public record DamagePacket(
         int packetId,

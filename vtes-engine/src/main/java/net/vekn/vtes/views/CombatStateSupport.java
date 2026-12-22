@@ -50,9 +50,9 @@ final class CombatStateSupport {
                 View opp = game.getView(oppId);
                 if (!opp.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                         && opp.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                                && !att.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, att)
-                                && "101853".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "101853".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
                     return true;
                 }
             }
@@ -1105,8 +1105,8 @@ final class CombatStateSupport {
                 && !CombatModifier.isPermanentSuppressed(game, target)
                 && (target.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
                 || target.optionalCard()
-                        .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
-                        .orElse(false))) {
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
+                .orElse(false))) {
             return null;
         }
         DamagePacket effectivePacket = packet;
@@ -1181,9 +1181,9 @@ final class CombatStateSupport {
                     if (!upgradeToAggravated
                             && CardRequirements.isInfernal().test(game, target)
                             && sourceMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                                    && !att.isAnyContested()
-                                    && !CombatModifier.isPermanentSuppressed(game, att)
-                                    && "102040".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                            && !att.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, att)
+                            && "102040".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
                         // True Faith (102040): damage inflicted by host on infernal minions is aggravated.
                         upgradeToAggravated = true;
                     }
@@ -1229,19 +1229,19 @@ final class CombatStateSupport {
                     && combat.isDeclaredRangedStrike(effectivePacket.sourceEntityId()))
                     || (effectivePacket.weaponEntityId() != null
                     && combat.findViewById(effectivePacket.weaponEntityId())
-                            .flatMap(View::optionalCard)
-                            .flatMap(Card::weaponDefinition)
-                            .map(w -> w.weaponType() == WeaponDefinition.WeaponType.RANGED
-                                    || w.strike().allowedRanges().contains(CombatRange.LONG))
-                            .orElse(false))
+                    .flatMap(View::optionalCard)
+                    .flatMap(Card::weaponDefinition)
+                    .map(w -> w.weaponType() == WeaponDefinition.WeaponType.RANGED
+                            || w.strike().allowedRanges().contains(CombatRange.LONG))
+                    .orElse(false))
                     || (effectivePacket.sourceKind() == DamageSourceKind.MINION
                     && !effectivePacket.fromHandStrike()
                     && effectivePacket.sourceCardId() != null
                     && combat.game().combatEffectDefinitions() != null
                     && combat.game().combatEffectDefinitions().findById(effectivePacket.sourceCardId())
-                            .flatMap(CombatEffectDefinition::strikeDefinition)
-                            .map(sd -> sd.allowedRanges().contains(CombatRange.LONG))
-                            .orElse(false));
+                    .flatMap(CombatEffectDefinition::strikeDefinition)
+                    .map(sd -> sd.allowedRanges().contains(CombatRange.LONG))
+                    .orElse(false));
             if (rangedSource) {
                 combat.set("abyssalHunterBurnPending", target.id());
             }
@@ -1448,7 +1448,7 @@ final class CombatStateSupport {
                     && act.actingMinionId().equals(combat.actingMinionId())
                     && game.hasView(combat.actingMinionId())
                     && "100276".equals(game.getView(combat.actingMinionId())
-                            .optionalString(Attributes.CARD_ID).orElse(null))
+                    .optionalString(Attributes.CARD_ID).orElse(null))
                     && game.hasView(combat.defendingMinionId())) {
                 View blocker = game.getView(combat.defendingMinionId());
                 if (blocker.isInPlay() && CardRequirements.isVampire().test(game, blocker)) {
@@ -2366,8 +2366,8 @@ final class CombatStateSupport {
                         }
                         if (striker.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
                                 && attached.optionalCard()
-                                        .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
-                                        .orElse(false)) {
+                                .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                                .orElse(false)) {
                             return;
                         }
                         if (combat.isEquipmentLockedUntilNextRound(attached)) {
@@ -2383,9 +2383,9 @@ final class CombatStateSupport {
                             return;
                         }
                         boolean allowedForRestrictedPass = combat.strikePass() > 0 && combat.optionalId(
-                                combat.isActingMinion(minionId)
-                                        ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
-                                        : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)
+                                        combat.isActingMinion(minionId)
+                                                ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                                                : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)
                                 .map(attached.id()::equals)
                                 .orElse(false);
                         if (weapon.oncePerRound() && combat.hasUsedWeaponThisRound(attached.id())
@@ -2636,9 +2636,9 @@ final class CombatStateSupport {
                             "Molotov Cocktail cannot be used the round it is put in play");
                 }
                 boolean allowedForRestrictedPass = combat.strikePass() > 0 && combat.optionalId(
-                        combat.isActingMinion(minionId)
-                                ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
-                                : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)
+                                combat.isActingMinion(minionId)
+                                        ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                                        : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON)
                         .map(weaponCardId::equals)
                         .orElse(false);
                 if (weaponDef.oncePerRound() && !allowedForRestrictedPass) {
@@ -3235,8 +3235,8 @@ final class CombatStateSupport {
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, targetView)
                 && (targetView.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
                 || targetView.optionalCard()
-                        .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
-                        .orElse(false))) {
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
+                .orElse(false))) {
             return;
         }
         int effectiveAmount = amount + incomingDamageBonus(combat, targetId);

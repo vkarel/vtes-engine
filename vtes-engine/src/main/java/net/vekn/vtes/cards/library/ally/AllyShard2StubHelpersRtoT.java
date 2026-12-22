@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.ally;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
@@ -13,94 +12,21 @@ import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
-import net.vekn.vtes.effects.definitions.ReferendumDefinition;
+import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.definitions.*;
 import net.vekn.vtes.effects.standard.StandardCardFollowUpActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.atCombatRange;
-import static net.vekn.vtes.cards.CardRequirements.canGainStealth;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveAction;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasCombatImpulse;
-import static net.vekn.vtes.cards.CardRequirements.hasImpulse;
-import static net.vekn.vtes.cards.CardRequirements.hasMaxCapacity;
-import static net.vekn.vtes.cards.CardRequirements.inActionState;
-import static net.vekn.vtes.cards.CardRequirements.inCombatStep;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isCombatant;
-import static net.vekn.vtes.cards.CardRequirements.isLocked;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isRedList;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.noActiveGameAction;
-import static net.vekn.vtes.cards.CardRequirements.notAnyContested;
-import static net.vekn.vtes.cards.CardRequirements.notInWindow;
-import static net.vekn.vtes.cards.CardRequirements.providerUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.readyWithPool;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithTitle;
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
 
 /**
@@ -110,7 +36,7 @@ import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
  */
 public final class AllyShard2StubHelpersRtoT {
 
-private static final String SUBTYPE_ANIMAL = "Animal";
+    private static final String SUBTYPE_ANIMAL = "Animal";
     private static final String SUBTYPE_CHANGELING = "Changeling";
     private static final String SUBTYPE_DEMON = "Demon";
     private static final String SUBTYPE_GARGOYLE_CREATURE = "Gargoyle creature";
@@ -806,7 +732,7 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                                 && provider.id().equals(subject.id())
                                 && isActiveUncontestedAlly(game, provider)
                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equalsIgnoreCase(
-                                        provider.effectLevel().orElse("")))
+                                provider.effectLevel().orElse("")))
                         .evaluate((game, av) -> av.subject().ifPresent(behemoth -> {
                             int life = behemoth.optionalInteger(Attributes.LIFE, 0);
                             if (life <= 0) {
@@ -975,7 +901,7 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                     List<View> eligible = eligibleSamuelStealableEquipment(game, striker, opp);
                     Optional<View> itemOpt = chosenId != null
                             ? eligible.stream().filter(e -> chosenId.equals(e.id())).findFirst()
-                                    .or(() -> eligible.stream().findFirst())
+                            .or(() -> eligible.stream().findFirst())
                             : eligible.stream().findFirst();
                     itemOpt.ifPresent(eq -> {
                         LibraryCardSupport.transferEquipmentOrRetainer(game, eq, striker, false);
@@ -1027,9 +953,9 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                                         ActionState.BLOCKS_DECLINED),
                                 (game, subject) -> subject.optionalInteger(Attributes.LIFE, 0) >= 1
                                         && game.view().currentAction()
-                                                .filter(a -> a.actionKind() == ActionKind.BLEED
-                                                        && !a.isUsedInAction(bleedBoostId))
-                                                .isPresent()))
+                                        .filter(a -> a.actionKind() == ActionKind.BLEED
+                                                && !a.isUsedInAction(bleedBoostId))
+                                        .isPresent()))
                         .usable(StandardGameActions.inPlaySelfProviderUsable())
                         .evaluate((game, av) -> av.subject().ifPresent(samuel -> {
                             ActionView action = game.view().currentAction().orElse(null);
@@ -1100,7 +1026,7 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                                     UUID oppId = combat.opposingMinionId(subject.id());
                                     return oppId != null && game.hasView(oppId)
                                             && !eligibleSamuelStealableEquipment(game, subject, game.getView(oppId))
-                                                    .isEmpty();
+                                            .isEmpty();
                                 }))
                         .usable(StandardGameActions.inPlaySelfProviderUsable())
                         .evaluate((game, av) -> av.subject().ifPresent(samuel ->
@@ -1146,10 +1072,10 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                 .filter(att -> att.isInPlay()
                         && !att.isAnyContested()
                         && att.optionalCard()
-                                .map(c -> LibraryCardSupport.hasCardType(c, LibraryCardSupport.EQUIPMENT_TYPE)
-                                        && !c.isLocation()
-                                        && !CARD_VIAL_OF_ZAPATHASURA.equals(c.id()))
-                                .orElse(false)
+                        .map(c -> LibraryCardSupport.hasCardType(c, LibraryCardSupport.EQUIPMENT_TYPE)
+                                && !c.isLocation()
+                                && !CARD_VIAL_OF_ZAPATHASURA.equals(c.id()))
+                        .orElse(false)
                         && LibraryCardSupport.canReceiveEquipmentOrRetainer(game, att, samuel))
                 .toList();
     }
@@ -1380,10 +1306,10 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                     .map(game::getView)
                     .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
                             && ctrl.id().equals(card.optionalId(Attributes.OWNER)
-                                    .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null))
+                            .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null))
                             && card.optionalCard()
-                                    .map(c -> LibraryCardSupport.hasCardType(c, COMBAT_CARD_TYPE))
-                                    .orElse(false))
+                            .map(c -> LibraryCardSupport.hasCardType(c, COMBAT_CARD_TYPE))
+                            .orElse(false))
                     .ifPresent(card -> {
                         card.moveTo(Region.REMOVED);
                         card.set(Attributes.CONTROLLER, ctrl.id());
@@ -1503,7 +1429,7 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                                             null, null, null, Attributes.EFFECT_LEVEL_INFERIOR);
                                     if (firstRecruit && actor != null
                                             && actor.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.READY) {
+                                            == Region.READY) {
                                         actor.set(Attributes.LOCKED, false);
                                     }
                                 }))
@@ -1523,7 +1449,7 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                                             null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR);
                                     if (firstRecruit && actor != null
                                             && actor.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.READY) {
+                                            == Region.READY) {
                                         actor.set(Attributes.LOCKED, false);
                                     }
                                 }))
@@ -1546,7 +1472,7 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                                 && isActiveUncontestedAlly(game, provider)
                                 && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                                        provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                                provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                                 && !provider.isUsedThisTurn()
                                 && player.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> av.provider().ifPresent(servitor -> {
@@ -1625,8 +1551,8 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                                 (game, s) -> s.optionalInteger(Attributes.LIFE, 0) >= 1
                                         && !s.isUsedThisTurn(id + ":bleed")
                                         && game.view().currentAction()
-                                                .map(a -> a.definition().actionKind() == ActionKind.BLEED)
-                                                .orElse(false)))
+                                        .map(a -> a.definition().actionKind() == ActionKind.BLEED)
+                                        .orElse(false)))
                         .usable(StandardGameActions.inPlaySelfProviderUsable()));
     }
 
@@ -2418,7 +2344,7 @@ private static final String SUBTYPE_ANIMAL = "Animal";
                                     || !action.effectiveTargetPlayerId().map(player.id()::equals).orElse(false)
                                     || provider.id().equals(action.blockingMinionId().orElse(null))
                                     || provider.id().equals(
-                                            action.optionalId(Attributes.COTERIE_PARTNER_MINION).orElse(null))) {
+                                    action.optionalId(Attributes.COTERIE_PARTNER_MINION).orElse(null))) {
                                 return false;
                             }
                             return !eligibleUnderbridgeStrayUnlockTargets(game, provider, player.id()).isEmpty();
@@ -2565,8 +2491,8 @@ private static final String SUBTYPE_ANIMAL = "Animal";
         return card.gameActions(game)
                 .filter(def -> def.type() == GameActionType.ACTION
                         && game.actionDefinitions().findById(def.id())
-                                .map(ad -> ad.actionKind() == ActionKind.EQUIP)
-                                .orElse(false))
+                        .map(ad -> ad.actionKind() == ActionKind.EQUIP)
+                        .orElse(false))
                 .toList();
     }
 

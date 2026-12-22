@@ -34,7 +34,7 @@ public final class MasterShard7StubHelpersV {
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
 
-private static final String DISC_VICISSITUDE = "vic";
+    private static final String DISC_VICISSITUDE = "vic";
 
     private MasterShard7StubHelpersV() {
     }
@@ -207,9 +207,9 @@ private static final String DISC_VICISSITUDE = "vic";
                                 && isReady().test(game, host)
                                 && vampireOfClan(Clan.VENTRUE).test(game, host)
                                 && game.view().currentReferendum()
-                                        .flatMap(ReferendumView::action)
-                                        .filter(a -> a.actionKind() == ActionKind.POLITICAL)
-                                        .isPresent();
+                                .flatMap(ReferendumView::action)
+                                .filter(a -> a.actionKind() == ActionKind.POLITICAL)
+                                .isPresent();
                     }
 
                     @Override
@@ -474,11 +474,11 @@ private static final String DISC_VICISSITUDE = "vic";
                                                 && a.impulsePlayerId().map(subject.id()::equals).orElse(false)
                                                 && isMonsterActing(game)
                                                 && a.blockingMinion()
-                                                        .filter(b -> !subject.id().equals(b.controllerId())
-                                                                && !b.isAnyContested()
-                                                                && isImbued().test(game, b)
-                                                                && hasClan(Clan.DEFENDER).test(game, b))
-                                                        .isPresent())
+                                                .filter(b -> !subject.id().equals(b.controllerId())
+                                                        && !b.isAnyContested()
+                                                        && isImbued().test(game, b)
+                                                        && hasClan(Clan.DEFENDER).test(game, b))
+                                                .isPresent())
                                         .isPresent()))
                         .usable(MasterShard7StubHelpersV::isUnlockedActivePermanentControlledBy)
                         .evaluate((game, av) -> av.provider().ifPresent(provider -> {
@@ -766,8 +766,8 @@ private static final String DISC_VICISSITUDE = "vic";
                                             || ref.state() == ReferendumState.POLLING)
                                             && !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
                                             && ref.action()
-                                                    .filter(a -> a.actionKind() == ActionKind.POLITICAL)
-                                                    .isPresent())
+                                            .filter(a -> a.actionKind() == ActionKind.POLITICAL)
+                                            .isPresent())
                                     .ifPresent(ReferendumView::failFromEffect);
                             StandardGameActions.discardPlayedMasterCard(game, av);
                         }));
@@ -989,9 +989,9 @@ private static final String DISC_VICISSITUDE = "vic";
     private static boolean isMonsterActing(Game game) {
         return game != null
                 && game.view().currentAction()
-                        .map(ActionView::actingMinion)
-                        .filter(actor -> isMonster().test(game, actor))
-                        .isPresent();
+                .map(ActionView::actingMinion)
+                .filter(actor -> isMonster().test(game, actor))
+                .isPresent();
     }
 
     private static List<UUID> eligibleVirolaxCryptVampires(Game game, PlayerView ctrl) {
@@ -1025,8 +1025,8 @@ private static final String DISC_VICISSITUDE = "vic";
                         || ref.state() == ReferendumState.POLLING)
                         && !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
                         && ref.action()
-                                .filter(a -> a.actionKind() == ActionKind.POLITICAL)
-                                .isPresent())
+                        .filter(a -> a.actionKind() == ActionKind.POLITICAL)
+                        .isPresent())
                 .isPresent();
     }
 }

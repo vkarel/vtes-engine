@@ -38,7 +38,7 @@ import static net.vekn.vtes.cards.CardRequirements.*;
 public final class MasterShard2StubHelpersC {
 
     private static final String ERR_CARD_ID_NULL = "Card id is null";
-private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
+    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
 
     private static final String OPT_UNLOCK = "UNLOCK";
     private static final String OPT_LOCK = "LOCK";

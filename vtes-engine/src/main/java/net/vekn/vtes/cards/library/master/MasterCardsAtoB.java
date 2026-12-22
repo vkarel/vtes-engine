@@ -184,8 +184,8 @@ public final class MasterCardsAtoB {
                                 && subject instanceof PlayerView activePlayer
                                 && !activePlayer.isOusted()
                                 && !controlsMinionMatching(
-                                        allOf(isReady(), isVampire(), hasSect(Sect.ANARCH)))
-                                        .test(game, activePlayer))
+                                allOf(isReady(), isVampire(), hasSect(Sect.ANARCH)))
+                                .test(game, activePlayer))
                         .evaluate((game, actionView) -> actionView.provider()
                                 .ifPresent(card -> {
                                     card.markUsedThisTurn();

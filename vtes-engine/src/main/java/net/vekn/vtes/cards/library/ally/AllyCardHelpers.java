@@ -184,7 +184,7 @@ public final class AllyCardHelpers {
                                 .filter(v -> isMinion().test(av.game(), v)
                                         && !v.isAnyContested()
                                         && (isReady().test(av.game(), v)
-                                                || (includeTorpor && inRegion(Region.TORPOR).test(av.game(), v)))
+                                        || (includeTorpor && inRegion(Region.TORPOR).test(av.game(), v)))
                                         && !s.id().equals(v.id())
                                         && (!otherPlayerOnly || !s.controllerId().equals(v.controllerId())))
                                 .map(View::id)
@@ -195,7 +195,7 @@ public final class AllyCardHelpers {
                         (game, s) -> game.views().anyMatch(v -> isMinion().test(game, v)
                                 && !v.isAnyContested()
                                 && (isReady().test(game, v)
-                                        || (includeTorpor && inRegion(Region.TORPOR).test(game, v)))
+                                || (includeTorpor && inRegion(Region.TORPOR).test(game, v)))
                                 && !s.id().equals(v.id())
                                 && (!otherPlayerOnly || !s.controllerId().equals(v.controllerId())))))
                 .usable(StandardGameActions.inPlaySelfProviderUsable());

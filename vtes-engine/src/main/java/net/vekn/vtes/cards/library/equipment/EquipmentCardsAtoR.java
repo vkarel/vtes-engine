@@ -2,7 +2,10 @@ package net.vekn.vtes.cards.library.equipment;
 
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.combat.DamagePacket;
+import net.vekn.vtes.effects.combat.ManeuverGrant;
+import net.vekn.vtes.effects.combat.StrikeDefinition;
+import net.vekn.vtes.effects.combat.WeaponDefinition;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;

@@ -149,8 +149,8 @@ public final class MinionActionResolvers {
             permanent.set(Attributes.TOMB_RAMESES_TARGET, (UUID) null);
             if (game.gameActionDefinitions().findById("101987:choose_target").isPresent()
                     && game.views().anyMatch(v -> newController.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                            && isVampire().test(game, v))) {
+                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                    && isVampire().test(game, v))) {
                 StandardGameActions.openFollowUpPrompt(
                         game, "101987:choose_target", newController.id(), permanent.id(), null);
             }
@@ -803,8 +803,8 @@ public final class MinionActionResolvers {
             List<GameActionDefinition> equipDefs = card.gameActions(game)
                     .filter(def -> def.type() == GameActionType.ACTION
                             && game.actionDefinitions().findById(def.id())
-                                    .map(ad -> ad.actionKind() == ActionKind.EQUIP)
-                                    .orElse(false))
+                            .map(ad -> ad.actionKind() == ActionKind.EQUIP)
+                            .orElse(false))
                     .toList();
             boolean meetsRequirements = equipDefs.isEmpty()
                     || equipDefs.stream().anyMatch(def -> def.isAssignable(game, actor));
@@ -958,8 +958,8 @@ public final class MinionActionResolvers {
                 && !target.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)
                 && target.optionalCard()
-                        .map(c -> Boolean.parseBoolean(c.get(Attributes.HOST_TAKES_RETAINER_LOSS)))
-                        .orElse(false)
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.HOST_TAKES_RETAINER_LOSS)))
+                .orElse(false)
                 && target.attachedTo().isPresent()) {
             View host = target.attachedTo().get();
             if (host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -995,8 +995,8 @@ public final class MinionActionResolvers {
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)
                 && (target.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
                 || target.optionalCard()
-                        .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
-                        .orElse(false))) {
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
+                .orElse(false))) {
             return;
         }
         // Remnant of the Endless Storm (101600): cap each damaging effect to at most 2 damage.
@@ -1601,10 +1601,10 @@ public final class MinionActionResolvers {
         UUID effectiveParentActionId = parentActionId != null
                 ? parentActionId
                 : game.view().currentAction()
-                        .filter(a -> a.state() == net.vekn.vtes.enums.ActionState.RESOLVING
-                                && !a.optionalBoolean("actionBodyResolved", false))
-                        .map(View::id)
-                        .orElse(null);
+                .filter(a -> a.state() == net.vekn.vtes.enums.ActionState.RESOLVING
+                        && !a.optionalBoolean("actionBodyResolved", false))
+                .map(View::id)
+                .orElse(null);
         UUID parentLogId = null;
         if (effectiveParentActionId != null) {
             parentLogId = game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID).orElse(null);
@@ -2269,16 +2269,14 @@ public final class MinionActionResolvers {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argument(
-                        OptionChoiceArgument.builder(Attributes.ENTHRALL_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                                .description("Choose whether to burn 1 blood to draw a crypt card")
-                                .options(actionView -> List.of(
-                                        new ArgumentPromptSpec.OptionItem("YES", "Burn 1 blood to draw 1 crypt card"),
-                                        new ArgumentPromptSpec.OptionItem("NO", "Decline")))
-                                .build())
+                .argument(OptionChoiceArgument.yesNo(
+                        Attributes.ENTHRALL_CHOICE,
+                        "Choose whether to burn 1 blood to draw a crypt card",
+                        "Burn 1 blood to draw 1 crypt card",
+                        "Decline"))
                 .evaluate((game, actionView) -> {
                     String choice = actionView.mandatoryString(Attributes.ENTHRALL_CHOICE);
-                    if ("YES".equalsIgnoreCase(choice)) {
+                    if (OptionChoiceArgument.isYes(choice)) {
                         ActionView parent = resolveParentAction(game, actionView);
                         View actor = game.getView(parent.actingMinionId());
                         if (actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {

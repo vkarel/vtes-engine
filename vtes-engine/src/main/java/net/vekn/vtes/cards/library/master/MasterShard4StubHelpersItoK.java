@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -13,88 +12,25 @@ import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.MasterLocationActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerRegistrationScope;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.anyOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canPayCardPool;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.controlsReadyClan;
-import static net.vekn.vtes.cards.CardRequirements.existsViewMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveAction;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveCombat;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasCombatImpulse;
-import static net.vekn.vtes.cards.CardRequirements.hasMinCapacity;
-import static net.vekn.vtes.cards.CardRequirements.hasNotSect;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isBlockingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isImbued;
-import static net.vekn.vtes.cards.CardRequirements.isInTorpor;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isRedList;
-import static net.vekn.vtes.cards.CardRequirements.isTitled;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.noActiveGameAction;
-import static net.vekn.vtes.cards.CardRequirements.notInWindow;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Standalone I–K Master card implementations and audit remediations for
@@ -111,13 +47,11 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
  */
 public final class MasterShard4StubHelpersItoK {
 
-private static final String ERR_CARD_ID_NULL = "Card id is null";
+    private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String MODE_BLEED = "BLEED";
     private static final String MODE_BURN_BLOOD = "BURN_BLOOD";
     private static final String MODE_MOVE = "MOVE";
     private static final String MODE_STRENGTH = "STRENGTH";
-    private static final String OPT_NO = "NO";
-    private static final String OPT_YES = "YES";
     private static final String KSG_PAID_KEY = "ksg_paid";
     private static final String JOSEPH_CHOOSE_KEY = "choose_pander";
     private static final String JOSEPH_RUSH_KEY = "rush_used";
@@ -322,17 +256,13 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argument(OptionChoiceArgument.builder(
-                                Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .description("Choose whether to lock Inbase Discotek, Frankfurt for +1 blood")
-                        .options(List.of(
-                                new ArgumentPromptSpec.OptionItem(OPT_YES,
-                                        "Lock Inbase Discotek, Frankfurt (+1 blood)"),
-                                new ArgumentPromptSpec.OptionItem(OPT_NO, "Decline")))
-                        .build())
+                .argument(OptionChoiceArgument.yesNo(
+                        Attributes.OPTION,
+                        "Choose whether to lock Inbase Discotek, Frankfurt for +1 blood",
+                        "Lock Inbase Discotek, Frankfurt (+1 blood)",
+                        "Decline"))
                 .evaluate((game, av) -> {
-                    String choice = av.optionalString(Attributes.OPTION).orElse(OPT_NO).trim();
-                    if (!OPT_YES.equalsIgnoreCase(choice)) {
+                    if (!OptionChoiceArgument.isYes(av, Attributes.OPTION)) {
                         return;
                     }
                     UUID ctrlId = av.controllerId();
@@ -453,7 +383,7 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                         .usable((game, provider, subject) -> subject instanceof PlayerView player
                                 && game.views().anyMatch(v -> capOneVampire.test(game, v))
                                 && eligibleInceptorImprintCards(game, player.id(),
-                                        provider != null ? provider.id() : null).size() >= 3)
+                                provider != null ? provider.id() : null).size() >= 3)
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a vampire of capacity 1 to receive Inceptor")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -782,16 +712,13 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argument(OptionChoiceArgument.builder(
-                                Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .description("Choose whether to take the Edge")
-                        .options(List.of(
-                                new ArgumentPromptSpec.OptionItem(OPT_YES, "Take the Edge"),
-                                new ArgumentPromptSpec.OptionItem(OPT_NO, "Decline")))
-                        .build())
+                .argument(OptionChoiceArgument.yesNo(
+                        Attributes.OPTION,
+                        "Choose whether to take the Edge",
+                        "Take the Edge",
+                        "Decline"))
                 .evaluate((game, av) -> {
-                    String choice = av.optionalString(Attributes.OPTION).orElse(OPT_NO).trim();
-                    if (!OPT_YES.equalsIgnoreCase(choice)) {
+                    if (!OptionChoiceArgument.isYes(av, Attributes.OPTION)) {
                         return;
                     }
                     if (game.view().edgeHolderId().isPresent()) {
@@ -953,7 +880,7 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                         .assignable(isPlayer())
                         .usable((game, subject) -> subject instanceof PlayerView player
                                 && game.views().anyMatch(v -> player.id().equals(v.controllerId())
-                                        && validTarget.test(game, v)))
+                                && validTarget.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready non-Sabbat vampire you control to become Sabbat")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1085,8 +1012,8 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                             return combat.step() == CombatStep.BEFORE_STRIKES
                                     || combat.step() == CombatStep.CHOOSE_STRIKES
                                     || (combat.step() == CombatStep.RESOLVE_STRIKES
-                                            && combat.actingDeclaredStrike().isPresent()
-                                            && combat.defendingDeclaredStrike().isPresent());
+                                    && combat.actingDeclaredStrike().isPresent()
+                                    && combat.defendingDeclaredStrike().isPresent());
                         }));
     }
 
@@ -1386,7 +1313,7 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                                 List<View> uncontrolledCrypt = game.views()
                                         .filter(v -> player.id().equals(v.controllerId())
                                                 && v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                        == Region.UNCONTROLLED
+                                                == Region.UNCONTROLLED
                                                 && v.optionalCard().map(Card::isCrypt).orElse(false))
                                         .toList();
                                 int count = uncontrolledCrypt.size();

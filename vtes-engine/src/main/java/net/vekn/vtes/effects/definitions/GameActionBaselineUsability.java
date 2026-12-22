@@ -5,7 +5,6 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.standard.StandardGameActions;

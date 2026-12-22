@@ -4,11 +4,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.EnumAttributeEffect;
-import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.*;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
@@ -42,7 +38,7 @@ public final class MasterShard3StubHelpersEtoF {
     private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
     private static final String SUBTYPE_NOD_FRAGMENT = "Nod fragment";
 
-private static final String PATH_CATHARI = "Cathari";
+    private static final String PATH_CATHARI = "Cathari";
 
     private static final String TYPE_EQUIPMENT = "Equipment";
     private static final String TYPE_EVENT = "Event";
@@ -2674,21 +2670,21 @@ private static final String PATH_CATHARI = "Cathari";
         int baseBlood = parseStat(card, Card.BLOOD_COST);
         boolean ownAshHeap = actorCtrl.id().equals(equipView.ownerId());
         if (ownAshHeap) {
-            return new int[] {basePool + 1, baseBlood};
+            return new int[]{basePool + 1, baseBlood};
         }
         if (basePool > 0 && baseBlood == 0) {
-            return new int[] {Math.max(0, basePool - 1), 0};
+            return new int[]{Math.max(0, basePool - 1), 0};
         }
         if (baseBlood > 0 && basePool == 0) {
-            return new int[] {0, Math.max(0, baseBlood - 1)};
+            return new int[]{0, Math.max(0, baseBlood - 1)};
         }
         if (basePool > 0 && baseBlood > 0) {
             if (actorCtrl.pool() < basePool && actor.optionalInteger(Attributes.BLOOD, 0) >= baseBlood) {
-                return new int[] {basePool - 1, baseBlood};
+                return new int[]{basePool - 1, baseBlood};
             }
-            return new int[] {basePool, baseBlood - 1};
+            return new int[]{basePool, baseBlood - 1};
         }
-        return new int[] {0, 0};
+        return new int[]{0, 0};
     }
 
     private static int parseStat(Card card, String attr) {

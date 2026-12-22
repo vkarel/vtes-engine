@@ -1,12 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
-import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.cards.CardRequirements;
-import net.vekn.vtes.cards.DisciplineHelper;
-import net.vekn.vtes.cards.Disciplines;
+import net.vekn.vtes.cards.*;
 import net.vekn.vtes.cards.library.LibraryActionModifiers;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.AttributeEffect;
@@ -24,19 +19,7 @@ import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.MasterLocationActions;
 import net.vekn.vtes.effects.standard.StandardCardFollowUpActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
@@ -44,60 +27,12 @@ import net.vekn.vtes.triggers.TriggerRegistrationScope;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.triggers.TriggerType;
 import net.vekn.vtes.utils.Conversions;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.GameView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.anyOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canGainStealth;
-import static net.vekn.vtes.cards.CardRequirements.canPayCardPool;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.controlsMinionMatching;
-import static net.vekn.vtes.cards.CardRequirements.controlsReadyClan;
-import static net.vekn.vtes.cards.CardRequirements.existsViewMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveAction;
-import static net.vekn.vtes.cards.CardRequirements.hasAnyActualTitle;
-import static net.vekn.vtes.cards.CardRequirements.hasAnyTitle;
-import static net.vekn.vtes.cards.CardRequirements.hasBlood;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasNoPath;
-import static net.vekn.vtes.cards.CardRequirements.hasNotSect;
-import static net.vekn.vtes.cards.CardRequirements.hasTwoNoConfidence;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isInfernal;
-import static net.vekn.vtes.cards.CardRequirements.isInTorpor;
-import static net.vekn.vtes.cards.CardRequirements.isLocationPermanent;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.noActiveGameAction;
-import static net.vekn.vtes.cards.CardRequirements.notInWindow;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Standalone Part 1 Master card implementations and audit remediations for
@@ -107,14 +42,12 @@ import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
 public final class MasterShard5StubHelpersP1 {
 
     private static final String CARD_AYE = "100120";
-private static final String ERR_CARD_ID_NULL = "Card id is null";
+    private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String OPT_DECLINE = "DECLINE";
     private static final String OPT_GAIN = "GAIN";
     private static final String OPT_INTERCEPT = "INTERCEPT";
-    private static final String OPT_NO = "NO";
     private static final String OPT_STEALTH = "STEALTH";
     private static final String OPT_USE = "USE";
-    private static final String OPT_YES = "YES";
 
     private MasterShard5StubHelpersP1() {
     }
@@ -977,15 +910,13 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argument(OptionChoiceArgument.builder(
-                                Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .description("Choose whether to lock The Path of Lilith to put a torture counter on the opposing vampire")
-                        .options(List.of(
-                                new ArgumentPromptSpec.OptionItem(OPT_YES, "Lock The Path of Lilith (+1 torture counter)"),
-                                new ArgumentPromptSpec.OptionItem(OPT_NO, "Decline")))
-                        .build())
+                .argument(OptionChoiceArgument.yesNo(
+                        Attributes.OPTION,
+                        "Choose whether to lock The Path of Lilith to put a torture counter on the opposing vampire",
+                        "Lock The Path of Lilith (+1 torture counter)",
+                        "Decline"))
                 .evaluate((game, av) -> {
-                    if (!OPT_YES.equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(OPT_NO))) {
+                    if (!OptionChoiceArgument.isYes(av, Attributes.OPTION)) {
                         return;
                     }
                     UUID ctrlId = av.controllerId();

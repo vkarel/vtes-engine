@@ -6,14 +6,12 @@ import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Regression test suite for the 8-point VTES rules audit of Equipment Shard 2

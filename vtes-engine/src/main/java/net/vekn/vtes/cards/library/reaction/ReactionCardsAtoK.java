@@ -3,7 +3,6 @@ package net.vekn.vtes.cards.library.reaction;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
-import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionModifier;
@@ -333,10 +332,10 @@ public final class ReactionCardsAtoK {
                                     .filter(ga -> ga.definition().type() == GameActionType.COMBAT);
                             boolean isStrikeMode = currentGa.isPresent()
                                     ? currentGa.get().definition().combatEffectDefinition()
-                                            .flatMap(CombatEffectDefinition::strikeDefinition)
-                                            .isPresent()
+                                    .flatMap(CombatEffectDefinition::strikeDefinition)
+                                    .isPresent()
                                     : context.card().definedCombatEffectDefinitions().stream()
-                                            .anyMatch(d -> d.strikeDefinition().isPresent());
+                                    .anyMatch(d -> d.strikeDefinition().isPresent());
                             if (!isStrikeMode) {
                                 return CostModifier.CostDelta.ZERO;
                             }
@@ -2217,8 +2216,8 @@ public final class ReactionCardsAtoK {
                                 not(inReferendumState(ReferendumState.POST_REFERENDUM)),
                                 (game, subject) -> !subject.isUsedThisTurn("fillip:" + id)
                                         && game.view().currentAction()
-                                                .map(a -> !a.hasPlayedReaction(subject.id(), id))
-                                                .orElse(true)
+                                        .map(a -> !a.hasPlayedReaction(subject.id(), id))
+                                        .orElse(true)
                                         && game.views().anyMatch(v -> Objects.equals(subject.controllerId(), v.controllerId())
                                         && isReady().test(game, v)
                                         && isLocked().test(game, v)

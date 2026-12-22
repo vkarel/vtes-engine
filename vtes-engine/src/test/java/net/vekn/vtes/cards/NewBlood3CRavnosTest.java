@@ -1,6 +1,5 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.GameWindow;

@@ -48,7 +48,7 @@ public final class MasterShard1StubHelpersA {
     private static final String CARD_ORUN = "101331";
     private static final String CARD_SECURE_HAVEN = "101711";
 
-private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
+    private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
     private static final String TYPE_EQUIPMENT = "Equipment";
     private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String PROMPT_CHOOSE_HAND_DISCARD = "Choose a card from your hand to discard";
@@ -56,8 +56,6 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
     private static final String MODE_EQUIP = "EQUIP";
     private static final String MODE_BLEED = "BLEED";
     private static final String MODE_STRENGTH = "STRENGTH";
-    private static final String OPT_YES = "YES";
-    private static final String OPT_NO = "NO";
     private static final String UNIQUE_CIRCLE_PREFIX = "unique:";
     private static final String ALVUSIA_STRENGTH_KEY_PREFIX = "counterBuffStrength:" + CARD_ALVUSIA + ":";
     private static final String AYE_BURN_QUEUED_ATTR = "ayeBurnQueued";
@@ -431,7 +429,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                         .usable((game, provider, subject) -> activeInPlayControlledBy(game, provider, subject)
                                 && provider.optionalInteger(Attributes.BLOOD, 0) > 0
                                 && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
-                                        && controlledGiovanni.test(game, v)))
+                                && controlledGiovanni.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Giovanni you control to receive 1 blood")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -632,7 +630,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                         .assignable(isPlayer())
                         .usable((game, subject) -> subject instanceof PlayerView p
                                 && game.views().anyMatch(v -> p.id().equals(v.controllerId())
-                                        && controlledVamp.test(game, v)))
+                                && controlledVamp.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a vampire you control to receive Agent of Power")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -720,7 +718,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                                 noActiveGameAction()))
                         .usable((game, provider, subject) -> unlockedActiveControlledBy(game, provider, subject)
                                 && !MasterCardHelpers.libraryMatching(
-                                        game, subject.id(), MasterShard1StubHelpersA::isWeaponCard).isEmpty())
+                                game, subject.id(), MasterShard1StubHelpersA::isWeaponCard).isEmpty())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose a weapon from your library to move to your hand")
                                 .entityTypes(EntityType.CARD)
@@ -807,7 +805,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                                 noActiveGameAction(),
                                 (game, subject) -> hasPoliticalPollingImpulse(game, subject)
                                         && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
-                                                && isReadyUncontestedVampire(game, v))))
+                                        && isReadyUncontestedVampire(game, v))))
                         .usable((game, provider, subject) -> activeInPlayControlledBy(game, provider, subject)
                                 && provider.optionalInteger(Attributes.COUNTERS, 0) > 0)
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -936,7 +934,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                         .usable((game, provider, subject) -> activeInPlayControlledBy(game, provider, subject)
                                 && provider.optionalInteger(Attributes.COUNTERS, 0) > 0
                                 && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
-                                        && slaveGargoyle.test(game, v)))
+                                && slaveGargoyle.test(game, v)))
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .description("Choose whether to grant +1 bleed or +1 strength")
                                 .options(av -> {
@@ -1058,8 +1056,8 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                             List<View> rangedWeapons = target.attachedViews().stream()
                                     .filter(w -> w.isInPlay()
                                             && w.optionalCard()
-                                                    .map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
-                                                    .orElse(false))
+                                            .map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                                            .orElse(false))
                                     .toList();
                             rangedWeapons.forEach(w -> StandardGameActions.burnPermanentToAshHeap(game, w));
                             StandardGameActions.putPlayedMasterInPlay(game, av, target);
@@ -1177,8 +1175,8 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                                 noActiveGameAction(),
                                 (game, subject) -> isAnarchNeedingStealth(game)
                                         && game.view().currentAction()
-                                                .map(a -> !subject.id().equals(a.actingPlayerId()))
-                                                .orElse(false)))
+                                        .map(a -> !subject.id().equals(a.actingPlayerId()))
+                                        .orElse(false)))
                         .usable((game, provider, subject) -> unlockedActiveControlledBy(game, provider, subject))
                         .evaluate((game, av) -> av.provider().ifPresent(railroad -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
@@ -1332,7 +1330,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                                 controlsMinionMatching(allOf(isReady(), isImbued())),
                                 (game, subject) -> subject instanceof PlayerView p
                                         && (!lockedReadyImbuedIds(game).isEmpty()
-                                                || !controlledReadyImbuedWithEquipIds(game, p.id()).isEmpty())))
+                                        || !controlledReadyImbuedWithEquipIds(game, p.id()).isEmpty())))
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .description("Choose an effect for Angel of Berlin")
                                 .options(av -> {
@@ -1491,7 +1489,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                                 && subject instanceof PlayerView player
                                 && !player.isOusted()
                                 && game.views().anyMatch(v -> player.id().equals(v.controllerId())
-                                        && cap4Vamp.test(game, v)))
+                                && cap4Vamp.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a vampire you control with capacity 4 or more to burn")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -2141,16 +2139,13 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .description("Choose whether to lock Bar \u00daltimo Trago, Campina Grande for this combat")
-                        .options(List.of(
-                                new ArgumentPromptSpec.OptionItem(
-                                        OPT_YES, "Lock Bar \u00daltimo Trago (no equipment; 1R env damage round 1)"),
-                                new ArgumentPromptSpec.OptionItem(OPT_NO, "Decline")))
-                        .build())
+                .argument(OptionChoiceArgument.yesNo(
+                        Attributes.OPTION,
+                        "Choose whether to lock Bar \u00daltimo Trago, Campina Grande for this combat",
+                        "Lock Bar \u00daltimo Trago (no equipment; 1R env damage round 1)",
+                        "Decline"))
                 .evaluate((game, av) -> {
-                    String choice = av.optionalString(Attributes.OPTION).orElse(OPT_NO);
-                    if (!OPT_YES.equalsIgnoreCase(choice)) {
+                    if (!OptionChoiceArgument.isYes(av, Attributes.OPTION)) {
                         return;
                     }
                     View bar = av.optionalId(Attributes.TARGET_CARD)
@@ -2608,7 +2603,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                                 noActiveGameAction()))
                         .usable((game, provider, subject) -> unlockedActiveControlledBy(game, provider, subject)
                                 && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
-                                        && uncClanVamp.test(game, v)))
+                                && uncClanVamp.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a " + clanName + " in your uncontrolled region to gain 1 blood")
                                 .entityTypes(EntityType.CARD, EntityType.MINION)
@@ -2834,7 +2829,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
             case "new york", "new york circle", "new orleans", "new orleans circle" -> 3;
             case "washington", "washington circle", "atlanta", "atlanta circle", "budapest", "budapest circle" -> 4;
             case "detroit", "detroit circle", "pittsburgh", "pittsburgh circle",
-                    "kiev", "kiev circle", "mexico city", "mexico city circle" -> 5;
+                 "kiev", "kiev circle", "mexico city", "mexico city circle" -> 5;
             default -> -1;
         };
     }
@@ -2899,7 +2894,7 @@ private static final String SUBTYPE_OUT_OF_TURN = "Out-of-turn";
                         && (readyOnly ? isReady().test(game, v) : isReadyOrTorpor(v))
                         && isVampire().test(game, v)
                         && (hasClan(Clan.TREMERE).test(game, v)
-                                || hasClan(Clan.GARGOYLE).test(game, v)))
+                        || hasClan(Clan.GARGOYLE).test(game, v)))
                 .count();
     }
 

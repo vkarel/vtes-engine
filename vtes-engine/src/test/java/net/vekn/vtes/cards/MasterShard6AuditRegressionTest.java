@@ -1,29 +1,13 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.GameEventHandler;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

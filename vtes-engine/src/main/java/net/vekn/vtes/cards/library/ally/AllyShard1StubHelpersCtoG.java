@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.ally;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -13,56 +12,20 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
-import net.vekn.vtes.effects.combat.PendingRegionChange;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardCardFollowUpActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
 import static net.vekn.vtes.cards.CardRequirements.*;
@@ -81,7 +44,7 @@ public final class AllyShard1StubHelpersCtoG {
     private static final String SUBTYPE_WEREWOLF = "Werewolf";
     private static final String SUBTYPE_ANIMAL = "Animal";
 
-private static final String PATH_DEATH_AND_SOUL = "Death and the Soul";
+    private static final String PATH_DEATH_AND_SOUL = "Death and the Soul";
 
     private static final String CARD_ECCENTRIC_BILLIONAIRE = "100607";
     private static final String CARD_EMERALD_LEGIONNAIRE = "100634";
@@ -1067,8 +1030,8 @@ private static final String PATH_DEATH_AND_SOUL = "Death and the Soul";
                                 notInInterruptWindow(),
                                 (game, s) -> !s.isUsedInCombat(sharedUsageKey)
                                         && game.view().currentCombat()
-                                                .map(c -> c.range() == CombatRange.CLOSE)
-                                                .orElse(false)))
+                                        .map(c -> c.range() == CombatRange.CLOSE)
+                                        .orElse(false)))
                         .usable(StandardGameActions.inPlaySelfProviderUsable())
                         .evaluate((game, av) -> av.subject().ifPresent(fa -> fa.markUsedInCombat(sharedUsageKey))));
     }
@@ -1131,8 +1094,8 @@ private static final String PATH_DEATH_AND_SOUL = "Death and the Soul";
         BiPredicate<Game, View> isWraithOrZombieAlly = (game, subject) -> subject != null
                 && !subject.isAnyContested()
                 && subject.optionalCard()
-                        .map(c -> c.isAlly() && StandardGameActions.isWraithOrZombieCard(c))
-                        .orElse(false);
+                .map(c -> c.isAlly() && StandardGameActions.isWraithOrZombieCard(c))
+                .orElse(false);
         GameActionDefinitionBuilder.ProviderPredicate fiorellaProvider = (game, provider, subject) -> provider != null
                 && subject != null
                 && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -1278,8 +1241,8 @@ private static final String PATH_DEATH_AND_SOUL = "Death and the Soul";
                             UUID wId = candidate.weaponCardId();
                             if (wId != null && game.hasView(wId)
                                     && game.getView(wId).optionalCard()
-                                            .map(AllyShard1StubHelpersCtoG::isRangedWeaponCard)
-                                            .orElse(false)) {
+                                    .map(AllyShard1StubHelpersCtoG::isRangedWeaponCard)
+                                    .orElse(false)) {
                                 return Optional.of("Gargoyle Slave cannot use ranged weapons");
                             }
                             return Optional.empty();
@@ -1816,10 +1779,10 @@ private static final String PATH_DEATH_AND_SOUL = "Death and the Soul";
                                 && !subject.isAnyContested()
                                 && CARD_GRAVEBOUND_DRONE.equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
                                 && game.view().currentCombat()
-                                        .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
-                                                && c.isCombatant(subject.id())
-                                                && hasPreventableDamageForMinion(c, subject.id()))
-                                        .isPresent())
+                                .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
+                                        && c.isCombatant(subject.id())
+                                        && hasPreventableDamageForMinion(c, subject.id()))
+                                .isPresent())
                         .usable(donorPredicate)
                         .evaluate((game, av) -> av.provider().ifPresent(donor -> {
                             View subject = av.subject().orElse(null);
@@ -1847,9 +1810,9 @@ private static final String PATH_DEATH_AND_SOUL = "Death and the Soul";
                                 (game, subject) -> subject != null
                                         && !subject.isAnyContested()
                                         && CARD_GRAVEBOUND_DRONE.equals(
-                                                subject.optionalString(Attributes.CARD_ID).orElse(null))
+                                        subject.optionalString(Attributes.CARD_ID).orElse(null))
                                         && Attributes.EFFECT_LEVEL_SUPERIOR.equalsIgnoreCase(
-                                                subject.effectLevel().orElse(""))))
+                                        subject.effectLevel().orElse(""))))
                         .usable(donorPredicate)
                         .evaluate((game, av) -> av.provider().ifPresent(donor -> {
                             View subject = av.subject().orElse(null);

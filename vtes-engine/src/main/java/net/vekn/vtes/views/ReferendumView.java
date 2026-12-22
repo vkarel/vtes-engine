@@ -2322,8 +2322,8 @@ public class ReferendumView extends View {
                     && sourceCard.type() == EntityType.CARD
                     && sourceCard.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED
                     && sourceCard.optionalCard()
-                            .map(c -> "Political Action".equalsIgnoreCase(c.get(Card.TYPE)))
-                            .orElse(false)) {
+                    .map(c -> "Political Action".equalsIgnoreCase(c.get(Card.TYPE)))
+                    .orElse(false)) {
                 playedPoliticalCard = true;
                 sourceCard.optionalId(Attributes.OWNER)
                         .flatMap(id -> findPlayerView(game(), id))
@@ -2361,8 +2361,8 @@ public class ReferendumView extends View {
                 String playerKey = playedPoliticalCard
                         ? actionView.optionalString(Attributes.CARD_ID).orElse(actorKey)
                         : (sourceCard != null && sourceCard.isInPlay()
-                                ? sourceCard.id().toString()
-                                : actorKey);
+                        ? sourceCard.id().toString()
+                        : actorKey);
                 String playerExisting = actingPlayer.optionalString(Attributes.PROHIBITED_POLITICAL_ACTIONS_THIS_TURN).orElse("");
                 if (playerExisting.isBlank()) {
                     actingPlayer.set(Attributes.PROHIBITED_POLITICAL_ACTIONS_THIS_TURN, playerKey);

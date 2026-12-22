@@ -4,7 +4,9 @@ import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.combat.PendingRegionChange;
 import net.vekn.vtes.enums.*;
-import net.vekn.vtes.views.*;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatView;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

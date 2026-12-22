@@ -1623,8 +1623,8 @@ public final class ClientStateSerializer {
             case HAND -> (viewerPlayerId != null && viewerPlayerId.equals(controllerId))
                     || isHandOpenInCombat(game, controllerId)
                     || isHandPrivatelyRevealedToViewer(game, controllerId, viewerPlayerId);
-            case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, RESEARCH, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED ->
-                    true;
+            case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, RESEARCH, READY, TORPOR, INCAPACITATED, IN_PLAY,
+                 CONTESTED -> true;
         };
     }
 

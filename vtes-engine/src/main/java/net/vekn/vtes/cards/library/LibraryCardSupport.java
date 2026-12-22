@@ -817,8 +817,8 @@ public final class LibraryCardSupport {
         boolean forbiddenByAnachronism = isEquip
                 && newHost.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
                 && card.optionalCard()
-                        .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
-                        .orElse(false);
+                .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                .orElse(false);
         boolean isMaxOnePerMinion = card.optionalCard().map(Card::isMaxOnePerMinion).orElse(false);
         String cardDefId = card.optionalString(Attributes.CARD_ID).orElse(null);
         boolean forbidden = newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()

@@ -10,8 +10,6 @@ import net.vekn.vtes.enums.*;
 import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**

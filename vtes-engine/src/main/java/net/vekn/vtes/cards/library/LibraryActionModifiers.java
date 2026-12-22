@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
@@ -9,6 +8,7 @@ import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;

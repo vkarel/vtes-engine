@@ -598,16 +598,13 @@ public final class CombatContinuationActions {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argument(OptionChoiceArgument.builder(
-                                Attributes.ANARCH_FREE_PRESS_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .description("Choose whether to lock The Anarch Free Press for +1 blood")
-                        .options(actionView -> List.of(
-                                new ArgumentPromptSpec.OptionItem("YES", "Lock The Anarch Free Press (+1 blood)"),
-                                new ArgumentPromptSpec.OptionItem("NO", "Decline")))
-                        .build())
+                .argument(OptionChoiceArgument.yesNo(
+                        Attributes.ANARCH_FREE_PRESS_CHOICE,
+                        "Choose whether to lock The Anarch Free Press for +1 blood",
+                        "Lock The Anarch Free Press (+1 blood)",
+                        "Decline"))
                 .evaluate((game, actionView) -> {
-                    String choice = actionView.optionalString(Attributes.ANARCH_FREE_PRESS_CHOICE).orElse("NO").trim();
-                    if ("YES".equalsIgnoreCase(choice)) {
+                    if (OptionChoiceArgument.isYes(actionView, Attributes.ANARCH_FREE_PRESS_CHOICE)) {
                         actionView.optionalId(Attributes.TARGET_CARD)
                                 .map(game::getView)
                                 .filter(press -> press.isInPlay()

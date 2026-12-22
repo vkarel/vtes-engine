@@ -13,61 +13,19 @@ import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DeclaredStrike;
-import net.vekn.vtes.effects.combat.StrikeCandidate;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.Clan;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.triggers.Trigger;
 import net.vekn.vtes.triggers.TriggerContext;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isImbued;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.notHasAttachedCard;
-import static net.vekn.vtes.cards.CardRequirements.notPlayedCombatCardByAnyoneInCombat;
-import static net.vekn.vtes.cards.CardRequirements.notPlayedCombatCardInStrikePass;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Helper implementations for complex cards in Combat Shard 5 ({@link CombatCardsS}).
@@ -1649,10 +1607,10 @@ public final class CombatShard5StubHelpers {
      * minion with Celerity an optional 1-blood prevent-all {@link CombatEffectDuration#STRIKE}
      * grant ({@code [ANK 20210226]}).
      *
-     * @param defId          strike combat effect definition ID
-     * @param dmg            strike damage ({@code 3} for {@code [pot]}, {@code 4} for {@code [POT]})
-     * @param selfPrevDefId  self-prevention sub-effect definition ID ({@code "101888:self_prev_1"} / {@code _2})
-     * @param celPrevDefId   opposing Celerity prevention sub-effect definition ID ({@code "101888:cel_prevent"})
+     * @param defId         strike combat effect definition ID
+     * @param dmg           strike damage ({@code 3} for {@code [pot]}, {@code 4} for {@code [POT]})
+     * @param selfPrevDefId self-prevention sub-effect definition ID ({@code "101888:self_prev_1"} / {@code _2})
+     * @param celPrevDefId  opposing Celerity prevention sub-effect definition ID ({@code "101888:cel_prevent"})
      * @return configured {@link CombatEffectDefinition}
      */
     public static CombatEffectDefinition stuntCycleEffect(

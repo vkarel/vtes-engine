@@ -1419,9 +1419,9 @@ public class ActionView extends View {
         if (StandardGameActions.HUNT.equals(definition().id())
                 && CardRequirements.isVampire().test(game(), actor)
                 && game().views().anyMatch(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
-                        && "101879".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                && "101879".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
             strainedPenalty = -1;
         }
         int hexapedBonus = hexapedLinkBonus(actor);
@@ -2803,9 +2803,9 @@ public class ActionView extends View {
             View declared = effectView.optionalId(Attributes.COTERIE_PARTNER_MINION).isPresent()
                     ? effectView.subject().orElse(null)
                     : effectView.optionalId(Attributes.TARGET_MINION)
-                            .flatMap(id -> findView(game(), id))
-                            .or(effectView::subject)
-                            .orElse(null);
+                    .flatMap(id -> findView(game(), id))
+                    .or(effectView::subject)
+                    .orElse(null);
             if (declared != null) {
                 declareBlockFromReaction(declared, effectView);
             }

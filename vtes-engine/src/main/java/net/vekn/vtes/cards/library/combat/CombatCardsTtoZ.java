@@ -1007,35 +1007,35 @@ public final class CombatCardsTtoZ {
                                         id + ":inf_strike", 1, DamageType.NORMAL, false)),
                         "abo", false, 0, null))
                 .gameAction(CombatCardHelpers.discOption_Wave15(
-                        CombatEffectDefinition.builder(id + ":sup")
-                                .duration(CombatEffectDuration.STRIKE)
-                                .usableSteps(CombatStep.CHOOSE_STRIKES)
-                                .initialUses(1)
-                                .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(s ->
-                                        CombatCardHelpers.attachCombatSubEffect(
-                                                game, combat, noPressEndId, CombatEffectDuration.COMBAT, s, -1, id)))
-                                .strikeDefinition(StrikeDefinition.builder(id + ":sup_strike", StrikeKind.SPECIAL)
-                                        .allowedRanges(CombatCardHelpers.CLOSE_ONLY)
-                                        .resolver((game, combat, striker, source, declared, opposing) -> {
-                                            if (opposing.kind() == StrikeKind.DODGE || source == null) {
-                                                return;
-                                            }
-                                            UUID oppId = combat.opposingMinionId(striker.id());
-                                            UUID equipId = source.optionalId(Attributes.TARGET_CARD).orElse(null);
-                                            if (equipId != null && game.hasView(equipId)) {
-                                                View eq = game.getView(equipId);
-                                                if (eq.isInPlay()
-                                                        && !eq.isContested()
-                                                        && oppId.equals(eq.optionalId(Attributes.ATTACHED_TO).orElse(null))
-                                                        && CombatCardHelpers.isEquipmentView(eq)) {
-                                                    StandardGameActions.burnPermanentToAshHeap(game, eq);
-                                                }
-                                            }
-                                        })
-                                        .build()),
-                        "abo", true, 0, allOf(
-                                CombatCardHelpers.atRange_Wave15(CombatRange.CLOSE),
-                                CombatCardHelpers.opposingHasEquipment()))
+                                CombatEffectDefinition.builder(id + ":sup")
+                                        .duration(CombatEffectDuration.STRIKE)
+                                        .usableSteps(CombatStep.CHOOSE_STRIKES)
+                                        .initialUses(1)
+                                        .onAttach((game, combat, eff) -> eff.subjectId().ifPresent(s ->
+                                                CombatCardHelpers.attachCombatSubEffect(
+                                                        game, combat, noPressEndId, CombatEffectDuration.COMBAT, s, -1, id)))
+                                        .strikeDefinition(StrikeDefinition.builder(id + ":sup_strike", StrikeKind.SPECIAL)
+                                                .allowedRanges(CombatCardHelpers.CLOSE_ONLY)
+                                                .resolver((game, combat, striker, source, declared, opposing) -> {
+                                                    if (opposing.kind() == StrikeKind.DODGE || source == null) {
+                                                        return;
+                                                    }
+                                                    UUID oppId = combat.opposingMinionId(striker.id());
+                                                    UUID equipId = source.optionalId(Attributes.TARGET_CARD).orElse(null);
+                                                    if (equipId != null && game.hasView(equipId)) {
+                                                        View eq = game.getView(equipId);
+                                                        if (eq.isInPlay()
+                                                                && !eq.isContested()
+                                                                && oppId.equals(eq.optionalId(Attributes.ATTACHED_TO).orElse(null))
+                                                                && CombatCardHelpers.isEquipmentView(eq)) {
+                                                            StandardGameActions.burnPermanentToAshHeap(game, eq);
+                                                        }
+                                                    }
+                                                })
+                                                .build()),
+                                "abo", true, 0, allOf(
+                                        CombatCardHelpers.atRange_Wave15(CombatRange.CLOSE),
+                                        CombatCardHelpers.opposingHasEquipment()))
                         .argument(CombatCardHelpers.opposingEquipmentArgument()));
     }
 
@@ -1651,10 +1651,10 @@ public final class CombatCardsTtoZ {
                                         .build()),
                         "ani", false, 0, req))
                 .gameAction(CombatCardHelpers.discOption_Wave15(
-                        vitaeBlockObeEffect(id + ":obe", 2), "obe", false, 0, req)
+                                vitaeBlockObeEffect(id + ":obe", 2), "obe", false, 0, req)
                         .argument(CombatShard6StubHelpers.vitaeBlockAmountArgument(2)))
                 .gameAction(CombatCardHelpers.discOption_Wave15(
-                        vitaeBlockObeEffect(id + ":OBE", 3), "obe", true, 0, req)
+                                vitaeBlockObeEffect(id + ":OBE", 3), "obe", true, 0, req)
                         .argument(CombatShard6StubHelpers.vitaeBlockAmountArgument(3)))
                 .trigger(TriggerDefinitionBuilder.create()
                         .id(id + ":unlock_return")

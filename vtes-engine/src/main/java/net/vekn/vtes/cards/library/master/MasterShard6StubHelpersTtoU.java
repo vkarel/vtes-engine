@@ -681,9 +681,9 @@ public final class MasterShard6StubHelpersTtoU {
                                     if (entered.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                                             || entered.isAnyContested()
                                             || !camp.controllerId().equals(
-                                                    entered.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            entered.optionalId(Attributes.CONTROLLER).orElse(null))
                                             || entered.optionalInteger(Attributes.MOVED_TO_READY_INFLUENCE_TURN, -1)
-                                                    != game.view().turnNumber()
+                                            != game.view().turnNumber()
                                             || !isVampire().test(game, entered)
                                             || isTitled().test(game, entered)
                                             || hasSect(Sect.ANARCH).test(game, entered)) {
@@ -1041,7 +1041,7 @@ public final class MasterShard6StubHelpersTtoU {
                                     .filter(target -> actionView.controllerId().equals(
                                             target.optionalId(Attributes.CONTROLLER).orElse(null))
                                             && target.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.UNCONTROLLED
+                                            == Region.UNCONTROLLED
                                             && isVampire().test(game, target)
                                             && hasSect(Sect.SABBAT).test(game, target)
                                             && isTitled().test(game, target))
@@ -1130,8 +1130,8 @@ public final class MasterShard6StubHelpersTtoU {
                                 if (cardView.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP
                                         || !ctrl.id().equals(cardView.ownerId())
                                         || !cardView.optionalCard()
-                                                .map(MasterShard6StubHelpersTtoU::cardRequiresImbuedCreedOrVirtue)
-                                                .orElse(false)) {
+                                        .map(MasterShard6StubHelpersTtoU::cardRequiresImbuedCreedOrVirtue)
+                                        .orElse(false)) {
                                     return;
                                 }
                                 chosen.add(cardView);

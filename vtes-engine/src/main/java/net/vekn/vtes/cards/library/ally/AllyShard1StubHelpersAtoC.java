@@ -1,18 +1,13 @@
 package net.vekn.vtes.cards.library.ally;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.CostModifier;
+import net.vekn.vtes.effects.*;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
@@ -24,79 +19,14 @@ import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
-import net.vekn.vtes.triggers.TriggerContext;
-import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
-import net.vekn.vtes.triggers.TriggerPriority;
-import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.triggers.TriggerType;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.triggers.*;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.anyOf;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasImpulse;
-import static net.vekn.vtes.cards.CardRequirements.hasNoBlockingMinion;
-import static net.vekn.vtes.cards.CardRequirements.inActionState;
-import static net.vekn.vtes.cards.CardRequirements.inCombatStep;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inRegion;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isBleedAction;
-import static net.vekn.vtes.cards.CardRequirements.isCombatant;
-import static net.vekn.vtes.cards.CardRequirements.isDirectedAtController;
-import static net.vekn.vtes.cards.CardRequirements.isImbued;
-import static net.vekn.vtes.cards.CardRequirements.isInTorpor;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.noActiveGameAction;
-import static net.vekn.vtes.cards.CardRequirements.providerUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.readyWithPool;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
 
 /**
@@ -303,7 +233,7 @@ public final class AllyShard1StubHelpersAtoC {
                 Region reg = card.optionalEnum(Attributes.REGION, Region.class, null);
                 boolean fromCtrlHandOrAsh = (reg == Region.HAND || reg == Region.ASH_HEAP)
                         && ctrl.id().equals(card.optionalId(Attributes.OWNER)
-                                .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null));
+                        .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null));
                 if (fromCtrlHandOrAsh && isEquipmentView(card)) {
                     card.moveTo(Region.REMOVED);
                     card.set(Attributes.CONTROLLER, ctrl.id());
@@ -805,7 +735,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .map(game::getView)
                 .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
                         && ctrl.id().equals(c.optionalId(Attributes.OWNER)
-                                .or(() -> c.optionalId(Attributes.CONTROLLER)).orElse(null))
+                        .or(() -> c.optionalId(Attributes.CONTROLLER)).orElse(null))
                         && isRetainerView(c))
                 .orElse(null);
         View host = action.targetMinion()
@@ -935,8 +865,8 @@ public final class AllyShard1StubHelpersAtoC {
                                 inCombatStep(CombatStep.PRESS),
                                 (game, s) -> s.optionalInteger(Attributes.LIFE, 0) >= 1
                                         && game.view().currentCombat()
-                                                .map(c -> !c.hasCombatUsedAction(s.id() + ":" + pressKey))
-                                                .orElse(false)))
+                                        .map(c -> !c.hasCombatUsedAction(s.id() + ":" + pressKey))
+                                        .orElse(false)))
                         .usable(StandardGameActions.inPlaySelfProviderUsable())
                         .evaluate((game, av) -> av.subject().ifPresent(ananasi -> {
                             CombatView combat = game.view().currentCombat().orElse(null);
@@ -1298,8 +1228,8 @@ public final class AllyShard1StubHelpersAtoC {
                         && !host.isAnyContested()
                         && !CombatModifier.isPermanentSuppressed(host.game(), host)
                         && host.game().view().currentAction()
-                                .map(ActionView::isDirected)
-                                .orElse(false);
+                        .map(ActionView::isDirected)
+                        .orElse(false);
             }
 
             @Override
@@ -1317,11 +1247,11 @@ public final class AllyShard1StubHelpersAtoC {
                             boolean blockedDirected = combat.round() == 1
                                     && combat.isDefendingMinion(subId)
                                     && game.view().currentAction()
-                                            .map(a -> a.isDirected()
-                                                    && a.blockingMinion()
-                                                            .map(b -> subId.equals(b.id()))
-                                                            .orElse(false))
-                                            .orElse(false);
+                                    .map(a -> a.isDirected()
+                                            && a.blockingMinion()
+                                            .map(b -> subId.equals(b.id()))
+                                            .orElse(false))
+                                    .orElse(false);
                             if (blockedDirected) {
                                 combat.setRangeBeforeDetermine(subId, CombatRange.CLOSE, null);
                             }
@@ -1940,7 +1870,7 @@ public final class AllyShard1StubHelpersAtoC {
                 Region reg = card.optionalEnum(Attributes.REGION, Region.class, null);
                 boolean owned = (reg == Region.ASH_HEAP || reg == Region.HAND)
                         && ctrl.id().equals(card.optionalId(Attributes.OWNER)
-                                .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null));
+                        .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null));
                 if (owned && isAllyRetainerOrVampireCard(card)) {
                     card.moveTo(Region.REMOVED);
                     removed++;
@@ -2040,8 +1970,8 @@ public final class AllyShard1StubHelpersAtoC {
                                 AllyShard1StubHelpersAtoC::isCourierPostBleedEligible))
                         .usable((game, provider, subject) -> isActiveAllyControlledBy(game, provider, subject)
                                 && game.view().currentAction()
-                                        .map(a -> !a.isUsedInAction(id + ":" + provider.id()))
-                                        .orElse(false))
+                                .map(a -> !a.isUsedInAction(id + ":" + provider.id()))
+                                .orElse(false))
                         .evaluate((game, av) -> {
                             View courier = av.provider().filter(v -> isActiveInPlayAlly(game, v)).orElse(null);
                             ActionView action = game.view().currentAction().orElse(null);
@@ -2234,8 +2164,8 @@ public final class AllyShard1StubHelpersAtoC {
     private static boolean isImmuneToNonAggravatedDamage(View target) {
         return target.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
                 || target.optionalCard()
-                        .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
-                        .orElse(false);
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
+                .orElse(false);
     }
 
     private static List<UUID> readyControlledVampireIds(Game game, UUID ctrlId) {

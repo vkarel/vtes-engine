@@ -348,8 +348,8 @@ public final class CardRequirements {
                 && game.hasView(game.id())
                 && game.view().currentCombat().map(c -> c.isCombatant(subject.id())).orElse(false)
                 && subject.attachedViews().stream().anyMatch(att ->
-                        att.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false)
-                                && card.id().equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                att.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false)
+                        && card.id().equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
             Set<String> satyrCardDiscs = new HashSet<>();
             for (String d : Disciplines.ALL) {
                 if (card.get(d) != null) {
@@ -622,7 +622,7 @@ public final class CardRequirements {
         DisciplineLevel base = subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value();
         if (base == DisciplineLevel.INFERIOR
                 && csvContainsIgnoreCase(
-                        subject.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).orElse(null), key)) {
+                subject.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).orElse(null), key)) {
             return DisciplineLevel.SUPERIOR;
         }
         // Ian Forestal (200616): each attached Master: Discipline gives him the superior level of that Discipline

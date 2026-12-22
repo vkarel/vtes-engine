@@ -1,16 +1,11 @@
 package net.vekn.vtes.cards;
 
-import net.vekn.vtes.cards.library.reaction.ReactionShard1StubHelpers;
-import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.views.*;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

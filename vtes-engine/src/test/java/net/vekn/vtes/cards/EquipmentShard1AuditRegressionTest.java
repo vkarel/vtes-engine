@@ -9,7 +9,10 @@ import net.vekn.vtes.effects.combat.DamagePacket;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
-import net.vekn.vtes.views.*;
+import net.vekn.vtes.views.ActionView;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
+import net.vekn.vtes.views.CombatView;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

@@ -953,8 +953,8 @@ public class GameEventHandler {
                         actionView.set(Attributes.COST_FIZZLED, true);
                     } else if (actionType == GameActionType.COMBAT
                             && actionView.definition().combatEffectDefinition()
-                                    .map(d -> d.strikeDefinition().isPresent())
-                                    .orElse(false)) {
+                            .map(d -> d.strikeDefinition().isPresent())
+                            .orElse(false)) {
                         game.view().currentCombat()
                                 .filter(c -> c.isCombatant(payingSubj.id()))
                                 .ifPresent(CombatView::enterEndOfCombat);
@@ -4769,7 +4769,7 @@ public class GameEventHandler {
             if (("true".equalsIgnoreCase(subject.get(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN))
                     || subject.booleanValue(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN, false).value())
                     && provider.optionalCard().map(c -> c.get(net.vekn.vtes.cards.Disciplines.ANIMALISM) != null)
-                            .orElse(false)) {
+                    .orElse(false)) {
                 subject.markUsedThisTurn("playAsVampire");
             }
             // Ossian (101333) [LSJ 20050201] [ANK 20210614]: track vampires who play an [aus] card
@@ -4783,8 +4783,8 @@ public class GameEventHandler {
                     String el = actionView.optionalString(Attributes.EFFECT_LEVEL).orElse("");
                     reqAus = "aus".equalsIgnoreCase(el)
                             || (el.isBlank() && provider.optionalCard()
-                                    .map(c -> c.get(net.vekn.vtes.cards.Disciplines.AUSPEX) != null)
-                                    .orElse(false));
+                            .map(c -> c.get(net.vekn.vtes.cards.Disciplines.AUSPEX) != null)
+                            .orElse(false));
                 }
                 if (reqAus) {
                     game.view().currentAction().ifPresent(act -> {
@@ -4809,9 +4809,9 @@ public class GameEventHandler {
         // Cry Wolf (100475) [ANK 20220116]: if recruit action is blocked, acting vampire goes to torpor.
         if (outcome == ActionOutcome.BLOCKED
                 && action.sourceCard()
-                        .flatMap(v -> v.optionalString(Attributes.CARD_ID))
-                        .map("100475"::equals)
-                        .orElse(false)
+                .flatMap(v -> v.optionalString(Attributes.CARD_ID))
+                .map("100475"::equals)
+                .orElse(false)
                 && actor != null
                 && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && CardRequirements.isVampire().test(game, actor)) {

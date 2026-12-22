@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -17,28 +16,12 @@ import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.ReferendumState;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.Title;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerRegistrationScope;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.ReferendumView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
 import java.util.List;
 import java.util.Objects;
@@ -47,39 +30,7 @@ import java.util.UUID;
 import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.anyOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canPayCardPool;
-import static net.vekn.vtes.cards.CardRequirements.canPayPool;
-import static net.vekn.vtes.cards.CardRequirements.controlsEdge;
-import static net.vekn.vtes.cards.CardRequirements.controlsMinionMatching;
-import static net.vekn.vtes.cards.CardRequirements.controlsMinionsMatching;
-import static net.vekn.vtes.cards.CardRequirements.controlsReadyClan;
-import static net.vekn.vtes.cards.CardRequirements.controlsReadyVampireOfSect;
-import static net.vekn.vtes.cards.CardRequirements.existsViewMatching;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveAction;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveCombat;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveReferendum;
-import static net.vekn.vtes.cards.CardRequirements.hasAnyTitle;
-import static net.vekn.vtes.cards.CardRequirements.hasPath;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inReferendumState;
-import static net.vekn.vtes.cards.CardRequirements.inRegion;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isLocationPermanent;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isTitled;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.noActiveGameAction;
-import static net.vekn.vtes.cards.CardRequirements.notInWindow;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.library.LibraryMasterHelpers.armBlackThroneForContract;
 
 /**
@@ -89,7 +40,7 @@ import static net.vekn.vtes.cards.library.LibraryMasterHelpers.armBlackThroneFor
  */
 public final class MasterShard5StubHelpersPowerbase {
 
-private static final String ERR_CARD_ID_NULL = "Card id is null";
+    private static final String ERR_CARD_ID_NULL = "Card id is null";
     private static final String OPTION_BURN = "BURN";
     private static final String OPTION_DECLINE = "DECLINE";
     private static final String PATH_POWER_INNER_VOICE = "Power and the Inner Voice";
@@ -682,7 +633,7 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                                 noActiveGameAction()))
                         .usable((game, provider, subject) -> isActivePermanentControlledBy(game, provider, subject)
                                 && ((PlayerView) subject).optionalInteger(
-                                        Attributes.POWERBASE_LA_UNLOCK_PENDING, 0) > 0
+                                Attributes.POWERBASE_LA_UNLOCK_PENDING, 0) > 0
                                 && game.views().anyMatch(v -> readyLockedAnarch.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready locked Anarch to unlock")
@@ -803,12 +754,12 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                                 && provider.isUsedThisTurn(grantedKey)
                                 && !provider.isUsedThisTurn(usedKey)
                                 && provider.optionalId(Attributes.TARGET_MINION)
-                                        .map(subject.id()::equals).orElse(false)
+                                .map(subject.id()::equals).orElse(false)
                                 && game.views().anyMatch(t -> isReady().test(game, t)
-                                        && !t.isAnyContested()
-                                        && isMinion().test(game, t)
-                                        && !t.id().equals(subject.id())
-                                        && !subject.controllerId().equals(t.controllerId())))
+                                && !t.isAnyContested()
+                                && isMinion().test(game, t)
+                                && !t.id().equals(subject.id())
+                                && !subject.controllerId().equals(t.controllerId())))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready minion to enter combat with")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1086,9 +1037,9 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                         .usable((game, provider, subject) -> isActivePermanentControlledBy(game, provider, subject)
                                 && !provider.isUsedThisTurn(useKey)
                                 && existsViewMatching(allOf(
-                                        isVampire(),
-                                        inRegion(Region.UNCONTROLLED),
-                                        (g, v) -> subject.id().equals(v.controllerId())))
+                                isVampire(),
+                                inRegion(Region.UNCONTROLLED),
+                                (g, v) -> subject.id().equals(v.controllerId())))
                                 .test(game, subject))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a vampire in your uncontrolled region to gain 1 blood")
@@ -1868,10 +1819,10 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                                 && subject != null
                                 && provider.controllerId().equals(subject.controllerId())
                                 && provider.optionalId(Attributes.PRIORITY_CONTRACT_HUNTER)
-                                        .map(subject.id()::equals).orElse(false)
+                                .map(subject.id()::equals).orElse(false)
                                 && provider.attachedTo()
-                                        .filter(host -> isReady().test(game, host) && !host.isAnyContested())
-                                        .isPresent()))
+                                .filter(host -> isReady().test(game, host) && !host.isAnyContested())
+                                .isPresent()))
                 .trigger(TriggerDefinitionBuilder.create(id + ":leave_ready")
                         .name("Priority Contract: Optional Burn for 3 Pool When Target Leaves Ready")
                         .onMinionLeaveReady()
@@ -2300,9 +2251,9 @@ private static final String ERR_CARD_ID_NULL = "Card id is null";
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> isActivePermanentControlledBy(game, provider, subject)
                                 && storedPereLachaiseVampire(game, provider)
-                                        .filter(v -> v.optionalInteger(Attributes.BLOOD, 0)
-                                                < v.integerValue(Attributes.CAPACITY, 0).value())
-                                        .isPresent())
+                                .filter(v -> v.optionalInteger(Attributes.BLOOD, 0)
+                                        < v.integerValue(Attributes.CAPACITY, 0).value())
+                                .isPresent())
                         .evaluate((game, av) -> av.provider().ifPresent(loc -> {
                             if (!isActivePermanentControlledBy(game, loc, av.controller())) {
                                 return;

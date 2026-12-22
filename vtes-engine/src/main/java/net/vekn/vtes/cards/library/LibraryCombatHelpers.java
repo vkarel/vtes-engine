@@ -773,8 +773,8 @@ public final class LibraryCombatHelpers {
                                                 && combat.canGainLimitedAdditionalStrike(striker.id())) {
                                             combat.addLimitedAdditionalStrike(striker.id());
                                             combat.set(combat.isActingMinion(striker.id())
-                                                    ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
-                                                    : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON,
+                                                            ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                                                            : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON,
                                                     weaponId);
                                         }
                                         DeclaredStrike weaponOpp = (opposing.kind() == StrikeKind.DODGE

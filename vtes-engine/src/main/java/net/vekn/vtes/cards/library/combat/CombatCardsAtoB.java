@@ -13,7 +13,9 @@ import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
-import net.vekn.vtes.views.*;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatEffectView;
+import net.vekn.vtes.views.View;
 
 import java.util.*;
 import java.util.function.BiPredicate;
@@ -153,7 +155,7 @@ public final class CombatCardsAtoB {
                                 .entityTypes(EntityType.CARD)
                                 .regions(Region.HAND)
                                 .candidates(av -> CombatShard1StubHelpers.eligibleAngelsGiftHandMeleeWeapons(
-                                        av.game(), av.subject().orElse(null), av.providerId().orElse(null))
+                                                av.game(), av.subject().orElse(null), av.providerId().orElse(null))
                                         .stream()
                                         .map(View::id)
                                         .toList())

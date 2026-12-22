@@ -629,9 +629,9 @@ public final class CardCostCalculator {
                 }
                 if (includeAttachedVillein) {
                     long villeinCount = target.attachedViews().stream().filter(att -> att.isInPlay()
-                            && !att.isAnyContested()
-                            && !CombatModifier.isPermanentSuppressed(game, att)
-                            && "102121".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    && !att.isAnyContested()
+                                    && !CombatModifier.isPermanentSuppressed(game, att)
+                                    && "102121".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
                             .count();
                     surcharge += (int) villeinCount;
                 }
@@ -666,15 +666,15 @@ public final class CardCostCalculator {
                 .orElse(null);
         int aliaPoolSurcharge = (targetAction.isDirected()
                 && targetAction.targetMinion()
-                        .filter(m -> m.isInPlay()
-                                && !m.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, m)
-                                && "100039".equals(m.optionalString(Attributes.CARD_ID).orElse(null)))
-                        .isPresent()) ? 1 : 0;
+                .filter(m -> m.isInPlay()
+                        && !m.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, m)
+                        && "100039".equals(m.optionalString(Attributes.CARD_ID).orElse(null)))
+                .isPresent()) ? 1 : 0;
         int printedBlood = fromInPlayPermanent
                 ? 0
                 : Math.max(0, parsePrintedCost(card, Card.BLOOD_COST)
-                        + (gaDef != null ? gaDef.bloodCostDelta() : 0));
+                + (gaDef != null ? gaDef.bloodCostDelta() : 0));
         CostContext context = new CostContext(
                 game,
                 card,

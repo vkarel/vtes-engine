@@ -6,7 +6,6 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.arguments.*;
 import net.vekn.vtes.effects.definitions.*;
 import net.vekn.vtes.enums.*;
@@ -1662,9 +1661,9 @@ public final class StandardCardFollowUpActions {
      * runs (for example {@code Shilmulo Tarot} {@code 101767} moving the top 2 library cards onto
      * itself face down and out of play per {@code [ANK 20221028]} / {@code [LSJ 20090506]}).
      *
-     * @param game          the active game
+     * @param game            the active game
      * @param equippingPlayer the Methuselah equipping the card
-     * @param equippedCard  the equipment view just placed in play and attached
+     * @param equippedCard    the equipment view just placed in play and attached
      */
     public static void applyPreContestEquipEffects(Game game, PlayerView equippingPlayer, View equippedCard) {
         if (game == null || equippingPlayer == null || equippedCard == null) {
@@ -1732,8 +1731,8 @@ public final class StandardCardFollowUpActions {
                 }
                 if (subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
                         && provider.optionalCard()
-                                .map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
-                                .orElse(false)) {
+                        .map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                        .orElse(false)) {
                     return false;
                 }
                 if (subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
@@ -1821,12 +1820,12 @@ public final class StandardCardFollowUpActions {
                     && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                     && !subject.isAnyContested()
                     && provider.attachedToId().filter(game::hasView).map(game::getView)
-                            .filter(aaron -> aaron.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    && !aaron.isAnyContested()
-                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, aaron)
-                                    && "102367".equals(aaron.optionalString(Attributes.CARD_ID).orElse(null))
-                                    && subject.controllerId().equals(aaron.controllerId()))
-                            .isPresent()) {
+                    .filter(aaron -> aaron.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !aaron.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, aaron)
+                            && "102367".equals(aaron.optionalString(Attributes.CARD_ID).orElse(null))
+                            && subject.controllerId().equals(aaron.controllerId()))
+                    .isPresent()) {
                 return true;
             }
             // Shadow Court Satyr (101737): once each combat, Satyr can play a combat card stored on
@@ -2272,7 +2271,7 @@ public final class StandardCardFollowUpActions {
                 (game, subject) -> subject != null
                         && (lifeCost <= 0 || subject.optionalInteger(Attributes.LIFE, 0) >= lifeCost)
                         && !eligibleAllyCombatTargets(game, subject, vampiresOnly, extraTargetFilter, allowOwnMinions)
-                                .isEmpty());
+                        .isEmpty());
         return GameActionDefinitionBuilder.create()
                 .name("Enter Combat")
                 .action(ActionDefinition.builder()
@@ -2284,11 +2283,11 @@ public final class StandardCardFollowUpActions {
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .description(vampiresOnly
                                 ? (allowOwnMinions
-                                        ? "Choose a ready vampire to enter combat with"
-                                        : "Choose a ready vampire controlled by another Methuselah to enter combat with")
+                                ? "Choose a ready vampire to enter combat with"
+                                : "Choose a ready vampire controlled by another Methuselah to enter combat with")
                                 : (allowOwnMinions
-                                        ? "Choose a ready minion to enter combat with"
-                                        : "Choose a ready minion controlled by another Methuselah to enter combat with"))
+                                ? "Choose a ready minion to enter combat with"
+                                : "Choose a ready minion controlled by another Methuselah to enter combat with"))
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> actionView.subject()

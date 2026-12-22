@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.equipment;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -13,67 +12,19 @@ import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.combat.StrikeCandidate;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.UUID;
+import java.util.*;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.hasMinCapacity;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.readyWithPool;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Companion helper catalog for Slices 1 and 2 ({@code 101670}–{@code 101962},
@@ -325,11 +276,11 @@ public final class EquipmentShard2StubHelpersStoT {
      * damage from {@code Sword of Nuln} ({@code 101920}) at double blood cost ({@code [LSJ 20090901]},
      * {@code [PIB 20130415]}), clearing {@link Attributes#SWORD_NULN_DAMAGE_PENDING} afterward.
      *
-     * @param vampireView    damaged vampire view
+     * @param vampireView     damaged vampire view
      * @param effectiveNormal total normal damage (plus aggravated treated as normal) being mended
-     * @param mendable       number of damage points already fully mended
-     * @param costPerPoint   mending blood cost per point
-     * @param remainingBlood blood remaining on {@code vampireView} after full mends
+     * @param mendable        number of damage points already fully mended
+     * @param costPerPoint    mending blood cost per point
+     * @param remainingBlood  blood remaining on {@code vampireView} after full mends
      * @return additional partial blood to burn (and record for {@code Taste of Vitae}), {@code >= 0}
      */
     public static int consumeSwordOfNulnPartialMendBlood(
@@ -571,7 +522,7 @@ public final class EquipmentShard2StubHelpersStoT {
                                 EquipmentCardHelpers.isAttachedReadyUnlockedBearer(game, provider, subject)
                                         && readyWithBlood(1).test(game, subject)
                                         && !LibraryCardSupport.ashHeapLibraryCardIds(
-                                                game, subject.controllerId()).isEmpty()));
+                                        game, subject.controllerId()).isEmpty()));
     }
 
     /**
@@ -668,8 +619,8 @@ public final class EquipmentShard2StubHelpersStoT {
                                 && !cannotHoldNonLocationEquipment(subject)
                                 && !provider.attachedToId().map(subject.id()::equals).orElse(false)
                                 && provider.attachedTo()
-                                        .filter(bearer -> isReady().test(game, bearer) && !bearer.isAnyContested())
-                                        .isPresent()));
+                                .filter(bearer -> isReady().test(game, bearer) && !bearer.isAnyContested())
+                                .isPresent()));
     }
 
     /**
@@ -827,12 +778,12 @@ public final class EquipmentShard2StubHelpersStoT {
                                 && game.view().currentGameAction().isEmpty()
                                 && subject.id().equals(game.view().activePlayerId())
                                 && provider.attachedTo()
-                                        .filter(bearer -> LibraryCardSupport.isAttachedReadyBearer(
-                                                game, provider, bearer)
-                                                && isVampire().test(game, bearer))
-                                        .isPresent()
+                                .filter(bearer -> LibraryCardSupport.isAttachedReadyBearer(
+                                        game, provider, bearer)
+                                        && isVampire().test(game, bearer))
+                                .isPresent()
                                 && provider.optionalInteger(Attributes.SHILMULO_TAROT_STORED_ROUND, -1)
-                                        != game.view().optionalInteger(Attributes.ROUND, 1)
+                                != game.view().optionalInteger(Attributes.ROUND, 1)
                                 && !game.getView(provider.controllerId(), PlayerView.class).library().isEmpty())
                         .evaluate((game, av) -> av.provider().ifPresent(equipment -> {
                             int round = game.view().optionalInteger(Attributes.ROUND, 1);
@@ -866,10 +817,10 @@ public final class EquipmentShard2StubHelpersStoT {
                                 && subject.id().equals(provider.controllerId())
                                 && !shilmuloOwnedStoredCardIds(provider, subject.id()).isEmpty()
                                 && provider.attachedTo()
-                                        .filter(bearer -> LibraryCardSupport.isAttachedReadyBearer(
-                                                game, provider, bearer)
-                                                && vampireOfClan(Clan.RAVNOS).test(game, bearer))
-                                        .isPresent())
+                                .filter(bearer -> LibraryCardSupport.isAttachedReadyBearer(
+                                        game, provider, bearer)
+                                        && vampireOfClan(Clan.RAVNOS).test(game, bearer))
+                                .isPresent())
                         .evaluate((game, av) -> {
                             PlayerView player = av.controller().as(PlayerView.class);
                             View provider = av.provider().orElse(null);
@@ -1383,8 +1334,8 @@ public final class EquipmentShard2StubHelpersStoT {
                             boolean burnedVampire = isVampire().test(game, victim)
                                     && (victim.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
                                     || combat.pendingRegionChange(victimId)
-                                            .map(c -> c.targetRegion() == Region.ASH_HEAP)
-                                            .orElse(false));
+                                    .map(c -> c.targetRegion() == Region.ASH_HEAP)
+                                    .orElse(false));
                             if (burnedVampire) {
                                 combat.set(SWORD_ARCHANGEL_BURNED_OPPONENT, bearerId);
                             }
@@ -1445,7 +1396,7 @@ public final class EquipmentShard2StubHelpersStoT {
                                     && !combat.isEquipmentForbidden(subject.id())
                                     && Optional.of(subject.controllerId()).equals(combat.impulsePlayerId())
                                     && Optional.of(subject.id()).equals(
-                                            combat.optionalId(SWORD_ARCHANGEL_BURNED_OPPONENT));
+                                    combat.optionalId(SWORD_ARCHANGEL_BURNED_OPPONENT));
                         })
                         .evaluate((game, av) -> {
                             av.provider().ifPresent(p -> p.markUsedThisTurn("unlock"));
@@ -1660,7 +1611,7 @@ public final class EquipmentShard2StubHelpersStoT {
                             }
                             if (combat.strikePass() == 0
                                     && combat.committedStrikeSource(subject.id())
-                                            .filter(c -> !c.equals(provider.id())).isPresent()) {
+                                    .filter(c -> !c.equals(provider.id())).isPresent()) {
                                 return false;
                             }
                             StrikeCandidate cand = StrikeCandidate.builder(StrikeKind.SPECIAL)

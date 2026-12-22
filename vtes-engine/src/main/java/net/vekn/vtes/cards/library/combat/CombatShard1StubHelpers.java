@@ -186,9 +186,9 @@ public final class CombatShard1StubHelpers {
      * {@code Angel's Gift} ({@code 102349}), respecting equipment prohibitions, unique rules,
      * assignability, and {@link CardCostCalculator} effective cost.
      *
-     * @param game       the current game instance
-     * @param subject    the Salubri vampire playing {@code Angel's Gift}
-     * @param excludeId  optional card entity UUID of {@code Angel's Gift} itself to exclude
+     * @param game      the current game instance
+     * @param subject   the Salubri vampire playing {@code Angel's Gift}
+     * @param excludeId optional card entity UUID of {@code Angel's Gift} itself to exclude
      * @return list of eligible melee weapon {@link CardView}s in hand
      */
     public static List<CardView> eligibleAngelsGiftHandMeleeWeapons(Game game, View subject, UUID excludeId) {

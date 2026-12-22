@@ -253,7 +253,7 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
                         && controlsMinionMatching(allOf(isVampire(), isReady(),
-                                (g, v) -> !v.isAnyContested())).test(game, player))
+                        (g, v) -> !v.isAnyContested())).test(game, player))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .description("Choose a ready vampire you control to gain 2 blood")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1377,8 +1377,8 @@ public final class MasterLocationActions {
                         (g, s) -> g != null && g.view().currentGameAction().isEmpty()
                                 && s instanceof PlayerView pv
                                 && pv.ashHeap().stream().anyMatch(c -> c.optionalCard()
-                                        .map(card -> !card.isVampire() && !card.isImbued())
-                                        .orElse(false))))
+                                .map(card -> !card.isVampire() && !card.isImbued())
+                                .orElse(false))))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isAnyContested()
@@ -1393,11 +1393,11 @@ public final class MasterLocationActions {
                         .selections(1, 1)
                         .candidates(actionView -> actionView.controller() instanceof PlayerView player
                                 ? player.ashHeap().stream()
-                                        .filter(c -> c.optionalCard()
-                                                .map(card -> !card.isVampire() && !card.isImbued())
-                                                .orElse(false))
-                                        .map(View::id)
-                                        .toList()
+                                .filter(c -> c.optionalCard()
+                                        .map(card -> !card.isVampire() && !card.isImbued())
+                                        .orElse(false))
+                                .map(View::id)
+                                .toList()
                                 : List.of())
                         .build())
                 .evaluate((game, actionView) -> {

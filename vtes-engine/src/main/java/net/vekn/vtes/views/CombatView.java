@@ -13,7 +13,6 @@ import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.triggers.Trigger;
 import net.vekn.vtes.triggers.TriggerContext;
-import net.vekn.vtes.utils.Conversions;
 
 import java.util.*;
 import java.util.function.Function;
@@ -2859,8 +2858,8 @@ public class CombatView extends View {
             View sourceView = entry.sourceView();
             if (cannotUseRangedWeapons && sourceView != null
                     && sourceView.optionalCard()
-                            .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
-                            .orElse(false)) {
+                    .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                    .orElse(false)) {
                 continue;
             }
             String token = usageToken(minionId, sourceView, grant.grantId());
@@ -3208,7 +3207,7 @@ public class CombatView extends View {
             String supRaw = card.get(Attributes.RETAINER_COMBAT_SUPERIOR_DAMAGE);
             if (supRaw != null && !supRaw.isBlank()
                     && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                            attached.optionalString(Attributes.EFFECT_LEVEL).orElse(null))) {
+                    attached.optionalString(Attributes.EFFECT_LEVEL).orElse(null))) {
                 dmg = Integer.parseInt(supRaw);
             }
             boolean closeOnly = Boolean.parseBoolean(card.get(Attributes.RETAINER_COMBAT_DAMAGE_CLOSE_ONLY));
@@ -3279,13 +3278,13 @@ public class CombatView extends View {
                             && !att.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
                             && !hasUsedWeaponThisRound(att.id())
                             && !roundMarker.equals(
-                                    att.optionalString(Attributes.RETAINER_USED_WEAPON_ROUND).orElse(null))
+                            att.optionalString(Attributes.RETAINER_USED_WEAPON_ROUND).orElse(null))
                             && !isWeaponIdSuppressedThisRound(att.id())
                             && att.optionalCard().flatMap(Card::weaponDefinition)
-                                    .filter(w -> !w.oncePerCombat() || !hasUsedWeaponThisCombat(att.id()))
-                                    .filter(w -> round() >= w.minRound())
-                                    .filter(w -> w.strike().usableAt(range()))
-                                    .isPresent())
+                            .filter(w -> !w.oncePerCombat() || !hasUsedWeaponThisCombat(att.id()))
+                            .filter(w -> round() >= w.minRound())
+                            .filter(w -> w.strike().usableAt(range()))
+                            .isPresent())
                     .toList();
             View chosenWeapon = null;
             if (choice != null && !choice.isBlank()) {
@@ -4230,7 +4229,7 @@ public class CombatView extends View {
                     && ("101264".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
                     || ("101545".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
                     && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                            att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))));
+                    att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))));
             if (hasRetainerHandMod) {
                 return true;
             }
@@ -5227,7 +5226,7 @@ public class CombatView extends View {
         }
         return parentAction()
                 .map(act -> Arrays.asList(
-                        act.optionalString(Attributes.ACTION_PROHIBITED_COMBAT_CARDS).orElse("").split(","))
+                                act.optionalString(Attributes.ACTION_PROHIBITED_COMBAT_CARDS).orElse("").split(","))
                         .contains(token))
                 .orElse(false);
     }

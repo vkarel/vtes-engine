@@ -815,7 +815,7 @@ public final class CombatCardsFtoL {
                         .usable(StandardGameActions.handProviderUsable())));
     }
 
-private static int countOrunOn(View subject) {
+    private static int countOrunOn(View subject) {
         return (int) subject.attachedViews().stream()
                 .filter(v -> v.isInPlay() && "101331".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .count();

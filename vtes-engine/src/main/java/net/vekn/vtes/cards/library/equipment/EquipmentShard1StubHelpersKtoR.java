@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.equipment;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -10,74 +9,21 @@ import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.cards.library.LibraryCombatHelpers;
 import net.vekn.vtes.client.ArgumentPromptSpec;
-import net.vekn.vtes.effects.ActionModifier;
-import net.vekn.vtes.effects.AttributeEffect;
-import net.vekn.vtes.effects.CardCostCalculator;
-import net.vekn.vtes.effects.CombatModifier;
-import net.vekn.vtes.effects.CostModifier;
-import net.vekn.vtes.effects.DrawContext;
-import net.vekn.vtes.effects.NumericAttributeEffect;
+import net.vekn.vtes.effects.*;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.effects.combat.ManeuverGrant;
-import net.vekn.vtes.effects.combat.PendingRegionChange;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
-import net.vekn.vtes.effects.definitions.ActionContextCondition;
-import net.vekn.vtes.effects.definitions.ActionDefinition;
-import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinition;
-import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
+import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.definitions.*;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.DrawCause;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.events.GameEventHandler;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionEffectView;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiConsumer;
 import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
@@ -91,69 +37,133 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 public final class EquipmentShard1StubHelpersKtoR {
 
-    /** TriggerContext metadata key propagating {@link DrawContext#playedByActingMinion()} ({@code [PIB 20110718]}). */
+    /**
+     * TriggerContext metadata key propagating {@link DrawContext#playedByActingMinion()} ({@code [PIB 20110718]}).
+     */
     public static final String META_PLAYED_BY_ACTING_MINION = "playedByActingMinion";
-    /** Attribute on {@code Kerrie} storing the host minion UUID while turned face down out of play. */
+    /**
+     * Attribute on {@code Kerrie} storing the host minion UUID while turned face down out of play.
+     */
     public static final String KERRIE_SAVED_HOST_ID = "kerrieSavedHostId";
-    /** Attribute on {@code Kerrie} storing the controller UUID while turned face down out of play. */
+    /**
+     * Attribute on {@code Kerrie} storing the controller UUID while turned face down out of play.
+     */
     public static final String KERRIE_SAVED_CONTROLLER_ID = "kerrieSavedControllerId";
-    /** Attribute on {@code Kevlar Vest}'s combat effect locking the chosen {@code GUN}/{@code OTHER} branch. */
+    /**
+     * Attribute on {@code Kevlar Vest}'s combat effect locking the chosen {@code GUN}/{@code OTHER} branch.
+     */
     public static final String KEVLAR_MODE = "kevlarPreventionMode";
-    /** Attribute on {@code Learjet} counting pending optional extra draws after acting-minion replacements. */
+    /**
+     * Attribute on {@code Learjet} counting pending optional extra draws after acting-minion replacements.
+     */
     public static final String LEARJET_PENDING_EXTRA_DRAWS = "learjetPendingExtraDraws";
-    /** Boolean flag on an aim card stored face up out of play on {@code Light Intensifying Goggles}. */
+    /**
+     * Boolean flag on an aim card stored face up out of play on {@code Light Intensifying Goggles}.
+     */
     public static final String GOGGLES_STORED_AIM_FLAG = "gogglesStoredAim";
-    /** Boolean flag marking an aim card played from {@code Light Intensifying Goggles} for exile after play. */
+    /**
+     * Boolean flag marking an aim card played from {@code Light Intensifying Goggles} for exile after play.
+     */
     public static final String GOGGLES_USED_STORED_AIM = "gogglesUsedStoredAim";
-    /** CSV of aim card UUIDs used by bearer eligible to move onto {@code Light Intensifying Goggles}. */
+    /**
+     * CSV of aim card UUIDs used by bearer eligible to move onto {@code Light Intensifying Goggles}.
+     */
     public static final String GOGGLES_ELIGIBLE_AIM_CARDS = "gogglesEligibleAimCards";
-    /** Attribute on {@code Living Wood Staff} storing conviction amount {@code X >= 0} paid on equip. */
+    /**
+     * Attribute on {@code Living Wood Staff} storing conviction amount {@code X >= 0} paid on equip.
+     */
     public static final String LIVING_WOOD_STAFF_X = "livingWoodStaffX";
-    /** Attribute on {@code Lyndhurst Estate, New York} recording the referendum UUID already boosted. */
+    /**
+     * Attribute on {@code Lyndhurst Estate, New York} recording the referendum UUID already boosted.
+     */
     public static final String LYNDHURST_USED_REFERENDUM_ID = "lyndhurstUsedReferendumId";
-    /** Boolean flag on a {@code [ser]} card stored face down out of play on {@code Mokolé Blood}. */
+    /**
+     * Boolean flag on a {@code [ser]} card stored face down out of play on {@code Mokolé Blood}.
+     */
     public static final String MOKOLE_BLOOD_STORED_FLAG = "mokoleBloodStored";
-    /** Boolean flag on {@code Mokolé Blood} marking that its on-equip load completed. */
+    /**
+     * Boolean flag on {@code Mokolé Blood} marking that its on-equip load completed.
+     */
     public static final String MOKOLE_BLOOD_LOADED = "mokoleBloodLoaded";
-    /** Attribute on {@code Monocle of Clarity} tracking the round in which its unlock-phase question was used. */
+    /**
+     * Attribute on {@code Monocle of Clarity} tracking the round in which its unlock-phase question was used.
+     */
     public static final String MONOCLE_USED_ROUND = "monocleUsedRound";
-    /** Attribute on {@code Monocle of Clarity} recording the last questioned Methuselah UUID. */
+    /**
+     * Attribute on {@code Monocle of Clarity} recording the last questioned Methuselah UUID.
+     */
     public static final String MONOCLE_LAST_QUESTION_TARGET = "monocleLastQuestionTarget";
-    /** Attribute on {@code Monocle of Clarity} recording the last truthful yes/no answer. */
+    /**
+     * Attribute on {@code Monocle of Clarity} recording the last truthful yes/no answer.
+     */
     public static final String MONOCLE_LAST_ANSWER = "monocleLastAnswer";
-    /** Attribute on {@code Palatial Estate} recording the round in which its master-phase blood gain resolved. */
+    /**
+     * Attribute on {@code Palatial Estate} recording the round in which its master-phase blood gain resolved.
+     */
     public static final String PALATIAL_ESTATE_USED_ROUND = "palatialEstateUsedRound";
-    /** Attribute on {@code Phased Motion Detector} recording the action UUID for its once-per-action intercept. */
+    /**
+     * Attribute on {@code Phased Motion Detector} recording the action UUID for its once-per-action intercept.
+     */
     public static final String PHASED_MOTION_TRIGGERED_ACTION_ID = "phasedMotionTriggeredActionId";
-    /** Attribute on {@code Pier 13, Port of Baltimore} recording the round in which its influence equip was used. */
+    /**
+     * Attribute on {@code Pier 13, Port of Baltimore} recording the round in which its influence equip was used.
+     */
     public static final String PIER13_USED_ROUND = "pier13UsedRound";
-    /** Attribute on {@code Poker} recording the active strike damage packet ID. */
+    /**
+     * Attribute on {@code Poker} recording the active strike damage packet ID.
+     */
     public static final String POKER_STRIKE_PACKET_ID = "pokerStrikePacketId";
-    /** Attribute on {@code Poker} recording the combat UUID of the tracked strike packet. */
+    /**
+     * Attribute on {@code Poker} recording the combat UUID of the tracked strike packet.
+     */
     public static final String POKER_STRIKE_COMBAT_ID = "pokerStrikeCombatId";
-    /** Attribute on {@code Poker} recording the initial damage of the tracked strike packet. */
+    /**
+     * Attribute on {@code Poker} recording the initial damage of the tracked strike packet.
+     */
     public static final String POKER_STRIKE_INITIAL_AMOUNT = "pokerStrikeInitialAmount";
-    /** Attribute on {@code Poker} accumulating damage prevented by cards requiring Fortitude. */
+    /**
+     * Attribute on {@code Poker} accumulating damage prevented by cards requiring Fortitude.
+     */
     public static final String POKER_FORTITUDE_PREVENTED_AMOUNT = "pokerFortitudePreventedAmount";
-    /** Attribute on {@code Polaris Coach} recording the round in which its mandatory unlock upkeep resolved. */
+    /**
+     * Attribute on {@code Polaris Coach} recording the round in which its mandatory unlock upkeep resolved.
+     */
     public static final String POLARIS_UPKEEP_ROUND = "polarisUpkeepRound";
-    /** CSV on {@link CombatView} listing minion UUIDs forbidden from {@code [pro]}/{@code [vic]} by {@code Powder of Rigidity}. */
+    /**
+     * CSV on {@link CombatView} listing minion UUIDs forbidden from {@code [pro]}/{@code [vic]} by {@code Powder of Rigidity}.
+     */
     public static final String POWDER_FORBID_PRO_VIC_MINIONS = "powderForbidProVicMinions";
-    /** Attribute on {@code Reliquary: Akunanse Remains} storing the chosen discipline name. */
+    /**
+     * Attribute on {@code Reliquary: Akunanse Remains} storing the chosen discipline name.
+     */
     public static final String RELIQUARY_AKUNANSE_DISCIPLINE = "reliquaryAkunanseDiscipline";
-    /** Attribute on {@code Reliquary: Akunanse Remains} recording the round of the mandatory unlock choice. */
+    /**
+     * Attribute on {@code Reliquary: Akunanse Remains} recording the round of the mandatory unlock choice.
+     */
     public static final String RELIQUARY_AKUNANSE_CHOSEN_ROUND = "reliquaryAkunanseChosenRound";
-    /** Attribute on {@code Reliquary: Biague} recording the round in which its unlock-phase peek was used. */
+    /**
+     * Attribute on {@code Reliquary: Biague} recording the round in which its unlock-phase peek was used.
+     */
     public static final String RELIQUARY_BIAGUE_USED_ROUND = "reliquaryBiagueUsedRound";
-    /** Attribute on {@code Reliquary: Biague} recording the target Methuselah UUID for optional hand peek. */
+    /**
+     * Attribute on {@code Reliquary: Biague} recording the target Methuselah UUID for optional hand peek.
+     */
     public static final String RELIQUARY_BIAGUE_REVEALED_PLAYER = "reliquaryBiagueRevealedPlayer";
-    /** Boolean flag on {@code Reliquary: Shango Remains} marking {@code +2} hand size active until turn end. */
+    /**
+     * Boolean flag on {@code Reliquary: Shango Remains} marking {@code +2} hand size active until turn end.
+     */
     public static final String RELIQUARY_SHANGO_HAND_SIZE_ACTIVE = "reliquaryShangoHandSizeActive";
-    /** Attribute on {@code Reliquary: Shango Remains} storing the player UUID receiving {@code +2} hand size. */
+    /**
+     * Attribute on {@code Reliquary: Shango Remains} storing the player UUID receiving {@code +2} hand size.
+     */
     public static final String RELIQUARY_SHANGO_HAND_SIZE_PLAYER = "reliquaryShangoHandSizePlayer";
-    /** Boolean flag on {@code Ritual Goblet} marking optional unlock ready after rescuing from torpor. */
+    /**
+     * Boolean flag on {@code Ritual Goblet} marking optional unlock ready after rescuing from torpor.
+     */
     public static final String RITUAL_GOBLET_UNLOCK_READY = "ritualGobletUnlockReady";
-    /** Attribute on {@code Ruins of Villers Abbey, Belgium} recording the combat UUID already activated. */
+    /**
+     * Attribute on {@code Ruins of Villers Abbey, Belgium} recording the combat UUID already activated.
+     */
     public static final String RUINS_VILLERS_USED_COMBAT_ID = "ruinsVillersUsedCombatId";
 
     private static final String CARD_AYE = "100120";
@@ -677,7 +687,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                 .build();
 
         return simpleSingleEquipBuilder(id, "Leather Jacket", 0, 0, false, null, isMinion(),
-                        (game, action) -> action.actingMinion().set(Attributes.UNLOCK_AT_END_OF_TURN, true))
+                (game, action) -> action.actingMinion().set(Attributes.UNLOCK_AT_END_OF_TURN, true))
                 .combatEffect(preventEffect);
     }
 
@@ -846,7 +856,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder livingManse(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return simpleSingleEquipBuilder(
-                        id, "Living Manse", 0, 1, true, "Tzimisce", vampireOfClan(Clan.TZIMISCE), null)
+                id, "Living Manse", 0, 1, true, "Tzimisce", vampireOfClan(Clan.TZIMISCE), null)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1,
                         host -> host != null && isVampire().test(host.game(), host))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":end_combat")
@@ -1420,12 +1430,9 @@ public final class EquipmentShard1StubHelpersKtoR {
                                 .candidates(av -> av.game().view().players().stream()
                                         .filter(p -> !p.isOusted()).map(View::id).toList())
                                 .build())
-                        .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .argument(OptionChoiceArgument.yesNoBuilder(Attributes.OPTION, "Yes", "No")
                                 .description("Choose your truthful yes-or-no answer for Monocle of Clarity")
                                 .promptedPlayer(av -> av.optionalId(Attributes.TARGET_PLAYER).orElse(av.controllerId()))
-                                .options(List.of(
-                                        new ArgumentPromptSpec.OptionItem("YES", "Yes"),
-                                        new ArgumentPromptSpec.OptionItem("NO", "No")))
                                 .build())
                         .assignable(isPlayer())
                         .usable((game, provider, subject) ->
@@ -1437,7 +1444,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                             monocle.set(MONOCLE_USED_ROUND, currentRound(game));
                             av.optionalId(Attributes.TARGET_PLAYER)
                                     .ifPresent(pid -> monocle.set(MONOCLE_LAST_QUESTION_TARGET, pid));
-                            String answer = av.optionalString(Attributes.OPTION).orElse("NO");
+                            String answer = av.optionalString(Attributes.OPTION).orElse(OptionChoiceArgument.OPT_NO);
                             monocle.set(MONOCLE_LAST_ANSWER, answer);
                             game.view().appendCurrentActionLogDetail("Monocle of Clarity answered: " + answer);
                         })));

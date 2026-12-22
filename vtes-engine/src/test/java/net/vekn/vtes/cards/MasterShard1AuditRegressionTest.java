@@ -6,8 +6,8 @@ import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.standard.StandardCardFollowUpActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
-import net.vekn.vtes.events.Events;
-import net.vekn.vtes.views.*;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CardView;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

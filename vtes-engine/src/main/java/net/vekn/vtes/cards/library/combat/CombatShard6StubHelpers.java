@@ -1,69 +1,26 @@
 package net.vekn.vtes.cards.library.combat;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
-import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
+import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
 import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
-import net.vekn.vtes.effects.combat.CombatEffectDefinition;
-import net.vekn.vtes.effects.combat.DamagePacket;
-import net.vekn.vtes.effects.combat.DamagePreventionSpec;
-import net.vekn.vtes.effects.combat.DeclaredStrike;
-import net.vekn.vtes.effects.combat.PendingRegionChange;
-import net.vekn.vtes.effects.combat.PressGrant;
-import net.vekn.vtes.effects.combat.StrikeDefinition;
-import net.vekn.vtes.effects.combat.WeaponDefinition;
+import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameActionType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.RegionChangeCause;
-import net.vekn.vtes.enums.StrikeKind;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatEffectView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.enums.*;
+import net.vekn.vtes.views.*;
 
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.noActiveGameAction;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
+import static net.vekn.vtes.cards.CardRequirements.*;
 
 /**
  * Helper implementations for complex cards and remediated stubs in Combat Shard 6
@@ -348,23 +305,22 @@ public final class CombatShard6StubHelpers {
     }
 
     /**
-     * Builds the optional hand-inspection choice ({@code "YES"}/{@code "NO"}) for
+     * Builds the optional hand-inspection choice ({@link OptionChoiceArgument#OPT_YES}/{@link OptionChoiceArgument#OPT_NO}) for
      * {@code Tortured Confession} ({@code 101996}).
      *
      * @return configured {@link OptionChoiceArgument}
      */
     public static OptionChoiceArgument torturedConfessionChoiceArgument() {
-        return OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                .description("Choose whether to look at the opposing vampire's controller's hand")
-                .options(List.of(
-                        new ArgumentPromptSpec.OptionItem("YES", "Look at opposing controller's hand"),
-                        new ArgumentPromptSpec.OptionItem("NO", "Do not look")))
-                .build();
+        return OptionChoiceArgument.yesNo(
+                Attributes.OPTION,
+                "Choose whether to look at the opposing vampire's controller's hand",
+                "Look at opposing controller's hand",
+                "Do not look");
     }
 
     /**
      * Resolves {@code Tortured Confession} ({@code 101996}): records the optional hand reveal in
-     * {@link Attributes#TORTURED_CONFESSION_REVEALED_HAND} and combat log when {@code "YES"} is
+     * {@link Attributes#TORTURED_CONFESSION_REVEALED_HAND} and combat log when {@link OptionChoiceArgument#OPT_YES} is
      * selected, then transitions combat to {@link CombatStep#END_OF_COMBAT}.
      *
      * @param game   current game instance
@@ -373,9 +329,8 @@ public final class CombatShard6StubHelpers {
      */
     public static void attachTorturedConfession(Game game, CombatView combat, CombatEffectView eff) {
         eff.subject().ifPresent(subject -> {
-            String choice = eff.optionalString(Attributes.OPTION).orElse("YES").trim();
             UUID oppId = combat.opposingMinionId(subject.id());
-            if ("YES".equalsIgnoreCase(choice) && game.hasView(oppId)) {
+            if (OptionChoiceArgument.isYes(eff, Attributes.OPTION, true) && game.hasView(oppId)) {
                 View opp = game.getView(oppId);
                 UUID viewerPlayerId = subject.controllerId();
                 UUID oppCtrlId = opp.controllerId();

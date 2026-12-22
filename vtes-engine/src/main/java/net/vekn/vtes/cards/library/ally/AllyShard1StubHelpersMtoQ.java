@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.ally;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -18,56 +17,15 @@ import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.MinionActionResolvers;
 import net.vekn.vtes.effects.standard.StandardCardFollowUpActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
-import net.vekn.vtes.enums.StrikeKind;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.function.BiPredicate;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.hasActiveAction;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasSect;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isAlly;
-import static net.vekn.vtes.cards.CardRequirements.isBlockingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isLocked;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.noActiveGameAction;
-import static net.vekn.vtes.cards.CardRequirements.providerUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.readyWithPool;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
 
 /**
@@ -607,8 +565,8 @@ public final class AllyShard1StubHelpersMtoQ {
                         }
                         return action.isDirected()
                                 && action.effectiveTargetPlayerId()
-                                        .map(source.controllerId()::equals)
-                                        .orElse(false)
+                                .map(source.controllerId()::equals)
+                                .orElse(false)
                                 ? 1
                                 : 0;
                     }
@@ -884,10 +842,10 @@ public final class AllyShard1StubHelpersMtoQ {
                             || action.state() != ActionState.BLOCK_ATTEMPT
                             || (politicalOnly && !isPoliticalActionView(action))
                             || action.blockingMinion()
-                                    .filter(b -> !owner.id().equals(b.controllerId())
-                                            && !b.isAnyContested()
-                                            && blockerFilter.test(game, b))
-                                    .isEmpty()) {
+                            .filter(b -> !owner.id().equals(b.controllerId())
+                                    && !b.isAnyContested()
+                                    && blockerFilter.test(game, b))
+                            .isEmpty()) {
                         return;
                     }
                     provider.set(Attributes.LOCKED, true);
@@ -914,10 +872,10 @@ public final class AllyShard1StubHelpersMtoQ {
                         && a.stealth() > a.intercept()
                         && a.impulsePlayerId().map(subject.id()::equals).orElse(false)
                         && a.blockingMinion()
-                                .filter(b -> !subject.id().equals(b.controllerId())
-                                        && !b.isAnyContested()
-                                        && blockerFilter.test(game, b))
-                                .isPresent())
+                        .filter(b -> !subject.id().equals(b.controllerId())
+                                && !b.isAnyContested()
+                                && blockerFilter.test(game, b))
+                        .isPresent())
                 .isPresent();
     }
 

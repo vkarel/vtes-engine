@@ -38,7 +38,7 @@ import static net.vekn.vtes.cards.CardRequirements.*;
  */
 final class ModifierShard3StubHelpers {
 
-private static final String TRANSFUSION_SUP_USED_THIS_TURN =
+    private static final String TRANSFUSION_SUP_USED_THIS_TURN =
             MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("transfusionSupUsedThisTurn");
     private static final String STRANGE_DAY_PLAYED_THIS_GAME = "strangeDayPlayedThisGame";
     private static final String WALK_THROUGH_ARCADIA_FORCED_COIN = "walkThroughArcadiaForcedCoin";

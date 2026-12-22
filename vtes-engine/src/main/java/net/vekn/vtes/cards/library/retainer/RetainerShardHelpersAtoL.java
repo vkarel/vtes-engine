@@ -1,7 +1,6 @@
 package net.vekn.vtes.cards.library.retainer;
 
 import net.vekn.vtes.Game;
-import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -23,93 +22,19 @@ import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.MinionActionResolvers;
 import net.vekn.vtes.effects.standard.StandardGameActions;
-import net.vekn.vtes.enums.ActionKind;
-import net.vekn.vtes.enums.ActionOutcome;
-import net.vekn.vtes.enums.ActionState;
-import net.vekn.vtes.enums.CombatEffectDuration;
-import net.vekn.vtes.enums.CombatGrantUsage;
-import net.vekn.vtes.enums.CombatRange;
-import net.vekn.vtes.enums.CombatRangeDirection;
-import net.vekn.vtes.enums.CombatStep;
-import net.vekn.vtes.enums.DamageSourceKind;
-import net.vekn.vtes.enums.DamageType;
-import net.vekn.vtes.enums.DisciplineLevel;
-import net.vekn.vtes.enums.EntityType;
-import net.vekn.vtes.enums.GameWindow;
-import net.vekn.vtes.enums.Phase;
-import net.vekn.vtes.enums.PressDirection;
-import net.vekn.vtes.enums.Region;
-import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
-import net.vekn.vtes.views.ActionView;
-import net.vekn.vtes.views.Attributes;
-import net.vekn.vtes.views.CardView;
-import net.vekn.vtes.views.CombatView;
-import net.vekn.vtes.views.GameActionView;
-import net.vekn.vtes.views.PlayerView;
-import net.vekn.vtes.views.Value;
-import net.vekn.vtes.views.View;
+import net.vekn.vtes.views.*;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiPredicate;
 
-import static net.vekn.vtes.cards.CardRequirements.allOf;
-import static net.vekn.vtes.cards.CardRequirements.canGainIntercept;
-import static net.vekn.vtes.cards.CardRequirements.canPayBlood;
-import static net.vekn.vtes.cards.CardRequirements.hasClan;
-import static net.vekn.vtes.cards.CardRequirements.hasImpulse;
-import static net.vekn.vtes.cards.CardRequirements.hasNotSect;
-import static net.vekn.vtes.cards.CardRequirements.hasPath;
-import static net.vekn.vtes.cards.CardRequirements.inActionState;
-import static net.vekn.vtes.cards.CardRequirements.inPhase;
-import static net.vekn.vtes.cards.CardRequirements.inWindow;
-import static net.vekn.vtes.cards.CardRequirements.isActingMinion;
-import static net.vekn.vtes.cards.CardRequirements.isActivePlayer;
-import static net.vekn.vtes.cards.CardRequirements.isLocked;
-import static net.vekn.vtes.cards.CardRequirements.isMinion;
-import static net.vekn.vtes.cards.CardRequirements.isPlayer;
-import static net.vekn.vtes.cards.CardRequirements.isReady;
-import static net.vekn.vtes.cards.CardRequirements.isReadyAndUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.isVampire;
-import static net.vekn.vtes.cards.CardRequirements.noActiveGameAction;
-import static net.vekn.vtes.cards.CardRequirements.notAnyContested;
-import static net.vekn.vtes.cards.CardRequirements.notInWindow;
-import static net.vekn.vtes.cards.CardRequirements.providerAttachedToInPlaySubject;
-import static net.vekn.vtes.cards.CardRequirements.providerAttachedToSubject;
-import static net.vekn.vtes.cards.CardRequirements.providerUnlocked;
-import static net.vekn.vtes.cards.CardRequirements.readyWithBlood;
-import static net.vekn.vtes.cards.CardRequirements.readyWithPool;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfClan;
-import static net.vekn.vtes.cards.CardRequirements.vampireOfSect;
-import static net.vekn.vtes.cards.CardRequirements.vampireWith;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAll;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithAllSuperior;
-import static net.vekn.vtes.cards.CardRequirements.vampireWithSuperior;
+import static net.vekn.vtes.cards.CardRequirements.*;
 import static net.vekn.vtes.cards.library.LibraryMiscHelpers.add;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.RETAINER_TYPE;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.SUBTYPE_ANIMAL;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.SUBTYPE_CHANGELING;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.SUBTYPE_DEMON;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.SUBTYPE_GHOUL;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.SUBTYPE_MORTAL;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.SUBTYPE_WRAITH;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.activePreyOfController;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.conditionalHostDelta;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.eligibleEmployOnAnyMinionTargets;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.employOnAnyMinion;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.employRetainerAction;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.isActiveReadyRetainer;
-import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.stealthForDisciplineAction;
+import static net.vekn.vtes.cards.library.retainer.RetainerCardHelpers.*;
 
 /**
  * Retainer library card registrations for the first half of the alphabetical catalog
@@ -1439,7 +1364,7 @@ public final class RetainerShardHelpersAtoL {
                         && !att.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
                         && !combat.hasUsedWeaponThisRound(att.id())
                         && !roundMarker.equals(
-                                att.optionalString(Attributes.RETAINER_USED_WEAPON_ROUND).orElse(null))
+                        att.optionalString(Attributes.RETAINER_USED_WEAPON_ROUND).orElse(null))
                         && !combat.isWeaponIdSuppressedThisRound(att.id())
                         && att.optionalCard().flatMap(Card::weaponDefinition)
                         .filter(w -> !w.oncePerCombat() || !combat.hasUsedWeaponThisCombat(att.id()))

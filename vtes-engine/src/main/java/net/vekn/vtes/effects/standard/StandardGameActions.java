@@ -15,7 +15,6 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
-import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.*;
 
 import java.util.*;

@@ -490,17 +490,15 @@ public final class ActionModifierReactionHelpers {
                 .use()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
-                .argument(OptionChoiceArgument.builder(
-                                Attributes.FEVER_PITCH_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .description("Choose whether to attach Fever Pitch or decline")
-                        .options(actionView -> List.of(
-                                new ArgumentPromptSpec.OptionItem("YES", "Put Fever Pitch on this vampire"),
-                                new ArgumentPromptSpec.OptionItem("NO", "Decline (burn to ash heap)")))
-                        .build())
+                .argument(OptionChoiceArgument.yesNo(
+                        Attributes.FEVER_PITCH_CHOICE,
+                        "Choose whether to attach Fever Pitch or decline",
+                        "Put Fever Pitch on this vampire",
+                        "Decline (burn to ash heap)"))
                 .evaluate((game, actionView) -> {
                     String choice = actionView.mandatoryString(Attributes.FEVER_PITCH_CHOICE);
                     ActionView parent = resolveParentAction(game, actionView);
-                    if ("YES".equalsIgnoreCase(choice)) {
+                    if (OptionChoiceArgument.isYes(choice)) {
                         View card = game.getView(actionView.mandatoryId(Attributes.SOURCE_CARD));
                         View actor = game.getView(parent.actingMinionId());
                         if (actor.isInPlay() && !actor.isContested()) {
@@ -1019,8 +1017,8 @@ public final class ActionModifierReactionHelpers {
                 && !permanent.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, permanent)
                 && permanent.optionalCard()
-                        .map(c -> Boolean.parseBoolean(c.get(Attributes.HOST_TAKES_RETAINER_LOSS)))
-                        .orElse(false)
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.HOST_TAKES_RETAINER_LOSS)))
+                .orElse(false)
                 && permanent.attachedTo().isPresent()) {
             View host = permanent.attachedTo().get();
             if (host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
@@ -1085,12 +1083,12 @@ public final class ActionModifierReactionHelpers {
         boolean wasVampire = isVampire().test(game, permanent);
         net.vekn.vtes.triggers.TriggerContext burnContext = wasInPlay
                 ? net.vekn.vtes.events.GameEventHandler.buildCardBurnedContext(
-                        game, permanent, ctrlId, Region.ASH_HEAP, wasMinion, wasVampire)
+                game, permanent, ctrlId, Region.ASH_HEAP, wasMinion, wasVampire)
                 : null;
         List<net.vekn.vtes.triggers.Trigger> selfBurnTriggers = burnContext != null
                 ? game.view().matchingTriggers(burnContext).stream()
-                        .filter(t -> permanent.id().equals(t.sourceId()) && t.definition().matchSubject())
-                        .toList()
+                .filter(t -> permanent.id().equals(t.sourceId()) && t.definition().matchSubject())
+                .toList()
                 : List.of();
         // Dispatch MINION_LEAVE_READY before recursively burning attached cards so attached
         // UNCONTESTED_IN_PLAY triggers (e.g. Priority Contract 101487 on an ally) still fire.

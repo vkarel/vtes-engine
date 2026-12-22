@@ -10,12 +10,12 @@ import java.util.stream.Collectors;
  * Persisted compactly inside {@link net.vekn.vtes.views.PlayerView} attributes so replacement
  * predicates and post-draw triggers know why the draw occurred and which card/minion initiated it.
  *
- * @param cause           reason the draw is occurring, must not be null
- * @param sourceCardId    optional entity UUID of the played or discarded card being replaced
- * @param sourceCardDefId optional KRCG card definition ID of the card being replaced
- * @param playingMinionId optional entity UUID of the minion that played the card being replaced
- * @param delayed         whether this replacement was promoted from a delayed replacement window
- * @param usedDisciplines     optional comma-separated discipline codes actually required by the played mode
+ * @param cause                reason the draw is occurring, must not be null
+ * @param sourceCardId         optional entity UUID of the played or discarded card being replaced
+ * @param sourceCardDefId      optional KRCG card definition ID of the card being replaced
+ * @param playingMinionId      optional entity UUID of the minion that played the card being replaced
+ * @param delayed              whether this replacement was promoted from a delayed replacement window
+ * @param usedDisciplines      optional comma-separated discipline codes actually required by the played mode
  * @param playedByActingMinion {@code true} if the card being replaced was played by the acting minion
  *                             of an action (preserved across delayed replacement windows per {@code [PIB 20110718]})
  */

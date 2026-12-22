@@ -5,9 +5,12 @@ import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
-import net.vekn.vtes.effects.combat.*;
+import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.enums.*;
-import net.vekn.vtes.views.*;
+import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.GameActionView;
+import net.vekn.vtes.views.ReferendumView;
+import net.vekn.vtes.views.View;
 
 import java.util.*;
 import java.util.function.*;
