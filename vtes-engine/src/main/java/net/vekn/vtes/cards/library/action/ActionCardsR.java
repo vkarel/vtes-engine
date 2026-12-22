@@ -95,7 +95,7 @@ public final class ActionCardsR {
                 .clan("Gargoyle")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(vampireOfClan("Gargoyle"), hasTrait("slave")))
+                        .assignable(allOf(vampireOfClan(Clan.GARGOYLE), hasTrait("slave")))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, rayzeelsSong("101555"));
@@ -124,7 +124,7 @@ public final class ActionCardsR {
                 .clan("Tremere antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Tremere antitribu"))
+                        .assignable(vampireOfClan(Clan.TREMERE_ANTITRIBU))
                         .usable(isInTorpor())));
 
         add(cards, redList("101574"));
@@ -170,7 +170,7 @@ public final class ActionCardsR {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(),
-                                hasAnyClan("Tremere", "Tremere antitribu")))
+                                hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)))
                         .usable(readyWithBlood(2))));
 
         add(cards, releaseOfTheShackledSoul("101593"));
@@ -427,7 +427,7 @@ public final class ActionCardsR {
                                 .directed(true)
                                 .resolveAction(StandardGameActions::resolveRewildingAction))
                         .argument(StandardGameActions.stealLocationTargetArgument())
-                        .assignable(vampireOfClan("Gangrel"))
+                        .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, subject) -> game != null && subject != null
@@ -446,7 +446,7 @@ public final class ActionCardsR {
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Kiasyd"))
+                        .assignable(vampireOfClan(Clan.KIASYD))
                         .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("101638")
@@ -728,7 +728,7 @@ public final class ActionCardsR {
                                                 .map(card -> "Ventrue antitribu".equalsIgnoreCase(card.get(Card.CLAN)))
                                                 .orElse(false))
                                         .forEach(c -> c.set(Attributes.BLOOD, c.optionalInteger(Attributes.BLOOD, 0) + 1))))
-                        .assignable(vampireOfClan("Ventrue antitribu"))
+                        .assignable(vampireOfClan(Clan.VENTRUE_ANTITRIBU))
                         .usable(isReadyAndUnlocked()));
     }
 
@@ -1002,7 +1002,7 @@ public final class ActionCardsR {
                                                 });
                                             });
                                 }))
-                        .assignable(allOf(isVampire(), isNonSterile(), hasNotClan("Caitiff")))
+                        .assignable(allOf(isVampire(), isNonSterile(), hasNotClan(Clan.CAITIFF)))
                         .usable(allOf(readyWithBlood(1), (game, s) -> !youngerCaitiff(game, s).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -1028,7 +1028,7 @@ public final class ActionCardsR {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction(ActionCardHelpers::attachPlayedActionToActor))
-                        .assignable(vampireOfClan("Gangrel"))
+                        .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))));
     }
 
@@ -1102,7 +1102,7 @@ public final class ActionCardsR {
                 .filter(v -> v.isInPlay() && !v.isContested()
                         && isReady().test(game, v)
                         && isVampire().test(game, v)
-                        && hasClan("Caitiff").test(game, v)
+                        && hasClan(Clan.CAITIFF).test(game, v)
                         && ActionCardHelpers.capacityOf_Wave20(v) < cap)
                 .toList();
     }

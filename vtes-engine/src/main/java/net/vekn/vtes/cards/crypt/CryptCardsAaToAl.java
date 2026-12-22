@@ -2095,7 +2095,7 @@ public final class CryptCardsAaToAl {
                                     .filter(v -> v.isInPlay() && !v.isContested())
                                     .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> CardRequirements.isVampire().test(game, v))
-                                    .filter(v -> CardRequirements.hasClan("True Brujah").test(game, v))
+                                    .filter(v -> CardRequirements.hasClan(Clan.TRUE_BRUJAH).test(game, v))
                                     .count();
                             if (count >= 4) {
                                 al.burn(Region.ASH_HEAP);
@@ -2122,7 +2122,7 @@ public final class CryptCardsAaToAl {
                                 .filter(v -> !v.isContested())
                                 .filter(v -> !v.id().equals(al.id()))
                                 .filter(v -> al.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                .filter(v -> hasClan("Gargoyle").test(av.game(), v))
+                                .filter(v -> hasClan(Clan.GARGOYLE).test(av.game(), v))
                                 .filter(v -> v.optionalBoolean(Attributes.LOCKED, false))
                                 .map(View::id)
                                 .toList()).orElse(List.of()))
@@ -2136,7 +2136,7 @@ public final class CryptCardsAaToAl {
                         && isLocked().test(game, v)
                         && !v.id().equals(provider.id())
                         && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && hasClan("Gargoyle").test(game, v)))
+                        && hasClan(Clan.GARGOYLE).test(game, v)))
                 .evaluate((game, av) -> av.provider().ifPresent(al -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
@@ -2966,13 +2966,15 @@ public final class CryptCardsAaToAl {
     }
 
     private static ActionModifier cannotBeBlockedByYoungerClan(String clan) {
+        Clan requiredClan = Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
                     Game game, ActionView action, View source, View actor, View candidateBlocker) {
                 return actor != null && source.id().equals(actor.id())
                         && CardRequirements.isVampire().test(game, candidateBlocker)
-                        && CardRequirements.hasClan(clan).test(game, candidateBlocker)
+                        && CardRequirements.hasClan(requiredClan).test(game, candidateBlocker)
                         && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value()
                         < actor.integerValue(Attributes.CAPACITY, 0).value();
             }
@@ -2996,7 +2998,7 @@ public final class CryptCardsAaToAl {
                 .filter(View::isInPlay)
                 .filter(v -> !v.isContested())
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> isVampire().test(game, v) && hasClan("Caitiff").test(game, v))
+                .filter(v -> isVampire().test(game, v) && hasClan(Clan.CAITIFF).test(game, v))
                 .toList();
     }
 
@@ -3057,7 +3059,7 @@ public final class CryptCardsAaToAl {
                 .filter(v -> !v.isContested())
                 .filter(v -> !v.id().equals(alexId))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Toreador").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.TOREADOR).test(game, v))
                 .map(View::id)
                 .toList();
     }

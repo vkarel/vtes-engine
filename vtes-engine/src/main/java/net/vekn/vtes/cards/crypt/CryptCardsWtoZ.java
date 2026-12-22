@@ -185,6 +185,12 @@ public final class CryptCardsWtoZ {
                 .group(6)
                 .sect(Sect.SABBAT)
                 .disciplines("aus dom for MYT OBT")
+                .cardPlayClanMatcher((game, subject, requiredClan, activePlay) ->
+                        subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !subject.isAnyContested()
+                                && (game == null || !CombatModifier.isPermanentSuppressed(game, subject))
+                                && activePlay != null
+                                && activePlay.isAllyWithSubtypeBy(subject, "Changeling"))
                 .costModifier(winterlichChangelingDiscount()));
 
         add(cards, CardBuilder.create("201472")
@@ -1155,7 +1161,7 @@ public final class CryptCardsWtoZ {
             }
             String clan = card.get(Card.CLAN);
             if (clan != null && !clan.isBlank()
-                    && !CardRequirements.meetsClanRequirement(clan).test(game, minion)) {
+                    && !Clan.fromName(clan).map(c -> CardRequirements.meetsClanRequirement(c).test(game, minion)).orElse(false)) {
                 return false;
             }
             String sect = card.get(Card.SECT);
@@ -1475,7 +1481,7 @@ public final class CryptCardsWtoZ {
                             CombatView combat = game.view().currentCombat().orElse(null);
                             UUID oppId = combat != null ? combat.opposingMinionId(subject.id()) : null;
                             return oppId != null && game.hasView(oppId)
-                                    && hasClan("Tremere").test(game, game.getView(oppId));
+                                    && hasClan(Clan.TREMERE).test(game, game.getView(oppId));
                         }))
                 .evaluate((game, av) -> av.subject().ifPresent(w -> w.markUsedInCombat(actionId)));
     }
@@ -2505,7 +2511,7 @@ public final class CryptCardsWtoZ {
                 .filter(v -> !v.id().equals(zizi.id()))
                 .filter(v -> v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> hasClan("Blood Brother").test(game, v))
+                .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> ActionModifier.sameBloodBrotherCircleForSanguinus(zizi, v))
                 .map(View::id)
                 .toList();
@@ -2556,7 +2562,7 @@ public final class CryptCardsWtoZ {
                                     && !t.isAnyContested()
                                     && !t.id().equals(zizi.id())
                                     && t.optionalBoolean(Attributes.LOCKED, false)
-                                    && hasClan("Blood Brother").test(game, t)
+                                    && hasClan(Clan.BLOOD_BROTHER).test(game, t)
                                     && ActionModifier.sameBloodBrotherCircleForSanguinus(zizi, t))
                             .ifPresent(brother -> {
                                 zizi.set(Attributes.LOCKED, true);

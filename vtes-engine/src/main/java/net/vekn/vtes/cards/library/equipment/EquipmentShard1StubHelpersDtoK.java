@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.equipment;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -1527,7 +1528,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Jar of Skin Eaters", 0, 0, false, false, false,
                         CLAN_TREMERE + " / " + CLAN_TREMERE_ANTI,
-                        allOf(isVampire(), hasAnyClan(CLAN_TREMERE, CLAN_TREMERE_ANTI)), null)
+                        allOf(isVampire(), hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)), null)
                 .notGun()
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.RANGED))
                 .combatModifier(new CombatModifier() {
@@ -1590,7 +1591,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                     StandardGameActions.payBlood(actor, 1);
                                     jar.set(Attributes.BLOOD, jar.optionalInteger(Attributes.BLOOD, 0) + 1);
                                 }))
-                        .assignable(allOf(vampireOfClan("Gargoyle"), isSlave()))
+                        .assignable(allOf(vampireOfClan(Clan.GARGOYLE), isSlave()))
                         .usable((game, provider, subject) -> {
                             if (game == null || provider == null || !provider.isInPlay()
                                     || provider.isAnyContested()
@@ -1599,18 +1600,19 @@ public final class EquipmentShard1StubHelpersDtoK {
                                     || !canPayBlood(1).test(game, subject)) {
                                 return false;
                             }
-                            Optional<String> masterClanOpt = CardRequirements.slaveClanOf(subject);
-                            if (masterClanOpt.isEmpty()) {
+                            Clan masterClan = CardRequirements.slaveClanOf(subject)
+                                    .flatMap(Clan::fromName)
+                                    .orElse(null);
+                            if (masterClan == null) {
                                 return false;
                             }
-                            String masterClan = masterClanOpt.get();
                             return provider.attachedTo()
                                     .filter(bearer -> bearer.isInPlay()
                                             && isVampire().test(game, bearer)
                                             && Objects.equals(subject.controllerId(), bearer.controllerId())
                                             && (hasClan(masterClan).test(game, bearer)
-                                            || (CLAN_TREMERE.equalsIgnoreCase(masterClan)
-                                            && hasClan(CLAN_TREMERE_ANTI).test(game, bearer))))
+                                            || (masterClan == Clan.TREMERE
+                                            && hasClan(Clan.TREMERE_ANTITRIBU).test(game, bearer))))
                                     .isPresent();
                         }));
     }
@@ -1640,7 +1642,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                     }
                     UUID oppId = combat.opposingMinionId(striker.id());
                     View opp = oppId != null && game.hasView(oppId) ? game.getView(oppId) : null;
-                    DamageType type = opp != null && hasClan(CLAN_KIASYD).test(game, opp)
+                    DamageType type = opp != null && hasClan(Clan.KIASYD).test(game, opp)
                             ? DamageType.AGGRAVATED
                             : DamageType.NORMAL;
                     combat.addPendingDamagePacket(DamagePacket.builder()
@@ -1698,7 +1700,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Journal of Hrorsh", 0, 0, true, false, true, CLAN_SALUBRI,
-                        vampireOfClan(CLAN_SALUBRI),
+                        vampireOfClan(Clan.SALUBRI),
                         (game, action) -> action.sourceCard().ifPresent(j -> {
                             j.set(Attributes.COUNTERS, 0);
                             j.set(JOURNAL_OF_HRORSH_LAST_HOST, action.actingMinionId());
@@ -1732,7 +1734,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                             View actor = action.actingMinion();
                             if (actor != null && isAttachedTo(journal, actor)
                                     && isVampire().test(game, actor)
-                                    && hasClan(CLAN_SALUBRI).test(game, actor)) {
+                                    && hasClan(Clan.SALUBRI).test(game, actor)) {
                                 journal.set(Attributes.COUNTERS, journal.optionalInteger(Attributes.COUNTERS, 0) + 1);
                             }
                         }))
@@ -1771,7 +1773,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                             return provider.attachedTo()
                                     .filter(bearer -> isReady().test(game, bearer)
                                             && isVampire().test(game, bearer)
-                                            && hasClan(CLAN_SALUBRI).test(game, bearer)
+                                            && hasClan(Clan.SALUBRI).test(game, bearer)
                                             && !bearer.booleanValue(
                                             Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value())
                                     .isPresent();
@@ -1924,15 +1926,15 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Enchanted Marionette", 3, 0, true, false, false, CLAN_MALKAVIAN_ANTI,
-                        vampireOfClan(CLAN_MALKAVIAN_ANTI), null)
+                        vampireOfClan(Clan.MALKAVIAN_ANTITRIBU), null)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1,
                         host -> host != null
                                 && isVampire().test(host.game(), host)
-                                && hasClan(CLAN_MALKAVIAN_ANTI).test(host.game(), host))
+                                && hasClan(Clan.MALKAVIAN_ANTITRIBU).test(host.game(), host))
                 .attributeEffect(Attributes.STEALTH, 1,
                         host -> host != null
                                 && isVampire().test(host.game(), host)
-                                && hasClan(CLAN_MALKAVIAN_ANTI).test(host.game(), host)
+                                && hasClan(Clan.MALKAVIAN_ANTITRIBU).test(host.game(), host)
                                 && host.game().view().currentAction()
                                 .filter(a -> a.actionKind() == ActionKind.BLEED)
                                 .filter(a -> host.id().equals(a.actingMinionId()))
@@ -2488,7 +2490,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Karavalanisha Vrana", 2, 0, true, false, false, CLAN_RAVNOS,
-                        vampireOfClan(CLAN_RAVNOS), null)
+                        vampireOfClan(Clan.RAVNOS), null)
                 .costModifier(new CostModifier() {
                     @Override
                     public CostDelta delta(CostContext context) {
@@ -2506,7 +2508,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         View payer = context.payingMinion();
                         if (!isAttachedTo(source, payer)
                                 || !isVampire().test(context.game(), payer)
-                                || !hasClan(CLAN_RAVNOS).test(context.game(), payer)
+                                || !hasClan(Clan.RAVNOS).test(context.game(), payer)
                                 || payer.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
                                 || isEquipmentForbiddenInActiveCombat(context.game(), payer.id())
                                 || context.card().get(Disciplines.CHIMERSTRY) == null) {
@@ -2534,7 +2536,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                                     == Region.UNCONTROLLED
                                                     && Objects.equals(action.actingPlayerId(), unc.controllerId())
                                                     && unc.optionalCard().map(Card::isVampire).orElse(false)
-                                                    && hasClan(CLAN_RAVNOS).test(game, unc)
+                                                    && hasClan(Clan.RAVNOS).test(game, unc)
                                                     && LibraryCardSupport.isYoungerVampire(game, unc, actor))
                                             .ifPresent(unc -> unc.set(Attributes.BLOOD,
                                                     unc.optionalInteger(Attributes.BLOOD, 0) + 2));
@@ -2546,7 +2548,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 .candidates(av -> LibraryCardSupport.youngerUncontrolledClanIds(
                                         av.game(), av.subject().orElse(null), CLAN_RAVNOS))
                                 .build())
-                        .assignable(vampireOfClan(CLAN_RAVNOS))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable((game, provider, subject) ->
                                 EquipmentCardHelpers.isAttachedReadyUnlockedBearer(game, provider, subject)
                                         && readyWithBlood(1).test(game, subject)
@@ -2635,7 +2637,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         }
         UUID oppId = combat.opposingMinionId(striker.id());
         View opp = oppId != null && game.hasView(oppId) ? game.getView(oppId) : null;
-        DamageType type = opp != null && hasClan(CLAN_KIASYD).test(game, opp)
+        DamageType type = opp != null && hasClan(Clan.KIASYD).test(game, opp)
                 ? DamageType.AGGRAVATED
                 : DamageType.NORMAL;
         int packetId = combat.nextDamageSequence();

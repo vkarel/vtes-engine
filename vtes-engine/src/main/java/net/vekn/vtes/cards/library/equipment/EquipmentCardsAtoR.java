@@ -212,7 +212,7 @@ public final class EquipmentCardsAtoR {
                 .burnOption()
                 .unique()
                 .attributeEffect(Attributes.STEALTH, 1,
-                        host -> host != null && hasClan("Harbinger of Skulls").test(host.game(), host))
+                        host -> host != null && hasClan(Clan.HARBINGER_OF_SKULLS).test(host.game(), host))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -220,7 +220,7 @@ public final class EquipmentCardsAtoR {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveAttachCard(
                                         game, action, 0, 1, 0, null)))
-                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
                         .usable(readyWithPool(1))
                         .usable(StandardGameActions.handProviderUsable())));
 
@@ -246,7 +246,7 @@ public final class EquipmentCardsAtoR {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveAttachCard(
                                         game, action, 0, 2, 0, null)))
-                        .assignable(vampireOfClan("Tzimisce"))
+                        .assignable(vampireOfClan(Clan.TZIMISCE))
                         .usable(readyWithPool(2))
                         .usable(StandardGameActions.handProviderUsable())));
 
@@ -356,7 +356,7 @@ public final class EquipmentCardsAtoR {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveAttachCard(
                                         game, action, 0, 2, 0, null)))
-                        .assignable(vampireOfClan("Banu Haqim"))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(readyWithPool(2))
                         .usable(StandardGameActions.handProviderUsable())));
 
@@ -513,7 +513,7 @@ public final class EquipmentCardsAtoR {
     private static CardBuilder bladeOfBellona(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Blade of Bellona", 0, false, vampireOfClan("Salubri antitribu"), false, null)
+                        id, "Blade of Bellona", 0, false, vampireOfClan(Clan.SALUBRI_ANTITRIBU), false, null)
                 .clan("Salubri antitribu")
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.meleeBonus(id + ":strike", 1, DamageType.NORMAL, false))

@@ -769,7 +769,7 @@ class CryptShard16AuditRegressionTest {
             CardView v = t.spawnVampire(t.bob(), spec.id(), spec.capacity());
             t.game().reconcile();
             assertThat(v.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(spec.capacity());
-            assertThat(CardRequirements.hasClan(spec.clan()).test(t.game(), v)).isTrue();
+            assertThat(CardRequirements.hasClan(Clan.fromName(spec.clan()).orElseThrow()).test(t.game(), v)).isTrue();
             assertThat(CardRequirements.hasSect(spec.sect()).test(t.game(), v)).isTrue();
             if (spec.title() != null) {
                 assertThat(CardRequirements.hasTitle(spec.title()).test(t.game(), v)).isTrue();

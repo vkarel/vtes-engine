@@ -224,10 +224,10 @@ class VampireWave13FTest {
 
         // 12. Vidal Jarbeaux (201446): once per requirement per game, meet clan/sect/title/non-infernal trait
         CardView vidal = t.spawnVampire(alice, "201446", 8);
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), vidal)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(t.game(), vidal)).isFalse();
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
                 Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "clan:Ventrue"));
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), vidal)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(t.game(), vidal)).isTrue();
         // Claiming a title also satisfies its underlying sect and isTitled
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
                 Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "title:ARCHBISHOP"));

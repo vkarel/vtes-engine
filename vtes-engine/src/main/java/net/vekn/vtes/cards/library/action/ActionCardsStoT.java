@@ -190,7 +190,7 @@ public final class ActionCardsStoT {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(
-                                vampireOfClan("Baali"),
+                                vampireOfClan(Clan.BAALI),
                                 isInfernal(),
                                 hasMinCapacity(9)))
                         .usable(isReadyAndUnlocked())));
@@ -240,7 +240,7 @@ public final class ActionCardsStoT {
                 .clan("Giovanni")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Giovanni"))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101765")
@@ -301,7 +301,7 @@ public final class ActionCardsStoT {
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Malkavian antitribu"))
+                        .assignable(vampireOfClan(Clan.MALKAVIAN_ANTITRIBU))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101784")
@@ -329,7 +329,7 @@ public final class ActionCardsStoT {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(
-                                vampireOfClan("Gangrel"),
+                                vampireOfClan(Clan.GANGREL),
                                 isNonTitled(),
                                 hasMinCapacity(5)))
                         .usable(isReadyAndUnlocked())));
@@ -630,7 +630,7 @@ public final class ActionCardsStoT {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Kiasyd"))
+                        .assignable(vampireOfClan(Clan.KIASYD))
                         .usable(readyWithPool(1))));
 
         add(cards, CardBuilder.create("101828")
@@ -668,7 +668,7 @@ public final class ActionCardsStoT {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(),
-                                hasAnyClan("Tremere", "Tremere antitribu")))
+                                hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101834")
@@ -706,7 +706,7 @@ public final class ActionCardsStoT {
                 .clan("Ministry")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Ministry"))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, spiritClaws("101847"));
@@ -745,7 +745,7 @@ public final class ActionCardsStoT {
                                             game.view().appendCurrentActionLogDetail(
                                                     "entered play with 2 counters");
                                         })))
-                        .assignable(vampireOfClan("Hecata"))
+                        .assignable(vampireOfClan(Clan.HECATA))
                         .usable(isReadyAndUnlocked())
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("102297:burn_counter")
@@ -941,12 +941,12 @@ public final class ActionCardsStoT {
                                         action, 2)))
                         .argument(StandardGameActions.uncontrolledVampireTargetArgument(
                                 Attributes.TARGET_CARD,
-                                allOf(isVampire(), hasClan("Gangrel"))))
-                        .assignable(vampireOfClan("Gangrel"))
+                                allOf(isVampire(), hasClan(Clan.GANGREL))))
+                        .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 hasUncontrolledVampireMatching(allOf(isVampire(),
-                                        hasClan("Gangrel")))))));
+                                        hasClan(Clan.GANGREL)))))));
 
         add(cards, CardBuilder.create("101973")
                 .name("Third Tradition: Progeny")
@@ -1038,7 +1038,7 @@ public final class ActionCardsStoT {
                                 .directed(false)
                                 .resolveAction(StandardGameActions::resolveTouchOfValerenAction))
                         .argument(StandardGameActions.minionTargetArgument(isReady(), Region.READY))
-                        .assignable(allOf(vampireWith("for"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("for"), hasClan(Clan.SALUBRI)))
                         .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder()
@@ -1050,12 +1050,12 @@ public final class ActionCardsStoT {
                                         .allowedSources(DamageSourceKind.MINION)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(allOf(vampireWith("for"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("for"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(canPayBlood(1), hasOpposingMinionDamage())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .nonCombatant()
-                        .assignable(allOf(vampireWithSuperior("for"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("for"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(
                                 canPayBlood(1),
                                 (game, subject) -> game != null && subject != null
@@ -1124,7 +1124,7 @@ public final class ActionCardsStoT {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Brujah"))
+                        .assignable(vampireOfClan(Clan.BRUJAH))
                         .usable(readyWithBlood(2))));
 
         add(cards, CardBuilder.create("102045")
@@ -1149,7 +1149,7 @@ public final class ActionCardsStoT {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(
-                                vampireOfClan("Ravnos"),
+                                vampireOfClan(Clan.RAVNOS),
                                 isNonSterile(),
                                 hasMinCapacity(5)))
                         .usable(readyWithBlood(2))));
@@ -1422,7 +1422,7 @@ public final class ActionCardsStoT {
                                     }
                                     ActionCardHelpers.putActionCardInPlayOnController(game, action, null);
                                 }))
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":peek")
                         .name("SchreckNET: Lock to Look at Methuselah's Hand")
@@ -2341,7 +2341,7 @@ public final class ActionCardsStoT {
                                     }
                                     game.reconcile();
                                 }))
-                        .assignable(vampireOfClan("Giovanni"))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(isReadyAndUnlocked())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)
@@ -2458,7 +2458,7 @@ public final class ActionCardsStoT {
                                 .candidates(av -> ActionCardHelpers.cryptMatchingIds(av.game(), av.controllerId(),
                                         c -> c.isVampire() && c.get(Disciplines.SERPENTIS) != null))
                                 .build())
-                        .assignable(vampireOfClan("Ministry"))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(allOf(readyWithBlood(2),
                                 (game, s) -> !ActionCardHelpers.cryptMatchingIds(game, s.controllerId(),
                                         c -> c.isVampire() && c.get(Disciplines.SERPENTIS) != null).isEmpty())));
@@ -2628,7 +2628,7 @@ public final class ActionCardsStoT {
                                             host.ifPresent(h -> h.set(Attributes.LOCKED, true));
                                         })))
                         .argument(ActionCardHelpers.actorScopedCardArgument_ActionWave14(opponentCardOnOwnVamp))
-                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
                         .usable(allOf(isReadyAndUnlocked(), LibraryCardSupport.existsActorScopedView(opponentCardOnOwnVamp))));
     }
 

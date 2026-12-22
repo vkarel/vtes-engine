@@ -62,7 +62,7 @@ CardBuilder.create("102252")
         .clan("Salubri")
         .poolCost(2)
         .gameAction(StandardGameActions.clanHuntingGroundPlay("Salubri", 2))
-        .providedGameAction(StandardGameActions.huntingGroundGainBlood(hasClan("Salubri")));
+        .providedGameAction(StandardGameActions.huntingGroundGainBlood(hasClan(Clan.SALUBRI)));
 ```
 
 ### Unique Location (Lock to Give +Intercept / Ability)
@@ -75,12 +75,12 @@ CardBuilder.create("101171")
         .clan("Banu Haqim")
         .poolCost(1)
         .gameAction(StandardGameActions.locationPlay(
-                1, controlsMinionMatching(allOf(isReady(), hasClan("Banu Haqim")))))
+                1, controlsMinionMatching(allOf(isReady(), hasClan(Clan.BANU_HAQIM)))))
         .providedGameAction(GameActionDefinitionBuilder.create("101171:intercept")
                 .name("Market Square: +1 Intercept")
                 .reaction(ActionEffectDefinition.reaction()
                         .delta(Attributes.INTERCEPT, 1, "+1 intercept from Market Square"))
-                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                .assignable(allOf(isVampire(), hasClan(Clan.BANU_HAQIM)))
                 .usable(allOf(isBlockingMinion(), canGainIntercept()))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()

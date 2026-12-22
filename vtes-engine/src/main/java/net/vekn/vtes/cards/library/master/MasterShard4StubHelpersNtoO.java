@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -181,7 +182,7 @@ public final class MasterShard4StubHelpersNtoO {
                 .poolCost(3)
                 .actionModifier(LibraryActionModifiers.newCarthageBleedBonus())
                 .referendumModifier(LibraryActionModifiers.newCarthageVoteModifier())
-                .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan(CLAN_BRUJAH)));
+                .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan(Clan.BRUJAH)));
     }
 
     /**
@@ -348,7 +349,7 @@ public final class MasterShard4StubHelpersNtoO {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .clan(CLAN_NOSFERATU)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_NOSFERATU)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":peek")
                         .name("Nosferatu Hosting: Look at Opponent's Uncontrolled Vampire")
                         .use()
@@ -375,7 +376,7 @@ public final class MasterShard4StubHelpersNtoO {
                 .providedGameAction(MasterCardHelpers.burnPermanentDirectedAction(
                         id + ":burn",
                         "Burn Nosferatu Hosting",
-                        allOf(isMinion(), not(hasClan(CLAN_TOREADOR))),
+                        allOf(isMinion(), not(hasClan(Clan.TOREADOR))),
                         0,
                         false,
                         false,
@@ -565,7 +566,7 @@ public final class MasterShard4StubHelpersNtoO {
                                         .filter(src -> src.isInPlay() && !src.isAnyContested())
                                         .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
                         .assignable(isMinion())
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), vampireOfClan(CLAN_BANU_HAQIM)))
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), vampireOfClan(Clan.BANU_HAQIM)))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && subject != null
                                 && !Objects.equals(provider.attachedToId().orElse(null), subject.id())));
@@ -618,7 +619,7 @@ public final class MasterShard4StubHelpersNtoO {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isReady().test(game, v)
-                && vampireOfClan(CLAN_TOREADOR_ANTITRIBU).test(game, v);
+                && vampireOfClan(Clan.TOREADOR_ANTITRIBU).test(game, v);
 
         return CardBuilder.create(id)
                 .name("Obsession")
@@ -747,11 +748,11 @@ public final class MasterShard4StubHelpersNtoO {
                 .location()
                 .clan(CLAN_MINISTRY)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_MINISTRY)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(MasterLocationActions.locationStealthUse(
                         id + ":use",
                         "Opium Den",
-                        hasClan(CLAN_MINISTRY),
+                        hasClan(Clan.MINISTRY),
                         true));
     }
 
@@ -953,7 +954,7 @@ public final class MasterShard4StubHelpersNtoO {
                 .unique()
                 .location()
                 .clan(CLAN_BRUJAH)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_BRUJAH)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.BRUJAH)))
                 .providedGameAction(StandardGameActions.oxfordUniversityVotes());
     }
 
@@ -1362,7 +1363,7 @@ public final class MasterShard4StubHelpersNtoO {
                 && !v.isAnyContested()
                 && !controllerId.equals(v.controllerId())
                 && anyOf(isReady(), isInTorpor()).test(game, v)
-                && vampireOfClan(CLAN_BANU_HAQIM).test(game, v);
+                && vampireOfClan(Clan.BANU_HAQIM).test(game, v);
     }
 
     // =========================================================================
@@ -1542,7 +1543,7 @@ public final class MasterShard4StubHelpersNtoO {
         return v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
-                && vampireOfClan(CLAN_BRUJAH_ANTITRIBU).test(game, v)
+                && vampireOfClan(Clan.BRUJAH_ANTITRIBU).test(game, v)
                 && anyOf(isReady(), isInTorpor()).test(game, v)
                 && CardRequirements.effectiveCapacityForCardController(game, v, controllerId) <= 5;
     }

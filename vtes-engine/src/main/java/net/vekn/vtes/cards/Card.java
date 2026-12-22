@@ -844,4 +844,15 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
     default List<ActionModifier> actionModifiers() {
         return List.of();
     }
+
+    /**
+     * Returns any {@link CardPlayClanMatcher} hooks contributed by this card to satisfy
+     * clan requirements during card play (e.g., {@code Kemintiri (ADV)}, {@code Petaniqua (ADV)},
+     * {@code Winterlich}, {@code Vidal Jarbeaux}).
+     *
+     * @return unmodifiable list of card-play clan matchers
+     */
+    default List<CardPlayClanMatcher> cardPlayClanMatchers() {
+        return List.of();
+    }
 }

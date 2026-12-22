@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.DisciplineHelper;
@@ -239,7 +240,7 @@ public final class MasterShard6StubHelpersS1 {
                                 && isActiveInPlayPermanent(game, source)
                                 && source.optionalId(Attributes.ATTACHED_TO)
                                 .filter(actor.id()::equals).isPresent()
-                                && !hasClan(CLAN_TREMERE).test(game, target)
+                                && !hasClan(Clan.TREMERE).test(game, target)
                                 ? -2
                                 : 0);
     }
@@ -402,7 +403,7 @@ public final class MasterShard6StubHelpersS1 {
                 .poolCost(1)
                 .unique()
                 .location()
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_NOSFERATU)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(drawPrompt)
                 .trigger(TriggerDefinitionBuilder.create(id + ":on_bleed_prey")
                         .name("The Secret Library of Alexandria: Optional Draw on Successful Bleed of Prey")
@@ -1089,7 +1090,7 @@ public final class MasterShard6StubHelpersS1 {
                         StandardGameActions.THE_SHARD_STEAL,
                         "Steal The Shard, London",
                         isVampire(),
-                        (g, a) -> hasClan(CLAN_VENTRUE).test(g, a.actingMinion()) ? 1 : 0));
+                        (g, a) -> hasClan(Clan.VENTRUE).test(g, a.actingMinion()) ? 1 : 0));
     }
 
     /**
@@ -1187,7 +1188,7 @@ public final class MasterShard6StubHelpersS1 {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isVampire().test(game, v)
-                && hasClan(CLAN_SALUBRI).test(game, v)
+                && hasClan(Clan.SALUBRI).test(game, v)
                 && anyOf(isReady(), isInTorpor()).test(game, v);
         return CardBuilder.create(id)
                 .name("Sight Beyond Sight")
@@ -1199,7 +1200,7 @@ public final class MasterShard6StubHelpersS1 {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsReadyClan(CLAN_SALUBRI))
+                        .usable(controlsReadyClan(Clan.SALUBRI))
                         .usable(controlsMinionMatching(validHost))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Salubri you control to receive Sight Beyond Sight")
@@ -1236,7 +1237,7 @@ public final class MasterShard6StubHelpersS1 {
                 .clan(CLAN_HARBINGER)
                 .poolCost(1)
                 .burnOption()
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_HARBINGER)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.HARBINGER_OF_SKULLS)))
                 .providedGameAction(StandardGameActions.slaughterhouseBurnLibrary());
     }
 
@@ -1820,7 +1821,7 @@ public final class MasterShard6StubHelpersS1 {
                 .location()
                 .clan(CLAN_NOSFERATU)
                 .usesCounters(Attributes.BLOOD)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_NOSFERATU)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(storeBloodId)
                         .name("The Spawning Pool: Move 1 Blood from Ready Nosferatu")
                         .use()
@@ -2066,7 +2067,7 @@ public final class MasterShard6StubHelpersS1 {
                 .location()
                 .clan(CLAN_TREMERE_ANTITRIBU)
                 .poolCost(2)
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_TREMERE_ANTITRIBU)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.TREMERE_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":search")
                         .name("Spirit Summoning Chamber: Search Library for [tha] Minion Card")
                         .use()
@@ -2435,7 +2436,7 @@ public final class MasterShard6StubHelpersS1 {
                 && ctrlId != null
                 && ctrlId.equals(v.controllerId())
                 && isReady().test(game, v)
-                && vampireOfClan(CLAN_NOSFERATU).test(game, v)
+                && vampireOfClan(Clan.NOSFERATU).test(game, v)
                 && canPayBlood(1).test(game, v);
     }
 
@@ -2580,7 +2581,7 @@ public final class MasterShard6StubHelpersS1 {
                 && ctrlId != null
                 && ctrlId.equals(v.controllerId())
                 && isReady().test(game, v)
-                && vampireOfClan(CLAN_TREMERE_ANTITRIBU).test(game, v)
+                && vampireOfClan(Clan.TREMERE_ANTITRIBU).test(game, v)
                 && canPayBlood(1).test(game, v);
     }
 

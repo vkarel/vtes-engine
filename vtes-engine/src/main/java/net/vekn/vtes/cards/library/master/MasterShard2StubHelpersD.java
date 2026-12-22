@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryActionModifiers;
@@ -395,7 +396,7 @@ public final class MasterShard2StubHelpersD {
                 .unique()
                 .clan(CLAN_LASOMBRA)
                 .usesCounters()
-                .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(CLAN_LASOMBRA)))
+                .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(Clan.LASOMBRA)))
                 .providedGameAction(optionalCounterPromptAction(
                         addCounterId,
                         "Dead Pool: Add 1 Counter",
@@ -410,7 +411,7 @@ public final class MasterShard2StubHelpersD {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bleed")
                         .name("Dead Pool: Burn 1 Counter for +2 Bleed")
                         .use()
-                        .assignable(vampireOfClan(CLAN_LASOMBRA))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(allOf(
                                 isActingMinion(),
                                 isBleedAction(),
@@ -433,7 +434,7 @@ public final class MasterShard2StubHelpersD {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":votes")
                         .name("Dead Pool: Burn 1 Counter for +2 Votes")
                         .use()
-                        .assignable(vampireOfClan(CLAN_LASOMBRA))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(allOf(
                                 isReady(),
                                 isPollingReferendum(),
@@ -494,7 +495,7 @@ public final class MasterShard2StubHelpersD {
                 .unique()
                 .clan(CLAN_VENTRUE_ANTITRIBU)
                 .poolCost(1)
-                .gameAction(MasterCardHelpers.putInPlayMasterAction(1, controlsReadyClan(CLAN_VENTRUE_ANTITRIBU)))
+                .gameAction(MasterCardHelpers.putInPlayMasterAction(1, controlsReadyClan(Clan.VENTRUE_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":silence")
                         .name("Demonstration: Lock to Cancel Vampire's Votes and Ballots")
                         .use()
@@ -589,7 +590,7 @@ public final class MasterShard2StubHelpersD {
                 .location()
                 .clan(CLAN_NOSFERATU)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_NOSFERATU)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU)))
                 .combatEffect(CombatEffectDefinition.builder(combatCarryoverId)
                         .duration(CombatEffectDuration.COMBAT)
                         .onAttach((game, combat, effect) -> effect.subject().ifPresent(subject -> {
@@ -617,7 +618,7 @@ public final class MasterShard2StubHelpersD {
                                         CombatCarryoverSpec.Target.EFFECT_SUBJECT,
                                         combatCarryoverId)))
                         .inPlayProvidedAbility()
-                        .assignable(vampireOfClan(CLAN_NOSFERATU))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(allOf(isDirectedAtController(), isBlockingMinion(), canGainIntercept()))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && !provider.optionalBoolean(Attributes.LOCKED, false)
@@ -645,7 +646,7 @@ public final class MasterShard2StubHelpersD {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && anyOf(isReady(), isInTorpor()).test(game, v)
-                && vampireOfClan(CLAN_LASOMBRA).test(game, v);
+                && vampireOfClan(Clan.LASOMBRA).test(game, v);
         return CardBuilder.create(id)
                 .name("Detection")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -838,9 +839,9 @@ public final class MasterShard2StubHelpersD {
                 MasterCardHelpers.CLAN_SAMEDI,
                 false,
                 true,
-                allOf(isVampire(), hasClan(MasterCardHelpers.CLAN_SAMEDI)),
+                allOf(isVampire(), hasClan(Clan.SAMEDI)),
                 allOf(isMinion(), anyOf(isReady(), isInTorpor()),
-                        not(hasClan(CLAN_NOSFERATU)), not(hasClan(CLAN_GIOVANNI))),
+                        not(hasClan(Clan.NOSFERATU)), not(hasClan(Clan.GIOVANNI))),
                 true);
     }
 
@@ -862,7 +863,7 @@ public final class MasterShard2StubHelpersD {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .clan(CLAN_GIOVANNI)
-                .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(CLAN_GIOVANNI)))
+                .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bleed_boost")
                         .name("Dis Pater: Remove 7 Ash Heap Cards for +1 Bleed")
                         .use()
@@ -1284,7 +1285,7 @@ public final class MasterShard2StubHelpersD {
                         .filter(game::hasView)
                         .map(game::getView)
                         .filter(opp -> dp.controllerId().equals(opp.optionalId(Attributes.CONTROLLER).orElse(null)))
-                        .filter(opp -> hasClan(CLAN_LASOMBRA).test(game, opp))
+                        .filter(opp -> hasClan(Clan.LASOMBRA).test(game, opp))
                         .ifPresent(ignored -> StandardGameActions.openFollowUpPrompt(
                                 game,
                                 addCounterId,
@@ -1453,7 +1454,7 @@ public final class MasterShard2StubHelpersD {
                 || actor.isAnyContested()
                 || !isReady().test(game, actor)
                 || !player.id().equals(actor.controllerId())
-                || !vampireOfClan(CLAN_GIOVANNI).test(game, actor)) {
+                || !vampireOfClan(Clan.GIOVANNI).test(game, actor)) {
             return false;
         }
         PlayerView prey = MasterCardHelpers.preyOf(game, player.id())

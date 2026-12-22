@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.equipment;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -845,7 +846,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder livingManse(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return simpleSingleEquipBuilder(
-                        id, "Living Manse", 0, 1, true, "Tzimisce", vampireOfClan("Tzimisce"), null)
+                        id, "Living Manse", 0, 1, true, "Tzimisce", vampireOfClan(Clan.TZIMISCE), null)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1,
                         host -> host != null && isVampire().test(host.game(), host))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":end_combat")
@@ -921,7 +922,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                                 .max(av -> av.subject().map(StandardGameActions::convictionCount).orElse(0))
                                 .unit("conviction")
                                 .build())
-                        .assignable(allOf(isImbued(), hasClan("Avenger")))
+                        .assignable(allOf(isImbued(), hasClan(Clan.AVENGER)))
                         .usable(isReadyAndUnlocked())
                         .usable(StandardGameActions.handProviderUsable()));
     }
@@ -1258,7 +1259,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                                     action.actingPlayer().reconcile();
                                     triggerMokoleBloodEquipLoad(game, card, action.actingPlayerId(), action.id());
                                 }))
-                        .assignable(vampireOfClan("Ministry"))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(readyWithPool(1))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":load")
@@ -1351,7 +1352,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                 .filter(m -> CARD_MOKOLE_BLOOD.equals(m.optionalString(Attributes.CARD_ID).orElse(null)))
                 .orElse(null);
         return LibraryCardSupport.isAttachedReadyBearer(game, mokole, subject)
-                && hasClan("Ministry").test(game, subject)
+                && hasClan(Clan.MINISTRY).test(game, subject)
                 && game.view().currentCombat().map(c -> !c.isEquipmentForbidden(subject.id())).orElse(true);
     }
 
@@ -1454,7 +1455,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         Objects.requireNonNull(id, "Card id is null");
         BiPredicate<Game, View> anyReadyVampire = allOf(isVampire(), isReady());
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Mummy's Tongue", 1, 0, true, false, false, "Ministry", vampireOfClan("Ministry"), null)
+                        id, "Mummy's Tongue", 1, 0, true, false, false, "Ministry", vampireOfClan(Clan.MINISTRY), null)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":lock")
                         .name("Mummy's Tongue: Burn to Lock Vampire (Skip Next Unlock)")
                         .use()
@@ -1936,7 +1937,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                         return;
                     }
                     View opp = game.getView(combat.opposingMinionId(striker.id()));
-                    DamageType dmgType = (opp != null && hasClan("Kiasyd").test(game, opp))
+                    DamageType dmgType = (opp != null && hasClan(Clan.KIASYD).test(game, opp))
                             ? DamageType.AGGRAVATED : DamageType.NORMAL;
                     int amount = Math.max(0, combat.effectiveStrength(striker.id()) + 1);
                     if (amount > 0) {
@@ -2241,11 +2242,11 @@ public final class EquipmentShard1StubHelpersKtoR {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Reliquary: Akunanse Remains", 1, 0, true, false, false, "Akunanse",
-                        vampireOfClan("Akunanse"), null)
+                        vampireOfClan(Clan.AKUNANSE), null)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1,
-                        host -> host != null && hasClan("Akunanse").test(host.game(), host))
+                        host -> host != null && hasClan(Clan.AKUNANSE).test(host.game(), host))
                 .attributeEffect(Attributes.CAPACITY, 1,
-                        host -> host != null && hasClan("Akunanse").test(host.game(), host))
+                        host -> host != null && hasClan(Clan.AKUNANSE).test(host.game(), host))
                 .attributeEffect(akunanseChosenDisciplineEffect(Disciplines.ABOMBWE))
                 .attributeEffect(akunanseChosenDisciplineEffect(Disciplines.ANIMALISM))
                 .attributeEffect(akunanseChosenDisciplineEffect(Disciplines.FORTITUDE))
@@ -2296,7 +2297,7 @@ public final class EquipmentShard1StubHelpersKtoR {
             public Value<String> alter(View provider, View host, Value<String> current) {
                 if (provider == null || host == null
                         || !disciplineName.equals(provider.optionalString(RELIQUARY_AKUNANSE_DISCIPLINE).orElse(null))
-                        || !hasClan("Akunanse").test(host.game(), host)) {
+                        || !hasClan(Clan.AKUNANSE).test(host.game(), host)) {
                     return current;
                 }
                 return incrementDisciplineValue(current, "Reliquary: Akunanse Remains");
@@ -2435,7 +2436,7 @@ public final class EquipmentShard1StubHelpersKtoR {
 
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Reliquary: Shango Remains", 0, 0, false, false, false, "Banu Haqim",
-                        vampireOfClan("Banu Haqim"),
+                        vampireOfClan(Clan.BANU_HAQIM),
                         (game, action) -> action.sourceCard().filter(View::isInPlay).ifPresent(rel -> {
                             if (eligibleShangoBanuHaqimIds(game, action.actingPlayerId()).isEmpty()) {
                                 StandardGameActions.burnPermanentToAshHeap(game, rel);
@@ -2464,7 +2465,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                         .name("Reliquary: Shango Remains: Burn 1 Blood for +2 Hand Size")
                         .use()
                         .allowOutOfTurn()
-                        .assignable(vampireOfClan("Banu Haqim"))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable((game, provider, subject) -> LibraryCardSupport.isAttachedReadyBearer(game, provider, subject)
                                 && game.view().currentCombat().isEmpty()
                                 && game.view().currentGameAction().isEmpty()
@@ -2494,7 +2495,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         }
         PlayerView ctrl = av.controller().as(PlayerView.class);
         View chosen = av.optionalId(Attributes.TARGET_CARD).filter(game::hasView).map(game::getView).orElse(null);
-        if (chosen == null || !ctrl.id().equals(chosen.ownerId()) || !hasClan("Banu Haqim").test(game, chosen)) {
+        if (chosen == null || !ctrl.id().equals(chosen.ownerId()) || !hasClan(Clan.BANU_HAQIM).test(game, chosen)) {
             StandardGameActions.burnPermanentToAshHeap(game, rel);
             game.reconcile();
             return;
@@ -2521,12 +2522,12 @@ public final class EquipmentShard1StubHelpersKtoR {
         List<UUID> result = new ArrayList<>();
         player.ashHeap().stream()
                 .filter(c -> c.optionalCard().map(Card::isVampire).orElse(false)
-                        && hasClan("Banu Haqim").test(game, c))
+                        && hasClan(Clan.BANU_HAQIM).test(game, c))
                 .map(View::id).forEach(result::add);
         if (player.pool() >= 1) {
             player.uncontrolled().stream()
                     .filter(c -> c.optionalCard().map(Card::isVampire).orElse(false)
-                            && hasClan("Banu Haqim").test(game, c))
+                            && hasClan(Clan.BANU_HAQIM).test(game, c))
                     .map(View::id).forEach(result::add);
         }
         return result;
@@ -2620,7 +2621,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder righteousBlade(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Righteous Blade", 0, 0, false, false, false, "Salubri", vampireOfClan("Salubri"), null)
+                        id, "Righteous Blade", 0, 0, false, false, false, "Salubri", vampireOfClan(Clan.SALUBRI), null)
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.meleeBonus(id + ":strike", 1, DamageType.NORMAL, false))
                         .weaponType(WeaponDefinition.WeaponType.MELEE)
@@ -2715,12 +2716,12 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder ritualScalpel(String id) {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
-                        id, "Ritual Scalpel", 0, 0, true, false, true, "Nagaraja", vampireOfClan("Nagaraja"), null)
+                        id, "Ritual Scalpel", 0, 0, true, false, true, "Nagaraja", vampireOfClan(Clan.NAGARAJA), null)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int huntDelta(Game game, ActionView action, View source, View actingMinion) {
                         return LibraryCardSupport.isAttachedReadyBearer(game, source, actingMinion)
-                                && hasClan("Nagaraja").test(game, actingMinion) ? 1 : 0;
+                                && hasClan(Clan.NAGARAJA).test(game, actingMinion) ? 1 : 0;
                     }
                 })
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":inflict")
@@ -2743,7 +2744,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                                         .filter(v -> isMortalAllyOrRetainer(av.game(), v))
                                         .map(View::id).toList())
                                 .build())
-                        .assignable(vampireOfClan("Nagaraja"))
+                        .assignable(vampireOfClan(Clan.NAGARAJA))
                         .usable((game, provider, subject) ->
                                 EquipmentCardHelpers.isAttachedReadyUnlockedBearer(game, provider, subject)
                                         && game.views().anyMatch(v -> isMortalAllyOrRetainer(game, v))));
@@ -2829,7 +2830,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Ruins of Ceoris", 0, 0, true, true, false, "Tremere antitribu",
-                        vampireOfClan("Tremere antitribu"), null)
+                        vampireOfClan(Clan.TREMERE_ANTITRIBU), null)
                 .combatEffect(CombatEffectDefinition.builder(id + ":combat")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(1)
@@ -2838,13 +2839,13 @@ public final class EquipmentShard1StubHelpersKtoR {
                                 .direction(CombatRangeDirection.EITHER)
                                 .usage(CombatGrantUsage.SINGLE_USE)
                                 .usableWhen((game, combat, minion, source) ->
-                                        minion != null && hasClan("Tremere antitribu").test(game, minion))
+                                        minion != null && hasClan(Clan.TREMERE_ANTITRIBU).test(game, minion))
                                 .build())
                         .pressGrant(PressGrant.builder("press")
                                 .direction(PressDirection.EITHER)
                                 .usage(CombatGrantUsage.SINGLE_USE)
                                 .usableWhen((game, combat, minion, source) ->
-                                        minion != null && hasClan("Tremere antitribu").test(game, minion))
+                                        minion != null && hasClan(Clan.TREMERE_ANTITRIBU).test(game, minion))
                                 .build())
                         .build());
     }

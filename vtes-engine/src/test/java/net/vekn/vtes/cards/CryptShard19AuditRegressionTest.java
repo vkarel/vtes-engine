@@ -148,14 +148,14 @@ class CryptShard19AuditRegressionTest {
         t.game().reconcile();
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
                 Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "clan:Banu Haqim"));
-        assertThat(CardRequirements.hasClan("Banu Haqim").test(t.game(), vidal)).isTrue();
-        assertThat(CardRequirements.hasClan("Assamite").test(t.game(), vidal)).isTrue();
-        assertThat(CardRequirements.hasAnyClan("Assamite", "Ventrue").test(t.game(), vidal)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.BANU_HAQIM).test(t.game(), vidal)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.BANU_HAQIM).test(t.game(), vidal)).isTrue();
+        assertThat(CardRequirements.hasAnyClan(Clan.BANU_HAQIM, Clan.VENTRUE).test(t.game(), vidal)).isTrue();
 
         // Newly added clan Kiasyd works
         t.playAction(alice, "201446:claim_requirement", alice, vidal,
                 Arg.of(CryptCardsUtoV.VIDAL_CLAIM_OPTION, "clan:Kiasyd"));
-        assertThat(CardRequirements.hasClan("Kiasyd").test(t.game(), vidal)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.KIASYD).test(t.game(), vidal)).isTrue();
 
         // Flight trait works ([LSJ 20081120-1])
         t.playAction(alice, "201446:claim_requirement", alice, vidal,

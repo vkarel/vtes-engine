@@ -353,7 +353,7 @@ public final class CombatCardsCtoE {
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_RANGE))
-                        .assignable(allOf(vampireWith("obf"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWith("obf"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(
                                 notPlayedCombatCardInCombat("102352"),
                                 (game, subject) -> LibraryCombatHelpers.hasContrabandEquipment(game, subject, false)))
@@ -363,7 +363,7 @@ public final class CombatCardsCtoE {
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_RANGE))
-                        .assignable(allOf(vampireWithSuperior("obf"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithSuperior("obf"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(
                                 notPlayedCombatCardInCombat("102352"),
                                 (game, subject) -> LibraryCombatHelpers.hasContrabandEquipment(game, subject, true)))
@@ -1283,7 +1283,7 @@ public final class CombatCardsCtoE {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(clockwerxEffect(id + ":san", CombatStep.BEFORE_RANGE))
                         .assignable(vampireWith("san"))
-                        .usable(allOf(isReady(), hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN), hasCircleEquipment))
+                        .usable(allOf(isReady(), hasClan(Clan.BLOOD_BROTHER), hasCircleEquipment))
                         .argument(circleEquipmentArg()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(clockwerxEffect(id + ":SAN",
@@ -1292,7 +1292,7 @@ public final class CombatCardsCtoE {
                                 CombatStep.GAIN_ADDITIONAL_STRIKE, CombatStep.PRESS,
                                 CombatStep.END_OF_ROUND, CombatStep.END_OF_COMBAT))
                         .assignable(vampireWithSuperior("san"))
-                        .usable(allOf(isReady(), hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN), hasCircleEquipment))
+                        .usable(allOf(isReady(), hasClan(Clan.BLOOD_BROTHER), hasCircleEquipment))
                         .argument(circleEquipmentArg()));
     }
 
@@ -1607,13 +1607,13 @@ public final class CombatCardsCtoE {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .nonCombatant()
                         .combat(coordinateAttacksEffect(id + ":san", false))
-                        .assignable(allOf(vampireOfClan(CombatCardHelpers.BLOOD_BROTHER_CLAN), vampireWith("san")))
+                        .assignable(allOf(vampireOfClan(Clan.BLOOD_BROTHER), vampireWith("san")))
                         .usable(allOf(isReadyAndUnlocked(), CombatShard2StubHelpers::canPlayCoordinateAttacks))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .nonCombatant()
                         .combat(coordinateAttacksEffect(id + ":SAN", true))
-                        .assignable(allOf(vampireOfClan(CombatCardHelpers.BLOOD_BROTHER_CLAN), vampireWithSuperior("san")))
+                        .assignable(allOf(vampireOfClan(Clan.BLOOD_BROTHER), vampireWithSuperior("san")))
                         .usable(allOf(isReadyAndUnlocked(), CombatShard2StubHelpers::canPlayCoordinateAttacks))
                         .usable(StandardGameActions.handProviderUsable()));
     }
@@ -2249,7 +2249,7 @@ public final class CombatCardsCtoE {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .cancelWindow()
-                        .assignable(vampireOfClan("Salubri antitribu"))
+                        .assignable(vampireOfClan(Clan.SALUBRI_ANTITRIBU))
                         .usable(allOf(isReady(), canPayBlood(1), notPlayedCombatCardInRound(id), opposingPlayingCombatCard()))
                         .usable(StandardGameActions.handProviderUsable())
                         .evaluate((game, av) -> av.cancelParent()));

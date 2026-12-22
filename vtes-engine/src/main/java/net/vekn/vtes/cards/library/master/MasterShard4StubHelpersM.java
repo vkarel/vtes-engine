@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -227,7 +228,7 @@ public final class MasterShard4StubHelpersM {
                                 StandardGameActions.burnPermanentToAshHeap(game, stored);
                             }
                         })))
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_HARBINGER)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.HARBINGER_OF_SKULLS)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":store")
                         .name("Maabara: Lock to Store Ash Heap Library Card")
                         .use()
@@ -334,7 +335,7 @@ public final class MasterShard4StubHelpersM {
                         && candidate != null
                         && !candidate.isAnyContested()
                         && isReady().test(game, candidate)
-                        && vampireOfClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, candidate))
+                        && vampireOfClan(Clan.MALKAVIAN).test(game, candidate))
                 .actionModifier(new ActionModifier() {
                     @Override
                     public Optional<String> validateActionAnnouncement(
@@ -344,7 +345,7 @@ public final class MasterShard4StubHelpersM {
                         if (!outOfTurn) {
                             return Optional.empty();
                         }
-                        if (!vampireOfClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, actingMinion)) {
+                        if (!vampireOfClan(Clan.MALKAVIAN).test(game, actingMinion)) {
                             return Optional.of("Only Malkavians may act out of turn via Madness Network");
                         }
                         if (isReady().test(game, actingMinion)
@@ -355,7 +356,7 @@ public final class MasterShard4StubHelpersM {
                         return Optional.empty();
                     }
                 })
-                .gameAction(putInPlayMasterClean(0, controlsReadyClan(MasterCardHelpers.CLAN_MALKAVIAN)))
+                .gameAction(putInPlayMasterClean(0, controlsReadyClan(Clan.MALKAVIAN)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":act")
                         .name("Madness Network: Declare Out-of-Turn Malkavian Action")
                         .use()
@@ -402,7 +403,7 @@ public final class MasterShard4StubHelpersM {
                         .reaction(ActionEffectDefinition.reaction()
                                 .requiresBlock()
                                 .ignoresBlockingRestrictions())
-                        .assignable(vampireOfClan(MasterCardHelpers.CLAN_MALKAVIAN))
+                        .assignable(vampireOfClan(Clan.MALKAVIAN))
                         .usable(allOf(
                                 canDeclareCrossTableBlock(),
                                 (game, subject) -> game.view().currentAction()
@@ -432,7 +433,7 @@ public final class MasterShard4StubHelpersM {
                 .clan(MasterCardHelpers.CLAN_MALKAVIAN)
                 .poolCost(2)
                 .banned()
-                .gameAction(putInPlayMasterClean(2, controlsReadyClan(MasterCardHelpers.CLAN_MALKAVIAN)))
+                .gameAction(putInPlayMasterClean(2, controlsReadyClan(Clan.MALKAVIAN)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":rhyme_penalty")
                         .name("Madness of the Bard: Burn 1 Pool for Non-Rhyming Speech")
                         .use()
@@ -657,7 +658,7 @@ public final class MasterShard4StubHelpersM {
                                 || !source.attachedToId().map(actingMinion.id()::equals).orElse(false)) {
                             return false;
                         }
-                        if (!vampireOfClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, actingMinion)) {
+                        if (!vampireOfClan(Clan.MALKAVIAN).test(game, actingMinion)) {
                             return false;
                         }
                         boolean heads = flipCoinForAlternatePersonality(game, source);
@@ -690,7 +691,7 @@ public final class MasterShard4StubHelpersM {
                                     .map(game::getView)
                                     .filter(v -> v.isInPlay() && !v.isAnyContested()
                                             && isReady().test(game, v)
-                                            && vampireOfClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, v))
+                                            && vampireOfClan(Clan.MALKAVIAN).test(game, v))
                                     .orElse(null);
                             if (target == null) {
                                 StandardGameActions.discardPlayedMasterCard(game, av);
@@ -752,7 +753,7 @@ public final class MasterShard4StubHelpersM {
                                     .map(game::getView)
                                     .filter(v -> v.isInPlay() && !v.isAnyContested()
                                             && anyOf(isReady(), isInTorpor()).test(game, v)
-                                            && vampireOfClan(CLAN_MALKAVIAN_ANTI).test(game, v))
+                                            && vampireOfClan(Clan.MALKAVIAN_ANTITRIBU).test(game, v))
                                     .orElse(null);
                             if (target == null) {
                                 StandardGameActions.discardPlayedMasterCard(game, av);
@@ -787,7 +788,7 @@ public final class MasterShard4StubHelpersM {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_MALKAVIAN_ANTI),
+                                controlsReadyClan(Clan.MALKAVIAN_ANTITRIBU),
                                 (game, s) -> !otherActivePlayers(game, MasterCardHelpers.playerIdOf(s)).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
                                 .description("Choose another Methuselah to play Rock-Paper-Scissors with")
@@ -848,7 +849,7 @@ public final class MasterShard4StubHelpersM {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(MasterCardHelpers.CLAN_MALKAVIAN),
+                                controlsReadyClan(Clan.MALKAVIAN),
                                 (game, s) -> !otherActivePlayers(game, MasterCardHelpers.playerIdOf(s)).isEmpty()))
                         .evaluate((game, av) -> {
                             UUID actorId = av.controllerId();
@@ -936,11 +937,11 @@ public final class MasterShard4StubHelpersM {
                                 "-1 stealth from The Malkavian Seven Miseries");
                     }
                 })
-                .gameAction(putInPlayMasterClean(1, controlsReadyClan(MasterCardHelpers.CLAN_MALKAVIAN)))
+                .gameAction(putInPlayMasterClean(1, controlsReadyClan(Clan.MALKAVIAN)))
                 .providedGameAction(MasterCardHelpers.burnPermanentDirectedAction(
                         id + ":burn",
                         "Burn The Malkavian Seven Miseries",
-                        allOf(isMinion(), not(hasClan(MasterCardHelpers.CLAN_TREMERE))),
+                        allOf(isMinion(), not(hasClan(Clan.TREMERE))),
                         0,
                         null));
     }
@@ -968,7 +969,7 @@ public final class MasterShard4StubHelpersM {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(MasterCardHelpers.CLAN_MALKAVIAN),
+                                controlsReadyClan(Clan.MALKAVIAN),
                                 (game, s) -> {
                                     UUID pid = MasterCardHelpers.playerIdOf(s);
                                     return !otherActivePlayers(game, pid).isEmpty()
@@ -1065,7 +1066,7 @@ public final class MasterShard4StubHelpersM {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .clan(CLAN_AKUNANSE)
-                .gameAction(putInPlayMasterClean(0, controlsReadyClan(CLAN_AKUNANSE)))
+                .gameAction(putInPlayMasterClean(0, controlsReadyClan(Clan.AKUNANSE)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":reduce_bleed")
                         .name("Mapatano Utando: Lock to Reduce Bleed by 1")
                         .reaction(ActionEffectDefinition.reaction()
@@ -1124,12 +1125,12 @@ public final class MasterShard4StubHelpersM {
                 .clan(MasterCardHelpers.CLAN_BANU_HAQIM)
                 .poolCost(1)
                 .gameAction(StandardGameActions.locationPlay(
-                        1, controlsReadyClan(MasterCardHelpers.CLAN_BANU_HAQIM)))
+                        1, controlsReadyClan(Clan.BANU_HAQIM)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")
                         .name("Market Square: +1 Intercept")
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Market Square"))
-                        .assignable(vampireOfClan(MasterCardHelpers.CLAN_BANU_HAQIM))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(isBlockingMinion(), canGainIntercept()))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && !provider.optionalBoolean(Attributes.LOCKED, false)
@@ -1289,7 +1290,7 @@ public final class MasterShard4StubHelpersM {
                 .location()
                 .clan(CLAN_GIOVANNI)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_GIOVANNI)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(StandardGameActions.mausoleumVeniceVotes());
     }
 
@@ -1333,7 +1334,7 @@ public final class MasterShard4StubHelpersM {
                 .clan(CLAN_SALUBRI)
                 .poolCost(2)
                 .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_SALUBRI, 2))
-                .providedGameAction(StandardGameActions.huntingGroundGainBlood(hasClan(CLAN_SALUBRI)))
+                .providedGameAction(StandardGameActions.huntingGroundGainBlood(hasClan(Clan.SALUBRI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":cancel_frenzy")
                         .name("Meditative Grove: Lock to Cancel Frenzy Card")
                         .use()
@@ -2503,7 +2504,7 @@ public final class MasterShard4StubHelpersM {
                         && playerId.equals(v.controllerId())
                         && anyOf(isReady(), isInTorpor()).test(game, v)
                         && !v.optionalBoolean(Attributes.LOCKED, false)
-                        && vampireOfClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, v))
+                        && vampireOfClan(Clan.MALKAVIAN).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -2550,7 +2551,7 @@ public final class MasterShard4StubHelpersM {
         return v != null && v.isInPlay() && !v.isAnyContested()
                 && !stealerId.equals(v.controllerId())
                 && isReady().test(game, v)
-                && vampireOfClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, v);
+                && vampireOfClan(Clan.MALKAVIAN).test(game, v);
     }
 
     private static List<View> otherPlayersReadyMalkavians(Game game, UUID stealerId) {
@@ -2563,7 +2564,7 @@ public final class MasterShard4StubHelpersM {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && isReady().test(game, v)
-                        && vampireOfClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, v))
+                        && vampireOfClan(Clan.MALKAVIAN).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -2572,7 +2573,7 @@ public final class MasterShard4StubHelpersM {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && anyOf(isReady(), isInTorpor()).test(game, v)
-                        && vampireOfClan(CLAN_MALKAVIAN_ANTI).test(game, v))
+                        && vampireOfClan(Clan.MALKAVIAN_ANTITRIBU).test(game, v))
                 .map(View::id)
                 .toList();
     }

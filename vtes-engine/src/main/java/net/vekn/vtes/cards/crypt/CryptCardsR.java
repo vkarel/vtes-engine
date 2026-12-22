@@ -80,7 +80,7 @@ public final class CryptCardsR {
                         "201149", "Radeyah: Enter Combat with a Ministry", 0, 0,
                         (actor, cand) -> !actor.controllerId().equals(cand.controllerId())
                                 && isVampire().test(actor.game(), cand)
-                                && hasClan("Ministry").test(actor.game(), cand))));
+                                && hasClan(Clan.MINISTRY).test(actor.game(), cand))));
 
         add(cards, CardBuilder.create("201150")
                 .name("Radu Bistri (G4)")
@@ -1085,7 +1085,7 @@ public final class CryptCardsR {
                 .filter(v -> !v.id().equals(ramona.id()))
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> isVampire().test(game, v))
-                .filter(v -> hasClan("Gangrel").test(game, v))
+                .filter(v -> hasClan(Clan.GANGREL).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -1345,7 +1345,7 @@ public final class CryptCardsR {
                             || donor.id().equals(ramona.id())
                             || !ramona.controllerId().equals(donor.optionalId(Attributes.CONTROLLER).orElse(null))
                             || !isVampire().test(game, donor)
-                            || !hasClan("Gangrel").test(game, donor)
+                            || !hasClan(Clan.GANGREL).test(game, donor)
                             || donor.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
                     }
@@ -1444,7 +1444,7 @@ public final class CryptCardsR {
                                     || target.isAnyContested()
                                     || !ramona.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
                                     || !isVampire().test(game, target)
-                                    || !hasClan("Gangrel").test(game, target)) {
+                                    || !hasClan(Clan.GANGREL).test(game, target)) {
                                 return;
                             }
                             StandardGameActions.payBlood(ramona, 1);
@@ -2187,7 +2187,8 @@ public final class CryptCardsR {
                     return value;
                 }
                 View opp = host.game().getView(oppId);
-                if (!isVampire().test(host.game(), opp) || !hasClan(targetClan).test(host.game(), opp)) {
+                if (!isVampire().test(host.game(), opp)
+                        || !Clan.fromName(targetClan).map(c -> hasClan(c).test(host.game(), opp)).orElse(false)) {
                     return value;
                 }
                 int cur = Integer.parseInt(value.value());
@@ -2505,7 +2506,7 @@ public final class CryptCardsR {
                 return source.id().equals(minion.id())
                         && opponent != null
                         && CardRequirements.isVampire().test(game, opponent)
-                        && hasClan("Tremere").test(game, opponent)
+                        && hasClan(Clan.TREMERE).test(game, opponent)
                         ? 1
                         : 0;
             }
@@ -2610,7 +2611,7 @@ public final class CryptCardsR {
                 return source.id().equals(minion.id())
                         && opponent != null
                         && CardRequirements.isVampire().test(game, opponent)
-                        && hasAnyClan("Tremere", "Tremere antitribu").test(game, opponent)
+                        && hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU).test(game, opponent)
                         ? 1
                         : 0;
             }
@@ -2625,7 +2626,7 @@ public final class CryptCardsR {
                 return source.id().equals(candidateBlocker.id())
                         && actor != null
                         && CardRequirements.isVampire().test(game, actor)
-                        && hasAnyClan("Tremere", "Tremere antitribu").test(game, actor);
+                        && hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU).test(game, actor);
             }
 
             @Override
@@ -2637,7 +2638,7 @@ public final class CryptCardsR {
                 View target = action.targetMinion().orElse(null);
                 if (target != null
                         && CardRequirements.isVampire().test(game, target)
-                        && hasAnyClan("Tremere", "Tremere antitribu").test(game, target)) {
+                        && hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU).test(game, target)) {
                     return Optional.of("Reginald Moore cannot enter combat with a Tremere or Tremere antitribu");
                 }
                 return Optional.empty();

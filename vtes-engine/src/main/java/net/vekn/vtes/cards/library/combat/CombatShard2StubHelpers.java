@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.cards.library.LibraryCombatHelpers;
@@ -794,7 +795,7 @@ public final class CombatShard2StubHelpers {
                         && !v.id().equals(subject.id())
                         && Objects.equals(v.controllerId(), subject.controllerId())
                         && isReady().test(game, v)
-                        && net.vekn.vtes.cards.CardRequirements.hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN)
+                        && net.vekn.vtes.cards.CardRequirements.hasClan(Clan.BLOOD_BROTHER)
                         .test(game, v)
                         && ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .flatMap(bb -> bb.attachedViews().stream())

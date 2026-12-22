@@ -229,11 +229,11 @@ class FirstBloodVampiresBatch2ATest {
         Table t = createTable();
         MinionView gem = addVampire(t, t.alice(), "200498", 6, Region.READY);
 
-        assertThat(CardRequirements.meetsClanRequirement("Ventrue").test(t.game(), gem)).isTrue();
-        assertThat(CardRequirements.meetsClanRequirement("Malkavian").test(t.game(), gem)).isTrue();
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), gem)).isFalse();
-        assertThat(CardRequirements.hasClan("Malkavian").test(t.game(), gem)).isTrue();
-        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.meetsClanRequirement("Ventrue"))
+        assertThat(CardRequirements.meetsClanRequirement(Clan.VENTRUE).test(t.game(), gem)).isTrue();
+        assertThat(CardRequirements.meetsClanRequirement(Clan.MALKAVIAN).test(t.game(), gem)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(t.game(), gem)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.MALKAVIAN).test(t.game(), gem)).isTrue();
+        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.meetsClanRequirement(Clan.VENTRUE))
                 .test(t.game(), t.alice())).isTrue();
     }
 

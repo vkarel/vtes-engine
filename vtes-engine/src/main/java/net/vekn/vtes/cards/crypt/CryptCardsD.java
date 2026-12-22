@@ -1301,7 +1301,7 @@ public final class CryptCardsD {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Ministry").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.MINISTRY).test(game, v))
                 .toList()
                 .forEach(min -> {
                     int burn = Math.min(amount, min.optionalInteger(Attributes.BLOOD, 0));
@@ -1350,7 +1350,7 @@ public final class CryptCardsD {
                                 burnBloodFromReadyMinistry(game, 1);
                             }
                             boolean isMalkJusticar = title == Title.JUSTICAR
-                                    && CardRequirements.hasClan("Malkavian").test(game, dam);
+                                    && CardRequirements.hasClan(Clan.MALKAVIAN).test(game, dam);
                             if (!isMalkJusticar) {
                                 if (dam.optionalBoolean(DAMASKENOS_JUSTICAR_FIRED, false)) {
                                     dam.set(DAMASKENOS_JUSTICAR_FIRED, (String) null);
@@ -1555,7 +1555,7 @@ public final class CryptCardsD {
                         noActiveGameAction(),
                         inActionState(ActionState.BLOCK_ATTEMPT),
                         hasBlockingMinion(),
-                        actingMinionMatches(allOf(isVampire(), hasClan("Nosferatu")))))
+                        actingMinionMatches(allOf(isVampire(), hasClan(Clan.NOSFERATU)))))
                 .usable(providerUnlockedControlledBySubject())
                 .usable((game, provider, subject) -> game.view().currentAction()
                         .filter(a -> a.intercept() >= a.stealth())
@@ -2549,7 +2549,7 @@ public final class CryptCardsD {
                     if (johnId != null
                             && !johnId.equals(striker.id())
                             && CardRequirements.isVampire().test(game, striker)
-                            && CardRequirements.hasClan("Ventrue").test(game, striker)) {
+                            && CardRequirements.hasClan(Clan.VENTRUE).test(game, striker)) {
                         return Optional.of("Ventrue in combat with Dr. John Dee cannot strike: combat ends");
                     }
                     return Optional.empty();
@@ -2960,6 +2960,8 @@ public final class CryptCardsD {
     }
 
     private static ActionModifier interceptDirectedAtControlledClan(String clan, int delta) {
+        Clan requiredClan = Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
         return new ActionModifier() {
             @Override
             public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -2970,7 +2972,7 @@ public final class CryptCardsD {
                 boolean matches = action.targetMinion()
                         .filter(t -> ctrlId.equals(t.controllerId()))
                         .filter(t -> CardRequirements.isVampire().test(game, t))
-                        .filter(t -> CardRequirements.hasClan(clan).test(game, t))
+                        .filter(t -> CardRequirements.hasClan(requiredClan).test(game, t))
                         .isPresent();
                 return matches ? delta : 0;
             }

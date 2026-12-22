@@ -207,7 +207,7 @@ public interface ActionContextCondition {
 
 1. **Conditional Action Effects (`ConditionalActionAttributeEffect`)**:
    - Extends `NumericAttributeEffect` / implements `AttributeEffect` with an `ActionContextCondition` evaluated dynamically inside `appliesTo(String attribute, View provider, View host)` using `(host.game(), host.as(ActionView.class), provider.as(ActionEffectView.class))`.
-   - Example: *"+1 bleed when bleeding a Methuselah who controls a ready Ventrue"* checks live whether `action.targetPlayer()` controls at least one ready minion whose evaluated `CLAN` is `"Ventrue"` (`CardRequirements.controlsMinionMatching(allOf(isReady(), hasClan("Ventrue")))`). If the bleed is redirected via *Deflection* to a Methuselah with no ready Ventrue, the `+1 bleed` immediately ceases to apply; if redirected *to* one who controls a ready Ventrue, the `+1 bleed` immediately applies!
+   - Example: *"+1 bleed when bleeding a Methuselah who controls a ready Ventrue"* checks live whether `action.targetPlayer()` controls at least one ready minion whose evaluated `CLAN` is `Clan.VENTRUE` (`CardRequirements.controlsMinionMatching(allOf(isReady(), hasClan(Clan.VENTRUE)))`). If the bleed is redirected via *Deflection* to a Methuselah with no ready Ventrue, the `+1 bleed` immediately ceases to apply; if redirected *to* one who controls a ready Ventrue, the `+1 bleed` immediately applies!
 2. **Acting-Minion Stealth (`action.stealth()`)**:
    - Equal to `action.integerValue(Attributes.STEALTH, baseStealth).value() + actingMinion.integerValue(Attributes.STEALTH, 0).value()`.
    - Stealth modifiers from `ActionEffectView` (and innate acting-minion/equipment stealth) persist for the entire action across all block attempts.

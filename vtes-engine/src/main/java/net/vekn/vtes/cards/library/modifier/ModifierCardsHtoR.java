@@ -346,7 +346,7 @@ public final class ModifierCardsHtoR {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach(StandardGameActions::applyLoup))
-                        .assignable(vampireOfClan("Toreador"))
+                        .assignable(vampireOfClan(Clan.TOREADOR))
                         .usable(allOf(
                                 isReady(),
                                 (game, subject) -> game != null
@@ -400,7 +400,7 @@ public final class ModifierCardsHtoR {
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
                                 .forbidsBlock((g, act, eff, cand) -> true))
-                        .assignable(vampireOfClan("Ravnos"))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(allOf(isReady(), canPayBlood(4), asActionIsAnnounced()))));
 
         add(cards, ModifierShard2StubHelpers.markedPath("101169"));
@@ -645,7 +645,7 @@ public final class ModifierCardsHtoR {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.VOTES, 3, "+3 votes from Ominous Chorus"))
-                        .assignable(vampireOfClan("Lasombra"))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(allOf(
                                 isReady(),
                                 (game, subject) -> game != null
@@ -653,7 +653,7 @@ public final class ModifierCardsHtoR {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.VOTES, 3, "+3 votes from Ominous Chorus"))
-                        .assignable(vampireOfClan("Lasombra"))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(allOf(
                                 isReadyToReact(),
                                 (game, subject) -> game != null
@@ -1379,7 +1379,7 @@ public final class ModifierCardsHtoR {
                                         target.reconcile();
                                     }
                                 })))
-                        .assignable(vampireOfClan("Ventrue antitribu"))
+                        .assignable(vampireOfClan(Clan.VENTRUE_ANTITRIBU))
                         .usable(allOf(
                                 isReady(),
                                 isActingMinion(),
@@ -1680,7 +1680,7 @@ public final class ModifierCardsHtoR {
                                     action.blockingMinion().ifPresent(b -> LibraryCardSupport.applyUnpreventableDamage(game, b, 2));
                                     action.endImmediatelyUnsuccessfully();
                                 }))
-                        .assignable(vampireOfClan("Guruhi"))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(allOf(isReady(), hasBlockingMinion(), (game, subject) -> {
                             ActionView action = game.view().currentAction().orElse(null);
                             View actor = action != null ? action.actingMinion() : null;
@@ -2510,7 +2510,7 @@ public final class ModifierCardsHtoR {
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, eff) -> ModifierCardHelpers.endActionImmediately(
                                         game, action, eff.subject().orElse(null))))
-                        .assignable(vampireOfClan("Giovanni"))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(allOf(isReady(), anyOf(blockedCombatWithCamarilla, unblockedRushWithCamarilla))))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":react_blocked")
                         .name("Promise of 1528 (Reaction — Combat)")
@@ -2518,14 +2518,14 @@ public final class ModifierCardsHtoR {
                                 .onlyWhenBlocked()
                                 .onAttach((game, action, eff) -> ModifierCardHelpers.endActionImmediately(
                                         game, action, eff.subject().orElse(null))))
-                        .assignable(vampireOfClan("Giovanni"))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(allOf(isReady(), blockedCombatWithCamarilla)))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":react")
                         .name("Promise of 1528 (Reaction — Directed / Referendum)")
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> ModifierCardHelpers.endActionImmediately(
                                         game, action, eff.subject().orElse(null))))
-                        .assignable(vampireOfClan("Giovanni"))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(allOf(isReady(), targetedOrPolledByCamarilla)));
     }
 
@@ -2590,7 +2590,7 @@ public final class ModifierCardsHtoR {
                 .gameAction(GameActionDefinitionBuilder.create(id)
                         .name("Provision of the Silsila")
                         .use()
-                        .assignable(vampireOfClan("Banu Haqim"))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(allOf(
                                 isReady(),

@@ -787,7 +787,7 @@ public final class ActionCardHelpers {
                         && !v.id().equals(subject.id())
                         && Objects.equals(v.controllerId(), subject.controllerId())
                         && isReady().test(game, v)
-                        && hasClan(BLOOD_BROTHER_CLAN).test(game, v)
+                        && hasClan(Clan.BLOOD_BROTHER).test(game, v)
                         && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .toList();
     }

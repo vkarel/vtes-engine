@@ -894,10 +894,14 @@ public final class LibraryCardSupport {
         if (game == null || actor == null) {
             return List.of();
         }
+        Clan requiredClan = Clan.fromName(clan).orElse(null);
+        if (requiredClan == null) {
+            return List.of();
+        }
         int actorCap = capacityOf(actor);
         return game.view().player(actor.controllerId()).uncontrolled().stream()
                 .filter(c -> c.optionalCard().map(Card::isVampire).orElse(false))
-                .filter(c -> hasClan(clan).test(game, c))
+                .filter(c -> hasClan(requiredClan).test(game, c))
                 .filter(c -> capacityOf(c) < actorCap)
                 .map(View::id)
                 .toList();

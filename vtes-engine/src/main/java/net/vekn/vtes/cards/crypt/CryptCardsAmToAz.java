@@ -580,7 +580,7 @@ public final class CryptCardsAmToAz {
                 .gameAction(CryptCardHelpers.enterCombatAction(
                         "200098", "Anka: Enter Combat with Lasombra", 0, 0,
                         (actor, target) -> isVampire().test(actor.game(), target)
-                                && hasClan("Lasombra").test(actor.game(), target))));
+                                && hasClan(Clan.LASOMBRA).test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200099")
                 .name("Ankh-sen-Sutekh (G4)")
@@ -1603,7 +1603,7 @@ public final class CryptCardsAmToAz {
                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                             .filter(v -> !v.isContested())
                             .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                            .filter(v -> isVampire().test(game, v) && hasClan("Banu Haqim").test(game, v))
+                            .filter(v -> isVampire().test(game, v) && hasClan(Clan.BANU_HAQIM).test(game, v))
                             .toList()
                             .forEach(bh -> ref.addMinionBonusVotes(bh.id(), 1));
                 }));
@@ -2401,7 +2401,7 @@ public final class CryptCardsAmToAz {
                 return !source.id().equals(actingMinion.id())
                         && source.optionalBoolean(Attributes.LOCKED, false)
                         && Objects.equals(actingMinion.controllerId(), source.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && CardRequirements.hasClan("Toreador").test(game, actingMinion)
+                        && CardRequirements.hasClan(Clan.TOREADOR).test(game, actingMinion)
                         ? 1
                         : 0;
             }
@@ -3660,7 +3660,7 @@ public final class CryptCardsAmToAz {
                 if (!source.id().equals(blocker.id())
                         || actor == null
                         || !CardRequirements.isVampire().test(game, actor)
-                        || !CardRequirements.hasClan("Lasombra").test(game, actor)) {
+                        || !CardRequirements.hasClan(Clan.LASOMBRA).test(game, actor)) {
                     return 0;
                 }
                 int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
@@ -3746,13 +3746,16 @@ public final class CryptCardsAmToAz {
     }
 
     private static ActionModifier cannotBeBlockedByClans(String... clans) {
+        Clan[] requiredClans = java.util.Arrays.stream(clans)
+                .map(c -> Clan.fromName(c).orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + c)))
+                .toArray(Clan[]::new);
         return new ActionModifier() {
             @Override
             public boolean isBlockingForbidden(
                     Game game, ActionView action, View source, View actor, View candidateBlocker) {
                 return actor != null && source.id().equals(actor.id())
                         && CardRequirements.isVampire().test(game, candidateBlocker)
-                        && CardRequirements.hasAnyClan(clans).test(game, candidateBlocker);
+                        && CardRequirements.hasAnyClan(requiredClans).test(game, candidateBlocker);
             }
         };
     }
@@ -3805,6 +3808,8 @@ public final class CryptCardsAmToAz {
      */
     private static CostModifier clanAuraDisciplineCostMinusOne(
             String cardId, String targetClan, String disciplineCode) {
+        Clan requiredClan = Clan.fromName(targetClan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + targetClan));
         String discName = DisciplineHelper.toDiscipline(disciplineCode);
         return new CostModifier() {
             @Override
@@ -3812,7 +3817,7 @@ public final class CryptCardsAmToAz {
                 if (ctx == null || ctx.game() == null || ctx.card() == null || ctx.payingMinion() == null) {
                     return CostModifier.CostDelta.ZERO;
                 }
-                if (ctx.card().get(discName) == null || !hasClan(targetClan).test(ctx.game(), ctx.payingMinion())) {
+                if (ctx.card().get(discName) == null || !hasClan(requiredClan).test(ctx.game(), ctx.payingMinion())) {
                     return CostModifier.CostDelta.ZERO;
                 }
                 UUID ctrlId = ctx.payingMinion().optionalId(Attributes.CONTROLLER).orElse(null);
@@ -3834,7 +3839,7 @@ public final class CryptCardsAmToAz {
                         || ctx == null || ctx.game() == null || ctx.card() == null || ctx.payingMinion() == null) {
                     return CostModifier.CostDelta.ZERO;
                 }
-                if (ctx.card().get(discName) == null || !hasClan(targetClan).test(ctx.game(), ctx.payingMinion())) {
+                if (ctx.card().get(discName) == null || !hasClan(requiredClan).test(ctx.game(), ctx.payingMinion())) {
                     return CostModifier.CostDelta.ZERO;
                 }
                 UUID ctrlId = ctx.payingMinion().optionalId(Attributes.CONTROLLER).orElse(null);
@@ -3977,7 +3982,7 @@ public final class CryptCardsAmToAz {
                 .filter(v -> !v.id().equals(moncadaId))
                 .filter(v -> v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Lasombra").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.LASOMBRA).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -4035,7 +4040,7 @@ public final class CryptCardsAmToAz {
                 .filter(v -> !v.isContested())
                 .filter(v -> !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Tremere antitribu").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.TREMERE_ANTITRIBU).test(game, v))
                 .map(View::id)
                 .toList();
     }

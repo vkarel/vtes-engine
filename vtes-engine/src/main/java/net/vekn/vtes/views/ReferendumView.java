@@ -588,10 +588,9 @@ public class ReferendumView extends View {
                 : 0;
         int nonPathPenalty = nonPathVotePenaltyForMinion(minion);
         String bonusClan = definition().bonusVoteClan();
-        int clanJusticarBonus = bonusClan != null
-                && CardRequirements.hasClan(bonusClan).test(game(), minion)
-                ? 1
-                : 0;
+        int clanJusticarBonus = Clan.fromName(bonusClan)
+                .map(c -> CardRequirements.hasClan(c).test(game(), minion) ? 1 : 0)
+                .orElse(0);
         int versaillesBonus = 0;
         if (CardRequirements.isTitled().test(game(), minion)
                 && CardRequirements.hasSect(net.vekn.vtes.enums.Sect.CAMARILLA).test(game(), minion)) {
@@ -609,7 +608,7 @@ public class ReferendumView extends View {
             }
         }
         int modifierVoteBonus = net.vekn.vtes.effects.ReferendumModifier.minionVoteBonus(game(), this, minion);
-        int unexpectedCoalitionBonus = CardRequirements.hasClan("Brujah antitribu").test(game(), minion)
+        int unexpectedCoalitionBonus = CardRequirements.hasClan(Clan.BRUJAH_ANTITRIBU).test(game(), minion)
                 ? unexpectedCoalitionSubjects().size()
                 : 0;
         int auraBonus = Optional.of(minion.id()).equals(callingMinionId())
@@ -1435,7 +1434,7 @@ public class ReferendumView extends View {
                 for (VoteEntry e : parseCastVotes()) {
                     if (e.kind() == VoteKind.MINION && e.sourceId() != null && e.side() != subjectSide
                             && game().hasView(e.sourceId())
-                            && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(e.sourceId()))) {
+                            && CardRequirements.hasClan(Clan.BRUJAH_ANTITRIBU).test(game(), game().getView(e.sourceId()))) {
                         coalitionBroken = true;
                         break;
                     }
@@ -1445,7 +1444,7 @@ public class ReferendumView extends View {
                 for (BallotEntry b : parseCastBallots()) {
                     if (b.minionId() != null && b.side() != subjectSide
                             && game().hasView(b.minionId())
-                            && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(b.minionId()))) {
+                            && CardRequirements.hasClan(Clan.BRUJAH_ANTITRIBU).test(game(), game().getView(b.minionId()))) {
                         coalitionBroken = true;
                         break;
                     }
@@ -1462,7 +1461,7 @@ public class ReferendumView extends View {
         for (VoteEntry e : parseCastVotes()) {
             if (e.kind() == VoteKind.MINION && e.sourceId() != null && e.side() == side && e.amount() > 0
                     && game().hasView(e.sourceId())
-                    && CardRequirements.hasClan("Brujah antitribu").test(game(), game().getView(e.sourceId()))) {
+                    && CardRequirements.hasClan(Clan.BRUJAH_ANTITRIBU).test(game(), game().getView(e.sourceId()))) {
                 brujahCastOnSide.merge(e.sourceId(), e.amount(), Integer::sum);
             }
         }
@@ -2787,7 +2786,7 @@ public class ReferendumView extends View {
         }
         View v = game().getView(minionId);
         return CardRequirements.isVampire().test(game(), v)
-                && CardRequirements.hasClan("Tremere").test(game(), v);
+                && CardRequirements.hasClan(Clan.TREMERE).test(game(), v);
     }
 
     private void syncGameWindow() {

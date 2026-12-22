@@ -388,7 +388,7 @@ final class ModifierShard2StubHelpers {
                                 .onAttach((game, action, eff) -> startIgoliBidding(
                                         game, action.id(), eff.subject().orElse(null), bidPromptId))
                                 .onReferendumTally((game, ref, eff) -> burnAgainstVotersBlood(game, ref, 2)))
-                        .assignable(vampireOfClan("Ishtarri"))
+                        .assignable(vampireOfClan(Clan.ISHTARRI))
                         .usable(allOf(
                                 isReady(),
                                 canPayBlood(1),
@@ -438,7 +438,7 @@ final class ModifierShard2StubHelpers {
                                         eff.optionalString(Attributes.OPTION).orElse(null))))
                         .argument(youngerVampArg)
                         .argument(sideArg)
-                        .assignable(vampireOfClan("Ventrue antitribu"))
+                        .assignable(vampireOfClan(Clan.VENTRUE_ANTITRIBU))
                         .usable(allOf(
                                 isReady(),
                                 canPayBlood(1),
@@ -893,7 +893,7 @@ final class ModifierShard2StubHelpers {
                                 .onlyWhenBlocked()
                                 .onAttach(ModifierShard2StubHelpers::applyMassassisHonor))
                         .argument(chooseOsebo)
-                        .assignable(vampireOfClan("Osebo"))
+                        .assignable(vampireOfClan(Clan.OSEBO))
                         .usable(allOf(
                                 isReady(),
                                 hasBlockingMinion(),
@@ -1595,7 +1595,7 @@ final class ModifierShard2StubHelpers {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> hasClan("Blood Brother").test(game, v))
+                .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> ActionModifier.sameBloodBrotherCircleForSanguinus(acting, v))
                 .map(View::id)
                 .toList();
@@ -2005,7 +2005,7 @@ final class ModifierShard2StubHelpers {
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> !v.id().equals(oldActorId))
-                .filter(v -> hasClan("Osebo").test(game, v))
+                .filter(v -> hasClan(Clan.OSEBO).test(game, v))
                 .filter(v -> minionCanPerformAction(game, action, v))
                 .map(View::id)
                 .toList();

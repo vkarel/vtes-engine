@@ -113,7 +113,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .location()
                 .clan(CLAN_GANGREL)
                 .poolCost(2)
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_GANGREL)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.GANGREL)))
                 .providedGameAction(StandardGameActions.ecoterroristsAddBlood());
     }
 
@@ -177,11 +177,11 @@ public final class MasterShard3StubHelpersEtoF {
                 .location()
                 .clan(CLAN_LASOMBRA)
                 .poolCost(2)
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_LASOMBRA)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.LASOMBRA)))
                 .providedGameAction(StandardGameActions.locationStealthUse(
                         StandardGameActions.ELYSIAN_FIELDS_STEALTH,
                         "Elysian Fields",
-                        hasClan(CLAN_LASOMBRA),
+                        hasClan(Clan.LASOMBRA),
                         true));
     }
 
@@ -430,7 +430,7 @@ public final class MasterShard3StubHelpersEtoF {
                                 isReady(),
                                 isVampire(),
                                 (g, v) -> !v.isAnyContested(),
-                                hasAnyClan(CLAN_GANGREL, CLAN_GANGREL_ANTITRIBU)))))
+                                hasAnyClan(Clan.GANGREL, Clan.GANGREL_ANTITRIBU)))))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":hand_size")
                         .name("Ennoia's Theater: +1 Hand Size This Turn")
                         .use()
@@ -487,7 +487,7 @@ public final class MasterShard3StubHelpersEtoF {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = allOf(
                 isVampire(),
-                hasClan(CLAN_VENTRUE),
+                hasClan(Clan.VENTRUE),
                 hasMinCapacity(8),
                 anyOf(isReady(), isInTorpor()),
                 (g, v) -> !v.isAnyContested());
@@ -504,7 +504,7 @@ public final class MasterShard3StubHelpersEtoF {
                         .assignable(isPlayer())
                         .usable(canPayCardPool(1))
                         .usable(allOf(
-                                controlsReadyClan(CLAN_VENTRUE),
+                                controlsReadyClan(Clan.VENTRUE),
                                 existsViewMatching(validHost)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Ventrue with capacity 8 or more for Ephor")
@@ -534,7 +534,7 @@ public final class MasterShard3StubHelpersEtoF {
                                             stripVampireTitle(game, v);
                                             game.reconcile();
                                         })))
-                        .assignable(vampireOfClan(CLAN_VENTRUE))
+                        .assignable(vampireOfClan(Clan.VENTRUE))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && subject != null
@@ -748,7 +748,7 @@ public final class MasterShard3StubHelpersEtoF {
     public static CardBuilder theEternalsOfSirius(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> uncontrolledBigMinistry = (game, v) -> isVampire().test(game, v)
-                && hasClan(CLAN_MINISTRY).test(game, v)
+                && hasClan(Clan.MINISTRY).test(game, v)
                 && inRegion(Region.UNCONTROLLED).test(game, v)
                 && MasterCardHelpers.capacityOf(v) >= 9;
         return CardBuilder.create(id)
@@ -760,11 +760,11 @@ public final class MasterShard3StubHelpersEtoF {
                         .master()
                         .assignable(isPlayer())
                         .usable(canPayCardPool(4))
-                        .usable(controlsReadyClan(CLAN_MINISTRY))
+                        .usable(controlsReadyClan(Clan.MINISTRY))
                         .evaluate((game, av) -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
                             if (ctrl != null && !ctrl.isOusted()
-                                    && controlsReadyClan(CLAN_MINISTRY).test(game, ctrl)) {
+                                    && controlsReadyClan(Clan.MINISTRY).test(game, ctrl)) {
                                 MasterCardHelpers.gainPool(ctrl, 5);
                             }
                             StandardGameActions.discardPlayedMasterCard(game, av);
@@ -1096,7 +1096,7 @@ public final class MasterShard3StubHelpersEtoF {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validHost = allOf(
                 isVampire(),
-                anyOf(hasClan(CLAN_GANGREL), hasClan(CLAN_GANGREL_ANTITRIBU)),
+                anyOf(hasClan(Clan.GANGREL), hasClan(Clan.GANGREL_ANTITRIBU)),
                 anyOf(isReady(), isInTorpor()));
         return CardBuilder.create(id)
                 .name("Feral Spirit")
@@ -1124,7 +1124,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .clan(CLAN_MINISTRY)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_MINISTRY)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(votesId)
                         .name("Ferraille: Burn 1 Pool for +3 Votes")
                         .use()
@@ -1415,7 +1415,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .unique()
                 .location()
                 .clan(CLAN_TZIMISCE)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_TZIMISCE)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TZIMISCE)))
                 .trigger(TriggerDefinitionBuilder.create(id + ":leave_play")
                         .name("Fleshforge Chamber: Burn Stored Ghouls on Leave Play")
                         .onCardLeavePlay()
@@ -1462,7 +1462,7 @@ public final class MasterShard3StubHelpersEtoF {
                         return actingMinion.optionalInteger(Attributes.FOREST_OF_SHADOWS_TURN_STEALTH, 0);
                     }
                 })
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_MALKAVIAN)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.MALKAVIAN)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":stealth")
                         .name("Forest of Shadows: Burn X Blood for +X Stealth This Turn")
                         .use()
@@ -1595,13 +1595,13 @@ public final class MasterShard3StubHelpersEtoF {
                 .location()
                 .clan(CLAN_RAVNOS)
                 .poolCost(2)
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_RAVNOS)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.RAVNOS)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
                         .name("Fortune Teller Shop: +1 Stealth")
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Fortune Teller Shop"))
                         .inPlayProvidedAbility()
-                        .assignable(vampireOfClan(CLAN_RAVNOS))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(allOf(isActingMinion(), canGainStealth()))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && !provider.optionalBoolean(Attributes.LOCKED, false)
@@ -1703,7 +1703,7 @@ public final class MasterShard3StubHelpersEtoF {
                                 && !host.isAnyContested()
                                 && Objects.equals(provider.controllerId(), host.controllerId())
                                 && isReady().test(game, host)
-                                && vampireOfClan(CLAN_TOREADOR_ANTITRIBU).test(game, host)
+                                && vampireOfClan(Clan.TOREADOR_ANTITRIBU).test(game, host)
                                 && !isTitled().test(game, host);
                     }
 
@@ -1713,7 +1713,7 @@ public final class MasterShard3StubHelpersEtoF {
                         return current.alter(String.valueOf(base + 1), "+1 vote from Foundation Exhibit");
                     }
                 })
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_TOREADOR_ANTITRIBU)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TOREADOR_ANTITRIBU)))
                 .providedGameAction(MasterCardHelpers.burnPermanentDirectedAction(
                         id + ":burn", "Burn Foundation Exhibit", isVampire(), 1, null));
     }
@@ -1760,7 +1760,7 @@ public final class MasterShard3StubHelpersEtoF {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_VENTRUE_ANTITRIBU),
+                                controlsReadyClan(Clan.VENTRUE_ANTITRIBU),
                                 (game, subject) -> !eligibleFramingTargets(game, subject.id()).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Prince, Primogen, or (for 3 pool) Justicar to lose their title")
@@ -2776,7 +2776,7 @@ public final class MasterShard3StubHelpersEtoF {
         if (actor == null
                 || actor.isAnyContested()
                 || !controllerId.equals(actor.controllerId())
-                || !vampireOfClan(CLAN_MALKAVIAN).test(game, actor)
+                || !vampireOfClan(Clan.MALKAVIAN).test(game, actor)
                 || !canGainStealth().test(game, actor)) {
             return 0;
         }
@@ -2809,7 +2809,7 @@ public final class MasterShard3StubHelpersEtoF {
                         && act.impulsePlayerId().map(controllerId::equals).orElse(false)
                         && act.actingMinion() != null
                         && !act.actingMinion().isAnyContested()
-                        && vampireOfClan(CLAN_RAVNOS).test(game, act.actingMinion())
+                        && vampireOfClan(Clan.RAVNOS).test(game, act.actingMinion())
                         && canGainStealth().test(game, act.actingMinion()))
                 .isPresent();
     }

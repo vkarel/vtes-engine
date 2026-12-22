@@ -121,7 +121,7 @@ public final class ActionCardsHtoL {
                 .bloodCost(2)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(vampireOfClan("Gargoyle"), isNonSterile()))
+                        .assignable(allOf(vampireOfClan(Clan.GARGOYLE), isNonSterile()))
                         .usable(readyWithBlood(2))));
 
         add(cards, haunt("100893"));
@@ -392,7 +392,7 @@ public final class ActionCardsHtoL {
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
                         .argument(StandardGameActions.otherControllerMinionTargetArgument(
                                 allOf(isVampire(), isReady())))
-                        .assignable(allOf(vampireWith("aus"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("aus"), hasClan(Clan.SALUBRI)))
                         .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -418,7 +418,7 @@ public final class ActionCardsHtoL {
                                         boolean hasUncontrolledSalubri = game.views()
                                                 .anyMatch(v -> actorPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                                        && hasClan("Salubri").test(game, v));
+                                                        && hasClan(Clan.SALUBRI).test(game, v));
                                         if (hasUncontrolledSalubri) {
                                             StandardGameActions.openFollowUpPrompt(
                                                     game,
@@ -431,7 +431,7 @@ public final class ActionCardsHtoL {
                                 }))
                         .argument(StandardGameActions.otherControllerMinionTargetArgument(
                                 allOf(isVampire(), isReady())))
-                        .assignable(allOf(vampireWithSuperior("aus"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("aus"), hasClan(Clan.SALUBRI)))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, illegalism("100952"));
@@ -629,7 +629,7 @@ public final class ActionCardsHtoL {
                                                 game.reconcile();
                                             });
                                 }))
-                        .assignable(vampireOfClan("Banu Haqim"))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, subject) -> game != null
@@ -666,7 +666,7 @@ public final class ActionCardsHtoL {
                 .clan("Giovanni")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Giovanni"))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, kindredIntelligence("101050"));
@@ -933,7 +933,7 @@ public final class ActionCardsHtoL {
                                 .resolveAction((game, action) -> {
                                     List<View> readyAssamites = game.views()
                                             .filter(v -> isVampire().test(game, v) && isReady().test(game, v)
-                                                    && hasClan("Banu Haqim").test(game, v))
+                                                    && hasClan(Clan.BANU_HAQIM).test(game, v))
                                             .toList();
                                     int maxCap = readyAssamites.stream()
                                             .mapToInt(LibraryCardSupport::capacityOf)
@@ -948,7 +948,7 @@ public final class ActionCardsHtoL {
                                             .distinct()
                                             .forEach(pid -> ActionCardHelpers.gainPool(game.view().player(pid), 2));
                                 }))
-                        .assignable(vampireOfClan("Banu Haqim"))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(isReadyAndUnlocked()));
     }
 
@@ -966,7 +966,7 @@ public final class ActionCardsHtoL {
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> ActionCardHelpers.burnChoirsForPreyPoolLoss(game, action, 3)))
-                        .assignable(vampireOfClan("Daughter of Cacophony"))
+                        .assignable(vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY))
                         .usable(isReadyAndUnlocked()));
     }
 
@@ -1208,7 +1208,7 @@ public final class ActionCardsHtoL {
                                             .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
                                             .ifPresent(bb -> bb.set(Attributes.LOCKED, false));
                                 }))
-                        .assignable(allOf(vampireWith("san"), hasClan(ActionCardHelpers.BLOOD_BROTHER_CLAN)))
+                        .assignable(allOf(vampireWith("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(readyWithBlood(1),
                                 (game, s) -> !ActionCardHelpers.otherReadyCircleBloodBrothers(game, s).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1226,7 +1226,7 @@ public final class ActionCardsHtoL {
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
                                         .flatMap(cid -> ActionCardHelpers.findView_Wave20(game, cid))
                                         .ifPresent(unc -> ActionCardHelpers.addBlood(unc, 3))))
-                        .assignable(allOf(vampireWithSuperior("san"), hasClan(ActionCardHelpers.BLOOD_BROTHER_CLAN)))
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(readyWithBlood(1),
                                 (game, s) -> !uncontrolledCircleBloodBrothers(game, s).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -1371,7 +1371,7 @@ public final class ActionCardsHtoL {
                                     return targets;
                                 })
                                 .build())
-                        .assignable(vampireOfClan("Nosferatu antitribu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU_ANTITRIBU))
                         .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.hasTheEdge())));
     }
 
@@ -1496,7 +1496,7 @@ public final class ActionCardsHtoL {
                                 .entityTypes(EntityType.CARD)
                                 .candidates(av -> LibraryCardSupport.youngerUncontrolledClanIds(av.game(), av.subject().orElse(null), "Banu Haqim"))
                                 .build())
-                        .assignable(vampireOfClan("Banu Haqim"))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, subject) -> !LibraryCardSupport.youngerUncontrolledClanIds(game, subject, "Banu Haqim").isEmpty())));
     }
@@ -1522,7 +1522,7 @@ public final class ActionCardsHtoL {
                                         ctrl.reconcile();
                                     }
                                 }))
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, subject) -> !game.view().player(subject.controllerId()).crypt().isEmpty())));
     }
@@ -1552,7 +1552,7 @@ public final class ActionCardsHtoL {
                                     }
                                 })))
                         .argument(LibraryCardSupport.actorScopedMinionArgument(targetFilter))
-                        .assignable(vampireOfClan("Osebo"))
+                        .assignable(vampireOfClan(Clan.OSEBO))
                         .usable(allOf(readyWithBlood(1), LibraryCardSupport.existsActorScopedView(targetFilter))));
     }
 
@@ -1617,7 +1617,7 @@ public final class ActionCardsHtoL {
                                                 unc.optionalInteger(Attributes.BLOOD, 0) + 1));
                                     }
                                 }))
-                        .assignable(vampireOfClan("Samedi"))
+                        .assignable(vampireOfClan(Clan.SAMEDI))
                         .usable(isReadyAndUnlocked()));
     }
 
@@ -1767,7 +1767,7 @@ public final class ActionCardsHtoL {
 
     private static List<View> uncontrolledCircleBloodBrothers(Game game, View subject) {
         return game.view().player(subject.controllerId()).uncontrolled().stream()
-                .filter(v -> hasClan(ActionCardHelpers.BLOOD_BROTHER_CLAN).test(game, v)
+                .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v)
                         && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .map(v -> (View) v)
                 .toList();

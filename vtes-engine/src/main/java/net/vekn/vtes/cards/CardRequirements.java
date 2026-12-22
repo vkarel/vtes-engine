@@ -29,11 +29,8 @@ public final class CardRequirements {
             Sect sect) {
     }
 
-    private record ActiveCardPlay(UUID subjectId, Card card, net.vekn.vtes.enums.GameActionType actionType) {
-    }
-
     private static final ThreadLocal<PlayAsVampireContext> PLAY_AS_VAMPIRE_CONTEXT = new ThreadLocal<>();
-    private static final ThreadLocal<ActiveCardPlay> ACTIVE_CARD_PLAY = new ThreadLocal<>();
+    private static final ThreadLocal<CardPlayClanMatcher.CardPlayContext> ACTIVE_CARD_PLAY = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> SUPPRESS_PLAY_AS_ALIASES = new ThreadLocal<>();
 
     /**
@@ -320,8 +317,8 @@ public final class CardRequirements {
         } catch (NoSuchElementException e) {
             return evaluator.getAsBoolean();
         }
-        ActiveCardPlay prevCardPlay = ACTIVE_CARD_PLAY.get();
-        ACTIVE_CARD_PLAY.set(new ActiveCardPlay(subject.id(), card, actionType));
+        CardPlayClanMatcher.CardPlayContext prevCardPlay = ACTIVE_CARD_PLAY.get();
+        ACTIVE_CARD_PLAY.set(new CardPlayClanMatcher.CardPlayContext(subject.id(), card, actionType));
         try {
             return evaluateWithPlayAsVampireInternal(game, subject, card, actionType, evaluator);
         } finally {
@@ -607,9 +604,9 @@ public final class CardRequirements {
                     && "102018".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
             if (treatyActive && isVampire().test(g, subject)) {
                 String mappedKey = null;
-                if (Disciplines.BLOOD_SORCERY.equals(key) && hasClan("Ministry").test(g, subject)) {
+                if (Disciplines.BLOOD_SORCERY.equals(key) && hasClan(Clan.MINISTRY).test(g, subject)) {
                     mappedKey = Disciplines.SERPENTIS;
-                } else if (Disciplines.SERPENTIS.equals(key) && hasClan("Tremere").test(g, subject)) {
+                } else if (Disciplines.SERPENTIS.equals(key) && hasClan(Clan.TREMERE).test(g, subject)) {
                     mappedKey = Disciplines.BLOOD_SORCERY;
                 }
                 if (mappedKey != null) {
@@ -666,15 +663,8 @@ public final class CardRequirements {
      * ({@code [LSJ 20050128-2]}, {@code [LSJ 20050721]}, {@code [RTR 20070707]}).
      */
     private static boolean isActiveMinionCardPlayBy(View subject) {
-        ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
-        if (activePlay == null || subject == null || activePlay.card() == null) {
-            return false;
-        }
-        if (!subject.id().equals(activePlay.subjectId()) || activePlay.card().isCrypt()) {
-            return false;
-        }
-        String type = activePlay.card().get(Card.TYPE);
-        return !"Master".equalsIgnoreCase(type) && !"Event".equalsIgnoreCase(type);
+        CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
+        return activePlay != null && activePlay.isMinionCardBy(subject);
     }
 
     /**
@@ -740,19 +730,6 @@ public final class CardRequirements {
                 && "Banu Haqim".equals(subject.value(Attributes.CLAN).value());
     }
 
-    private static boolean isTheronDerangedMalkavianAnti(View subject) {
-        if (subject == null || subject.isAnyContested()) {
-            return false;
-        }
-        int counters = subject.optionalInteger(
-                net.vekn.vtes.cards.crypt.CryptCardsT.THERON_DERANGEMENT_COUNTERS, 0);
-        if (counters <= 0) {
-            return false;
-        }
-        int cap = subject.integerValue(Attributes.CAPACITY, 0).value();
-        return cap > 0 && counters >= cap;
-    }
-
     private static boolean isMatteusFleshSculptor(View subject) {
         if (subject == null
                 || !subject.isInPlay()
@@ -761,7 +738,7 @@ public final class CardRequirements {
                 || subject.optionalInteger(Attributes.BLOOD, 0) < 1) {
             return false;
         }
-        ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+        CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
         return activePlay != null
                 && activePlay.actionType() == net.vekn.vtes.enums.GameActionType.ACTION
                 && subject.id().equals(activePlay.subjectId())
@@ -770,7 +747,7 @@ public final class CardRequirements {
                 && "Action".equalsIgnoreCase(activePlay.card().get(Card.TYPE));
     }
 
-    private static boolean matchesPlayAsAnyClanAndSect(View subject, ActiveCardPlay activePlay) {
+    private static boolean matchesPlayAsAnyClanAndSect(View subject, CardPlayClanMatcher.CardPlayContext activePlay) {
         if (subject == null
                 || !subject.isInPlay()
                 || subject.isContested()
@@ -798,13 +775,8 @@ public final class CardRequirements {
                 || !"201113".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
             return false;
         }
-        ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
-        return activePlay != null
-                && activePlay.card() != null
-                && !activePlay.card().isCrypt()
-                && "Ally".equalsIgnoreCase(activePlay.card().get(Card.TYPE))
-                && activePlay.card().hasSubtype("Werewolf")
-                && subject.id().equals(activePlay.subjectId());
+        CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
+        return activePlay != null && activePlay.isAllyWithSubtypeBy(subject, "Werewolf");
     }
 
     private static boolean isWinterlichChangelingRecruit(Game game, View subject) {
@@ -815,13 +787,8 @@ public final class CardRequirements {
                 || !"201471".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
             return false;
         }
-        ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
-        return activePlay != null
-                && activePlay.card() != null
-                && !activePlay.card().isCrypt()
-                && "Ally".equalsIgnoreCase(activePlay.card().get(Card.TYPE))
-                && activePlay.card().hasSubtype("Changeling")
-                && subject.id().equals(activePlay.subjectId());
+        CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
+        return activePlay != null && activePlay.isAllyWithSubtypeBy(subject, "Changeling");
     }
 
     private static boolean canPlayBasicNecromancyViaPhagian(Game game, View subject, String disciplineKey) {
@@ -833,7 +800,7 @@ public final class CardRequirements {
                 || !isVampire().test(game, subject)) {
             return false;
         }
-        ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+        CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
         if (activePlay == null
                 || activePlay.card() == null
                 || activePlay.card().isCrypt()
@@ -865,24 +832,16 @@ public final class CardRequirements {
         if (requiredClan == null || actualClan == null) {
             return false;
         }
-        return canonicalClanName(requiredClan).equalsIgnoreCase(canonicalClanName(actualClan));
+        Optional<Clan> req = Clan.fromName(requiredClan);
+        Optional<Clan> act = Clan.fromName(actualClan);
+        if (req.isPresent() && act.isPresent()) {
+            return req.get() == act.get();
+        }
+        return requiredClan.trim().equalsIgnoreCase(actualClan.trim());
     }
 
-    private static String canonicalClanName(String clan) {
-        String trimmed = clan.trim();
-        if ("Assamite".equalsIgnoreCase(trimmed)) {
-            return "Banu Haqim";
-        }
-        if ("Followers of Set".equalsIgnoreCase(trimmed)) {
-            return "Ministry";
-        }
-        if ("Blood Brothers".equalsIgnoreCase(trimmed)) {
-            return "Blood Brother";
-        }
-        return trimmed;
-    }
-
-    private static boolean isNormalCardPlayFor(View subject, ActiveCardPlay activePlay, boolean allowControllerMaster) {
+    private static boolean isNormalCardPlayFor(
+            View subject, CardPlayClanMatcher.CardPlayContext activePlay, boolean allowControllerMaster) {
         if (subject == null || activePlay == null
                 || Boolean.TRUE.equals(SUPPRESS_PLAY_AS_ALIASES.get())
                 || activePlay.card() == null
@@ -1202,7 +1161,7 @@ public final class CardRequirements {
                 || !game.hasView(game.id())) {
             return false;
         }
-        ActiveCardPlay acp = ACTIVE_CARD_PLAY.get();
+        CardPlayClanMatcher.CardPlayContext acp = ACTIVE_CARD_PLAY.get();
         if (acp != null && acp.actionType() != null
                 && acp.actionType() != net.vekn.vtes.enums.GameActionType.COMBAT) {
             return false;
@@ -1223,7 +1182,7 @@ public final class CardRequirements {
         if (game == null || subject == null || disciplineKey == null || !game.hasView(game.id())) {
             return false;
         }
-        ActiveCardPlay acp = ACTIVE_CARD_PLAY.get();
+        CardPlayClanMatcher.CardPlayContext acp = ACTIVE_CARD_PLAY.get();
         if (acp != null && acp.actionType() != null
                 && acp.actionType() != net.vekn.vtes.enums.GameActionType.COMBAT) {
             return false;
@@ -1231,7 +1190,7 @@ public final class CardRequirements {
         if (effectiveDisciplineLevel(subject, disciplineKey) == null) {
             return false;
         }
-        if (!hasClan("Tzimisce").test(game, subject)) {
+        if (!hasClan(Clan.TZIMISCE).test(game, subject)) {
             return false;
         }
         CombatView combat = game.view().currentCombat().orElse(null);
@@ -1268,7 +1227,7 @@ public final class CardRequirements {
         }
         if (game != null) {
             net.vekn.vtes.views.ActionView currentAction = game.view().currentAction().orElse(null);
-            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
             if (currentAction != null
                     && currentAction.optionalBoolean(Attributes.VALERIUS_ADV_FORBID_CHI_OBF, false)
                     && subject.id().equals(currentAction.actingMinionId())
@@ -1457,7 +1416,7 @@ public final class CardRequirements {
         if (subject == null || disciplineKey == null || subject.isAnyContested()) {
             return false;
         }
-        ActiveCardPlay acp = ACTIVE_CARD_PLAY.get();
+        CardPlayClanMatcher.CardPlayContext acp = ACTIVE_CARD_PLAY.get();
         if (acp == null || acp.card() == null || acp.card().isCrypt()) {
             return false;
         }
@@ -1505,7 +1464,7 @@ public final class CardRequirements {
         if (subject == null || subject.isAnyContested()) {
             return false;
         }
-        ActiveCardPlay acp = ACTIVE_CARD_PLAY.get();
+        CardPlayClanMatcher.CardPlayContext acp = ACTIVE_CARD_PLAY.get();
         if (acp != null && acp.card() != null && !acp.card().isCrypt()
                 && !activeInfernalFamiliars(game, subject).isEmpty()) {
             return true;
@@ -1569,49 +1528,91 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject's evaluated clan to match the specified clan.
+     * Resolves {@code subject}'s evaluated {@link Clan} from {@link Attributes#CLAN}
+     * (incorporating all direct, attached, and global {@link net.vekn.vtes.effects.AttributeEffect}s).
      *
-     * @param clan required clan name, must not be null
-     * @return clan requirement predicate
+     * @param subject candidate view, may be {@code null}
+     * @return optional evaluated {@link Clan}
      */
-    public static BiPredicate<Game, View> hasClan(String clan) {
-        Objects.requireNonNull(clan, "clan is null");
-        return (game, subject) -> {
-            if (subject == null) {
-                return false;
-            }
-            if (isTheronDerangedMalkavianAnti(subject)) {
-                return clansMatch("Malkavian antitribu", clan);
-            }
-            if (clansMatch(clan, subject.value(Attributes.CLAN).value())
-                    || (clansMatch("Ventrue", clan)
-                    && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                    || isPetaniquaAdvWerewolfRecruit(subject)
-                    || isWinterlichChangelingRecruit(game, subject)
-                    || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, clan)) {
-                return true;
-            }
-            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
-            if (activePlay != null
-                    && !Boolean.TRUE.equals(SUPPRESS_PLAY_AS_ALIASES.get())
-                    && !subject.isAnyContested()
-                    && activePlay.card() != null
-                    && !activePlay.card().isCrypt()
-                    && cardDeclaresClan(activePlay.card(), clan)) {
-                boolean isMaster = "Master".equals(activePlay.card().get(Card.TYPE));
-                if (isMaster
-                        ? activePlay.subjectId().equals(subject.controllerId())
-                        : subject.id().equals(activePlay.subjectId())) {
-                    return matchesPlayAsClan(subject, clan)
-                            || matchesPlayAsAnyClanAndSect(subject, activePlay);
-                }
-            }
-            return false;
-        };
+    public static Optional<Clan> evaluatedClan(View subject) {
+        if (subject == null) {
+            return Optional.empty();
+        }
+        return Clan.fromName(subject.value(Attributes.CLAN).value());
     }
 
-    private static boolean cardDeclaresClan(Card card, String clan) {
-        if (card == null || clan == null || clan.isBlank()) {
+    /**
+     * Requires the subject's evaluated clan (or an active card-play clan override) to match
+     * the specified {@link Clan}.
+     *
+     * @param clan required clan, must not be null
+     * @return clan requirement predicate
+     */
+    public static BiPredicate<Game, View> hasClan(Clan clan) {
+        Objects.requireNonNull(clan, "clan is null");
+        return (game, subject) -> matchesClan(game, subject, clan, true);
+    }
+
+    private static boolean matchesClan(Game game, View subject, Clan clan, boolean requireActivePlayForPlayAs) {
+        if (subject == null) {
+            return false;
+        }
+        if (evaluatedClan(subject).filter(clan::equals).isPresent()) {
+            return true;
+        }
+        return matchesCardPlayClanOverride(game, subject, clan, requireActivePlayForPlayAs);
+    }
+
+    private static boolean matchesCardPlayClanOverride(
+            Game game, View subject, Clan clan, boolean requireActivePlayForPlayAs) {
+        CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
+        if (matchesCardPlayClanMatchers(game, subject, clan, activePlay)) {
+            return true;
+        }
+        if (!requireActivePlayForPlayAs) {
+            return matchesPlayAsClan(subject, clan)
+                    || matchesPlayAsAnyClanAndSect(subject, activePlay);
+        }
+        if (activePlay != null
+                && !Boolean.TRUE.equals(SUPPRESS_PLAY_AS_ALIASES.get())
+                && !subject.isAnyContested()
+                && activePlay.card() != null
+                && !activePlay.card().isCrypt()
+                && cardDeclaresClan(activePlay.card(), clan)) {
+            boolean isMaster = "Master".equals(activePlay.card().get(Card.TYPE));
+            if (isMaster
+                    ? activePlay.subjectId().equals(subject.controllerId())
+                    : subject.id().equals(activePlay.subjectId())) {
+                return matchesPlayAsClan(subject, clan)
+                        || matchesPlayAsAnyClanAndSect(subject, activePlay);
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesCardPlayClanMatchers(
+            Game game, View subject, Clan clan, CardPlayClanMatcher.CardPlayContext activePlay) {
+        Card primary = subject.optionalCard().orElse(null);
+        if (primary != null) {
+            for (CardPlayClanMatcher matcher : primary.cardPlayClanMatchers()) {
+                if (matcher.matches(game, subject, clan, activePlay)) {
+                    return true;
+                }
+            }
+        }
+        Card merged = subject.optionalMergedCard().orElse(null);
+        if (merged != null && (primary == null || !merged.id().equals(primary.id()))) {
+            for (CardPlayClanMatcher matcher : merged.cardPlayClanMatchers()) {
+                if (matcher.matches(game, subject, clan, activePlay)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean cardDeclaresClan(Card card, Clan clan) {
+        if (card == null || clan == null) {
             return false;
         }
         String raw = card.get(Card.CLAN);
@@ -1619,14 +1620,14 @@ public final class CardRequirements {
             return false;
         }
         for (String token : raw.split("[/,]")) {
-            if (clansMatch(clan, token)) {
+            if (Clan.fromName(token).filter(clan::equals).isPresent()) {
                 return true;
             }
         }
         return false;
     }
 
-    private static boolean matchesPlayAsClan(View subject, String clan) {
+    private static boolean matchesPlayAsClan(View subject, Clan clan) {
         if (subject == null
                 || !subject.isInPlay()
                 || subject.isAnyContested()
@@ -1638,7 +1639,7 @@ public final class CardRequirements {
             return false;
         }
         for (String token : playAs.split(",")) {
-            if (clansMatch(clan, token)) {
+            if (Clan.fromName(token).filter(clan::equals).isPresent()) {
                 return true;
             }
         }
@@ -1647,86 +1648,39 @@ public final class CardRequirements {
 
     /**
      * Requires the subject to satisfy a card's clan requirement, matching either
-     * its evaluated
-     * actual clan ({@link #hasClan(String)}) or any extra clans listed in
-     * {@link Attributes#PLAY_AS_CLAN} (e.g. Gem Ghastly playing cards requiring a
-     * Ventrue).
+     * its evaluated actual clan ({@link #evaluatedClan(View)}) or any card-play clan
+     * override ({@link Card#cardPlayClanMatchers()}, {@link Attributes#PLAY_AS_CLAN},
+     * {@link Attributes#PLAY_AS_ANY_CLAN_AND_SECT}).
      *
-     * @param clan required clan name, must not be null
+     * @param clan required clan, must not be null
      * @return clan-requirement predicate for playing cards
      */
-    public static BiPredicate<Game, View> meetsClanRequirement(String clan) {
+    public static BiPredicate<Game, View> meetsClanRequirement(Clan clan) {
         Objects.requireNonNull(clan, "clan is null");
-        return (game, subject) -> {
-            if (subject == null) {
-                return false;
-            }
-            if (isTheronDerangedMalkavianAnti(subject)) {
-                return clansMatch("Malkavian antitribu", clan);
-            }
-            if (clansMatch(clan, subject.value(Attributes.CLAN).value())
-                    || (clansMatch("Ventrue", clan)
-                    && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject))
-                    || isPetaniquaAdvWerewolfRecruit(subject)
-                    || isWinterlichChangelingRecruit(game, subject)
-                    || net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, clan)) {
-                return true;
-            }
-            return matchesPlayAsClan(subject, clan)
-                    || matchesPlayAsAnyClanAndSect(subject, ACTIVE_CARD_PLAY.get());
-        };
+        return (game, subject) -> matchesClan(game, subject, clan, false);
     }
 
     /**
-     * Requires the subject's evaluated clan to match at least one of the specified
-     * clans.
+     * Requires the subject's evaluated clan (or active card-play clan override) to match
+     * at least one of the specified {@link Clan}s.
      *
-     * @param clans allowed clan names, must not be null
+     * @param clans allowed clans, must not be null
      * @return multi-clan requirement predicate
      */
-    public static BiPredicate<Game, View> hasAnyClan(String... clans) {
+    public static BiPredicate<Game, View> hasAnyClan(Clan... clans) {
         Objects.requireNonNull(clans, "clans is null");
+        List<Clan> allowed = List.of(clans);
         return (game, subject) -> {
-            if (subject == null) {
+            if (subject == null || allowed.isEmpty()) {
                 return false;
             }
-            java.util.List<String> allowed = Arrays.asList(clans);
-            if (isPetaniquaAdvWerewolfRecruit(subject)
-                    || isWinterlichChangelingRecruit(game, subject)) {
+            Optional<Clan> actual = evaluatedClan(subject);
+            if (actual.isPresent() && allowed.contains(actual.get())) {
                 return true;
             }
-            if (allowed.stream().anyMatch(c -> clansMatch("Ventrue", c))
-                    && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject)) {
-                return true;
-            }
-            if (allowed.stream().anyMatch(c ->
-                    net.vekn.vtes.cards.crypt.CryptCardHelpers.vidalMeetsClan(subject, c))) {
-                return true;
-            }
-            if (isTheronDerangedMalkavianAnti(subject)) {
-                return allowed.stream().anyMatch(c -> clansMatch("Malkavian antitribu", c));
-            }
-            String actualClan = subject.value(Attributes.CLAN).value();
-            if (allowed.stream().anyMatch(c -> clansMatch(c, actualClan))) {
-                return true;
-            }
-            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
-            if (activePlay != null
-                    && !Boolean.TRUE.equals(SUPPRESS_PLAY_AS_ALIASES.get())
-                    && !subject.isAnyContested()
-                    && activePlay.card() != null
-                    && !activePlay.card().isCrypt()) {
-                boolean isMaster = "Master".equals(activePlay.card().get(Card.TYPE));
-                if (isMaster
-                        ? activePlay.subjectId().equals(subject.controllerId())
-                        : subject.id().equals(activePlay.subjectId())) {
-                    for (String c : allowed) {
-                        if (cardDeclaresClan(activePlay.card(), c)
-                                && (matchesPlayAsClan(subject, c)
-                                || matchesPlayAsAnyClanAndSect(subject, activePlay))) {
-                            return true;
-                        }
-                    }
+            for (Clan candidate : allowed) {
+                if (matchesCardPlayClanOverride(game, subject, candidate, true)) {
+                    return true;
                 }
             }
             return false;
@@ -1734,20 +1688,14 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject to belong to a clan other than the specified clan.
+     * Requires the subject to belong to a clan other than the specified {@link Clan}.
      *
-     * @param clan excluded clan name, must not be null
+     * @param clan excluded clan, must not be null
      * @return negative clan requirement predicate
      */
-    public static BiPredicate<Game, View> hasNotClan(String clan) {
+    public static BiPredicate<Game, View> hasNotClan(Clan clan) {
         Objects.requireNonNull(clan, "clan is null");
-        return (game, subject) -> {
-            if (subject == null) {
-                return false;
-            }
-            String actual = subject.value(Attributes.CLAN).value();
-            return actual != null && !clan.equals(actual);
-        };
+        return (game, subject) -> evaluatedClan(subject).filter(actual -> actual != clan).isPresent();
     }
 
     /**
@@ -1801,7 +1749,7 @@ public final class CardRequirements {
                     || isVictorGerard(game, subject))) {
                 return true;
             }
-            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
             if ((activePlay != null && cardDeclaresSect(activePlay.card(), sect)
                     && matchesPlayAsAnyClanAndSect(subject, activePlay))
                     || isPetaniquaAdvWerewolfRecruit(subject)
@@ -1868,7 +1816,7 @@ public final class CardRequirements {
                     || isVictorGerard(game, subject))) {
                 return true;
             }
-            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
             if ((activePlay != null && allowed.stream().anyMatch(s -> cardDeclaresSect(activePlay.card(), s))
                     && matchesPlayAsAnyClanAndSect(subject, activePlay))
                     || isWinterlichChangelingRecruit(game, subject)) {
@@ -2254,7 +2202,7 @@ public final class CardRequirements {
             }
             if (game != null && game.hasView(game.id())
                     && game.view().optionalBoolean(Attributes.TAJDID_ACTIVE, false)
-                    && hasClan("Banu Haqim").test(game, subject)) {
+                    && hasClan(Clan.BANU_HAQIM).test(game, subject)) {
                 return true;
             }
             return !subject.booleanValue(Card.BLOOD_CURSED, false).value();
@@ -2305,12 +2253,16 @@ public final class CardRequirements {
             if (controllerId == null) {
                 return false;
             }
-            String masterClan = masterClanOpt.get();
+            Optional<Clan> masterClan = Clan.fromName(masterClanOpt.get());
+            if (masterClan.isEmpty()) {
+                return false;
+            }
+            Clan requiredMasterClan = masterClan.get();
             return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                     && !v.isContested()
                     && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                     && isMinion().test(game, v)
-                    && hasClan(masterClan).test(game, v));
+                    && hasClan(requiredMasterClan).test(game, v));
         };
     }
 
@@ -2639,7 +2591,7 @@ public final class CardRequirements {
                     : subject.optionalId(Attributes.CONTROLLER)
                     .map(id -> game.getView(id, PlayerView.class))
                     .orElse(null);
-            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
             Card activeCard = activePlay != null && subject.id().equals(activePlay.subjectId())
                     ? activePlay.card()
                     : null;
@@ -2684,7 +2636,7 @@ public final class CardRequirements {
                     : subject.optionalId(Attributes.CONTROLLER)
                     .map(id -> game.getView(id, PlayerView.class))
                     .orElse(null);
-            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
             Card activeCard = activePlay != null && subject.id().equals(activePlay.subjectId())
                     ? activePlay.card()
                     : null;
@@ -2724,7 +2676,7 @@ public final class CardRequirements {
             if (game == null) {
                 return payingPlayer.pool() >= cost;
             }
-            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            CardPlayClanMatcher.CardPlayContext activePlay = ACTIVE_CARD_PLAY.get();
             Card activeCard = activePlay != null && subject.id().equals(activePlay.subjectId())
                     ? activePlay.card()
                     : null;
@@ -4550,12 +4502,12 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires {@code subject} to be a vampire of the given {@code clan}.
+     * Requires {@code subject} to be a vampire of the given {@link Clan}.
      *
-     * @param clan required clan name, must not be null
+     * @param clan required clan, must not be null
      * @return composite vampire + clan requirement predicate
      */
-    public static BiPredicate<Game, View> vampireOfClan(String clan) {
+    public static BiPredicate<Game, View> vampireOfClan(Clan clan) {
         return allOf(isVampire(), hasClan(clan));
     }
 
@@ -4595,12 +4547,12 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires a Methuselah subject to control at least one ready minion of {@code clan}.
+     * Requires a Methuselah subject to control at least one ready vampire of {@link Clan}.
      *
-     * @param clan required clan name, must not be null
-     * @return player requirement predicate checking control of a ready clan minion
+     * @param clan required clan, must not be null
+     * @return player requirement predicate checking control of a ready clan vampire
      */
-    public static BiPredicate<Game, View> controlsReadyClan(String clan) {
+    public static BiPredicate<Game, View> controlsReadyClan(Clan clan) {
         return controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(clan)));
     }
 

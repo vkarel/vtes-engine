@@ -1,6 +1,7 @@
 package net.vekn.vtes.effects;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
@@ -666,9 +667,10 @@ public interface ActionModifier {
                 String attCardId = att.optionalString(Attributes.CARD_ID).orElse(null);
                 if ("102028".equals(attCardId)) {
                     String chosenClan = att.optionalString(Attributes.TROPHY_CLAN_RESPECT).orElse(null);
-                    if (chosenClan != null && !chosenClan.isBlank()
-                            && CardRequirements.isVampire().test(game, candidateBlocker)
-                            && CardRequirements.hasClan(chosenClan).test(game, candidateBlocker)) {
+                    if (CardRequirements.isVampire().test(game, candidateBlocker)
+                            && net.vekn.vtes.enums.Clan.fromName(chosenClan)
+                                    .map(c -> CardRequirements.hasClan(c).test(game, candidateBlocker))
+                                    .orElse(false)) {
                         return true;
                     }
                 } else if ("102040".equals(attCardId)
@@ -843,7 +845,7 @@ public interface ActionModifier {
         }
         // Annabelle Triabell (200103): turn-long +1 bleed for all Toreador (persists even if Annabelle leaves play)
         if (CardRequirements.isVampire().test(game, actingMinion)
-                && CardRequirements.hasClan("Toreador").test(game, actingMinion)) {
+                && CardRequirements.hasClan(Clan.TOREADOR).test(game, actingMinion)) {
             total += game.view().optionalInteger(CryptCardsAmToAz.ANNABELLE_TOREADOR_BLEED_TURN, 0);
         }
         return total;
@@ -1235,12 +1237,16 @@ public interface ActionModifier {
      * @return {@code true} if a ready uncontested vampire of {@code clan} is controlled
      */
     static boolean controlsReadyClanVampire(Game game, UUID playerId, String clan) {
+        net.vekn.vtes.enums.Clan parsed = net.vekn.vtes.enums.Clan.fromName(clan).orElse(null);
+        if (parsed == null) {
+            return false;
+        }
         return game.views().anyMatch(v ->
                 v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                         && !v.isAnyContested()
                         && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && CardRequirements.isVampire().test(game, v)
-                        && CardRequirements.hasClan(clan).test(game, v));
+                        && CardRequirements.hasClan(parsed).test(game, v));
     }
 
     /**
@@ -1271,6 +1277,6 @@ public interface ActionModifier {
                 && !v.isContested()
                 && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                 && CardRequirements.isVampire().test(game, v)
-                && CardRequirements.hasClan("Ventrue").test(game, v));
+                && CardRequirements.hasClan(Clan.VENTRUE).test(game, v));
     }
 }

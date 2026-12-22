@@ -158,7 +158,7 @@ public final class CombatCardsAtoB {
                                         .map(View::id)
                                         .toList())
                                 .build())
-                        .assignable(vampireOfClan("Salubri"))
+                        .assignable(vampireOfClan(Clan.SALUBRI))
                         .usable(allOf(
                                 notPlayedCombatCardInRound("102349"),
                                 (game, subject) -> !CombatShard1StubHelpers.eligibleAngelsGiftHandMeleeWeapons(
@@ -173,7 +173,7 @@ public final class CombatCardsAtoB {
                                         .direction(CombatRangeDirection.CLOSE)
                                         .usage(CombatGrantUsage.SINGLE_USE)
                                         .build()))
-                        .assignable(vampireOfClan("Salubri"))
+                        .assignable(vampireOfClan(Clan.SALUBRI))
                         .usable(notPlayedCombatCardInRound("102349"))
                         .usable(StandardGameActions.handProviderUsable())));
 
@@ -185,13 +185,13 @@ public final class CombatCardsAtoB {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatCardHelpers.handOrMeleeStrikeEffect("102350:inf", 2, 2, false, null))
                         .argument(CombatCardHelpers.optionalMeleeWeaponArgument())
-                        .assignable(allOf(vampireWith("aus"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("aus"), hasClan(Clan.SALUBRI)))
                         .usable(inCombatRange(CombatRange.CLOSE))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat()
                         .cancelWindow()
-                        .assignable(allOf(vampireWithSuperior("aus"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("aus"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(
                                 isReady(),
                                 hasRawBlood(1),
@@ -2006,7 +2006,7 @@ public final class CombatCardsAtoB {
                                         .filter(View::isInPlay)
                                         .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card)))
                                 .build())
-                        .assignable(allOf(vampireOfClan(CombatCardHelpers.BLOOD_BROTHER_CLAN), vampireWith("san")))
+                        .assignable(allOf(vampireOfClan(Clan.BLOOD_BROTHER), vampireWith("san")))
                         .usable(allOf(isReady(), sameCircleInCombat))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2020,7 +2020,7 @@ public final class CombatCardsAtoB {
                                         CombatCardHelpers.attachCombatCardToTarget_Wave23(game, eff, sid, card ->
                                                 card.set(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR))))
                                 .build())
-                        .assignable(allOf(vampireOfClan(CombatCardHelpers.BLOOD_BROTHER_CLAN), vampireWithSuperior("san")))
+                        .assignable(allOf(vampireOfClan(Clan.BLOOD_BROTHER), vampireWithSuperior("san")))
                         .usable(allOf(isReady(), notHasAttachedCard(id), sameCircleInCombat))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_blood")
@@ -2030,7 +2030,7 @@ public final class CombatCardsAtoB {
                                 .duration(CombatEffectDuration.STRIKE)
                                 .usableSteps(CombatStep.DAMAGE_RESOLUTION)
                                 .build())
-                        .assignable(vampireOfClan(CombatCardHelpers.BLOOD_BROTHER_CLAN))
+                        .assignable(vampireOfClan(Clan.BLOOD_BROTHER))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
@@ -2318,7 +2318,7 @@ public final class CombatCardsAtoB {
                                             s.reconcile();
                                             game.view().player(s.controllerId()).reconcile();
                                         }))))
-                        .assignable(vampireOfClan("Salubri antitribu"))
+                        .assignable(vampireOfClan(Clan.SALUBRI_ANTITRIBU))
                         .usable(allOf(vsCamarilla, notHasAttachedCard(id))))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":press")
                         .name("The Black Beast: Burn for Press to Continue")

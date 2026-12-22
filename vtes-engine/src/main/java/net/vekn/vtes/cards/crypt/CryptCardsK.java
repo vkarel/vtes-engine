@@ -517,7 +517,7 @@ public final class CryptCardsK {
                                         && !v.isContested()
                                         && isReady().test(host.game(), v)
                                         && targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                        && hasClan("Ravnos").test(host.game(), v)))
+                                        && hasClan(Clan.RAVNOS).test(host.game(), v)))
                                 .isPresent())));
 
         add(cards, CardBuilder.create("200762")
@@ -782,6 +782,12 @@ public final class CryptCardsK {
                 .advanced()
                 .redList()
                 .stealth(1)
+                .cardPlayClanMatcher((game, subject, requiredClan, activePlay) ->
+                        requiredClan == Clan.VENTRUE
+                                && !subject.isContested()
+                                && subject.optionalBoolean(Attributes.MERGED, false)
+                                && activePlay != null
+                                && activePlay.isMinionCardBy(subject))
                 .referendumModifier(CryptCardHelpers.mergedVoteBonus(3, false)));
 
         add(cards, CardBuilder.create("200771")
@@ -1306,7 +1312,7 @@ public final class CryptCardsK {
                 .filter(v -> !v.isContested())
                 .filter(v -> !v.id().equals(excludeId))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Pander").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.PANDER).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -1987,7 +1993,7 @@ public final class CryptCardsK {
                         && target != null
                         && !actor.controllerId().equals(target.controllerId())
                         && CardRequirements.isVampire().test(actor.game(), target)
-                        && CardRequirements.hasClan("Ventrue").test(actor.game(), target));
+                        && CardRequirements.hasClan(Clan.VENTRUE).test(actor.game(), target));
     }
 
     /**
@@ -2091,12 +2097,12 @@ public final class CryptCardsK {
                 }
                 if (source.id().equals(minion.id())
                         && CardRequirements.isVampire().test(game, opponent)
-                        && CardRequirements.hasClan("Brujah").test(game, opponent)) {
+                        && CardRequirements.hasClan(Clan.BRUJAH).test(game, opponent)) {
                     return 1;
                 }
                 if (source.id().equals(opponent.id())
                         && CardRequirements.isVampire().test(game, minion)
-                        && CardRequirements.hasClan("Brujah").test(game, minion)) {
+                        && CardRequirements.hasClan(Clan.BRUJAH).test(game, minion)) {
                     return 1;
                 }
                 return 0;

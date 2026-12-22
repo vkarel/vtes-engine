@@ -3192,9 +3192,13 @@ public class CombatView extends View {
                 continue;
             }
             String reqClan = card.get(Attributes.RETAINER_COMBAT_HOST_CLAN);
-            if (reqClan != null && !reqClan.isBlank()
-                    && (ownerMinion == null || !net.vekn.vtes.cards.CardRequirements.hasClan(reqClan).test(game(), ownerMinion))) {
-                continue;
+            if (reqClan != null && !reqClan.isBlank()) {
+                net.vekn.vtes.enums.Clan parsedClan = net.vekn.vtes.enums.Clan.fromName(reqClan).orElse(null);
+                if (parsedClan == null
+                        || ownerMinion == null
+                        || !net.vekn.vtes.cards.CardRequirements.hasClan(parsedClan).test(game(), ownerMinion)) {
+                    continue;
+                }
             }
             if (Boolean.parseBoolean(card.get(Attributes.RETAINER_COMBAT_VS_ACTING_ONLY))
                     && !opposingMinionId.equals(actingMinionId())) {
@@ -4696,7 +4700,7 @@ public class CombatView extends View {
                 WeaponDefinition::maneuverGrants));
         View minion = game().getView(minionId);
         if (net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), minion)
-                && net.vekn.vtes.cards.CardRequirements.hasClan("Brujah").test(game(), minion)) {
+                && net.vekn.vtes.cards.CardRequirements.hasClan(Clan.BRUJAH).test(game(), minion)) {
             game().views()
                     .filter(v -> v.isInPlay()
                             && !v.isAnyContested()
@@ -6129,7 +6133,7 @@ public class CombatView extends View {
                             if ("100884".equals(cid) && game.hasView(hunterCandidateId)) {
                                 View hunter = game.getView(hunterCandidateId);
                                 boolean eligible = net.vekn.vtes.cards.CardRequirements.isVampire().test(game, hunter)
-                                        && net.vekn.vtes.cards.CardRequirements.hasClan("Banu Haqim").test(game, hunter)
+                                        && net.vekn.vtes.cards.CardRequirements.hasClan(Clan.BANU_HAQIM).test(game, hunter)
                                         && (net.vekn.vtes.cards.CardRequirements.hasSect(Sect.INDEPENDENT).test(game, hunter)
                                         || net.vekn.vtes.cards.CardRequirements.hasSect(Sect.ANARCH).test(game, hunter));
                                 if (eligible) {

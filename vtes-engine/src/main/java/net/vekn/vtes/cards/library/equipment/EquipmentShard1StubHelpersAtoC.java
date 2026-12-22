@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.equipment;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -471,7 +472,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         Set<String> tracked = Set.of("dom", "pre");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "The Ancestor's Talisman", 0, 0, true, false, false,
-                        "Banu Haqim", vampireOfClan("Banu Haqim"), null)
+                        "Banu Haqim", vampireOfClan(Clan.BANU_HAQIM), null)
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int blockerInterceptDelta(
@@ -497,7 +498,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "The Ankara Citadel, Turkey", 0, 2, true, true, false,
-                        "Tremere", vampireOfClan("Tremere"), null)
+                        "Tremere", vampireOfClan(Clan.TREMERE), null)
                 .costModifier(new CostModifier() {
                     @Override
                     public CostDelta delta(CostContext context) {
@@ -743,7 +744,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                     }
                     UUID targetId = combat.opposingMinionId(striker.id());
                     View target = targetId != null && game.hasView(targetId) ? game.getView(targetId) : null;
-                    DamageType dmgType = (target != null && hasClan("Kiasyd").test(game, target))
+                    DamageType dmgType = (target != null && hasClan(Clan.KIASYD).test(game, target))
                             ? DamageType.AGGRAVATED
                             : DamageType.NORMAL;
                     combat.addPendingDamagePacket(DamagePacket.builder()
@@ -868,7 +869,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                     UUID targetId = combat.opposingMinionId(striker.id());
                     View target = targetId != null && game.hasView(targetId) ? game.getView(targetId) : null;
                     DamageType dmgType = (target != null
-                            && hasAnyClan("Brujah", "Brujah antitribu").test(game, target))
+                            && hasAnyClan(Clan.BRUJAH, Clan.BRUJAH_ANTITRIBU).test(game, target))
                             ? DamageType.AGGRAVATED
                             : DamageType.NORMAL;
                     combat.addPendingDamagePacket(DamagePacket.builder()
@@ -940,7 +941,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         String preventId = id + ":prevent";
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Blood Shield", 2, 0, true, false, false,
-                        "Osebo", vampireOfClan("Osebo"), null)
+                        "Osebo", vampireOfClan(Clan.OSEBO), null)
                 .combatEffect(CombatEffectDefinition.builder(preventId)
                         .duration(CombatEffectDuration.COMBAT)
                         .autoAttachInCombat(true)
@@ -1946,7 +1947,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                     Game game, ActionView action, View source, View actor, View candidateBlocker) {
                 return actor != null
                         && isAttachedUsableEquipment(source, actor)
-                        && hasAnyClan("Toreador", "Toreador antitribu").test(game, candidateBlocker);
+                        && hasAnyClan(Clan.TOREADOR, Clan.TOREADOR_ANTITRIBU).test(game, candidateBlocker);
             }
         };
     }

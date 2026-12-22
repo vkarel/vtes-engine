@@ -85,7 +85,7 @@ public final class CryptCardsMfToMz {
                                     || actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                                     || actor.isAnyContested()
                                     || !actor.optionalBoolean(Attributes.LOCKED, false)
-                                    || !hasClan("Hecata").test(game, actor)) {
+                                    || !hasClan(Clan.HECATA).test(game, actor)) {
                                 return false;
                             }
                             boolean requiresObl = ActionModifier.actionRequiresDiscipline(
@@ -771,11 +771,11 @@ public final class CryptCardsMfToMz {
                         .name("Mustafa, The Heir: Force Vote")
                         .use()
                         .allowOutOfTurn()
-                        .assignable(vampireOfClan("Toreador"))
+                        .assignable(vampireOfClan(Clan.TOREADOR))
                         .usable(allOf(
                                 isReady(),
                                 notAnyContested(),
-                                vampireOfClan("Toreador"),
+                                vampireOfClan(Clan.TOREADOR),
                                 hasBlood(1),
                                 notInInterruptWindow(),
                                 isPollingReferendum(),
@@ -1673,7 +1673,7 @@ public final class CryptCardsMfToMz {
                 if (!requiresSerpentisForContext(ctx)) {
                     return CostDelta.ZERO;
                 }
-                if (!CardRequirements.hasClan("Ministry").test(ctx.game(), ctx.payingMinion())) {
+                if (!CardRequirements.hasClan(Clan.MINISTRY).test(ctx.game(), ctx.payingMinion())) {
                     return CostDelta.ZERO;
                 }
                 CombatView combat = ctx.game().view().currentCombat().orElse(null);
@@ -2080,7 +2080,7 @@ public final class CryptCardsMfToMz {
                 .usable(allOf(
                         isReady(),
                         notAnyContested(),
-                        vampireOfClan("Gangrel antitribu"),
+                        vampireOfClan(Clan.GANGREL_ANTITRIBU),
                         hasBlood(1),
                         inPhase(Phase.UNLOCK),
                         isActivePlayer(),

@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
@@ -54,10 +55,12 @@ public final class LibraryActionModifiers {
     }
 
     public static ActionModifier globalClanStealth(String clan, int delta) {
+        Clan requiredClan = Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
         return new ActionModifier() {
             @Override
             public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return CardRequirements.hasClan(clan).test(game, actingMinion) ? delta : 0;
+                return CardRequirements.hasClan(requiredClan).test(game, actingMinion) ? delta : 0;
             }
         };
     }
@@ -69,11 +72,11 @@ public final class LibraryActionModifiers {
                 int delta = 0;
                 if (action.actionKind() == ActionKind.BLEED
                         && CardRequirements.isVampire().test(game, actingMinion)
-                        && CardRequirements.hasClan("Banu Haqim").test(game, actingMinion)) {
+                        && CardRequirements.hasClan(Clan.BANU_HAQIM).test(game, actingMinion)) {
                     delta += 1;
                 }
                 if ("101042:burn".equals(action.definition().id())
-                        && CardRequirements.hasClan("Tremere").test(game, actingMinion)) {
+                        && CardRequirements.hasClan(Clan.TREMERE).test(game, actingMinion)) {
                     delta += 1;
                 }
                 return delta;
@@ -245,7 +248,7 @@ public final class LibraryActionModifiers {
             public int bleedDelta(
                     Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
                 return CardRequirements.isVampire().test(game, actingMinion)
-                        && CardRequirements.hasClan("Brujah").test(game, actingMinion)
+                        && CardRequirements.hasClan(Clan.BRUJAH).test(game, actingMinion)
                         && CardRequirements.isTitled().test(game, actingMinion)
                         ? 1
                         : 0;
@@ -293,7 +296,7 @@ public final class LibraryActionModifiers {
                         && actorId.equals(source.optionalId(Attributes.GRAND_BALL_UNBLOCKABLE_VAMPIRE).orElse(null))
                         && actor != null
                         && CardRequirements.evaluateWithoutPlayAsAliases(
-                        () -> CardRequirements.hasClan("Toreador").test(game, actor));
+                        () -> CardRequirements.hasClan(Clan.TOREADOR).test(game, actor));
             }
         };
     }
@@ -443,7 +446,7 @@ public final class LibraryActionModifiers {
                     }
                     View actor = game.getView(actorId);
                     if (!CardRequirements.isVampire().test(game, actor)
-                            || !CardRequirements.hasClan("Banu Haqim").test(game, actor)) {
+                            || !CardRequirements.hasClan(Clan.BANU_HAQIM).test(game, actor)) {
                         return;
                     }
                     UUID actorCtrlId = actor.controllerId();
@@ -507,11 +510,11 @@ public final class LibraryActionModifiers {
                     return 0;
                 }
                 int delta = 0;
-                if (CardRequirements.hasClan("Brujah").test(game, minion)
+                if (CardRequirements.hasClan(Clan.BRUJAH).test(game, minion)
                         && CardRequirements.isTitled().test(game, minion)) {
                     delta += 1;
                 }
-                if (CardRequirements.hasClan("Ventrue").test(game, minion)) {
+                if (CardRequirements.hasClan(Clan.VENTRUE).test(game, minion)) {
                     delta -= 1;
                 }
                 return delta;
@@ -520,6 +523,9 @@ public final class LibraryActionModifiers {
     }
 
     public static ReferendumModifier feeStakeCallerVoteBonus(String... clans) {
+        Clan[] requiredClans = java.util.Arrays.stream(clans)
+                .map(c -> Clan.fromName(c).orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + c)))
+                .toArray(Clan[]::new);
         return new ReferendumModifier() {
             @Override
             public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
@@ -528,7 +534,7 @@ public final class LibraryActionModifiers {
                         || !isAttachedTo(source, minion)) {
                     return 0;
                 }
-                return CardRequirements.hasAnyClan(clans).test(game, minion) ? 1 : 0;
+                return CardRequirements.hasAnyClan(requiredClans).test(game, minion) ? 1 : 0;
             }
         };
     }
@@ -564,7 +570,7 @@ public final class LibraryActionModifiers {
         return new CombatModifier() {
             @Override
             public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
-                return CardRequirements.hasClan("Gangrel").test(game, minion)
+                return CardRequirements.hasClan(Clan.GANGREL).test(game, minion)
                         && Objects.equals(minion.controllerId(), source.controllerId())
                         ? 1
                         : 0;
@@ -577,7 +583,7 @@ public final class LibraryActionModifiers {
             @Override
             public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
                 return CardRequirements.isVampire().test(game, minion)
-                        && CardRequirements.hasClan("Brujah").test(game, minion)
+                        && CardRequirements.hasClan(Clan.BRUJAH).test(game, minion)
                         ? 1
                         : 0;
             }

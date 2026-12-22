@@ -986,7 +986,7 @@ public final class CryptCardsShToSz {
                 .filter(v -> !v.id().equals(sutekh.id()))
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> isVampire().test(game, v))
-                .filter(v -> hasClan("Ministry").test(game, v))
+                .filter(v -> hasClan(Clan.MINISTRY).test(game, v))
                 .filter(v -> fromSutekh || v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                 .map(View::id)
                 .toList();
@@ -1196,7 +1196,7 @@ public final class CryptCardsShToSz {
                                 .map(ActionView::actingMinion)
                                 .filter(actor -> subject.id()
                                         .equals(actor.optionalId(Attributes.CONTROLLER).orElse(null))
-                                        && hasClan("Tremere antitribu").test(game, actor))
+                                        && hasClan(Clan.TREMERE_ANTITRIBU).test(game, actor))
                                 .isPresent()))
                 .usable(providerAllOf(
                         providerUnlockedControlledBySubject(),
@@ -1257,7 +1257,7 @@ public final class CryptCardsShToSz {
     private static AttributeEffect shevaCarrStrengthEffect() {
         return CryptCardHelpers.conditionalCombatStrengthBonus(
                 "+1 strength from Sheva Carr (vs Lasombra)",
-                (game, opp) -> hasClan("Lasombra").test(game, opp));
+                (game, opp) -> hasClan(Clan.LASOMBRA).test(game, opp));
     }
 
     /**
@@ -1821,7 +1821,7 @@ public final class CryptCardsShToSz {
                                 && !v.isContested()
                                 && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                 && CardRequirements.isVampire().test(game, v)
-                                && CardRequirements.hasClan("Tzimisce").test(game, v)
+                                && CardRequirements.hasClan(Clan.TZIMISCE).test(game, v)
                                 && v.integerValue(Attributes.CAPACITY, 0).value() < stravCap);
                 return hasYounger ? 1 : 0;
             }

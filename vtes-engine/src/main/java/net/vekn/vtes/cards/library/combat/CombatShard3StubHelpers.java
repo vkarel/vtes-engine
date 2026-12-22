@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -574,7 +575,7 @@ public final class CombatShard3StubHelpers {
                         && !v.id().equals(subject.id())
                         && Objects.equals(v.controllerId(), subject.controllerId())
                         && isReadyAndUnlocked().test(game, v)
-                        && hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN).test(game, v)
+                        && hasClan(Clan.BLOOD_BROTHER).test(game, v)
                         && ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .toList();
     }
@@ -636,7 +637,7 @@ public final class CombatShard3StubHelpers {
                                 && !bb.id().equals(sid)
                                 && Objects.equals(bb.controllerId(), self.controllerId())
                                 && isReadyAndUnlocked().test(game, bb)
-                                && hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN).test(game, bb)
+                                && hasClan(Clan.BLOOD_BROTHER).test(game, bb)
                                 && ActionModifier.sameBloodBrotherCircleForSanguinus(self, bb)) {
                             bb.set(Attributes.LOCKED, true);
                             participants.add(bb.id());

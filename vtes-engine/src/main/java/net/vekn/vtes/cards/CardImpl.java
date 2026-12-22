@@ -35,6 +35,7 @@ class CardImpl implements Card {
     private final List<CombatModifier> combatModifiers;
     private final List<ReferendumModifier> referendumModifiers;
     private final List<ActionModifier> actionModifiers;
+    private final List<CardPlayClanMatcher> cardPlayClanMatchers;
 
     CardImpl(Map<String, String> attributes, List<String> gameActionIds) {
         this(attributes, gameActionIds, List.of(), List.of(), List.of(), List.of(), List.of());
@@ -291,6 +292,36 @@ class CardImpl implements Card {
             List<CombatModifier> combatModifiers,
             List<ReferendumModifier> referendumModifiers,
             List<ActionModifier> actionModifiers) {
+        this(attributes, gameActionIds, providedGameActionIds, attributeEffects,
+                definedGameActions, definedActionDefinitions, definedActionEffectDefinitions,
+                crossTableBlockPredicates, definedReferendumDefinitions,
+                definedCombatEffectDefinitions, weaponDefinition, triggerIds, definedTriggers,
+                costModifiers, alternateCostSources, titleContestCostModifiers,
+                rescueCostModifiers, combatModifiers, referendumModifiers, actionModifiers, List.of());
+    }
+
+    CardImpl(
+            Map<String, String> attributes,
+            List<String> gameActionIds,
+            List<String> providedGameActionIds,
+            List<AttributeEffect> attributeEffects,
+            List<GameActionDefinition> definedGameActions,
+            List<ActionDefinition> definedActionDefinitions,
+            List<ActionEffectDefinition> definedActionEffectDefinitions,
+            List<CrossTableBlockPredicate> crossTableBlockPredicates,
+            List<ReferendumDefinition> definedReferendumDefinitions,
+            List<CombatEffectDefinition> definedCombatEffectDefinitions,
+            WeaponDefinition weaponDefinition,
+            List<String> triggerIds,
+            List<TriggerDefinition> definedTriggers,
+            List<CostModifier> costModifiers,
+            List<CostModifier.AlternateCostSource> alternateCostSources,
+            List<CostModifier.TitleContestCostModifier> titleContestCostModifiers,
+            List<CostModifier.RescueCostModifier> rescueCostModifiers,
+            List<CombatModifier> combatModifiers,
+            List<ReferendumModifier> referendumModifiers,
+            List<ActionModifier> actionModifiers,
+            List<CardPlayClanMatcher> cardPlayClanMatchers) {
         this.attributes = Map.copyOf(attributes);
         this.gameActionIds = gameActionIds != null ? List.copyOf(gameActionIds) : List.of();
         this.providedGameActionIds = providedGameActionIds != null ? List.copyOf(providedGameActionIds) : List.of();
@@ -325,6 +356,12 @@ class CardImpl implements Card {
         this.combatModifiers = combatModifiers != null ? List.copyOf(combatModifiers) : List.of();
         this.referendumModifiers = referendumModifiers != null ? List.copyOf(referendumModifiers) : List.of();
         this.actionModifiers = actionModifiers != null ? List.copyOf(actionModifiers) : List.of();
+        this.cardPlayClanMatchers = cardPlayClanMatchers != null ? List.copyOf(cardPlayClanMatchers) : List.of();
+    }
+
+    @Override
+    public List<CardPlayClanMatcher> cardPlayClanMatchers() {
+        return cardPlayClanMatchers;
     }
 
     @Override

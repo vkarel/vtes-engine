@@ -345,7 +345,7 @@ public final class CryptCardsJ {
                 .gameAction(CryptCardHelpers.enterCombatAction(
                         "200676", "Janni: Enter Combat with a Ministry", 0, 0,
                         (actor, target) -> isVampire().test(actor.game(), target)
-                                && CardRequirements.hasClan("Ministry").test(actor.game(), target))));
+                                && CardRequirements.hasClan(Clan.MINISTRY).test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200677")
                 .name("Jara Drory (G3)")
@@ -1262,7 +1262,7 @@ public final class CryptCardsJ {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Blood Brother").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> CryptCardHelpers.isSubtype(v, "Chicago"))
                 .toList();
     }

@@ -575,7 +575,7 @@ class CryptShard11AuditRegressionTest {
         CardView lisandroUnctrl = t1.spawnUncontrolled(t1.alice(), "200840", 9);
         boolean unctrlMatches = CardRequirements.evaluateWithPlayAsVampire(
                 t1.game(), lisandroUnctrl, CARD_TOREADOR_GRAND_BALL, GameActionType.ACTION,
-                () -> CardRequirements.hasClan("Samedi").test(t1.game(), lisandroUnctrl));
+                () -> CardRequirements.hasClan(Clan.SAMEDI).test(t1.game(), lisandroUnctrl));
         assertThat(unctrlMatches).isFalse();
         // Piper suppresses play-as aliases ([LSJ 20050119])
         CardView lisandro = t1.spawnVampire(t1.alice(), "200840", 9);

@@ -607,7 +607,7 @@ public final class CombatCardHelpers {
         return game.view().currentCombat().flatMap(c -> List.of(c.actingMinion(), c.defendingMinion()).stream()
                 .filter(m -> !m.id().equals(subject.id())
                         && Objects.equals(m.controllerId(), subject.controllerId())
-                        && hasClan(BLOOD_BROTHER_CLAN).test(game, m)
+                        && hasClan(Clan.BLOOD_BROTHER).test(game, m)
                         && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(subject, m))
                 .findFirst());
     }

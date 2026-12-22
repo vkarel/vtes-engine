@@ -154,7 +154,7 @@ class VampireWave12DTest {
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(qadir.blood()).isEqualTo(qadirBlood - 1);
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), qadir)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(t.game(), qadir)).isTrue();
 
         // Reg Driscoll (201173): after successful equip, move equipment to another ready minion Alice controls
         CardView sword = t.spawnHandCard(alice, CARD_BASTARD_SWORD);

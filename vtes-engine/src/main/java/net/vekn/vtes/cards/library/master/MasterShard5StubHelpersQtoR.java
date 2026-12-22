@@ -146,7 +146,7 @@ public final class MasterShard5StubHelpersQtoR {
                 && !v.isAnyContested()
                 && anyOf(isReady(), isInTorpor()).test(game, v)
                 && isVampire().test(game, v)
-                && hasClan(CLAN_KIASYD).test(game, v);
+                && hasClan(Clan.KIASYD).test(game, v);
         return CardBuilder.create(id)
                 .name("Ravager")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -176,7 +176,7 @@ public final class MasterShard5StubHelpersQtoR {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_KIASYD),
+                                controlsReadyClan(Clan.KIASYD),
                                 (game, subject) -> game != null && game.views().anyMatch(v -> validHost.test(game, v))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Kiasyd to receive Ravager")
@@ -220,7 +220,7 @@ public final class MasterShard5StubHelpersQtoR {
                 .survivesZeroCounters()
                 .alternateCostSource(StandardGameActions.ravnosCacheAlternateCostSource())
                 .gameAction(StandardGameActions.locationPlay(
-                        0, controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(CLAN_RAVNOS)))))
+                        0, controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(Clan.RAVNOS)))))
                 .providedGameAction(StandardGameActions.ravnosCacheAddCounters())
                 .providedGameAction(StandardGameActions.ravnosCachePayPool())
                 .providedGameAction(StandardGameActions.ravnosCachePayBlood());
@@ -275,7 +275,7 @@ public final class MasterShard5StubHelpersQtoR {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsReadyClan(CLAN_MINISTRY))
+                        .usable(controlsReadyClan(Clan.MINISTRY))
                         .evaluate((game, av) -> StandardGameActions.putPlayedMasterInPlay(
                                 game, av, game.view().player(av.controllerId()))))
                 .trigger(TriggerDefinitionBuilder.create(id + ":master_begin")
@@ -741,7 +741,7 @@ public final class MasterShard5StubHelpersQtoR {
                 && !v.isAnyContested()
                 && anyOf(isReady(), isInTorpor()).test(game, v)
                 && isVampire().test(game, v)
-                && hasClan(CLAN_SAMEDI).test(game, v);
+                && hasClan(Clan.SAMEDI).test(game, v);
         return CardBuilder.create(id)
                 .name("Regenerative Blood")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -753,7 +753,7 @@ public final class MasterShard5StubHelpersQtoR {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_SAMEDI),
+                                controlsReadyClan(Clan.SAMEDI),
                                 controlsMinionMatching(validHost)))
                         .usable(canPayCardPool(1))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1019,7 +1019,7 @@ public final class MasterShard5StubHelpersQtoR {
                 && isVampire().test(game, v)
                 && not(isTitled()).test(game, v)
                 && v.enumValue(Attributes.TITLE, Title.class).value() == null
-                && not(hasClan(CLAN_CAITIFF)).test(game, v)
+                && not(hasClan(Clan.CAITIFF)).test(game, v)
                 && hasSect(Sect.CAMARILLA).test(game, v)
                 && hasMinCapacity(4).test(game, v);
         return CardBuilder.create(id)
@@ -1283,7 +1283,7 @@ public final class MasterShard5StubHelpersQtoR {
                 .usesCounters()
                 .survivesZeroCounters()
                 .gameAction(StandardGameActions.locationPlay(
-                        0, controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(CLAN_BAALI)))))
+                        0, controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(Clan.BAALI)))))
                 .trigger(TriggerDefinitionBuilder.create(id + ":unlock_reset")
                         .name("Ruins of Charizel: Reset Unlock-Phase Infernal Tracker")
                         .onPhaseBegin(Phase.UNLOCK)

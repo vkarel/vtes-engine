@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -217,7 +218,7 @@ public final class MasterShard4StubHelpersItoK {
                                     .filter(v -> ctrl.id().equals(v.controllerId())
                                             && v.isInPlay()
                                             && !v.isAnyContested()
-                                            && (vampireOfClan(CLAN_MINISTRY).test(game, v) || isMummy(v)))
+                                            && (vampireOfClan(Clan.MINISTRY).test(game, v) || isMummy(v)))
                                     .count();
                             StandardGameActions.putPlayedMasterInPlay(game, av, ctrl);
                             av.provider().or(av::subject).ifPresent(card -> {
@@ -630,7 +631,7 @@ public final class MasterShard4StubHelpersItoK {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isVampire().test(game, v)
-                && hasClan(CLAN_TREMERE_ANTITRIBU).test(game, v)
+                && hasClan(Clan.TREMERE_ANTITRIBU).test(game, v)
                 && anyOf(isReady(), isInTorpor()).test(game, v)
                 && CardRequirements.evaluateWithoutPlayAsAliases(() -> isTitled().test(game, v));
 
@@ -679,7 +680,7 @@ public final class MasterShard4StubHelpersItoK {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && anyOf(isReady(), isInTorpor()).test(game, v)
-                && vampireOfClan(CLAN_TREMERE_ANTITRIBU).test(game, v);
+                && vampireOfClan(Clan.TREMERE_ANTITRIBU).test(game, v);
 
         return CardBuilder.create(id)
                 .name("Infernal Pact")
@@ -691,7 +692,7 @@ public final class MasterShard4StubHelpersItoK {
                         .master()
                         .assignable(isPlayer())
                         .usable(canPayCardPool(1))
-                        .usable(controlsReadyClan(CLAN_TREMERE_ANTITRIBU))
+                        .usable(controlsReadyClan(Clan.TREMERE_ANTITRIBU))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Tremere antitribu you control to receive Infernal Pact")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -760,13 +761,13 @@ public final class MasterShard4StubHelpersItoK {
                 .unique()
                 .clan(CLAN_NOSFERATU_ANTITRIBU)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_NOSFERATU_ANTITRIBU)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")
                         .name("Information Network: +1 Intercept")
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Information Network"))
                         .inPlayProvidedAbility()
-                        .assignable(vampireOfClan(CLAN_NOSFERATU_ANTITRIBU))
+                        .assignable(vampireOfClan(Clan.NOSFERATU_ANTITRIBU))
                         .usable(allOf(isBlockingMinion(), canGainIntercept()))
                         .usable((game, provider, subject) -> subject != null
                                 && !subject.isAnyContested()
@@ -1019,7 +1020,7 @@ public final class MasterShard4StubHelpersItoK {
                         id,
                         1,
                         CLAN_ISHTARRI,
-                        allOf(anyOf(isReady(), isInTorpor()), vampireOfClan(CLAN_ISHTARRI)),
+                        allOf(anyOf(isReady(), isInTorpor()), vampireOfClan(Clan.ISHTARRI)),
                         1));
     }
 
@@ -1044,7 +1045,7 @@ public final class MasterShard4StubHelpersItoK {
                 .poolCost(2)
                 .unique()
                 .location()
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_VENTRUE)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.VENTRUE)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":vote_strength")
                         .name("Island of Yiaros: Lock for +X Strength (X = Votes)")
                         .preStrikeResolutionUse()
@@ -1215,7 +1216,7 @@ public final class MasterShard4StubHelpersItoK {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .clan(CLAN_PANDER)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_PANDER)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.PANDER)))
                 .trigger(TriggerDefinitionBuilder.create(id + ":clear_chosen_pander")
                         .name("Joseph Pander: Clear Chosen Pander at End of Turn")
                         .onTurnEnd()
@@ -1305,7 +1306,7 @@ public final class MasterShard4StubHelpersItoK {
                                     .filter(v -> v.isInPlay()
                                             && !v.isAnyContested()
                                             && anyOf(isReady(), isInTorpor()).test(game, v)
-                                            && vampireOfClan(CLAN_PANDER).test(game, v))
+                                            && vampireOfClan(Clan.PANDER).test(game, v))
                                     .ifPresent(pander -> {
                                         jp.markUsedThisTurn(JOSEPH_CHOOSE_KEY);
                                         jp.set(Attributes.OPTION, pander.id().toString());
@@ -1318,7 +1319,7 @@ public final class MasterShard4StubHelpersItoK {
                                 .directed(true)
                                 .requiredClans(CLAN_PANDER)
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                        .assignable(vampireOfClan(CLAN_PANDER))
+                        .assignable(vampireOfClan(Clan.PANDER))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && !provider.isUsedThisTurn(JOSEPH_RUSH_KEY)
@@ -1446,7 +1447,7 @@ public final class MasterShard4StubHelpersItoK {
                 .clan(CLAN_BANU_HAQIM)
                 .poolCost(2)
                 .actionModifier(LibraryActionModifiers.khabarCommunityStealth())
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_BANU_HAQIM)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.BANU_HAQIM)))
                 .providedGameAction(MasterCardHelpers.burnPermanentDirectedAction(
                         id + ":burn",
                         "The Khabar: Community (Burn)",
@@ -1473,7 +1474,7 @@ public final class MasterShard4StubHelpersItoK {
                 .location()
                 .clan(CLAN_MINISTRY)
                 .poolCost(2)
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_MINISTRY)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":remove_for_pool")
                         .name("Khobar Towers: Remove Ready Minion for Pool")
                         .use()
@@ -1656,7 +1657,7 @@ public final class MasterShard4StubHelpersItoK {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_TOREADOR),
+                                controlsReadyClan(Clan.TOREADOR),
                                 existsViewMatching(readyVampire)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready vampire to receive Kindred Society Games")
@@ -1837,13 +1838,13 @@ public final class MasterShard4StubHelpersItoK {
                 .unique()
                 .clan(CLAN_RAVNOS)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_RAVNOS)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.RAVNOS)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")
                         .name("Kumpania: Lock for +1 Intercept")
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Kumpania"))
                         .inPlayProvidedAbility()
-                        .assignable(allOf(vampireOfClan(CLAN_RAVNOS), hasMinCapacity(5)))
+                        .assignable(allOf(vampireOfClan(Clan.RAVNOS), hasMinCapacity(5)))
                         .usable(allOf(isBlockingMinion(), canGainIntercept()))
                         .usable((game, provider, subject) -> subject != null
                                 && !subject.isAnyContested()
@@ -2169,7 +2170,7 @@ public final class MasterShard4StubHelpersItoK {
                 && view.isInPlay()
                 && !view.isAnyContested()
                 && playerId.equals(view.controllerId())
-                && vampireOfClan(CLAN_PANDER).test(game, view);
+                && vampireOfClan(Clan.PANDER).test(game, view);
     }
 
     private static List<UUID> inPlayPanders(Game game) {
@@ -2177,7 +2178,7 @@ public final class MasterShard4StubHelpersItoK {
                 .filter(v -> v.isInPlay()
                         && !v.isAnyContested()
                         && anyOf(isReady(), isInTorpor()).test(game, v)
-                        && vampireOfClan(CLAN_PANDER).test(game, v))
+                        && vampireOfClan(Clan.PANDER).test(game, v))
                 .map(View::id)
                 .toList();
     }

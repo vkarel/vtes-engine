@@ -646,7 +646,7 @@ public final class ActionModifierReactionHelpers {
     public static void burnLoupOnSuccessfulToreadorAction(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        boolean isToreador = CardRequirements.hasClan("Toreador").test(game, action.actingMinion());
+        boolean isToreador = CardRequirements.hasClan(Clan.TOREADOR).test(game, action.actingMinion());
         if (isToreador) {
             burnAllInPlayLoups(game);
         }
@@ -1817,7 +1817,7 @@ public final class ActionModifierReactionHelpers {
 
     private static boolean tryOpenFollowTheAlphaForSide(
             Game game, View gangrelCombatant, View opposing, ActionView parentAction) {
-        if (!hasClan("Gangrel antitribu").test(game, gangrelCombatant)) {
+        if (!hasClan(Clan.GANGREL_ANTITRIBU).test(game, gangrelCombatant)) {
             return false;
         }
         if (opposing.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
@@ -1860,7 +1860,7 @@ public final class ActionModifierReactionHelpers {
                 && !v.isContested()
                 && !v.optionalBoolean(Attributes.LOCKED, false)
                 && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                && hasClan("Gangrel antitribu").test(game, v);
+                && hasClan(Clan.GANGREL_ANTITRIBU).test(game, v);
     }
 
     /**

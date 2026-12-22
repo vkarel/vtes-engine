@@ -2020,7 +2020,7 @@ public class GameEventHandler {
                     ? combat.defendingMinion()
                     : combat.actingMinion();
             if (opp != null && opp.isInPlay() && !opp.isAnyContested()
-                    && CardRequirements.hasClan("Salubri antitribu").test(game, opp)) {
+                    && CardRequirements.hasClan(Clan.SALUBRI_ANTITRIBU).test(game, opp)) {
                 credit = opp;
             }
         } else {
@@ -2028,7 +2028,7 @@ public class GameEventHandler {
             if (act != null && act.isDirected() && !victim.id().equals(act.actingMinionId())) {
                 View actor = act.actingMinion();
                 if (actor != null && actor.isInPlay() && !actor.isAnyContested()
-                        && CardRequirements.hasClan("Salubri antitribu").test(game, actor)) {
+                        && CardRequirements.hasClan(Clan.SALUBRI_ANTITRIBU).test(game, actor)) {
                     credit = actor;
                 }
             }
@@ -2857,7 +2857,7 @@ public class GameEventHandler {
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
             View actor = action.actingMinion();
             if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                    && CardRequirements.isVampire().and(CardRequirements.hasClan("Nosferatu")).test(game, actor)) {
+                    && CardRequirements.isVampire().and(CardRequirements.hasClan(Clan.NOSFERATU)).test(game, actor)) {
                 actor.set(Attributes.LOCKED, false);
             }
         }
@@ -3714,7 +3714,7 @@ public class GameEventHandler {
                 && action.optionalBoolean(Attributes.WARSAW_STATION_UNLOCK, false)) {
             View actor = action.actingMinion();
             if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                    && CardRequirements.isVampire().and(CardRequirements.hasClan("Nosferatu")).test(game, actor)) {
+                    && CardRequirements.isVampire().and(CardRequirements.hasClan(Clan.NOSFERATU)).test(game, actor)) {
                 actor.set(Attributes.LOCKED, false);
             }
         }

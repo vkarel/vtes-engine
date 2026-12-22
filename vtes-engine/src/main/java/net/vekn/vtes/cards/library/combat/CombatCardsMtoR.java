@@ -1645,7 +1645,7 @@ public final class CombatCardsMtoR {
                 .onAttach((game, combat, eff) -> eff.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
-                        .filter(t -> t.isInPlay() && !t.isContested() && hasClan("Nosferatu").test(game, t))
+                        .filter(t -> t.isInPlay() && !t.isContested() && hasClan(Clan.NOSFERATU).test(game, t))
                         .ifPresent(target -> eff.sourceCardId()
                                 .filter(game::hasView)
                                 .map(game::getView)
@@ -1688,13 +1688,13 @@ public final class CombatCardsMtoR {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .nonCombatant()
                         .combat(octopodEffect(id + ":san", 1))
-                        .assignable(allOf(vampireWith("san"), hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN)))
+                        .assignable(allOf(vampireWith("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReady(), canPayBlood(1), sameCircleInCombat))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .nonCombatant()
                         .combat(octopodEffect(id + ":SAN", 2))
-                        .assignable(allOf(vampireWithSuperior("san"), hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN)))
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReady(), canPayBlood(1), sameCircleInCombat))
                         .usable(StandardGameActions.handProviderUsable()));
     }
@@ -1738,7 +1738,7 @@ public final class CombatCardsMtoR {
                                         CombatCardHelpers.attachCombatSubEffect(
                                                 game, combat, oppIdDef, CombatEffectDuration.COMBAT,
                                                 combat.opposingMinionId(s), -1))))
-                        .assignable(vampireOfClan("Samedi"))
+                        .assignable(vampireOfClan(Clan.SAMEDI))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 
@@ -2264,7 +2264,7 @@ public final class CombatCardsMtoR {
                                 .duration(CombatEffectDuration.COMBAT)
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .aggravatedHandDamage(true))
-                        .assignable(vampireOfClan("Gargoyle"))
+                        .assignable(vampireOfClan(Clan.GARGOYLE))
                         .usable(notPlayedCombatCardInCombat(id))
                         .usable(StandardGameActions.handProviderUsable()));
     }
@@ -2350,7 +2350,7 @@ public final class CombatCardsMtoR {
                                         CombatStep.END_OF_COMBAT)
                                 .onAttach(CombatShard4StubHelpers::resolveRealityMirror)
                                 .build())
-                        .assignable(vampireOfClan("Malkavian antitribu"))
+                        .assignable(vampireOfClan(Clan.MALKAVIAN_ANTITRIBU))
                         .usable(allOf(isReady(), eligible))
                         .usable(StandardGameActions.handProviderUsable())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -2576,7 +2576,7 @@ public final class CombatCardsMtoR {
                                                     game.view().player(s.controllerId()).reconcile();
                                                     game.reconcile();
                                                 }))))
-                        .assignable(vampireOfClan("Salubri antitribu"))
+                        .assignable(vampireOfClan(Clan.SALUBRI_ANTITRIBU))
                         .usable(allOf(CombatCardHelpers.selfReadyAndOpponentNotReady(), notHasAttachedCard(id)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .trigger(TriggerDefinitionBuilder.create()

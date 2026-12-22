@@ -248,8 +248,9 @@ final class CombatStateSupport {
             return false;
         }
         for (String token : aggClans.split(",")) {
-            String trimmed = token.trim();
-            if (!trimmed.isEmpty() && CardRequirements.hasClan(trimmed).test(game, opponentView)) {
+            if (Clan.fromName(token)
+                    .map(c -> CardRequirements.hasClan(c).test(game, opponentView))
+                    .orElse(false)) {
                 return true;
             }
         }
@@ -1169,8 +1170,9 @@ final class CombatStateSupport {
                     String aggClans = sourceMinion.get(Attributes.AGGRAVATED_DAMAGE_AGAINST_CLAN);
                     if (aggClans != null && !aggClans.isBlank()) {
                         for (String token : aggClans.split(",")) {
-                            String trimmed = token.trim();
-                            if (!trimmed.isEmpty() && CardRequirements.hasClan(trimmed).test(game, target)) {
+                            if (Clan.fromName(token)
+                                    .map(c -> CardRequirements.hasClan(c).test(game, target))
+                                    .orElse(false)) {
                                 upgradeToAggravated = true;
                                 break;
                             }

@@ -230,8 +230,8 @@ class CryptShard15AuditRegressionTest {
                 Arg.of(CryptCardsPtoQ.QADIR_NEW_CLAN, "Toreador"));
         t2.resolveCurrentActionUnblocked();
         assertThat(qadir.blood()).isEqualTo(8);
-        assertThat(CardRequirements.hasClan("Toreador").test(t2.game(), qadir)).isTrue();
-        assertThat(CardRequirements.hasClan("Banu Haqim").test(t2.game(), qadir)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.TOREADOR).test(t2.game(), qadir)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.BANU_HAQIM).test(t2.game(), qadir)).isFalse();
         qadir.set(Attributes.LOCKED, false);
         assertThat(qadir.usableGameActions()).extracting(d -> d.id()).doesNotContain("201137:change_clan");
 
@@ -506,8 +506,8 @@ class CryptShard15AuditRegressionTest {
         CardView incomingAdv = t3.spawnUncontrolled(t3.alice(), "201113", 0);
         t3.game().reconcile();
         StandardMinionLifecycleActions.performVampireMerge(t3.game(), basePet, incomingAdv);
-        assertThat(CardRequirements.hasClan("Baali").test(t3.game(), basePet)).isTrue();
-        assertThat(CardRequirements.hasClan("Malkavian").test(t3.game(), basePet)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.BAALI).test(t3.game(), basePet)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.MALKAVIAN).test(t3.game(), basePet)).isFalse();
 
         // 4. Peter "Outback295" Rophail (201115): burn 1 conviction for maneuver vs monster, NOT vs human ally
         CardTestHarness t4 = CardTestHarness.twoPlayer();
@@ -844,10 +844,10 @@ class CryptShard15AuditRegressionTest {
         CardTestHarness t1 = CardTestHarness.twoPlayer();
         CardView philip = t1.spawnVampire(t1.alice(), "201121", 7);
         t1.game().reconcile();
-        assertThat(CardRequirements.hasClan("Ventrue").test(t1.game(), philip)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(t1.game(), philip)).isFalse();
         assertThat(CardRequirements.evaluateWithPlayAsVampire(
                 t1.game(), philip, CARD_HIGH_STAKES, GameActionType.ACTION,
-                () -> CardRequirements.hasClan("Ventrue").test(t1.game(), philip))).isTrue();
+                () -> CardRequirements.hasClan(Clan.VENTRUE).test(t1.game(), philip))).isTrue();
 
         // 2. Porphyrion (201129) [LSJ 20080526]: search works even when entering play contested, hand INDEX clean
         CardTestHarness t2 = CardTestHarness.twoPlayer();
@@ -1032,7 +1032,7 @@ class CryptShard15AuditRegressionTest {
             CardView v = t.spawnVampire(t.bob(), spec.id(), spec.capacity());
             t.game().reconcile();
             assertThat(v.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(spec.capacity());
-            assertThat(CardRequirements.hasClan(spec.clan()).test(t.game(), v)).isTrue();
+            assertThat(CardRequirements.hasClan(Clan.fromName(spec.clan()).orElseThrow()).test(t.game(), v)).isTrue();
             assertThat(CardRequirements.hasSect(spec.sect()).test(t.game(), v)).isTrue();
             if (spec.title() != null) {
                 assertThat(CardRequirements.hasTitle(spec.title()).test(t.game(), v)).isTrue();

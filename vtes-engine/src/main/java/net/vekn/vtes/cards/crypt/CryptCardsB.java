@@ -212,8 +212,8 @@ public final class CryptCardsB {
                         (actor, target) -> isVampire().test(actor.game(), target)
                                 && target.integerValue(Attributes.CAPACITY, 0).value()
                                 < actor.integerValue(Attributes.CAPACITY, 0).value()
-                                && !hasClan("Giovanni").test(actor.game(), target)
-                                && !hasClan("Nosferatu").test(actor.game(), target))));
+                                && !hasClan(Clan.GIOVANNI).test(actor.game(), target)
+                                && !hasClan(Clan.NOSFERATU).test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200170")
                 .name("Barry (G2)")
@@ -1536,9 +1536,9 @@ public final class CryptCardsB {
                     if (oppId != null && game.hasView(oppId)) {
                         View opp = game.getView(oppId);
                         if (CardRequirements.isVampire().test(game, opp)
-                                && (hasClan("Malkavian").test(game, opp)
+                                && (hasClan(Clan.MALKAVIAN).test(game, opp)
                                 || (merged && host.optionalMergedCard().isEmpty()
-                                && hasClan("Tzimisce").test(game, opp)))) {
+                                && hasClan(Clan.TZIMISCE).test(game, opp)))) {
                             bonus += 1;
                         }
                     }
@@ -2395,7 +2395,7 @@ public final class CryptCardsB {
                         noActiveGameAction(),
                         isReady(),
                         isVampire(),
-                        hasClan("Giovanni"),
+                        hasClan(Clan.GIOVANNI),
                         hasBlood(1)))
                 .usable(providerAllOf(
                         providerReady(),
@@ -2410,7 +2410,7 @@ public final class CryptCardsB {
                                     && !v.isContested()
                                     && benedictCtrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                     && isVampire().test(game, v)
-                                    && hasClan("Giovanni").test(game, v))
+                                    && hasClan(Clan.GIOVANNI).test(game, v))
                             .mapToInt(v -> v.integerValue(Attributes.CAPACITY, 0).value())
                             .max()
                             .orElse(0);
@@ -2497,7 +2497,7 @@ public final class CryptCardsB {
                         v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                 && !v.isContested()
                                 && isVampire().test(game, v)
-                                && hasClan("Giovanni").test(game, v)))
+                                && hasClan(Clan.GIOVANNI).test(game, v)))
                 .toList();
     }
 

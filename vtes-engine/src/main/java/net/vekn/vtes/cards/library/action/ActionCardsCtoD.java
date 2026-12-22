@@ -55,7 +55,7 @@ public final class ActionCardsCtoD {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Baali"))
+                        .assignable(vampireOfClan(Clan.BAALI))
                         .usable(readyWithBlood(1))));
 
         add(cards, carrionCoffin("100300"));
@@ -182,7 +182,7 @@ public final class ActionCardsCtoD {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(allOf(vampireOfClan("Banu Haqim"), hasMinCapacity(5)))
+                        .assignable(allOf(vampireOfClan(Clan.BANU_HAQIM), hasMinCapacity(5)))
                         .usable(readyWithPool(1))));
 
         add(cards, cleansingRitual("100357"));
@@ -619,7 +619,7 @@ public final class ActionCardsCtoD {
                         .action(ActionDefinition.builder().putsVampireInPlay())
                         .assignable(allOf(
                                 isVampire(),
-                                hasAnyClan("Tremere", "Tremere antitribu"),
+                                hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU),
                                 isNonSterile()))
                         .usable(readyWithPool(2))));
 
@@ -650,7 +650,7 @@ public final class ActionCardsCtoD {
                                                 action.actingPlayerId(),
                                                 "102213"))
                                 .resolveAction(StandardGameActions::putPlayedActionCardInPlay))
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, subject) -> game != null && subject != null
@@ -895,7 +895,7 @@ public final class ActionCardsCtoD {
                         .action()
                         .assignable(allOf(
                                 isVampire(),
-                                hasAnyClan("Malkavian", "Malkavian antitribu")))
+                                hasAnyClan(Clan.MALKAVIAN, Clan.MALKAVIAN_ANTITRIBU)))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100528")
@@ -1022,7 +1022,7 @@ public final class ActionCardsCtoD {
                 .clan("Lasombra")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Lasombra"))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100592")
@@ -1594,7 +1594,7 @@ public final class ActionCardsCtoD {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction(ActionCardHelpers::attachPlayedActionToActor))
-                        .assignable(vampireOfClan("Daughter of Cacophony"))
+                        .assignable(vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY))
                         .usable(readyWithBlood(1)))
                 .trigger(TriggerDefinitionBuilder.create()
                         .id(id + ":unlock_fill")
@@ -1623,14 +1623,16 @@ public final class ActionCardsCtoD {
                         .baseStealth(1)
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            String clan = action.optionalString(Attributes.CLAN).orElse(null);
+                            Clan chosenClan = action.optionalString(Attributes.CLAN)
+                                    .flatMap(Clan::fromName)
+                                    .orElse(null);
                             int actorCap = LibraryCardSupport.capacityOf(action.actingMinion());
-                            if (clan == null || clan.isBlank()) {
+                            if (chosenClan == null) {
                                 return;
                             }
                             game.views()
                                     .filter(v -> isVampire().test(game, v) && isReady().test(game, v)
-                                            && hasClan(clan).test(game, v)
+                                            && hasClan(chosenClan).test(game, v)
                                             && LibraryCardSupport.capacityOf(v) < actorCap)
                                     .toList()
                                     .forEach(v -> {
@@ -1756,7 +1758,7 @@ public final class ActionCardsCtoD {
                                         .map(View::id)
                                         .toList())
                                 .build())
-                        .assignable(allOf(isVampire(), hasClan("Nagaraja")))
+                        .assignable(allOf(isVampire(), hasClan(Clan.NAGARAJA)))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, subject) -> game.views().anyMatch(v -> isWraithTarget.test(game, v)))))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":reaction")
@@ -1771,7 +1773,7 @@ public final class ActionCardsCtoD {
                                                 .toList())
                                         .orElse(List.of()))
                                 .build())
-                        .assignable(allOf(isVampire(), hasClan("Nagaraja")))
+                        .assignable(allOf(isVampire(), hasClan(Clan.NAGARAJA)))
                         .usable(allOf(isReady(),
                                 (BiPredicate<Game, View>) (game, subject) -> game.view().currentCombat()
                                         .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
@@ -1840,7 +1842,7 @@ public final class ActionCardsCtoD {
                                                 game.reconcile();
                                             }
                                         })))
-                        .assignable(vampireOfClan("Ministry"))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> !preyMinions(game, s.controllerId()).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1984,7 +1986,7 @@ public final class ActionCardsCtoD {
     private static CardBuilder defenderOfTheHaven(String id) {
         BiPredicate<Game, View> bigGargoyle = (game, v) -> isVampire().test(game, v)
                 && isReady().test(game, v)
-                && hasClan("Gargoyle").test(game, v)
+                && hasClan(Clan.GARGOYLE).test(game, v)
                 && ActionCardHelpers.capacityOf(v) > 4
                 && notHasAttachedCard(id).test(game, v);
         return CardBuilder.create(id)
@@ -2007,7 +2009,7 @@ public final class ActionCardsCtoD {
                                             action.actingPlayer().reconcile();
                                         }))))
                         .argument(ActionCardHelpers.inPlayMinionArgument_Wave16(bigGargoyle))
-                        .assignable(anyOf(vampireOfClan("Tremere"), vampireOfClan("Tremere antitribu")))
+                        .assignable(anyOf(vampireOfClan(Clan.TREMERE), vampireOfClan(Clan.TREMERE_ANTITRIBU)))
                         .usable(allOf(readyWithBlood(1), existsViewMatching(bigGargoyle))));
     }
 
@@ -2057,7 +2059,7 @@ public final class ActionCardsCtoD {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
                                     action.sourceCard().ifPresent(card -> card.set(Attributes.BLOOD, 1));
                                 }))
-                        .assignable(vampireOfClan("Ishtarri"))
+                        .assignable(vampireOfClan(Clan.ISHTARRI))
                         .usable(readyWithBlood(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":add_counter")
                         .name("Despiral: Add Counter")
@@ -2079,7 +2081,7 @@ public final class ActionCardsCtoD {
                                                 }
                                             });
                                 }))
-                        .assignable(vampireOfClan("Ishtarri"))
+                        .assignable(vampireOfClan(Clan.ISHTARRI))
                         .usable((game, provider, subject) -> isAttachedReadyUnlockedBearer(game, provider, subject)
                                 && subject.optionalInteger(Attributes.BLOOD, 0)
                                 >= provider.optionalInteger(Attributes.BLOOD, 0)));
@@ -2101,7 +2103,7 @@ public final class ActionCardsCtoD {
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
                                         .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
                                         .ifPresent(target -> target.set(Attributes.CANNOT_BLOCK_CLAN, "Nosferatu"))))
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(readyWithBlood(1))
                         .argument(ActionCardHelpers.anyReadyMinionArg()));
     }
@@ -2129,7 +2131,7 @@ public final class ActionCardsCtoD {
                                 .candidates(av -> youngerUncontrolledIds(
                                         av.game(), av.subject().orElse(null), "Harbinger of Skulls"))
                                 .build())
-                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> !youngerUncontrolledIds(game, s, "Harbinger of Skulls").isEmpty())))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2147,7 +2149,7 @@ public final class ActionCardsCtoD {
                                 .candidates(av -> ActionCardHelpers.cryptMatchingIds(av.game(), av.controllerId(),
                                         c -> "Harbinger of Skulls".equalsIgnoreCase(c.get(Card.CLAN))))
                                 .build())
-                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> !ActionCardHelpers.cryptMatchingIds(game, s.controllerId(),
                                         c -> "Harbinger of Skulls".equalsIgnoreCase(c.get(Card.CLAN))).isEmpty())));
@@ -2159,15 +2161,15 @@ public final class ActionCardsCtoD {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> action.targetMinion().ifPresent(victim -> {
-                            String clan = victim.value(Attributes.CLAN).value();
+                            Clan victimClan = evaluatedClan(victim).orElse(null);
                             UUID victimCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
                             game.queue().push(Events.changeMinionRegion(
                                     victim.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
-                            if (clan != null && !clan.isBlank()) {
+                            if (victimClan != null) {
                                 game.views()
                                         .filter(v -> v.isInPlay() && !v.isContested())
                                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                                        .filter(v -> isVampire().test(game, v) && hasClan(clan).test(game, v))
+                                        .filter(v -> isVampire().test(game, v) && hasClan(victimClan).test(game, v))
                                         .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                         .forEach(v -> StandardGameActions.payBlood(v, 1));
                             }
@@ -2467,10 +2469,11 @@ public final class ActionCardsCtoD {
         if (game == null || actor == null) {
             return List.of();
         }
+        Clan requiredClan = clan != null ? Clan.fromName(clan).orElse(null) : null;
         int actorCap = ActionCardHelpers.capacityOf(actor);
         return game.view().player(actor.controllerId()).uncontrolled().stream()
                 .filter(c -> c.optionalCard().map(Card::isVampire).orElse(false))
-                .filter(c -> clan == null || hasClan(clan).test(game, c))
+                .filter(c -> clan == null || (requiredClan != null && hasClan(requiredClan).test(game, c)))
                 .filter(c -> ActionCardHelpers.capacityOf(c) < actorCap)
                 .map(View::id)
                 .toList();

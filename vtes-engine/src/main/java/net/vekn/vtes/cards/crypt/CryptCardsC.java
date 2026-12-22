@@ -2737,7 +2737,7 @@ public final class CryptCardsC {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Nosferatu").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.NOSFERATU).test(game, v))
                 .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() < cap)
                 .map(View::id)
                 .toList();

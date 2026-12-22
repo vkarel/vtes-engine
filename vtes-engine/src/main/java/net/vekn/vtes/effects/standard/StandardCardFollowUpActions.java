@@ -776,7 +776,7 @@ public final class StandardCardFollowUpActions {
                     boolean hasHecata = game.views().anyMatch(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                             && !v.isAnyContested()
                             && isVampire().test(game, v)
-                            && hasClan("Hecata").test(game, v)
+                            && hasClan(Clan.HECATA).test(game, v)
                             && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, v));
                     if (hasHecata) {
                         openFollowUpPrompt(game, CAPPADOCIAN_CRYPT_BLOOD, ctrlId, crypt.id(), action.id());
@@ -807,7 +807,7 @@ public final class StandardCardFollowUpActions {
                                     .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> !v.isAnyContested())
                                     .filter(v -> isVampire().test(av.game(), v))
-                                    .filter(v -> hasClan("Hecata").test(av.game(), v))
+                                    .filter(v -> hasClan(Clan.HECATA).test(av.game(), v))
                                     .filter(v -> CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(av.game(), v))
                                     .map(View::id)
                                     .toList();
@@ -819,7 +819,7 @@ public final class StandardCardFollowUpActions {
                         .filter(target -> av.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
                                 && !target.isAnyContested()
                                 && isVampire().test(game, target)
-                                && hasClan("Hecata").test(game, target)
+                                && hasClan(Clan.HECATA).test(game, target)
                                 && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, target))
                         .ifPresent(target -> av.subject().ifPresent(crypt -> {
                             if (crypt.isInPlay()
@@ -1864,7 +1864,7 @@ public final class StandardCardFollowUpActions {
             }
             if (region != Region.REMOVED || subject == null || game == null
                     || !isVampire().test(game, subject)
-                    || !hasClan("Tzimisce").test(game, subject)) {
+                    || !hasClan(Clan.TZIMISCE).test(game, subject)) {
                 return false;
             }
             return provider.attachedToId()

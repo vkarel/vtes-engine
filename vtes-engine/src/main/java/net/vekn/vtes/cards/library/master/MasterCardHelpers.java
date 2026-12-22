@@ -282,7 +282,7 @@ public final class MasterCardHelpers {
             builder.usable(canPayCardPool(poolCost));
         }
         if (requiredClan != null) {
-            builder.usable(controlsReadyClan(requiredClan));
+            builder.usable(controlsReadyClan(parseClanOrThrow(requiredClan)));
         }
         builder.usable((game, s) -> s instanceof PlayerView p && game.views()
                 .anyMatch(v -> v.isInPlay() && !v.isAnyContested()
@@ -652,7 +652,7 @@ public final class MasterCardHelpers {
                 .master()
                 .assignable(isPlayer());
         if (clanReq != null) {
-            play.usable(controlsReadyClan(clanReq));
+            play.usable(controlsReadyClan(parseClanOrThrow(clanReq)));
         }
         play.usable((game, subject) -> game.views().anyMatch(v -> v.isInPlay() && !v.isAnyContested() && chosenFilter.test(game, v))
                         && game.views().anyMatch(v -> v.isInPlay() && !v.isAnyContested()
@@ -717,6 +717,7 @@ public final class MasterCardHelpers {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder clanBloodToUncontrolledMaster(String id, String name, String clan) {
+        Clan requiredClan = parseClanOrThrow(clan);
         return CardBuilder.create(id)
                 .name(name)
                 .type(MASTER_TYPE)
@@ -724,7 +725,7 @@ public final class MasterCardHelpers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .usable(allOf(
-                                controlsReadyClan(clan),
+                                controlsReadyClan(requiredClan),
                                 (game, subject) -> !uncontrolledClanVampires(game, subject.id(), clan).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -739,7 +740,7 @@ public final class MasterCardHelpers {
                                     .filter(v -> v.isInPlay() && !v.isAnyContested())
                                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                     .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                    .filter(v -> isVampire().test(game, v) && hasClan(clan).test(game, v))
+                                    .filter(v -> isVampire().test(game, v) && hasClan(requiredClan).test(game, v))
                                     .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                     .toList()) {
                                 StandardGameActions.payBlood(v, 1);
@@ -1030,7 +1031,7 @@ public final class MasterCardHelpers {
         }
         BiPredicate<Game, View> usable = (game, subject) -> true;
         if (requiredClan != null && !requiredClan.isBlank()) {
-            usable = allOf(usable, controlsReadyClan(requiredClan));
+            usable = allOf(usable, controlsReadyClan(parseClanOrThrow(requiredClan)));
         }
         GameActionDefinitionBuilder playBuilder = GameActionDefinitionBuilder.create()
                 .master()
@@ -1231,7 +1232,7 @@ public final class MasterCardHelpers {
                         return CostModifier.CostDelta.ZERO;
                     }
                     View payer = ctx.payingMinion();
-                    if (!hasClan(clan).test(ctx.game(), payer)) {
+                    if (!hasClan(parseClanOrThrow(clan)).test(ctx.game(), payer)) {
                         return CostModifier.CostDelta.ZERO;
                     }
                     if (slaveOnly && !isSlave().test(ctx.game(), payer)) {
@@ -1241,7 +1242,7 @@ public final class MasterCardHelpers {
                 })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
-                        .usable(controlsReadyClan(clan))
+                        .usable(controlsReadyClan(parseClanOrThrow(clan)))
                         .usable(canPayCardPool(1))
                         .evaluate((game, av) -> StandardGameActions.putPlayedMasterInPlay(
                                 game, av, game.view().player(av.controllerId()))))
@@ -1658,9 +1659,10 @@ public final class MasterCardHelpers {
             String targetClan,
             Sect targetSect,
             boolean influencePhaseOnly) {
+        Clan parsedTargetClan = targetClan != null ? parseClanOrThrow(targetClan) : null;
         BiPredicate<Game, View> targetPred = (game, v) -> isVampire().test(game, v)
                 && inRegion(Region.UNCONTROLLED).test(game, v)
-                && (targetClan == null || hasClan(targetClan).test(game, v))
+                && (parsedTargetClan == null || hasClan(parsedTargetClan).test(game, v))
                 && (targetSect == null || hasSect(targetSect).test(game, v));
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
@@ -1688,7 +1690,7 @@ public final class MasterCardHelpers {
         }
         return cb
                 .gameAction(StandardGameActions.locationPlay(
-                        poolCost, requiredClan != null ? controlsReadyClan(requiredClan) : null))
+                        poolCost, requiredClan != null ? controlsReadyClan(parseClanOrThrow(requiredClan)) : null))
                 .providedGameAction(useBuilder
                         .usable((game, provider, subject) -> unlockedLocationControlledByPlayer().test(game, provider, subject)
                                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
@@ -1722,12 +1724,18 @@ public final class MasterCardHelpers {
     }
 
     static List<UUID> uncontrolledClanVampires(Game game, UUID controllerId, String clan) {
+        Clan requiredClan = parseClanOrThrow(clan);
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                 .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> isVampire().test(game, v) && hasClan(clan).test(game, v))
+                .filter(v -> isVampire().test(game, v) && hasClan(requiredClan).test(game, v))
                 .map(View::id)
                 .toList();
+    }
+
+    static Clan parseClanOrThrow(String clan) {
+        return Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
     }
 
     static List<UUID> uncontrolledMatching(Game game, UUID playerId, Predicate<View> pred) {

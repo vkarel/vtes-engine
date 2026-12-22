@@ -202,11 +202,11 @@ class CardRequirementsTest {
 
     @Test
     void shouldCheckControlsMinionMatching() {
-        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan("Toreador"))
+        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan(Clan.TOREADOR))
                 .test(game, player1)).isTrue();
-        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan("Toreador"))
+        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan(Clan.TOREADOR))
                 .test(game, player2)).isFalse();
-        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan("Toreador"))
+        assertThat(CardRequirements.controlsMinionMatching(CardRequirements.hasClan(Clan.TOREADOR))
                 .test(game, caineVampire)).isFalse();
 
         assertThat(CardRequirements.controlsMinionsMatching(2,
@@ -215,7 +215,7 @@ class CardRequirementsTest {
         assertThat(CardRequirements.controlsMinionsMatching(3,
                         CardRequirements.allOf(CardRequirements.isReady(), CardRequirements.isVampire()))
                 .test(game, player1)).isFalse();
-        assertThat(CardRequirements.controlsMinionsMatching(0, CardRequirements.hasClan("Nobody"))
+        assertThat(CardRequirements.controlsMinionsMatching(0, CardRequirements.hasClan(Clan.CAITIFF))
                 .test(game, player1)).isTrue();
     }
 
@@ -233,10 +233,10 @@ class CardRequirementsTest {
         assertThat(CardRequirements.hasAllSuperiorDisciplines("ANI", "CEL").test(game, caineVampire)).isTrue();
         assertThat(CardRequirements.hasAllSuperiorDisciplines("ANI", "tha").test(game, caineVampire)).isFalse();
 
-        assertThat(CardRequirements.hasClan("Tzimisce").test(game, caineVampire)).isTrue();
-        assertThat(CardRequirements.hasAnyClan("Gangrel", "Tzimisce").test(game, caineVampire)).isTrue();
-        assertThat(CardRequirements.hasNotClan("Caitiff").test(game, caineVampire)).isTrue();
-        assertThat(CardRequirements.hasNotClan("Tzimisce").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.TZIMISCE).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasAnyClan(Clan.GANGREL, Clan.TZIMISCE).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasNotClan(Clan.CAITIFF).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasNotClan(Clan.TZIMISCE).test(game, caineVampire)).isFalse();
 
         assertThat(CardRequirements.hasPath("Caine").test(game, caineVampire)).isTrue();
         assertThat(CardRequirements.hasPath("Caine").test(game, camarillaPrince)).isFalse();
@@ -842,8 +842,8 @@ class CardRequirementsTest {
         assertThat(CardRequirements.vampireWithAnySuperior("obf", "PRO").test(game, caineVampire)).isTrue();
         assertThat(CardRequirements.vampireWithAnySuperior("obf", "tha").test(game, caineVampire)).isFalse();
 
-        assertThat(CardRequirements.vampireOfClan("Tzimisce").test(game, caineVampire)).isTrue();
-        assertThat(CardRequirements.vampireOfClan("Toreador").test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.vampireOfClan(Clan.TZIMISCE).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.vampireOfClan(Clan.TOREADOR).test(game, caineVampire)).isFalse();
         assertThat(CardRequirements.vampireOfSect(Sect.SABBAT).test(game, caineVampire)).isTrue();
         assertThat(CardRequirements.vampireOfSect(Sect.CAMARILLA).test(game, caineVampire)).isFalse();
         assertThat(CardRequirements.vampireWithTitle(Title.BISHOP).test(game, caineVampire)).isTrue();
@@ -856,8 +856,8 @@ class CardRequirementsTest {
         assertThat(imbMar.test(game, caineVampire)).isFalse();
 
         // Player control composites
-        assertThat(CardRequirements.controlsReadyClan("Tzimisce").test(game, player1)).isTrue();
-        assertThat(CardRequirements.controlsReadyClan("Tzimisce").test(game, player2)).isFalse();
+        assertThat(CardRequirements.controlsReadyClan(Clan.TZIMISCE).test(game, player1)).isTrue();
+        assertThat(CardRequirements.controlsReadyClan(Clan.TZIMISCE).test(game, player2)).isFalse();
         assertThat(CardRequirements.controlsReadyVampireOfSect(Sect.SABBAT).test(game, player1)).isTrue();
         assertThat(CardRequirements.controlsReadyVampireOfSect(Sect.ANARCH).test(game, player1)).isFalse();
 
@@ -1002,5 +1002,97 @@ class CardRequirementsTest {
         game.reconcile();
         assertThat(CardRequirements.hasCardsInHand().test(game, player1)).isTrue();
         assertThat(CardRequirements.isPollingReferendum().test(game, player1)).isFalse();
+    }
+
+    @Test
+    void shouldResolveAllClansCreedsAliasesAndCardPlayClanMatcher() {
+        assertThat(Clan.vampireClans()).hasSize(40);
+        assertThat(Clan.imbuedCreeds()).hasSize(7);
+        assertThat(Clan.values()).hasSize(47);
+
+        // Legacy VTES/V5 aliases and enum names resolve cleanly via Clan.fromName and Conversions.toEnum
+        assertThat(Clan.fromName("Assamite")).contains(Clan.BANU_HAQIM);
+        assertThat(Clan.fromName("  banu haqim ")).contains(Clan.BANU_HAQIM);
+        assertThat(Clan.fromName("Followers of Set")).contains(Clan.MINISTRY);
+        assertThat(Clan.fromName("FOLLOWERS_OF_SET")).contains(Clan.MINISTRY);
+        assertThat(Clan.fromName("Blood Brothers")).contains(Clan.BLOOD_BROTHER);
+        assertThat(Clan.fromName("Daughters of Cacophony")).contains(Clan.DAUGHTER_OF_CACOPHONY);
+        assertThat(Clan.fromName("Harbingers of Skulls")).contains(Clan.HARBINGER_OF_SKULLS);
+        assertThat(Clan.fromName("Ahrimanes")).contains(Clan.AHRIMANE);
+        assertThat(Clan.fromName("Malkavian Antitribu")).contains(Clan.MALKAVIAN_ANTITRIBU);
+        assertThat(Clan.fromName("True Brujah")).contains(Clan.TRUE_BRUJAH);
+        assertThat(Clan.fromName("Hecata")).contains(Clan.HECATA);
+        assertThat(Clan.fromName("Avenger")).contains(Clan.AVENGER);
+        assertThat(Clan.fromName("")).isEmpty();
+        assertThat(Clan.fromName(null)).isEmpty();
+        assertThat(Clan.fromName("Unknown")).isEmpty();
+
+        assertThat(net.vekn.vtes.utils.Conversions.toEnum("Malkavian antitribu", Clan.class))
+                .isEqualTo(Clan.MALKAVIAN_ANTITRIBU);
+        assertThat(net.vekn.vtes.utils.Conversions.toEnum("Assamite", Clan.class))
+                .isEqualTo(Clan.BANU_HAQIM);
+
+        // hasNotClan normalizes aliases via evaluatedClan
+        caineVampire.set(Attributes.CLAN, "Followers of Set");
+        assertThat(CardRequirements.evaluatedClan(caineVampire)).contains(Clan.MINISTRY);
+        assertThat(CardRequirements.hasClan(Clan.MINISTRY).test(game, caineVampire)).isTrue();
+        assertThat(CardRequirements.hasNotClan(Clan.MINISTRY).test(game, caineVampire)).isFalse();
+        assertThat(CardRequirements.hasNotClan(Clan.TZIMISCE).test(game, caineVampire)).isTrue();
+        caineVampire.set(Attributes.CLAN, "Tzimisce");
+
+        // Declarative CardPlayClanMatcher satisfies hasClan / hasAnyClan / meetsClanRequirement cleanly
+        Card customVamp = CardBuilder.create("v_custom_clan_matcher")
+                .name("Custom Clan Matcher")
+                .type("Vampire")
+                .clan(Clan.TOREADOR)
+                .capacity(6)
+                .group(1)
+                .cardPlayClanMatcher((g, subj, reqClan, activePlay) ->
+                        reqClan == Clan.VENTRUE && activePlay != null && activePlay.isMinionCardBy(subj))
+                .build();
+        Card ventrueAction = CardBuilder.create("a_ventrue_only")
+                .name("Ventrue Only Action")
+                .type("Action")
+                .clan(Clan.VENTRUE)
+                .build();
+        Cards customRepo = new CardsRepository(Map.of(
+                customVamp.id(), customVamp,
+                ventrueAction.id(), ventrueAction));
+        Environment customEnv = Environment.builder()
+                .cards(customRepo)
+                .views(Views.instance())
+                .build();
+        UUID customGameId = UUID.randomUUID();
+        Entity customGameEntity = EntityUtils.createTestGame(customGameId);
+        Entity customPlayer = EntityUtils.player("Alice", customGameId);
+        Entity customEntity = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, customPlayer.id())
+                .attribute(Attributes.CONTROLLER, customPlayer.id())
+                .attribute(Attributes.CARD_ID, "v_custom_clan_matcher")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        Game customGame = new Game.Builder()
+                .environment(customEnv)
+                .id(customGameId)
+                .entity(customGameEntity)
+                .entity(customPlayer)
+                .entity(customEntity)
+                .build();
+        View customView = customGame.getView(customEntity.id());
+
+        // Outside card play: actual clan Toreador only
+        assertThat(CardRequirements.hasClan(Clan.TOREADOR).test(customGame, customView)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(customGame, customView)).isFalse();
+        assertThat(CardRequirements.hasNotClan(Clan.VENTRUE).test(customGame, customView)).isTrue();
+
+        // During minion card play by customView: CardPlayClanMatcher grants Clan.VENTRUE
+        boolean matchedDuringPlay = CardRequirements.evaluateWithPlayAsVampire(
+                customGame, customView, ventrueAction.id(), GameActionType.ACTION,
+                () -> CardRequirements.hasClan(Clan.VENTRUE).test(customGame, customView)
+                        && CardRequirements.hasAnyClan(Clan.BRUJAH, Clan.VENTRUE).test(customGame, customView)
+                        && CardRequirements.meetsClanRequirement(Clan.VENTRUE).test(customGame, customView));
+        assertThat(matchedDuringPlay).isTrue();
     }
 }

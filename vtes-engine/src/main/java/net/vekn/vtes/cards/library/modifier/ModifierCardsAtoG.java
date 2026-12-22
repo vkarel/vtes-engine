@@ -91,7 +91,7 @@ public final class ModifierCardsAtoG {
                                         (g, act, eff) -> act.blockingMinion()
                                                 .map(b -> !hasAnyDiscipline("nec", "obt").test(g, b))
                                                 .orElse(false)))
-                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
                         .usable(isReady())));
 
         add(cards, adhocracy("100022"));
@@ -109,7 +109,7 @@ public final class ModifierCardsAtoG {
                                         Attributes.BLEED_AMOUNT,
                                         1,
                                         "+1 bleed (Toreador) from Aire of Elation",
-                                        (g, act, eff) -> hasClan("Toreador").test(g, act.actingMinion())))
+                                        (g, act, eff) -> hasClan(Clan.TOREADOR).test(g, act.actingMinion())))
                         .assignable(vampireWith("pre"))
                         .usable(allOf(isReady(), canPayBlood(1), isBleedAction())))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -120,7 +120,7 @@ public final class ModifierCardsAtoG {
                                         Attributes.BLEED_AMOUNT,
                                         1,
                                         "+1 bleed (Toreador) from Aire of Elation",
-                                        (g, act, eff) -> hasClan("Toreador").test(g, act.actingMinion())))
+                                        (g, act, eff) -> hasClan(Clan.TOREADOR).test(g, act.actingMinion())))
                         .assignable(vampireWithSuperior("pre"))
                         .usable(allOf(isReady(), canPayBlood(1), isBleedAction()))));
 
@@ -159,7 +159,7 @@ public final class ModifierCardsAtoG {
                                 .onAttach((game, action, effect) -> game.view().currentReferendum()
                                         .ifPresent(ref -> StandardGameActions.resolveAmiciNoctis(game, ref, effect))))
                         .argument(StandardGameActions.amiciNoctisAllocationArgument(Attributes.ALLOCATIONS))
-                        .assignable(vampireOfClan("Lasombra"))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(allOf(
                                 isReady(),
                                 hasActivePoliticalReferendum(),
@@ -504,7 +504,7 @@ public final class ModifierCardsAtoG {
                                     action.set(Attributes.IMPULSE_PLAYER, (UUID) null);
                                     game.queue().push(Events.resolveAction(action.id()));
                                 }))
-                        .assignable(vampireOfClan("Brujah antitribu"))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(allOf(anyOf(isReady(), isInTorpor()), canPayBlood(2), hasBlockingMinion()))));
 
@@ -687,8 +687,8 @@ public final class ModifierCardsAtoG {
                                 (game, subject) -> game != null && subject != null
                                         && game.view().currentAction()
                                         .flatMap(a -> a.blockingMinion().map(blocker -> {
-                                            String clan = subject.value(Attributes.CLAN).value();
-                                            return clan != null && !clan.isBlank()
+                                            Clan clan = evaluatedClan(subject).orElse(null);
+                                            return clan != null
                                                     && isVampire().test(game, blocker)
                                                     && hasClan(clan).test(game, blocker);
                                         }))
@@ -994,7 +994,7 @@ public final class ModifierCardsAtoG {
                                             ? CostModifier.CostDelta.blood(1)
                                             : CostModifier.CostDelta.ZERO;
                                 }))
-                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
                         .usable(allOf(isReady(), asActionIsAnnounced(), not(isDirectedAction())))));
 
         add(cards, dirtyLittleSecrets("100547"));
@@ -1205,7 +1205,7 @@ public final class ModifierCardsAtoG {
                                         actor.set(Attributes.BLOOD, cap);
                                     }
                                 }))
-                        .assignable(vampireOfClan("Guruhi"))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(allOf(
                                 isReady(),
                                 (game, subject) -> game != null && game.view().currentAction()
@@ -1223,7 +1223,7 @@ public final class ModifierCardsAtoG {
                                         ctrl.set(Attributes.POOL, ctrl.pool() + 4);
                                     }
                                 }))
-                        .assignable(vampireOfClan("Guruhi"))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(allOf(
                                 isReady(),
                                 (game, subject) -> game != null && game.view().currentAction()
@@ -1525,7 +1525,7 @@ public final class ModifierCardsAtoG {
                 .clan("Gangrel antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .use()
-                        .assignable(vampireOfClan("Gangrel antitribu"))
+                        .assignable(vampireOfClan(Clan.GANGREL_ANTITRIBU))
                         .usable((game, subject) -> false)));
 
         add(cards, forceOfPersonality("100758"));
@@ -1542,13 +1542,13 @@ public final class ModifierCardsAtoG {
                                         -1,
                                         "-1 intercept from Forced Confessional",
                                         StandardGameActions.currentBlockAttemptActive()))
-                        .assignable(allOf(vampireWith("dom"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("dom"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(isReady(), inActionState(ActionState.BLOCK_ATTEMPT), hasBlockingMinion())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach(StandardGameActions.failCurrentBlockOnAttach())
                                 .forbidsBlock(StandardGameActions.forbidTargetMinionBlock()))
-                        .assignable(allOf(vampireWithSuperior("dom"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("dom"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(isReady(), inActionState(ActionState.BLOCK_ATTEMPT), hasBlockingMinion()))));
 
         add(cards, CardBuilder.create("100761")
@@ -1840,7 +1840,7 @@ public final class ModifierCardsAtoG {
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
                                 .onAttach((game, action, effect) -> action.set(Attributes.GANG_TACTICS_CLOSE_RANGE, true)))
-                        .assignable(vampireOfClan("Nosferatu antitribu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU_ANTITRIBU))
                         .usable(allOf(isReady(), asActionIsAnnounced()))));
 
         add(cards, CardBuilder.create("100820")
@@ -2026,13 +2026,13 @@ public final class ModifierCardsAtoG {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Go-getter"))
-                        .assignable(allOf(vampireWith("obf"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWith("obf"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(isReady(), not(isBleedAction()))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .usableAfterBlocking()
                                 .onAttach(StandardGameActions::applyGoGetterContinue))
-                        .assignable(allOf(vampireWithSuperior("obf"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithSuperior("obf"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(isReady(), not(isBleedAction()), hasBlood(1)))));
 
         add(cards, CardBuilder.create("100849")
@@ -2046,7 +2046,7 @@ public final class ModifierCardsAtoG {
                                 .asActionIsAnnounced()
                                 .onAttach((game, action, effect) -> action.actingMinion()
                                         .set(Attributes.TREATED_AS_MORTAL_ALLY, true)))
-                        .assignable(vampireOfClan("Kiasyd"))
+                        .assignable(vampireOfClan(Clan.KIASYD))
                         .usable(allOf(
                                 isReady(),
                                 canPayBlood(2),
@@ -2547,8 +2547,8 @@ public final class ModifierCardsAtoG {
             ActionView action = game.view().currentAction().orElse(null);
             View actor = action != null ? action.actingMinion() : null;
             return actor != null && subject != null && !actor.id().equals(subject.id())
-                    && hasClan("Blood Brother").test(game, actor)
-                    && hasClan("Blood Brother").test(game, subject)
+                    && hasClan(Clan.BLOOD_BROTHER).test(game, actor)
+                    && hasClan(Clan.BLOOD_BROTHER).test(game, subject)
                     && net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(actor, subject);
         };
         return CardBuilder.create(id)
@@ -2567,7 +2567,7 @@ public final class ModifierCardsAtoG {
                                     action.set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
                                     action.failFromEffect();
                                 }))
-                        .assignable(allOf(vampireWith("san"), hasClan("Blood Brother")))
+                        .assignable(allOf(vampireWith("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1),
                                 hasBlockingMinion(), sameCircleBB)))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -2582,7 +2582,7 @@ public final class ModifierCardsAtoG {
                                     action.set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
                                     action.failFromEffect();
                                 }))
-                        .assignable(allOf(vampireWithSuperior("san"), hasClan("Blood Brother")))
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1),
                                 hasBlockingMinion(), sameCircleBB)));
     }
@@ -2883,7 +2883,7 @@ public final class ModifierCardsAtoG {
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from Deadly Secrets")
                                 .limitedBleed())
-                        .assignable(allOf(vampireWith("obf"), hasClan("Nosferatu")))
+                        .assignable(allOf(vampireWith("obf"), hasClan(Clan.NOSFERATU)))
                         .usable(allOf(isReady(), isActingMinion(), isBleedAction(), notPlayedLimitedBleedModifier())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -2905,7 +2905,7 @@ public final class ModifierCardsAtoG {
                                                 action.id());
                                     }
                                 }))
-                        .assignable(allOf(vampireWithSuperior("obf"), hasClan("Nosferatu")))
+                        .assignable(allOf(vampireWithSuperior("obf"), hasClan(Clan.NOSFERATU)))
                         .usable(allOf(isReady(), isActingMinion(), isPoliticalAction(),
                                 hasActivePoliticalReferendum(), isPollingReferendum()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -3048,7 +3048,7 @@ public final class ModifierCardsAtoG {
                                         target.reconcile();
                                     });
                                 }))
-                        .assignable(vampireOfClan("Nosferatu antitribu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU_ANTITRIBU))
                         .usable(allOf(isReady(), isActingMinion(), isBleedAction(), LibraryCardSupport.isActionSucceeded())));
     }
 
@@ -3301,7 +3301,7 @@ public final class ModifierCardsAtoG {
                                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                             .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                             .filter(v -> isVampire().test(game, v)
-                                                    && hasClan("Daughter of Cacophony").test(game, v))
+                                                    && hasClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, v))
                                             .toList();
                                     int unlockedCount = (int) readyDaughters.stream()
                                             .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
@@ -3311,7 +3311,7 @@ public final class ModifierCardsAtoG {
                                     }
                                     readyDaughters.forEach(v -> v.set(Attributes.LOCKED, true));
                                 }))
-                        .assignable(vampireOfClan("Daughter of Cacophony"))
+                        .assignable(vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY))
                         .usable(allOf(isReady(), canPayBlood(1), isBleedAction())));
     }
 
@@ -3655,10 +3655,10 @@ public final class ModifierCardsAtoG {
                                 .onAttach((game, action, eff) -> game.view().currentReferendum().ifPresent(ref ->
                                         game.views()
                                                 .filter(v -> isReady().test(game, v)
-                                                        && vampireOfClan("Ravnos").test(game, v)
+                                                        && vampireOfClan(Clan.RAVNOS).test(game, v)
                                                         && hasSect(Sect.LAIBON).test(game, v))
                                                 .forEach(v -> ref.addMinionBonusVotes(v.id(), 2)))))
-                        .assignable(vampireOfClan("Ravnos"))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(allOf(isReady(), isActingMinion(), hasActivePoliticalReferendum(),
                                 isPollingReferendum())))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -3666,9 +3666,9 @@ public final class ModifierCardsAtoG {
                                 .onAttach((game, action, eff) -> game.view().currentReferendum().ifPresent(ref ->
                                         game.views()
                                                 .filter(v -> isReady().test(game, v)
-                                                        && vampireOfClan("Ravnos").test(game, v))
+                                                        && vampireOfClan(Clan.RAVNOS).test(game, v))
                                                 .forEach(v -> ref.addMinionBonusVotes(v.id(), 1)))))
-                        .assignable(vampireOfClan("Ravnos"))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(allOf(isReadyToReact(), hasActivePoliticalReferendum(),
                                 isPollingReferendum())));
     }
@@ -3699,12 +3699,12 @@ public final class ModifierCardsAtoG {
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.BLEED_AMOUNT, 1, "+1 bleed from The Guruhi Are the Land")
                                 .limitedBleed())
-                        .assignable(vampireOfClan("Guruhi"))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(allOf(isReady(), isActingMinion(), isBleedAction(), notPlayedLimitedBleedModifier())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.HUNT_AMOUNT, 1, "+1 hunt from The Guruhi Are the Land"))
-                        .assignable(vampireOfClan("Guruhi"))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(allOf(isReady(), isActingMinion(), ModifierCardHelpers.isHuntAction())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -3714,7 +3714,7 @@ public final class ModifierCardsAtoG {
                                         actor.set(Attributes.LOCKED, false);
                                     }
                                 }))
-                        .assignable(vampireOfClan("Guruhi"))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(allOf(isReady(), isActingMinion(), isEquip)));
     }
 }

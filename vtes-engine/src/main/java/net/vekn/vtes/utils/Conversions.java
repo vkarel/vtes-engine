@@ -92,6 +92,11 @@ public final class Conversions {
         if (value == null || enumClass == null) {
             throw new ValueFormatException(value, enumClass);
         }
+        if (enumClass == net.vekn.vtes.enums.Clan.class) {
+            return net.vekn.vtes.enums.Clan.fromName(value)
+                    .map(enumClass::cast)
+                    .orElseThrow(() -> new ValueFormatException(value, enumClass));
+        }
         try {
             return Enum.valueOf(enumClass, value);
         } catch (IllegalArgumentException e) {

@@ -797,7 +797,7 @@ public final class CryptCardHelpers {
                                     .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                             && !v.isContested()
                                             && CardRequirements.isVampire().test(game, v)
-                                            && CardRequirements.hasClan("Giovanni").test(game, v));
+                                            && CardRequirements.hasClan(Clan.GIOVANNI).test(game, v));
                             if (activeControlsReadyGiovanni && activePlayer.pool() > 0) {
                                 StandardGameActions.payPool(game, activePlayer, 1);
                             }
@@ -1682,6 +1682,7 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (blockerClanInterceptDelta).
      */
     public static ActionModifier blockerClanInterceptDelta(String clan, int delta, boolean requireDifferentMinion) {
+        Clan requiredClan = parseClanOrThrow(clan);
         return new ActionModifier() {
             @Override
             public int actorInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
@@ -1691,7 +1692,7 @@ public final class CryptCardHelpers {
                 if (requireDifferentMinion && actor.id().equals(blocker.id())) {
                     return 0;
                 }
-                return CardRequirements.hasClan(clan).test(game, blocker) ? delta : 0;
+                return CardRequirements.hasClan(requiredClan).test(game, blocker) ? delta : 0;
             }
         };
     }
@@ -2153,7 +2154,8 @@ public final class CryptCardHelpers {
                     return value;
                 }
                 View opp = game.getView(oppId);
-                if (!CardRequirements.isVampire().test(game, opp) || !hasClan(targetClan).test(game, opp)) {
+                if (!CardRequirements.isVampire().test(game, opp)
+                        || !Clan.fromName(targetClan).map(c -> hasClan(c).test(game, opp)).orElse(false)) {
                     return value;
                 }
                 int base = parseIntSafe(value != null ? value.value() : null, 1);
@@ -2189,6 +2191,7 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (defensiveClanBleedAura).
      */
     public static ActionModifier defensiveClanBleedAura(int delta, String... attackerClans) {
+        Clan[] requiredClans = parseClansOrThrow(attackerClans);
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -2196,7 +2199,7 @@ public final class CryptCardHelpers {
                 return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                         && targetPlayer.id().equals(source.optionalId(Attributes.CONTROLLER).orElse(null))
                         && CardRequirements.isVampire().test(game, actingMinion)
-                        && CardRequirements.hasAnyClan(attackerClans).test(game, actingMinion)
+                        && CardRequirements.hasAnyClan(requiredClans).test(game, actingMinion)
                         ? delta
                         : 0;
             }
@@ -2349,12 +2352,13 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (findOtherPlayersReadyByClan).
      */
     public static List<UUID> findOtherPlayersReadyByClan(Game game, UUID controllerId, String clan) {
+        Clan requiredClan = parseClanOrThrow(clan);
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> !Objects.equals(controllerId, v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan(clan).test(game, v))
+                .filter(v -> CardRequirements.hasClan(requiredClan).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -2509,7 +2513,7 @@ public final class CryptCardHelpers {
                 if (requireVampire && !CardRequirements.isVampire().test(game, actor)) {
                     return 0;
                 }
-                return CardRequirements.hasAnyClan(clans).test(game, actor) ? delta : 0;
+                return CardRequirements.hasAnyClan(parseClansOrThrow(clans)).test(game, actor) ? delta : 0;
             }
         };
     }
@@ -2879,7 +2883,7 @@ public final class CryptCardHelpers {
                             StandardGameActions.resolveEnterCombatAction(game, action);
                         })
                         .onBlocked((game, action, blocker) -> action.actingMinion().markUsedThisTurn(actionId)))
-                .assignable(allOf(isVampire(), hasClan(attackerClan)))
+                .assignable(allOf(isVampire(), hasClan(parseClanOrThrow(attackerClan))))
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), notUsedThisTurn(actionId)))
                 .usable(providerReady())
                 .usable((game, provider, subject) -> !subject.id().equals(provider.id())
@@ -3744,11 +3748,23 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (strengthVsClan).
      */
     public static AttributeEffect strengthVsClan(int delta, String cardName, String... clans) {
+        Clan[] requiredClans = parseClansOrThrow(clans);
         String sign = delta > 0 ? "+" + delta : String.valueOf(delta);
         return combatStrengthDelta(delta, sign + " strength (" + cardName + ")",
                 (game, combat, self, opp) -> opp != null
                         && CardRequirements.isVampire().test(game, opp)
-                        && CardRequirements.hasAnyClan(clans).test(game, opp));
+                        && CardRequirements.hasAnyClan(requiredClans).test(game, opp));
+    }
+
+    private static Clan parseClanOrThrow(String clan) {
+        return Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
+    }
+
+    private static Clan[] parseClansOrThrow(String... clans) {
+        return java.util.Arrays.stream(clans)
+                .map(CryptCardHelpers::parseClanOrThrow)
+                .toArray(Clan[]::new);
     }
 
     private static boolean isVidalActive(View subject) {
@@ -3777,10 +3793,10 @@ public final class CryptCardHelpers {
      * the specified clan requirement.
      *
      * @param subject minion view
-     * @param clan    required clan name
+     * @param clan    required clan
      * @return {@code true} if Vidal is actively meeting {@code clan}
      */
-    public static boolean vidalMeetsClan(View subject, String clan) {
+    public static boolean vidalMeetsClan(View subject, Clan clan) {
         if (clan == null || !isVidalActive(subject)) {
             return false;
         }
@@ -3788,7 +3804,9 @@ public final class CryptCardHelpers {
         if (!active.startsWith("clan:")) {
             return false;
         }
-        return CardRequirements.clansMatch(active.substring("clan:".length()), clan);
+        return Clan.fromName(active.substring("clan:".length()))
+                .filter(clan::equals)
+                .isPresent();
     }
 
     /**

@@ -102,7 +102,7 @@ class TwoPlayerVampiresBatch1Test {
         assertThat(t.alice().handSize()).isEqualTo(Constants.HAND_SIZE + 1);
 
         // Abraham can play cards requiring a Tremere
-        assertThat(CardRequirements.meetsClanRequirement("Tremere")
+        assertThat(CardRequirements.meetsClanRequirement(Clan.TREMERE)
                 .test(t.game(), t.game().getView(abraham.id()))).isTrue();
     }
 

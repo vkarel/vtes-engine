@@ -408,7 +408,7 @@ class MasterWave6Test {
 
         // Feral Spirit -> Gangrel antitribu becomes Ahrimane, Sabbat, +1 [spi], sterile
         t.playMaster(t.alice(), feral, CardTestHarness.Arg.of(Attributes.TARGET_MINION, gangrel));
-        assertThat(CardRequirements.hasClan("Ahrimane").test(t.game(), gangrel)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.AHRIMANE).test(t.game(), gangrel)).isTrue();
         assertThat(CardRequirements.hasSect(Sect.SABBAT).test(t.game(), gangrel)).isTrue();
         assertThat(gangrel.enumValue(Disciplines.SPIRITUS, DisciplineLevel.class).value())
                 .isEqualTo(DisciplineLevel.INFERIOR);

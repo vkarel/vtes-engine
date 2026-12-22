@@ -994,7 +994,7 @@ public final class CryptCardsMaToMar {
                 && !ctrlId.equals(opposing.optionalId(Attributes.CONTROLLER).orElse(null))
                 && opposing.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !opposing.isAnyContested()
-                && CardRequirements.hasClan("Samedi").test(game, samediCand)) {
+                && CardRequirements.hasClan(Clan.SAMEDI).test(game, samediCand)) {
             mp.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, opposing.id());
         }
     }
@@ -1023,7 +1023,7 @@ public final class CryptCardsMaToMar {
                 .filter(v -> !v.isContested())
                 .filter(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> isVampire().test(game, v))
-                .filter(v -> hasClan("Ventrue").test(game, v) || hasClan("Brujah").test(game, v))
+                .filter(v -> hasClan(Clan.VENTRUE).test(game, v) || hasClan(Clan.BRUJAH).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -1046,7 +1046,7 @@ public final class CryptCardsMaToMar {
                         && !source.isAnyContested()
                         && action.isDirected()
                         && !source.id().equals(blocker.id())
-                        && CardRequirements.hasClan("Tremere").test(game, blocker)
+                        && CardRequirements.hasClan(Clan.TREMERE).test(game, blocker)
                         && action.targetMinion().filter(t -> t.id().equals(source.id())).isPresent()
                         ? 1
                         : 0;
@@ -1610,7 +1610,7 @@ public final class CryptCardsMaToMar {
                         return CostDelta.ZERO;
                     }
                 }
-                if (!CardRequirements.hasClan("Nosferatu").test(ctx.game(), ctx.payingMinion())) {
+                if (!CardRequirements.hasClan(Clan.NOSFERATU).test(ctx.game(), ctx.payingMinion())) {
                     return CostDelta.ZERO;
                 }
                 boolean isPolitical = ctx.card() != null
@@ -1636,7 +1636,7 @@ public final class CryptCardsMaToMar {
                         || source.isAnyContested()
                         || action.actionKind() != ActionKind.POLITICAL
                         || action.sourceCard().isPresent()
-                        || !CardRequirements.hasClan("Nosferatu").test(game, actingMinion)) {
+                        || !CardRequirements.hasClan(Clan.NOSFERATU).test(game, actingMinion)) {
                     return Optional.empty();
                 }
                 return actingMinion.optionalInteger(Attributes.BLOOD, 0) < 1
@@ -1660,7 +1660,7 @@ public final class CryptCardsMaToMar {
                                     && action.actionKind() == ActionKind.POLITICAL
                                     && action.sourceCard().isEmpty()) {
                                 View actor = action.actingMinion();
-                                if (CardRequirements.hasClan("Nosferatu").test(game, actor)
+                                if (CardRequirements.hasClan(Clan.NOSFERATU).test(game, actor)
                                         && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                     StandardGameActions.payBlood(actor, 1);
                                 }
@@ -2629,7 +2629,7 @@ public final class CryptCardsMaToMar {
                                 && !v.isContested()
                                 && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                 && CardRequirements.isVampire().test(game, v)
-                                && CardRequirements.hasAnyClan("Tremere", "Tremere antitribu").test(game, v));
+                                && CardRequirements.hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU).test(game, v));
                 return hasTremere ? 0 : -1;
             }
         };

@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.retainer;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -176,7 +177,7 @@ public final class RetainerShardHelpersAtoL {
                 .bloodCost(2)
                 .life(1)
                 .attributeEffect(deltaEffect(Attributes.CAPACITY, 1, "+1 capacity from Camarilla Vitae Slave"))
-                .gameAction(employRetainerAction(2, 0, 1, null, vampireOfClan("Lasombra"), readyWithBlood(2)))
+                .gameAction(employRetainerAction(2, 0, 1, null, vampireOfClan(Clan.LASOMBRA), readyWithBlood(2)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":boost_discipline")
                         .name("Camarilla Vitae Slave: Boost Inferior Discipline")
                         .use()
@@ -240,7 +241,7 @@ public final class RetainerShardHelpersAtoL {
                     @Override
                     public Value<String> alter(View provider, View host, Value<String> value) {
                         if (host == null || host.game() == null
-                                || !hasClan("Giovanni").test(host.game(), host)) {
+                                || !hasClan(Clan.GIOVANNI).test(host.game(), host)) {
                             return value;
                         }
                         ActionView action = host.game().view().currentAction().orElse(null);
@@ -267,7 +268,7 @@ public final class RetainerShardHelpersAtoL {
                     @Override
                     public Value<String> alter(View provider, View host, Value<String> value) {
                         if (provider == null || host == null || host.game() == null
-                                || !hasClan("Giovanni").test(host.game(), host)) {
+                                || !hasClan(Clan.GIOVANNI).test(host.game(), host)) {
                             return value;
                         }
                         int souls = provider.optionalInteger(Attributes.COUNTERS, 0);
@@ -279,7 +280,7 @@ public final class RetainerShardHelpersAtoL {
                                 "+" + souls + " bleed from Charigger, The Axe");
                     }
                 })
-                .gameAction(employRetainerAction(0, 0, 1, null, vampireOfClan("Giovanni"), isReadyAndUnlocked()));
+                .gameAction(employRetainerAction(0, 0, 1, null, vampireOfClan(Clan.GIOVANNI), isReadyAndUnlocked()));
     }
 
     /**
@@ -298,7 +299,7 @@ public final class RetainerShardHelpersAtoL {
                 .life(1)
                 .unique()
                 .retainerTorporActive()
-                .gameAction(employOnAnyMinion(id, 1, vampireOfClan("Tremere"), readyWithBlood(1), null))
+                .gameAction(employOnAnyMinion(id, 1, vampireOfClan(Clan.TREMERE), readyWithBlood(1), null))
                 .providedGameAction(GameActionDefinitionBuilder.create(unlockDamageId)
                         .name("Charnas the Imp: Deal 1 Damage to Employer")
                         .use()
@@ -376,8 +377,8 @@ public final class RetainerShardHelpersAtoL {
                 .poolCost(1)
                 .life(1)
                 .attributeEffect(conditionalHostDelta(
-                        Attributes.BLEED_AMOUNT, 1, "+1 bleed from Childling Muse", hasClan("Malkavian")))
-                .gameAction(employRetainerAction(0, 1, 1, null, vampireOfClan("Malkavian"), readyWithPool(1)));
+                        Attributes.BLEED_AMOUNT, 1, "+1 bleed from Childling Muse", hasClan(Clan.MALKAVIAN)))
+                .gameAction(employRetainerAction(0, 1, 1, null, vampireOfClan(Clan.MALKAVIAN), readyWithPool(1)));
     }
 
     /**
@@ -450,7 +451,7 @@ public final class RetainerShardHelpersAtoL {
                 .clan("Tremere")
                 .poolCost(1)
                 .life(1)
-                .gameAction(employRetainerAction(0, 1, 1, null, vampireOfClan("Tremere"), readyWithPool(1)))
+                .gameAction(employRetainerAction(0, 1, 1, null, vampireOfClan(Clan.TREMERE), readyWithPool(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")
                         .name("Corpse Minion: Burn X Blood for +X Intercept")
                         .reaction(ActionEffectDefinition.reaction()
@@ -540,8 +541,8 @@ public final class RetainerShardHelpersAtoL {
                 .life(2)
                 .burnOption()
                 .attributeEffect(conditionalHostDelta(
-                        Attributes.BLEED_AMOUNT, 1, "+1 bleed from D'habi Revenant", hasClan("Baali")))
-                .gameAction(employRetainerAction(0, 0, 2, null, vampireOfClan("Baali"), isReadyAndUnlocked()));
+                        Attributes.BLEED_AMOUNT, 1, "+1 bleed from D'habi Revenant", hasClan(Clan.BAALI)))
+                .gameAction(employRetainerAction(0, 0, 2, null, vampireOfClan(Clan.BAALI), isReadyAndUnlocked()));
     }
 
     /**
@@ -557,7 +558,7 @@ public final class RetainerShardHelpersAtoL {
                 .clan("Gangrel")
                 .poolCost(2)
                 .combatModifier(LibraryActionModifiers.dogPackNegateCombatEnds())
-                .gameAction(employRetainerAction(0, 2, 1, null, vampireOfClan("Gangrel"), readyWithPool(2)));
+                .gameAction(employRetainerAction(0, 2, 1, null, vampireOfClan(Clan.GANGREL), readyWithPool(2)));
     }
 
     /**
@@ -604,7 +605,7 @@ public final class RetainerShardHelpersAtoL {
                 .clan("Akunanse")
                 .bloodCost(1)
                 .life(2)
-                .gameAction(employRetainerAction(1, 0, 2, null, vampireOfClan("Akunanse"), readyWithBlood(1)))
+                .gameAction(employRetainerAction(1, 0, 2, null, vampireOfClan(Clan.AKUNANSE), readyWithBlood(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":choose_mode")
                         .name("Duma Rafiki: Choose Weapon to Burn or 1 Damage")
                         .use()
@@ -734,7 +735,7 @@ public final class RetainerShardHelpersAtoL {
                                         action.actingMinion().set(Attributes.UNLOCK_NEXT_DISCARD_PHASE, true);
                                     }
                                 }))
-                        .assignable(allOf(vampireWith("ani"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWith("ani"), hasClan(Clan.RAVNOS)))
                         .usable(isReadyAndUnlocked())
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -749,7 +750,7 @@ public final class RetainerShardHelpersAtoL {
                                         action.actingMinion().set(Attributes.LOCKED, false);
                                     }
                                 }))
-                        .assignable(allOf(vampireWithSuperior("ani"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithSuperior("ani"), hasClan(Clan.RAVNOS)))
                         .usable(isReadyAndUnlocked())
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")
@@ -800,7 +801,7 @@ public final class RetainerShardHelpersAtoL {
                 .clan("Ravnos")
                 .bloodCost(1)
                 .life(1)
-                .gameAction(employRetainerAction(1, 0, 1, null, vampireOfClan("Ravnos"), readyWithBlood(1)))
+                .gameAction(employRetainerAction(1, 0, 1, null, vampireOfClan(Clan.RAVNOS), readyWithBlood(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(usageKey)
                         .name("Fortune Teller: Look at Random Card in Prey's Hand")
                         .use()
@@ -1041,7 +1042,7 @@ public final class RetainerShardHelpersAtoL {
                 .unique()
                 .life(1)
                 .attributeEffect(stealthForDisciplineAction(Disciplines.NECROMANCY, "Giuseppe, Gravedigger"))
-                .gameAction(employRetainerAction(0, 0, 1, null, vampireOfClan("Giovanni"), isReadyAndUnlocked()));
+                .gameAction(employRetainerAction(0, 0, 1, null, vampireOfClan(Clan.GIOVANNI), isReadyAndUnlocked()));
     }
 
     /**
@@ -1347,8 +1348,8 @@ public final class RetainerShardHelpersAtoL {
                 return game.views().anyMatch(v -> preyId.equals(v.controllerId())
                         && !v.isAnyContested()
                         && isReady().test(game, v)
-                        && (hasClan("Ministry").test(game, v)
-                        || hasClan("Banu Haqim").test(game, v)));
+                        && (hasClan(Clan.MINISTRY).test(game, v)
+                        || hasClan(Clan.BANU_HAQIM).test(game, v)));
             }
 
             @Override

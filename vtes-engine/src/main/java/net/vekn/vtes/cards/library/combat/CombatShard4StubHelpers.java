@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.cards.library.LibraryCombatHelpers;
@@ -1020,7 +1021,7 @@ public final class CombatShard4StubHelpers {
                 .candidates(av -> av.game().view().currentCombat()
                         .map(c -> List.of(c.actingMinion(), c.defendingMinion()).stream()
                                 .filter(v -> v != null && v.isInPlay() && !v.isContested()
-                                        && hasClan("Nosferatu").test(av.game(), v))
+                                        && hasClan(Clan.NOSFERATU).test(av.game(), v))
                                 .map(View::id)
                                 .toList())
                         .orElse(List.of()))
@@ -1037,7 +1038,7 @@ public final class CombatShard4StubHelpers {
         return game != null && game.view().currentCombat()
                 .map(c -> List.of(c.actingMinion(), c.defendingMinion()).stream()
                         .anyMatch(v -> v != null && v.isInPlay() && !v.isContested()
-                                && hasClan("Nosferatu").test(game, v)))
+                                && hasClan(Clan.NOSFERATU).test(game, v)))
                 .orElse(false);
     }
 
@@ -1170,7 +1171,7 @@ public final class CombatShard4StubHelpers {
         return game.view().currentCombat().flatMap(c -> List.of(c.actingMinion(), c.defendingMinion()).stream()
                 .filter(m -> m != null && !m.id().equals(subject.id())
                         && m.isInPlay() && !m.isContested()
-                        && hasClan(CombatCardHelpers.BLOOD_BROTHER_CLAN).test(game, m)
+                        && hasClan(Clan.BLOOD_BROTHER).test(game, m)
                         && ActionModifier.sameBloodBrotherCircleForSanguinus(subject, m))
                 .findFirst());
     }

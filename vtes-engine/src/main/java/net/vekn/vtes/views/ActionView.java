@@ -1435,7 +1435,7 @@ public class ActionView extends View {
 
     private int hexapedLinkBonus(View actor) {
         if (actionKind() != ActionKind.BLEED || actor == null
-                || !CardRequirements.hasClan("Tremere antitribu").test(game(), actor)) {
+                || !CardRequirements.hasClan(Clan.TREMERE_ANTITRIBU).test(game(), actor)) {
             return 0;
         }
         PlayerView target = targetPlayer()
@@ -1827,8 +1827,9 @@ public class ActionView extends View {
                 && !candidateMinion.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), candidateMinion)) {
             for (String token : excludedClans.split(",")) {
-                String trimmed = token.trim();
-                if (!trimmed.isEmpty() && CardRequirements.hasClan(trimmed).test(game(), actor)) {
+                if (Clan.fromName(token)
+                        .map(c -> CardRequirements.hasClan(c).test(game(), actor))
+                        .orElse(false)) {
                     return true;
                 }
             }
@@ -1852,8 +1853,9 @@ public class ActionView extends View {
         String clanLoyaltyForbidden = actor.optionalString(Attributes.CLAN_LOYALTY_FORBIDDEN_CLANS).orElse("");
         if (!clanLoyaltyForbidden.isBlank() && CardRequirements.isVampire().test(game(), candidateMinion)) {
             for (String token : clanLoyaltyForbidden.split(",")) {
-                String trimmed = token.trim();
-                if (!trimmed.isEmpty() && CardRequirements.hasClan(trimmed).test(game(), candidateMinion)) {
+                if (Clan.fromName(token)
+                        .map(c -> CardRequirements.hasClan(c).test(game(), candidateMinion))
+                        .orElse(false)) {
                     return true;
                 }
             }
@@ -3564,7 +3566,7 @@ public class ActionView extends View {
             return;
         }
         View acting = findView(game, action.actingMinionId()).orElse(null);
-        if (acting == null || !CardRequirements.vampireOfClan("Toreador").test(game, acting)) {
+        if (acting == null || !CardRequirements.vampireOfClan(Clan.TOREADOR).test(game, acting)) {
             return;
         }
         long copies = acting.attachedViews().stream()

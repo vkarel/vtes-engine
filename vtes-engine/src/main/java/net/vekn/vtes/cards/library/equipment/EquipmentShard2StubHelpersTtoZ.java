@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.equipment;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -252,17 +253,17 @@ public final class EquipmentShard2StubHelpersTtoZ {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Treasured Samadji", 1, 0, true, false, false, CLAN_RAVNOS,
-                        vampireOfClan(CLAN_RAVNOS), null)
+                        vampireOfClan(Clan.RAVNOS), null)
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1,
-                        host -> host != null && vampireOfClan(CLAN_RAVNOS).test(host.game(), host))
+                        host -> host != null && vampireOfClan(Clan.RAVNOS).test(host.game(), host))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":dodge")
                         .name("Treasured Samadji: Strike: Dodge")
                         .use()
                         .allowOutOfTurn()
-                        .assignable(vampireOfClan(CLAN_RAVNOS))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable((game, provider, subject) -> {
                             if (!LibraryCardSupport.isAttachedReadyBearer(game, provider, subject)
-                                    || !vampireOfClan(CLAN_RAVNOS).test(game, subject)
+                                    || !vampireOfClan(Clan.RAVNOS).test(game, subject)
                                     || subject.isAnyContested()
                                     || game.view().currentGameAction().isPresent()
                                     || !game.view().currentWindow().isCombatWindow()
@@ -340,7 +341,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
     public static CardBuilder veneficorumArtumSanguis(String id) {
         Objects.requireNonNull(id, "Card id is null");
         BiPredicate<Game, View> tremereReq = anyOf(
-                vampireOfClan(CLAN_TREMERE), vampireOfClan(CLAN_TREMERE_ANTITRIBU));
+                vampireOfClan(Clan.TREMERE), vampireOfClan(Clan.TREMERE_ANTITRIBU));
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Veneficorum Artum Sanguis", 0, 0, true, false, false, null, isMinion(), null)
                 .attributeEffect(Disciplines.THAUMATURGY, DisciplineLevel.SUPERIOR,
@@ -555,7 +556,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
                 .poolCost(1)
                 .unique()
                 .attributeEffect(Attributes.STRENGTH, 1,
-                        host -> host != null && vampireOfClan(CLAN_RAVNOS).test(host.game(), host))
+                        host -> host != null && vampireOfClan(Clan.RAVNOS).test(host.game(), host))
                 .attributeEffect(zapathasuraDisciplineEffect(Disciplines.ANIMALISM, "ani"))
                 .attributeEffect(zapathasuraDisciplineEffect(Disciplines.OBFUSCATE, "obf"))
                 .attributeEffect(zapathasuraDisciplineEffect(Disciplines.PRESENCE, "pre"))
@@ -580,7 +581,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
                                 .description("Choose Animalism, Obfuscate, or Presence for Vial of Zapathasura's Vitae")
                                 .options(disciplineOptions)
                                 .build())
-                        .assignable(vampireOfClan(CLAN_RAVNOS))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(readyWithPool(1))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":choose_discipline")
@@ -751,7 +752,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Weirding Stone", 0, 1, false, false, false, CLAN_TZIMISCE,
-                        vampireOfClan(CLAN_TZIMISCE), null)
+                        vampireOfClan(Clan.TZIMISCE), null)
                 .trigger(TriggerDefinitionBuilder.create(id + ":cleanup_unlock")
                         .name("Weirding Stone: Clear Unlock Phase Peek State")
                         .onPhaseEnd(Phase.UNLOCK)
@@ -1008,14 +1009,14 @@ public final class EquipmentShard2StubHelpersTtoZ {
                                 .directed(false)
                                 .resolveAction((game, action) -> StandardGameActions.resolveAttachCard(
                                         game, action, 2, 0, 0, null)))
-                        .assignable(vampireOfClan(CLAN_LASOMBRA))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(allOf(readyWithBlood(2), not(hasAttachedHaven())))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":fail_action")
                         .name("Zaire River Ferry: Lock to Fail Directed Action")
                         .use()
                         .allowOutOfTurn()
-                        .assignable(vampireOfClan(CLAN_LASOMBRA))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable((game, provider, subject) -> {
                             if (!isUsableUnlockedLasombraLocation(game, provider, subject)
                                     || game.view().currentGameAction().isPresent()
@@ -1041,7 +1042,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
                         .name("Zaire River Ferry: Lock for +1 Stealth")
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "Zaire River Ferry (+1 stealth)"))
-                        .assignable(vampireOfClan(CLAN_LASOMBRA))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable((game, provider, subject) -> isUsableUnlockedLasombraLocation(game, provider, subject)
                                 && game.view().currentGameAction().isEmpty()
                                 && game.view().currentAction()
@@ -1169,7 +1170,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
 
             @Override
             public Value<String> alter(View provider, View host, Value<String> current) {
-                if (provider == null || host == null || !vampireOfClan(CLAN_RAVNOS).test(host.game(), host)) {
+                if (provider == null || host == null || !vampireOfClan(Clan.RAVNOS).test(host.game(), host)) {
                     return current;
                 }
                 String stored = provider.optionalString(Attributes.VIAL_ZAPATHASURA_DISCIPLINE).orElse("");
@@ -1313,7 +1314,7 @@ public final class EquipmentShard2StubHelpersTtoZ {
                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                 && subject != null && isReady().test(game, subject)
                 && !subject.isAnyContested()
-                && vampireOfClan(CLAN_LASOMBRA).test(game, subject)
+                && vampireOfClan(Clan.LASOMBRA).test(game, subject)
                 && provider.attachedToId().map(subject.id()::equals).orElse(false);
     }
 

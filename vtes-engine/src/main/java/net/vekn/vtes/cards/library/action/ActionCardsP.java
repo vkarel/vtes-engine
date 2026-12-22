@@ -74,7 +74,7 @@ public final class ActionCardsP {
                 .frenzyImmune()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("True Brujah"))
+                        .assignable(vampireOfClan(Clan.TRUE_BRUJAH))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, patronage("101375"));
@@ -105,7 +105,7 @@ public final class ActionCardsP {
                 .clan("Malkavian")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Malkavian"))
+                        .assignable(vampireOfClan(Clan.MALKAVIAN))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102358")
@@ -127,7 +127,7 @@ public final class ActionCardsP {
                                         .resolvePhantasmagoriaAction(game,
                                                 action, false)))
                         .argument(StandardGameActions.attachToAnyMinionTargetArgument())
-                        .assignable(allOf(vampireWith("pre"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWith("pre"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(
                                 readyWithBlood(1),
                                 StandardGameActions.hasAnyReadyMinion())))
@@ -142,7 +142,7 @@ public final class ActionCardsP {
                                         .resolvePhantasmagoriaAction(game,
                                                 action, true)))
                         .argument(StandardGameActions.attachToAnyMinionTargetArgument())
-                        .assignable(allOf(vampireWithSuperior("pre"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithSuperior("pre"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(
                                 readyWithBlood(1),
                                 StandardGameActions.hasAnyReadyMinion())))
@@ -208,7 +208,7 @@ public final class ActionCardsP {
                                             game.checkContest(card);
                                             game.reconcile();
                                         })))
-                        .assignable(vampireOfClan("Hecata"))
+                        .assignable(vampireOfClan(Clan.HECATA))
                         .usable(isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create("102291:add_counter")
                         .name("Pit of Contemplation: Add 1 Counter")
@@ -223,7 +223,7 @@ public final class ActionCardsP {
                                                         Attributes.COUNTERS,
                                                         0)
                                                         + 1))))
-                        .assignable(vampireOfClan("Hecata"))
+                        .assignable(vampireOfClan(Clan.HECATA))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
@@ -356,7 +356,7 @@ public final class ActionCardsP {
                 .clan("Lasombra")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Lasombra"))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("101422")
@@ -366,7 +366,7 @@ public final class ActionCardsP {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Toreador"))
+                        .assignable(vampireOfClan(Clan.TOREADOR))
                         .usable(readyWithBlood(1))));
 
         add(cards, possession("101423"));
@@ -378,7 +378,7 @@ public final class ActionCardsP {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(isVampire(),
-                                hasAnyClan("Tremere", "Tremere antitribu")))
+                                hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, praetorianBacker("101446"));
@@ -534,7 +534,7 @@ public final class ActionCardsP {
                                                 "GAIN_2_UNLOCK",
                                                 "Gain 2 blood and unlock")))
                                 .build())
-                        .assignable(vampireOfClan("Hecata"))
+                        .assignable(vampireOfClan(Clan.HECATA))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, subject) -> game != null
@@ -957,7 +957,7 @@ public final class ActionCardsP {
                                     ActionCardHelpers.attachActionCardToView(game, action, a, card -> {
                                     });
                                 }))
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":maneuver_flight")
                         .name("Patagia: Maneuver / Burn 1 Blood for Flight")
@@ -991,7 +991,7 @@ public final class ActionCardsP {
     private static CardBuilder patronage(String id) {
         BiPredicate<View, View> youngerTorAnti = (actor, v) -> isVampire().test(actor.game(), v)
                 && isReady().test(actor.game(), v)
-                && hasClan("Toreador antitribu").test(actor.game(), v)
+                && hasClan(Clan.TOREADOR_ANTITRIBU).test(actor.game(), v)
                 && LibraryCardSupport.capacityOf(v) < LibraryCardSupport.capacityOf(actor);
         return ActionCardHelpers.actionCard(id, "Patronage", null, "Toreador antitribu", 0, 1, false)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1004,7 +1004,7 @@ public final class ActionCardsP {
                                     action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
                         .argument(LibraryCardSupport.actorScopedMinionArgument(youngerTorAnti))
-                        .assignable(vampireOfClan("Toreador antitribu"))
+                        .assignable(vampireOfClan(Clan.TOREADOR_ANTITRIBU))
                         .usable(allOf(
                                 readyWithPool(1),
                                 (game, subject) -> !game.view().player(subject.controllerId()).isUsedThisTurn(id),
@@ -1026,10 +1026,10 @@ public final class ActionCardsP {
                                 .directed(false)
                                 .resolveAction((game, action) -> game.views()
                                         .filter(v -> isVampire().test(game, v) && isReady().test(game, v)
-                                                && isUnlocked().test(game, v) && hasClan("Ravnos").test(game, v))
+                                                && isUnlocked().test(game, v) && hasClan(Clan.RAVNOS).test(game, v))
                                         .toList()
                                         .forEach(v -> StandardGameActions.gainBloodCapped(v, 1))))
-                        .assignable(vampireOfClan("Ravnos"))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(isReadyAndUnlocked()));
     }
 

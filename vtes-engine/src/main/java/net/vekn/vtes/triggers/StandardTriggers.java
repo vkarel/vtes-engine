@@ -1,6 +1,7 @@
 package net.vekn.vtes.triggers;
 
 import net.vekn.vtes.Constants;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
@@ -154,7 +155,7 @@ public final class StandardTriggers {
             // during its controller's unlock phase (stays locked if unable to pay).
             Game g = v.game();
             if (g != null && CardRequirements.isVampire().test(g, v)
-                    && CardRequirements.hasClan("Nosferatu").test(g, v)) {
+                    && CardRequirements.hasClan(Clan.NOSFERATU).test(g, v)) {
                 int whispersTax = (int) g.views()
                         .filter(w -> w.isInPlay()
                                 && !w.isAnyContested()

@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.equipment;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -375,7 +376,7 @@ public final class EquipmentShard2StubHelpersStoT {
             return;
         }
         View bearer = game.getView(bearerId);
-        if (!bearer.isInPlay() || !vampireOfClan(CLAN_LASOMBRA).test(game, bearer)) {
+        if (!bearer.isInPlay() || !vampireOfClan(Clan.LASOMBRA).test(game, bearer)) {
             return;
         }
         CombatView combat = game.view().currentCombat().orElse(null);
@@ -490,7 +491,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "San Nicol\u00e1s de los Servitas", 0, 2, true, true, false,
-                        CLAN_LASOMBRA, vampireOfClan(CLAN_LASOMBRA),
+                        CLAN_LASOMBRA, vampireOfClan(Clan.LASOMBRA),
                         (game, action) -> action.sourceCard()
                                 .filter(View::isInPlay)
                                 .ifPresent(loc -> loc.set(SAN_NICOLAS_LAST_BEARER, action.actingMinionId())))
@@ -510,7 +511,7 @@ public final class EquipmentShard2StubHelpersStoT {
                         }
                         View bearer = source.attachedTo().orElse(null);
                         if (bearer == null || !bearer.isInPlay() || bearer.isAnyContested()
-                                || !vampireOfClan(CLAN_LASOMBRA).test(context.game(), bearer)) {
+                                || !vampireOfClan(Clan.LASOMBRA).test(context.game(), bearer)) {
                             return CostDelta.ZERO;
                         }
                         ActionView action = context.game().view().currentAction().orElse(null);
@@ -653,7 +654,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Shaal Fragment", 0, 0, true, false, true,
-                        CLAN_HARBINGER, vampireOfClan(CLAN_HARBINGER), null)
+                        CLAN_HARBINGER, vampireOfClan(Clan.HARBINGER_OF_SKULLS), null)
                 .attributeEffect(Attributes.HAND_SIZE, 2)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":steal")
                         .name("Shaal Fragment: Steal Equipment")
@@ -694,7 +695,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Shackles of Enkidu", 2, 0, true, false, false,
-                        CLAN_GANGREL, vampireOfClan(CLAN_GANGREL),
+                        CLAN_GANGREL, vampireOfClan(Clan.GANGREL),
                         (game, action) -> action.sourceCard().ifPresent(shackles -> {
                             shackles.set(Attributes.SHACKLES_OF_ENKIDU_ACTIVATED, false);
                             shackles.set(Attributes.SHACKLES_OF_ENKIDU_CONTROLLER, action.actingPlayerId());
@@ -818,7 +819,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Shilmulo Tarot", 0, 0, true, false, false,
-                        CLAN_RAVNOS, vampireOfClan(CLAN_RAVNOS), null)
+                        CLAN_RAVNOS, vampireOfClan(Clan.RAVNOS), null)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":store")
                         .name("Shilmulo Tarot: Store Top Library Card")
                         .use()
@@ -875,7 +876,7 @@ public final class EquipmentShard2StubHelpersStoT {
                                 && provider.attachedTo()
                                         .filter(bearer -> LibraryCardSupport.isAttachedReadyBearer(
                                                 game, provider, bearer)
-                                                && vampireOfClan(CLAN_RAVNOS).test(game, bearer))
+                                                && vampireOfClan(Clan.RAVNOS).test(game, bearer))
                                         .isPresent())
                         .evaluate((game, av) -> {
                             PlayerView player = av.controller().as(PlayerView.class);
@@ -1217,19 +1218,19 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sword of Judgment", 2, 0, true, false, false,
-                        CLAN_BRUJAH_ANTI, vampireOfClan(CLAN_BRUJAH_ANTI), null)
+                        CLAN_BRUJAH_ANTI, vampireOfClan(Clan.BRUJAH_ANTITRIBU), null)
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.meleeBonus(id + ":strike", 1, DamageType.NORMAL, false))
                         .weaponType(WeaponDefinition.WeaponType.MELEE)
-                        .usableBy(vampireOfClan(CLAN_BRUJAH_ANTI)))
+                        .usableBy(vampireOfClan(Clan.BRUJAH_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":additional_strike")
                         .name("Sword of Judgment: Gain 1 Optional Limited Additional Strike")
                         .use()
                         .allowOutOfTurn()
-                        .assignable(vampireOfClan(CLAN_BRUJAH_ANTI))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable((game, provider, subject) -> {
                             if (!LibraryCardSupport.isAttachedReadyBearer(game, provider, subject)
-                                    || !vampireOfClan(CLAN_BRUJAH_ANTI).test(game, subject)
+                                    || !vampireOfClan(Clan.BRUJAH_ANTITRIBU).test(game, subject)
                                     || game.view().currentGameAction().isPresent()) {
                                 return false;
                             }
@@ -1314,7 +1315,7 @@ public final class EquipmentShard2StubHelpersStoT {
 
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sword of Nuln", 1, 0, true, false, false,
-                        CLAN_TREMERE, vampireOfClan(CLAN_TREMERE), null)
+                        CLAN_TREMERE, vampireOfClan(Clan.TREMERE), null)
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.MELEE))
                 .combatEffect(CombatEffectDefinition.builder(doubleMendDefId)
                         .duration(CombatEffectDuration.STRIKE)
@@ -1371,7 +1372,7 @@ public final class EquipmentShard2StubHelpersStoT {
 
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sword of the Archangel", 2, 0, true, false, false,
-                        CLAN_SALUBRI, vampireOfClan(CLAN_SALUBRI), null)
+                        CLAN_SALUBRI, vampireOfClan(Clan.SALUBRI), null)
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.MELEE))
                 .combatEffect(CombatEffectDefinition.builder(id + ":burn_tracker")
                         .duration(CombatEffectDuration.COMBAT)
@@ -1401,10 +1402,10 @@ public final class EquipmentShard2StubHelpersStoT {
                         .use()
                         .cancelWindow()
                         .allowOutOfTurn()
-                        .assignable(vampireOfClan(CLAN_SALUBRI))
+                        .assignable(vampireOfClan(Clan.SALUBRI))
                         .usable((game, provider, subject) -> {
                             if (!LibraryCardSupport.isAttachedReadyBearer(game, provider, subject)
-                                    || !vampireOfClan(CLAN_SALUBRI).test(game, subject)
+                                    || !vampireOfClan(Clan.SALUBRI).test(game, subject)
                                     || !canPayBlood(1).test(game, subject)) {
                                 return false;
                             }
@@ -1475,7 +1476,7 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sword of Troile", 3, 0, true, false, false,
-                        CLAN_BRUJAH, vampireOfClan(CLAN_BRUJAH), null)
+                        CLAN_BRUJAH, vampireOfClan(Clan.BRUJAH), null)
                 .attributeEffect(Disciplines.POTENCE, DisciplineLevel.SUPERIOR,
                         host -> host != null && isVampire().test(host.game(), host))
                 .attributeEffect(Disciplines.PRESENCE, DisciplineLevel.SUPERIOR,
@@ -1630,7 +1631,7 @@ public final class EquipmentShard2StubHelpersStoT {
 
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Talith", 0, 0, false, false, false,
-                        CLAN_RAVNOS, vampireOfClan(CLAN_RAVNOS), null)
+                        CLAN_RAVNOS, vampireOfClan(Clan.RAVNOS), null)
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.meleeBonus(id + ":strike", 1, DamageType.NORMAL, false))
                         .weaponType(WeaponDefinition.WeaponType.MELEE))
@@ -1641,7 +1642,7 @@ public final class EquipmentShard2StubHelpersStoT {
                         .name("Talith: Strike: Burn Weapon (First Strike)")
                         .use()
                         .allowOutOfTurn()
-                        .assignable(vampireOfClan(CLAN_RAVNOS))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose an opposing weapon to burn")
                                 .entityTypes(EntityType.CARD)
@@ -1649,7 +1650,7 @@ public final class EquipmentShard2StubHelpersStoT {
                                 .build())
                         .usable((game, provider, subject) -> {
                             if (!LibraryCardSupport.isAttachedReadyBearer(game, provider, subject)
-                                    || !vampireOfClan(CLAN_RAVNOS).test(game, subject)
+                                    || !vampireOfClan(Clan.RAVNOS).test(game, subject)
                                     || game.view().currentGameAction().isPresent()) {
                                 return false;
                             }

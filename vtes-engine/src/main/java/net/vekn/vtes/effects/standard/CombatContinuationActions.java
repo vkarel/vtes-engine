@@ -1017,7 +1017,7 @@ public final class CombatContinuationActions {
                 && !v.isAnyContested()
                 && controllerId.equals(v.controllerId())
                 && isVampire().test(game, v)
-                && hasClan("Salubri").test(game, v);
+                && hasClan(Clan.SALUBRI).test(game, v);
         CombatView combat = game.view().currentCombat().orElse(null);
         // 1. Explicit minion target argument
         UUID targetId = currentGa.optionalId(Attributes.TARGET_MINION).orElse(null);

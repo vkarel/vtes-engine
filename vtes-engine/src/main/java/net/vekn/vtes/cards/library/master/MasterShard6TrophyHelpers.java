@@ -1023,32 +1023,9 @@ public final class MasterShard6TrophyHelpers {
         if (rawClan == null) {
             return "";
         }
-        String trimmed = rawClan.trim();
-        for (Clan c : Clan.values()) {
-            if (c.name().equalsIgnoreCase(trimmed)) {
-                trimmed = c.displayName();
-                break;
-            }
-        }
-        if ("Assamite".equalsIgnoreCase(trimmed)) {
-            return "Banu Haqim";
-        }
-        if ("Followers of Set".equalsIgnoreCase(trimmed)) {
-            return "Ministry";
-        }
-        if ("Blood Brothers".equalsIgnoreCase(trimmed)) {
-            return "Blood Brother";
-        }
-        if ("Daughters of Cacophony".equalsIgnoreCase(trimmed)) {
-            return "Daughter of Cacophony";
-        }
-        if ("Harbingers of Skulls".equalsIgnoreCase(trimmed)) {
-            return "Harbinger of Skulls";
-        }
-        if ("Ahrimanes".equalsIgnoreCase(trimmed)) {
-            return "Ahrimane";
-        }
-        return trimmed;
+        return Clan.fromName(rawClan)
+                .map(Clan::displayName)
+                .orElseGet(rawClan::trim);
     }
 
     private static boolean canUseTrophyDomainUnlockBlock(

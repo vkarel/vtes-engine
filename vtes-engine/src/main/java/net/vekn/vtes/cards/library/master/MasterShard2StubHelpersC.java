@@ -320,7 +320,7 @@ public final class MasterShard2StubHelpersC {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isVampire().test(game, v)
-                && hasClan(CLAN_TOREADOR).test(game, v)
+                && hasClan(Clan.TOREADOR).test(game, v)
                 && isReady().test(game, v);
         return CardBuilder.create(id)
                 .name("Carnivale")
@@ -594,14 +594,14 @@ public final class MasterShard2StubHelpersC {
                 .location()
                 .clan(CLAN_MINISTRY)
                 .poolCost(3)
-                .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan(CLAN_MINISTRY)))
+                .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":corrupt")
                         .name("Cave of Apples: Place Corruption Counter")
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .requiredClan(CLAN_MINISTRY)
                                 .resolveAction(StandardGameActions::resolveCaveOfApplesAction))
-                        .assignable(vampireOfClan(CLAN_MINISTRY))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, subject) -> subject != null
@@ -799,7 +799,7 @@ public final class MasterShard2StubHelpersC {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_KIASYD),
+                                controlsReadyClan(Clan.KIASYD),
                                 (game, subject) -> subject != null
                                         && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
                                         && validHost.test(game, v))))
@@ -872,7 +872,7 @@ public final class MasterShard2StubHelpersC {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isVampire().test(game, v)
-                && hasClan(CLAN_TREMERE).test(game, v)
+                && hasClan(Clan.TREMERE).test(game, v)
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
                 && !StandardGameActions.hasHostageCounters(v);
         return CardBuilder.create(id)
@@ -881,7 +881,7 @@ public final class MasterShard2StubHelpersC {
                 .clan(CLAN_TREMERE)
                 .unique()
                 .location()
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_TREMERE)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TREMERE)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
                         .name("Chantry: Rescue Tremere from Torpor")
                         .use()
@@ -937,7 +937,7 @@ public final class MasterShard2StubHelpersC {
                                         .flatMap(pid -> findViewSafe(game, pid))
                                         .filter(m -> ctrl.id().equals(m.controllerId())
                                                 && isReadyUncontestedVampire(game, m)
-                                                && hasClan(CLAN_TREMERE).test(game, m)
+                                                && hasClan(Clan.TREMERE).test(game, m)
                                                 && canPayBlood(1).test(game, m))
                                         .orElse(null);
                                 if (payer == null) {
@@ -997,7 +997,7 @@ public final class MasterShard2StubHelpersC {
                         return isActiveInPlayPermanent(game, provider)
                                 && host.isInPlay()
                                 && isVampire().test(game, host)
-                                && hasClan(CLAN_MINISTRY).test(game, host);
+                                && hasClan(Clan.MINISTRY).test(game, host);
                     }
 
                     @Override
@@ -1010,7 +1010,7 @@ public final class MasterShard2StubHelpersC {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_ministry")
                         .name("Children of Osiris: Burn 1 Blood to Unlock Ministry")
                         .use()
-                        .assignable(allOf(isVampire(), hasClan(CLAN_MINISTRY)))
+                        .assignable(allOf(isVampire(), hasClan(Clan.MINISTRY)))
                         .usable(allOf(
                                 inPhase(Phase.UNLOCK),
                                 inWindow(GameWindow.UNLOCK_PHASE),
@@ -1039,7 +1039,7 @@ public final class MasterShard2StubHelpersC {
                         "Burn Children of Osiris",
                         isVampire(),
                         0,
-                        (game, action) -> hasClan(CLAN_MINISTRY).test(game, action.actingMinion()) ? -1 : 0));
+                        (game, action) -> hasClan(Clan.MINISTRY).test(game, action.actingMinion()) ? -1 : 0));
     }
 
     /**
@@ -1243,7 +1243,7 @@ public final class MasterShard2StubHelpersC {
                         return current.alter(String.valueOf(base + 1), "+1 vote from City Gangrel Connections");
                     }
                 })
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_GANGREL_ANTITRIBU)));
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.GANGREL_ANTITRIBU)));
     }
 
     /**
@@ -1379,7 +1379,7 @@ public final class MasterShard2StubHelpersC {
                 .clan(CLAN_SALUBRI_ANTITRIBU)
                 .poolCost(2)
                 .burnOption()
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_SALUBRI_ANTITRIBU)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.SALUBRI_ANTITRIBU)))
                 .providedGameAction(nonActiveUnlockPrompt)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":gain_blood")
                         .name("Code of Samiel: Salubri antitribu Gains 1 Blood")
@@ -1410,7 +1410,7 @@ public final class MasterShard2StubHelpersC {
                                     .flatMap(tid -> findViewSafe(game, tid))
                                     .filter(v -> ctrl.id().equals(v.controllerId())
                                             && isReadyUncontestedVampire(game, v)
-                                            && hasClan(CLAN_SALUBRI_ANTITRIBU).test(game, v))
+                                            && hasClan(Clan.SALUBRI_ANTITRIBU).test(game, v))
                                     .orElse(null);
                             if (target == null) {
                                 return;
@@ -1492,7 +1492,7 @@ public final class MasterShard2StubHelpersC {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> lockedReadyDaughter = (game, v) -> isReadyUncontestedVampire(game, v)
                 && v.optionalBoolean(Attributes.LOCKED, false)
-                && hasClan(CLAN_DAUGHTER).test(game, v);
+                && hasClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, v);
         return CardBuilder.create(id)
                 .name("Command Performance")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -1500,7 +1500,7 @@ public final class MasterShard2StubHelpersC {
                 .clan(CLAN_DAUGHTER)
                 .poolCost(2)
                 .burnOption()
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_DAUGHTER)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.DAUGHTER_OF_CACOPHONY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock")
                         .name("Command Performance: Unlock Daughter of Cacophony")
                         .use()
@@ -1562,7 +1562,7 @@ public final class MasterShard2StubHelpersC {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isVampire().test(game, v)
-                && hasClan(CLAN_DAUGHTER).test(game, v)
+                && hasClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, v)
                 && isReadyOrTorpor(v);
         return CardBuilder.create(id)
                 .name("Conductor")
@@ -1599,7 +1599,7 @@ public final class MasterShard2StubHelpersC {
                         }
                         return isReady().test(game, host)
                                 && !host.isAnyContested()
-                                && vampireOfClan(CLAN_DAUGHTER).test(game, host)
+                                && vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, host)
                                 && isUnlockedOrActingOrCalling(game, host);
                     }
 
@@ -1614,7 +1614,7 @@ public final class MasterShard2StubHelpersC {
                         .assignable(isPlayer())
                         .usable(canPayCardPool(1))
                         .usable(allOf(
-                                controlsReadyClan(CLAN_DAUGHTER),
+                                controlsReadyClan(Clan.DAUGHTER_OF_CACOPHONY),
                                 existsViewMatching(validHost)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Daughter of Cacophony to receive Conductor")
@@ -1980,7 +1980,7 @@ public final class MasterShard2StubHelpersC {
                         .assignable(isPlayer())
                         .usable(canPayCardPool(1))
                         .usable(allOf(
-                                controlsReadyClan(CLAN_MALKAVIAN_ANTITRIBU),
+                                controlsReadyClan(Clan.MALKAVIAN_ANTITRIBU),
                                 (game, subject) -> subject != null
                                         && !otherNonOustedPlayers(game, subject.id()).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
@@ -2035,7 +2035,7 @@ public final class MasterShard2StubHelpersC {
                 .unique()
                 .location()
                 .clan(CLAN_MINISTRY)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_MINISTRY)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":smite")
                         .name("The Crocodile Temple: Lock for 1 Environmental Damage")
                         .use()
@@ -2650,7 +2650,7 @@ public final class MasterShard2StubHelpersC {
         return game.views()
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && isReadyUncontestedVampire(game, v)
-                        && hasClan(CLAN_TREMERE).test(game, v)
+                        && hasClan(Clan.TREMERE).test(game, v)
                         && canPayBlood(1).test(game, v))
                 .map(View::id)
                 .toList();
@@ -2699,7 +2699,7 @@ public final class MasterShard2StubHelpersC {
         return game.views()
                 .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && isReadyUncontestedVampire(game, v)
-                        && hasClan(CLAN_SALUBRI_ANTITRIBU).test(game, v))
+                        && hasClan(Clan.SALUBRI_ANTITRIBU).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -2709,7 +2709,7 @@ public final class MasterShard2StubHelpersC {
                 && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                 && isReadyUncontestedVampire(game, v)
                 && v.optionalBoolean(Attributes.LOCKED, false)
-                && hasClan(CLAN_SALUBRI_ANTITRIBU).test(game, v)
+                && hasClan(Clan.SALUBRI_ANTITRIBU).test(game, v)
                 && v.optionalBoolean(Attributes.CODE_OF_SAMIEL_UNLOCK_ELIGIBLE, false);
     }
 
@@ -2860,6 +2860,6 @@ public final class MasterShard2StubHelpersC {
                 && controllerId.equals(v.controllerId())
                 && isVampire().test(game, v)
                 && isReadyOrTorpor(v)
-                && hasClan(CLAN_VENTRUE).test(game, v);
+                && hasClan(Clan.VENTRUE).test(game, v);
     }
 }

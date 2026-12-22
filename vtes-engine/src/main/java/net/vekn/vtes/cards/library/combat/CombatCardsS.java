@@ -123,7 +123,7 @@ public final class CombatCardsS {
                                 .strikeDefinition(StrikeDefinition.handStrikeBonus(
                                         "102260:inf_strike", 0, DamageType.AGGRAVATED, false, false, false))
                                 .build())
-                        .assignable(allOf(vampireWith("pro"), hasClan("Tzimisce")))
+                        .assignable(allOf(vampireWith("pro"), hasClan(Clan.TZIMISCE)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102260:sup")
@@ -135,7 +135,7 @@ public final class CombatCardsS {
                                         .resolver(CombatShard5StubHelpers::resolveSculptTheFleshSuperiorStrike)
                                         .build())
                                 .build())
-                        .assignable(allOf(vampireWithSuperior("pro"), hasClan("Tzimisce")))
+                        .assignable(allOf(vampireWithSuperior("pro"), hasClan(Clan.TZIMISCE)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("102260:unlock_burn")
                         .name("Sculpt the Flesh: Burn 1 Blood or Life")
@@ -1491,7 +1491,7 @@ public final class CombatCardsS {
                                 .usableSteps(CombatShard5StubHelpers.ALL_COMBAT_STEPS)
                                 .onAttach(CombatShard5StubHelpers::resolveSpiritualGuidance)
                                 .build())
-                        .assignable(vampireOfClan("Giovanni"))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(allOf(isReady(), notPlayedCombatCardInCombat(id), hasPlayableAshCombat))
                         .usable(StandardGameActions.handProviderUsable())
                         .argument(CombatShard5StubHelpers.spiritualGuidanceTargetArgument()));

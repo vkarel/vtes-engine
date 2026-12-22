@@ -523,7 +523,7 @@ public final class ActionCardsMtoO {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(readyWithPool(1))));
 
         add(cards, nosferatuPerformanceArt("101301"));
@@ -644,7 +644,7 @@ public final class ActionCardsMtoO {
                 .clan("Blood Brother")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Blood Brother"))
+                        .assignable(vampireOfClan(Clan.BLOOD_BROTHER))
                         .usable(isReadyAndUnlocked())));
     }
 
@@ -753,7 +753,7 @@ public final class ActionCardsMtoO {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
                                     action.actingMinion().set(Attributes.LOCKED, false);
                                 }))
-                        .assignable(vampireOfClan("Gangrel antitribu"))
+                        .assignable(vampireOfClan(Clan.GANGREL_ANTITRIBU))
                         .usable(allOf(isReadyAndUnlocked(), notHasAttachedCard(id))))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")
                         .name("Marked Territory: Burn for +2 Intercept")
@@ -981,7 +981,7 @@ public final class ActionCardsMtoO {
                                         ctrl.shuffle(ctrl.crypt());
                                     }
                                 }))
-                        .assignable(vampireOfClan("Ministry"))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(allOf(readyWithBlood(1),
                                 (game, s) -> !game.view().player(s.controllerId()).crypt().isEmpty())));
     }
@@ -1157,7 +1157,7 @@ public final class ActionCardsMtoO {
         BiPredicate<Game, View> targetToreadorOrLoc = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isContested()
-                && ((isVampire().test(game, v) && isReady().test(game, v) && hasClan("Toreador").test(game, v))
+                && ((isVampire().test(game, v) && isReady().test(game, v) && hasClan(Clan.TOREADOR).test(game, v))
                 || (isLocationPermanent().test(game, v)
                 && v.optionalCard()
                 .map(c -> "Toreador".equalsIgnoreCase(c.get(Card.CLAN)))
@@ -1187,7 +1187,7 @@ public final class ActionCardsMtoO {
                                         .map(View::id)
                                         .toList())
                                 .build())
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(allOf(readyWithBlood(2), existsViewMatching(targetToreadorOrLoc))));
     }
 
@@ -1204,7 +1204,7 @@ public final class ActionCardsMtoO {
                 && isReady().test(game, v)
                 && hasSect(Sect.CAMARILLA).test(game, v)
                 && isNonTitled().test(game, v)
-                && !hasClan("Caitiff").test(game, v)
+                && !hasClan(Clan.CAITIFF).test(game, v)
                 && ActionCardHelpers.capacityOf(v) > 5;
         return ActionCardHelpers.actionCard(id, "Of Noble Blood", null, null, 1, false, false)
                 .attributeEffect(Attributes.TITLE, Title.PRIMOGEN)
@@ -1242,7 +1242,7 @@ public final class ActionCardsMtoO {
                                     ActionCardHelpers.gainPool(ctrl, 1);
                                     game.view().setEdgeHolder(ctrl.id());
                                 }))
-                        .assignable(vampireOfClan("Samedi"))
+                        .assignable(vampireOfClan(Clan.SAMEDI))
                         .usable(allOf(isReadyAndUnlocked(), (g, s) -> !ActionCardHelpers.hasTheEdge().test(g, s))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -1262,7 +1262,7 @@ public final class ActionCardsMtoO {
                                         new ArgumentPromptSpec.OptionItem(OPTION_KEEP, "Keep the Edge"),
                                         new ArgumentPromptSpec.OptionItem(OPTION_BURN, "Burn the Edge for +1 pool")))
                                 .build())
-                        .assignable(vampireOfClan("Samedi"))
+                        .assignable(vampireOfClan(Clan.SAMEDI))
                         .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.hasTheEdge())));
     }
 

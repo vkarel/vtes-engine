@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
@@ -202,7 +203,7 @@ public final class MasterShard3StubHelpersG {
                 .clan(MasterCardHelpers.CLAN_MALKAVIAN)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
-                        .usable(controlsReadyClan(MasterCardHelpers.CLAN_MALKAVIAN))
+                        .usable(controlsReadyClan(Clan.MALKAVIAN))
                         .evaluate(StandardGameActions::resolveGameOfMalkav));
     }
 
@@ -230,7 +231,7 @@ public final class MasterShard3StubHelpersG {
     public static CardBuilder gangrelAtavism(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> validTarget = (game, v) -> isInPlayUncontestedVampire(game, v)
-                && hasClan(CLAN_GANGREL).test(game, v);
+                && hasClan(Clan.GANGREL).test(game, v);
         return CardBuilder.create(id)
                 .name("Gangrel Atavism")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -275,7 +276,7 @@ public final class MasterShard3StubHelpersG {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurnPlayableOnOwnTurn()
                         .usable(allOf(
-                                controlsReadyClan(CLAN_GANGREL_ANTITRIBU),
+                                controlsReadyClan(Clan.GANGREL_ANTITRIBU),
                                 (game, subject) -> isGangrelAntitribuBloodHuntBurnPending(game)))
                         .evaluate((game, av) -> {
                             ReferendumView ref = game.view().currentReferendum()
@@ -311,7 +312,7 @@ public final class MasterShard3StubHelpersG {
                         .master()
                         .assignable(isPlayer())
                         .usable(canPayCardPool(1))
-                        .usable(controlsReadyClan(CLAN_GANGREL))
+                        .usable(controlsReadyClan(Clan.GANGREL))
                         .evaluate((game, av) -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
                             StandardGameActions.putPlayedMasterInPlay(game, av, ctrl);
@@ -319,7 +320,7 @@ public final class MasterShard3StubHelpersG {
                 .providedGameAction(MasterCardHelpers.burnPermanentDirectedAction(
                         id + ":burn",
                         "Gangrel Revel: Burn",
-                        allOf(isMinion(), not(hasClan(CLAN_RAVNOS))),
+                        allOf(isMinion(), not(hasClan(Clan.RAVNOS))),
                         0));
     }
 
@@ -502,7 +503,7 @@ public final class MasterShard3StubHelpersG {
                             Game game, ActionView action, View source, View actor, View blocker) {
                         return blocker != null
                                 && isVampire().test(game, blocker)
-                                && hasClan(CLAN_GIOVANNI).test(game, blocker)
+                                && hasClan(Clan.GIOVANNI).test(game, blocker)
                                 ? 1
                                 : 0;
                     }
@@ -562,7 +563,7 @@ public final class MasterShard3StubHelpersG {
                 .unique()
                 .clan(CLAN_GIOVANNI)
                 .poolCost(2)
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_GIOVANNI)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":move_blood")
                         .name("Glass Walker Pact: Burn Top Library Card to Move 1 Blood")
                         .use()
@@ -634,7 +635,7 @@ public final class MasterShard3StubHelpersG {
                         .master()
                         .assignable(isPlayer())
                         .variablePoolCost((game, av) -> countCardInAshHeap(game, av.controllerId(), id))
-                        .usable(controlsReadyClan(CLAN_ISHTARRI))
+                        .usable(controlsReadyClan(Clan.ISHTARRI))
                         .usable((game, provider, subject) -> subject instanceof PlayerView player
                                 && canPayCardPool(countCardInAshHeap(game, player.id(), id))
                                 .test(game, provider, subject))
@@ -671,7 +672,7 @@ public final class MasterShard3StubHelpersG {
                                     .filter(ish -> isReadyUncontestedVampire(game, ish)
                                             && ctrl.id().equals(ish.controllerId())
                                             && ish.optionalBoolean(Attributes.LOCKED, false)
-                                            && hasClan(CLAN_ISHTARRI).test(game, ish))
+                                            && hasClan(Clan.ISHTARRI).test(game, ish))
                                     .ifPresent(ish -> {
                                         card.set(Attributes.LOCKED, true);
                                         ish.set(Attributes.LOCKED, false);
@@ -714,7 +715,7 @@ public final class MasterShard3StubHelpersG {
     public static CardBuilder goodnightSweetPrince(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> unlockedInPlayRavnos = (game, v) -> isInPlayUncontestedVampire(game, v)
-                && hasClan(CLAN_RAVNOS).test(game, v)
+                && hasClan(Clan.RAVNOS).test(game, v)
                 && !v.optionalBoolean(Attributes.LOCKED, false);
         return CardBuilder.create(id)
                 .name("Goodnight, Sweet Prince")
@@ -726,7 +727,7 @@ public final class MasterShard3StubHelpersG {
                         .assignable(isPlayer())
                         .usable(canPayCardPool(2))
                         .usable(allOf(
-                                controlsReadyClan(CLAN_RAVNOS),
+                                controlsReadyClan(Clan.RAVNOS),
                                 controlsMinionMatching(unlockedInPlayRavnos),
                                 (game, subject) -> game.view().players().stream()
                                         .anyMatch(p -> !p.isOusted() && !p.crypt().isEmpty())))
@@ -773,7 +774,7 @@ public final class MasterShard3StubHelpersG {
                 .clan(CLAN_MINISTRY)
                 .poolCost(2)
                 .usesCounters()
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_MINISTRY)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.MINISTRY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(addCounterId)
                         .name("Grand Temple of Set: Move 1 Pool to Counter")
                         .use()
@@ -874,7 +875,7 @@ public final class MasterShard3StubHelpersG {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_KIASYD),
+                                controlsReadyClan(Clan.KIASYD),
                                 (game, subject) -> !wasOncePerGameCardPlayed(game, id)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose a Kiasyd from your crypt to move to your uncontrolled region (or none to fail to find)")
@@ -1223,7 +1224,7 @@ public final class MasterShard3StubHelpersG {
                 return isActiveInPlayPermanent(game, provider)
                         && Objects.equals(provider.controllerId(), host.controllerId())
                         && isInPlayUncontestedVampire(game, host)
-                        && hasClan(CLAN_GANGREL).test(game, host);
+                        && hasClan(Clan.GANGREL).test(game, host);
             }
 
             @Override
@@ -1294,7 +1295,7 @@ public final class MasterShard3StubHelpersG {
                 && ref.isBloodHunt()
                 && ref.optionalBoolean(Attributes.BLOOD_HUNT_BURN_PENDING, false)
                 && ref.targetMinion()
-                .filter(t -> isVampire().test(game, t) && hasClan(CLAN_GANGREL_ANTITRIBU).test(game, t))
+                .filter(t -> isVampire().test(game, t) && hasClan(Clan.GANGREL_ANTITRIBU).test(game, t))
                 .isPresent();
     }
 
@@ -1334,7 +1335,7 @@ public final class MasterShard3StubHelpersG {
 
     private static List<UUID> glassWalkerSourceVampires(Game game) {
         List<View> readyGiovannis = game.views()
-                .filter(v -> isReadyUncontestedVampire(game, v) && hasClan(CLAN_GIOVANNI).test(game, v))
+                .filter(v -> isReadyUncontestedVampire(game, v) && hasClan(Clan.GIOVANNI).test(game, v))
                 .toList();
         if (readyGiovannis.isEmpty()) {
             return List.of();
@@ -1351,7 +1352,7 @@ public final class MasterShard3StubHelpersG {
     private static List<UUID> glassWalkerTargetGiovannis(Game game, UUID excludedSourceId) {
         return game.views()
                 .filter(v -> isReadyUncontestedVampire(game, v)
-                        && hasClan(CLAN_GIOVANNI).test(game, v)
+                        && hasClan(Clan.GIOVANNI).test(game, v)
                         && (excludedSourceId == null || !excludedSourceId.equals(v.id())))
                 .map(View::id)
                 .toList();
@@ -1376,7 +1377,7 @@ public final class MasterShard3StubHelpersG {
                     .filter(game::hasView)
                     .map(game::getView)
                     .filter(v -> isReadyUncontestedVampire(game, v)
-                            && hasClan(CLAN_GIOVANNI).test(game, v)
+                            && hasClan(Clan.GIOVANNI).test(game, v)
                             && (src == null || !src.id().equals(v.id())))
                     .orElse(null);
             if (src == null || dst == null) {
@@ -1547,7 +1548,7 @@ public final class MasterShard3StubHelpersG {
             View vamp = game.getView(entry.getKey());
             if (vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
                     && ctrl.id().equals(vamp.controllerId())
-                    && vampireOfClan(CLAN_KIASYD).test(game, vamp)) {
+                    && vampireOfClan(Clan.KIASYD).test(game, vamp)) {
                 int applied = Math.min(amt, remaining);
                 vamp.set(Attributes.BLOOD, vamp.optionalInteger(Attributes.BLOOD, 0) + applied);
                 remaining -= applied;
@@ -1559,7 +1560,7 @@ public final class MasterShard3StubHelpersG {
 
     private static List<UUID> uncontrolledKiasydIds(Game game, UUID playerId) {
         return MasterCardHelpers.uncontrolledMatching(
-                game, playerId, v -> vampireOfClan(CLAN_KIASYD).test(game, v));
+                game, playerId, v -> vampireOfClan(Clan.KIASYD).test(game, v));
     }
 
     private static boolean canActivateGuardianAngelPrevent(Game game, View provider, View subject) {
@@ -1729,7 +1730,7 @@ public final class MasterShard3StubHelpersG {
         }
         String requiredClan = card.get(Card.CLAN);
         if (requiredClan != null && !requiredClan.isBlank()
-                && !controlsReadyClan(requiredClan).test(game, ctrl)) {
+                && !Clan.fromName(requiredClan).map(c -> controlsReadyClan(c).test(game, ctrl)).orElse(false)) {
             return false;
         }
         GameActionDefinition playDef = card.gameActions(game).findFirst().orElse(null);
@@ -1928,7 +1929,7 @@ public final class MasterShard3StubHelpersG {
                 .filter(v -> playerId.equals(v.controllerId())
                         && isReadyUncontestedVampire(game, v)
                         && v.optionalBoolean(Attributes.LOCKED, false)
-                        && hasClan(CLAN_ISHTARRI).test(game, v))
+                        && hasClan(Clan.ISHTARRI).test(game, v))
                 .map(View::id)
                 .toList();
     }

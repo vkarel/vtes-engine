@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.ally;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -184,7 +185,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder fortySeventhStreetRoyals(String id) {
         return AllyCardHelpers.allyBase(id, "47th Street Royals", SUBTYPE_MORTAL, 2, 1, 0, true,
-                        CLAN_BRUJAH, 0, 0, vampireOfClan(CLAN_BRUJAH), isReadyAndUnlocked())
+                        CLAN_BRUJAH, 0, 0, vampireOfClan(Clan.BRUJAH), isReadyAndUnlocked())
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":reduce_bleed")
                         .name("47th Street Royals: Burn to Reduce Bleed by 3")
                         .reaction(ActionEffectDefinition.reaction()
@@ -476,7 +477,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .build();
 
         return AllyCardHelpers.allyBase(id, "Abyssal Hunter", SUBTYPE_DEMON, 4, 3, 0, false,
-                        CLAN_LASOMBRA, 0, 2, vampireOfClan(CLAN_LASOMBRA), readyWithPool(2))
+                        CLAN_LASOMBRA, 0, 2, vampireOfClan(Clan.LASOMBRA), readyWithPool(2))
                 .providedGameAction(unlockDamagePrompt)
                 .gameAction(GameActionDefinitionBuilder.create(id + ":inflict_damage")
                         .name("Abyssal Hunter: Inflict 1 Damage on Any Minion")
@@ -529,7 +530,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder aggressiveCorpse(String id) {
         return AllyCardHelpers.allyBase(id, "Aggressive Corpse", SUBTYPE_ZOMBIE, 3, 2, 0, false,
-                        CLAN_HECATA, 2, 0, vampireOfClan(CLAN_HECATA), readyWithBlood(2))
+                        CLAN_HECATA, 2, 0, vampireOfClan(Clan.HECATA), readyWithBlood(2))
                 .cannotGainLife()
                 .untargetableByDirectedActionDisciplines("dom", "pre")
                 .combatEffect(CombatEffectDefinition.builder(id + ":undodgeable")
@@ -600,7 +601,7 @@ public final class AllyShard1StubHelpersAtoC {
                 && isReady().test(game, target)
                 && !target.isAnyContested()
                 && isVampire().test(game, target)
-                && hasClan(CLAN_MINISTRY).test(game, target)
+                && hasClan(Clan.MINISTRY).test(game, target)
                 && preyId.equals(target.controllerId());
     }
 
@@ -681,7 +682,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder amamTheDevourer(String id) {
         return AllyCardHelpers.allyBase(id, "Amam the Devourer", SUBTYPE_MUMMY, 3, 2, 0, true,
-                        CLAN_MINISTRY, 0, 2, vampireOfClan(CLAN_MINISTRY), readyWithPool(2))
+                        CLAN_MINISTRY, 0, 2, vampireOfClan(Clan.MINISTRY), readyWithPool(2))
                 .gameAction(StandardGameActions.allyEnterCombatAction(false, null, 0, 0))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":burn_torpor")
                         .name("Amam the Devourer: Burn Vampire in Torpor (+1 Life)")
@@ -740,7 +741,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder ambrosiusTheFerryman(String id) {
         return AllyCardHelpers.allyBase(id, "Ambrosius, The Ferryman", SUBTYPE_WRAITH, 2, 1, 0, true,
-                        CLAN_GIOVANNI, 0, 3, vampireOfClan(CLAN_GIOVANNI), readyWithPool(3))
+                        CLAN_GIOVANNI, 0, 3, vampireOfClan(Clan.GIOVANNI), readyWithPool(3))
                 .immuneToNonAggravated()
                 .combatEffect(CombatEffectDefinition.builder(id + ":immune_non_agg")
                         .duration(CombatEffectDuration.COMBAT)
@@ -912,7 +913,7 @@ public final class AllyShard1StubHelpersAtoC {
                                     action.sourceCard().ifPresent(
                                             a -> a.set(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN, true));
                                 }))
-                        .assignable(vampireOfClan(CLAN_GURUHI))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(readyWithPool(4))
                         .usable(StandardGameActions.handProviderUsable()))
                 .trigger(TriggerDefinitionBuilder.create(id + ":enter_play_once_per_turn")
@@ -978,7 +979,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder arcaneAppraiser(String id) {
         return AllyCardHelpers.allyBase(id, "Arcane Appraiser", SUBTYPE_GHOUL, 1, 0, 1, true,
-                        CLAN_TOREADOR, 0, 0, vampireOfClan(CLAN_TOREADOR), isReadyAndUnlocked())
+                        CLAN_TOREADOR, 0, 0, vampireOfClan(Clan.TOREADOR), isReadyAndUnlocked())
                 .gameAction(GameActionDefinitionBuilder.create(id + ":move_equip")
                         .name("Arcane Appraiser: Move Equipment from Torpor Vampire (+1 Stealth)")
                         .action(ActionDefinition.builder(id + ":move_equip")
@@ -1246,7 +1247,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .build();
 
         return AllyCardHelpers.allyBase(id, "Arms Dealer", SUBTYPE_MORTAL, 1, 1, 0, false,
-                        CLAN_BRUJAH, 0, 0, vampireOfClan(CLAN_BRUJAH), isReadyAndUnlocked())
+                        CLAN_BRUJAH, 0, 0, vampireOfClan(Clan.BRUJAH), isReadyAndUnlocked())
                 .providedGameAction(searchPrompt)
                 .providedGameAction(discardPrompt)
                 .gameAction(GameActionDefinitionBuilder.create(id + ":find_weapon")
@@ -1321,7 +1322,7 @@ public final class AllyShard1StubHelpersAtoC {
             }
         };
         return AllyCardHelpers.allyBase(id, "Asanbonsam Ghoul", SUBTYPE_GHOUL, 3, 2, 0, false,
-                        CLAN_TZIMISCE, 2, 0, vampireOfClan(CLAN_TZIMISCE), readyWithBlood(2))
+                        CLAN_TZIMISCE, 2, 0, vampireOfClan(Clan.TZIMISCE), readyWithBlood(2))
                 .attributeEffect(directedIntercept)
                 .combatEffect(CombatEffectDefinition.builder(id + ":set_close")
                         .duration(CombatEffectDuration.COMBAT)
@@ -1389,7 +1390,7 @@ public final class AllyShard1StubHelpersAtoC {
                                                 game, bima, action.actingPlayerId(), action.id(), attachPromptId);
                                     });
                                 }))
-                        .assignable(vampireOfClan(CLAN_MINISTRY))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(readyWithBlood(1))
                         .usable(StandardGameActions.handProviderUsable()))
                 .trigger(TriggerDefinitionBuilder.create(id + ":enter_play")
@@ -1474,7 +1475,7 @@ public final class AllyShard1StubHelpersAtoC {
     private static CardBuilder blackSpiralBuddy(String id) {
         // Mandatory limited additional strike per [PIB 20121028] is wired directly in CombatView.
         return AllyCardHelpers.allyBase(id, "Black Spiral Buddy", SUBTYPE_WEREWOLF, 3, 1, 0, false,
-                        CLAN_GANGREL_ANTITRIBU, 0, 4, vampireOfClan(CLAN_GANGREL_ANTITRIBU), readyWithPool(4))
+                        CLAN_GANGREL_ANTITRIBU, 0, 4, vampireOfClan(Clan.GANGREL_ANTITRIBU), readyWithPool(4))
                 .attributeEffect(CryptCardHelpers.aggravatedHandDamage())
                 .trigger(StandardGameActions.allyUnlockPhaseHealTrigger(1));
     }
@@ -1498,13 +1499,13 @@ public final class AllyShard1StubHelpersAtoC {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false,
                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
-                        .assignable(allOf(vampireWith("obl"), hasClan(CLAN_HECATA)))
+                        .assignable(allOf(vampireWith("obl"), hasClan(Clan.HECATA)))
                         .usable(readyWithBlood(1))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false,
                                 null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR))
-                        .assignable(allOf(vampireWithSuperior("obl"), hasClan(CLAN_HECATA)))
+                        .assignable(allOf(vampireWithSuperior("obl"), hasClan(Clan.HECATA)))
                         .usable(readyWithBlood(1))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":lock_shambler")
@@ -1596,7 +1597,7 @@ public final class AllyShard1StubHelpersAtoC {
                 && !vamp.isAnyContested()
                 && provider.controllerId().equals(vamp.controllerId())
                 && isVampire().test(game, vamp)
-                && hasClan(CLAN_HECATA).test(game, vamp)
+                && hasClan(Clan.HECATA).test(game, vamp)
                 && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1;
     }
 
@@ -1622,7 +1623,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder brigitteGebauer(String id) {
         return AllyCardHelpers.allyBase(id, "Brigitte Gebauer", SUBTYPE_WRAITH, 3, 1, 2, true,
-                        CLAN_GIOVANNI, 0, 3, vampireOfClan(CLAN_GIOVANNI), readyWithPool(3))
+                        CLAN_GIOVANNI, 0, 3, vampireOfClan(Clan.GIOVANNI), readyWithPool(3))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bleed_boost")
                         .name("Brigitte Gebauer: Lock for +1 Bleed")
                         .modifier(ActionEffectDefinition.modifier()
@@ -1655,7 +1656,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder theBruisers(String id) {
         return AllyCardHelpers.allyBase(id, "The Bruisers", SUBTYPE_MORTAL, 2, 2, 0, true,
-                        CLAN_BRUJAH_ANTITRIBU, 0, 3, vampireOfClan(CLAN_BRUJAH_ANTITRIBU), readyWithPool(3))
+                        CLAN_BRUJAH_ANTITRIBU, 0, 3, vampireOfClan(Clan.BRUJAH_ANTITRIBU), readyWithPool(3))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":burn_location")
                         .name("The Bruisers: Burn Prey Location")
                         .action(ActionDefinition.builder(id + ":burn_location")
@@ -1798,13 +1799,13 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static CardBuilder cityStarTaxi(String id) {
         return AllyCardHelpers.allyBase(id, "City Star Taxi", SUBTYPE_MORTAL, 2, 0, 0, false,
-                        CLAN_RAVNOS, 0, 3, vampireOfClan(CLAN_RAVNOS), readyWithPool(3))
+                        CLAN_RAVNOS, 0, 3, vampireOfClan(Clan.RAVNOS), readyWithPool(3))
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 1, DamageType.NORMAL, true, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":stealth")
                         .name("City Star Taxi: Lock for +1 Stealth")
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from City Star Taxi"))
-                        .assignable(vampireOfClan(CLAN_RAVNOS))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(isActingMinion())
                         .usable(AllyCardHelpers.providerSameControllerAsSubject())
                         .usable(providerUnlocked())
@@ -2035,7 +2036,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .build();
 
         return AllyCardHelpers.allyBase(id, "Courier", SUBTYPE_MORTAL, 1, 0, 1, false,
-                        CLAN_NOSFERATU_ANTITRIBU, 2, 0, vampireOfClan(CLAN_NOSFERATU_ANTITRIBU), readyWithBlood(2))
+                        CLAN_NOSFERATU_ANTITRIBU, 2, 0, vampireOfClan(Clan.NOSFERATU_ANTITRIBU), readyWithBlood(2))
                 .actionModifier(interceptVsVampiresModifier(-1))
                 .providedGameAction(discardChoicePrompt)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":peek_discard")

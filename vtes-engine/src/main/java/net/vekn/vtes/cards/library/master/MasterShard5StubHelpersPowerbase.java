@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -121,7 +122,7 @@ public final class MasterShard5StubHelpersPowerbase {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .clan(CLAN_LASOMBRA)
                 .unique()
-                .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(CLAN_LASOMBRA)))
+                .gameAction(MasterCardHelpers.putInPlayMasterAction(0, controlsReadyClan(Clan.LASOMBRA)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
                         .name("Power Structure: +1 Vote to Each Lasombra")
                         .use()
@@ -311,7 +312,7 @@ public final class MasterShard5StubHelpersPowerbase {
                                 .ifPresent(loc -> StandardGameActions.transferPermanentControl(
                                         game, loc, action.actingPlayer()))))
                         .build())
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_VENTRUE)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.VENTRUE)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":add_blood")
                         .name("Powerbase: Berlin: Add 1 Blood (Master Phase Action)")
                         .master()
@@ -339,7 +340,7 @@ public final class MasterShard5StubHelpersPowerbase {
                                                         loc.optionalInteger(Attributes.BLOOD, 0) + 1);
                                             }
                                         })))
-                        .assignable(vampireOfClan(CLAN_VENTRUE))
+                        .assignable(vampireOfClan(Clan.VENTRUE))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> isActivePermanent(game, provider)
                                 && subject != null
@@ -421,14 +422,14 @@ public final class MasterShard5StubHelpersPowerbase {
     public static CardBuilder powerbaseCapeVerde(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> giovanniOrLaibon = anyOf(
-                vampireOfClan(CLAN_GIOVANNI), vampireOfSect(Sect.LAIBON));
+                vampireOfClan(Clan.GIOVANNI), vampireOfSect(Sect.LAIBON));
         return CardBuilder.create(id)
                 .name("Powerbase: Cape Verde")
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .unique()
                 .location()
                 .clan(CLAN_GIOVANNI)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_GIOVANNI)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":blood_to_pool")
                         .name("Powerbase: Cape Verde: Move 1 Blood to Pool")
                         .use()
@@ -1146,7 +1147,7 @@ public final class MasterShard5StubHelpersPowerbase {
                 .unique()
                 .location()
                 .clan(CLAN_HECATA)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_HECATA)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.HECATA)))
                 .providedGameAction(StandardGameActions.powerbaseMunichToPool())
                 .providedGameAction(StandardGameActions.powerbaseMunichToVampire())
                 .providedGameAction(StandardGameActions.powerbaseMunichBurn());
@@ -1294,7 +1295,7 @@ public final class MasterShard5StubHelpersPowerbase {
                                                         loc.optionalInteger(Attributes.COUNTERS, 0) + moved);
                                             }
                                         })))
-                        .assignable(vampireOfClan(CLAN_GIOVANNI))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> isActivePermanent(game, provider)
                                 && subject != null
@@ -1806,7 +1807,7 @@ public final class MasterShard5StubHelpersPowerbase {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_BANU_HAQIM),
+                                controlsReadyClan(Clan.BANU_HAQIM),
                                 (game, subject) -> subject instanceof PlayerView player
                                         && !preyReadyContractableMinions(game, player).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION_2)
@@ -1816,7 +1817,7 @@ public final class MasterShard5StubHelpersPowerbase {
                                 .candidates(av -> av.game().views()
                                         .filter(v -> isReady().test(av.game(), v)
                                                 && !v.isAnyContested()
-                                                && vampireOfClan(CLAN_BANU_HAQIM).test(av.game(), v)
+                                                && vampireOfClan(Clan.BANU_HAQIM).test(av.game(), v)
                                                 && av.controllerId().equals(v.controllerId()))
                                         .map(View::id)
                                         .toList())
@@ -1834,7 +1835,7 @@ public final class MasterShard5StubHelpersPowerbase {
                                     .flatMap(hid -> findViewSafe(game, hid))
                                     .filter(v -> isReady().test(game, v)
                                             && !v.isAnyContested()
-                                            && vampireOfClan(CLAN_BANU_HAQIM).test(game, v)
+                                            && vampireOfClan(Clan.BANU_HAQIM).test(game, v)
                                             && ctrl.id().equals(v.controllerId()))
                                     .orElse(null);
                             UUID targetId = av.optionalId(Attributes.TARGET_MINION).orElse(null);
@@ -1866,7 +1867,7 @@ public final class MasterShard5StubHelpersPowerbase {
                                         .ifPresent(hostId -> CombatView.createFromAction(
                                                 game, action, hostId, false)))
                                 .build())
-                        .assignable(vampireOfClan(CLAN_BANU_HAQIM))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> isActivePermanent(game, provider)
                                 && subject != null
@@ -2409,7 +2410,7 @@ public final class MasterShard5StubHelpersPowerbase {
                 .filter(v -> isReady().test(game, v)
                         && !v.isAnyContested()
                         && playerId.equals(v.controllerId())
-                        && vampireOfClan(CLAN_GIOVANNI).test(game, v));
+                        && vampireOfClan(Clan.GIOVANNI).test(game, v));
     }
 
     private static Optional<View> findViewSafe(Game game, UUID id) {
@@ -2460,7 +2461,7 @@ public final class MasterShard5StubHelpersPowerbase {
         }
         View blocker = action.blockingMinion().orElse(null);
         return blocker != null
-                && vampireOfClan(CLAN_VENTRUE).test(game, blocker)
+                && vampireOfClan(Clan.VENTRUE).test(game, blocker)
                 && (!checkUsableImpulse || canGainIntercept().test(game, blocker));
     }
 
@@ -2485,7 +2486,7 @@ public final class MasterShard5StubHelpersPowerbase {
         return isReady().test(game, v)
                 && !v.isAnyContested()
                 && controllerId.equals(v.controllerId())
-                && vampireOfClan(CLAN_LASOMBRA).test(game, v);
+                && vampireOfClan(Clan.LASOMBRA).test(game, v);
     }
 
     private static boolean isSavannahCombatEligible(Game game, PlayerView player) {

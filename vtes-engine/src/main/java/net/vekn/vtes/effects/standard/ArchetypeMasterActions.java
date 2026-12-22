@@ -130,12 +130,12 @@ public final class ArchetypeMasterActions {
     public static GameActionDefinitionBuilder salubriArchetypeMaster(int poolCost, boolean independentOnly) {
         BiPredicate<Game, View> validTarget = independentOnly
                 ? allOf(anyOf(isReady(), isInTorpor()), (g, v) -> !v.isAnyContested(),
-                isVampire(), hasClan("Salubri"), hasSect(Sect.INDEPENDENT), hasNoArchetype())
+                isVampire(), hasClan(Clan.SALUBRI), hasSect(Sect.INDEPENDENT), hasNoArchetype())
                 : allOf(anyOf(isReady(), isInTorpor()), (g, v) -> !v.isAnyContested(),
-                isVampire(), hasClan("Salubri"), hasNoArchetype());
+                isVampire(), hasClan(Clan.SALUBRI), hasNoArchetype());
         BiPredicate<Game, View> baseUsable = allOf(
                 inPhase(Phase.MASTER),
-                controlsMinionMatching(allOf(isReady(), (g, v) -> !v.isAnyContested(), isVampire(), hasClan("Salubri"))),
+                controlsMinionMatching(allOf(isReady(), (g, v) -> !v.isAnyContested(), isVampire(), hasClan(Clan.SALUBRI))),
                 controlsMinionMatching(validTarget));
         GameActionDefinitionBuilder builder = GameActionDefinitionBuilder.create()
                 .master()
@@ -189,16 +189,16 @@ public final class ArchetypeMasterActions {
                         .directed(true)
                         .requiredClans("Salubri")
                         .baseStealth((game, action) -> action.targetMinion()
-                                .map(t -> hasClan("Tremere").test(game, t) ? 1 : 0)
+                                .map(t -> hasClan(Clan.TREMERE).test(game, t) ? 1 : 0)
                                 .orElse(0))
                         .resolveAction((game, action) -> action.targetMinionId()
                                 .filter(game::hasView)
                                 .map(game::getView)
                                 .filter(t -> isReady().test(game, t) && !t.isAnyContested()
-                                        && isVampire().test(game, t) && !hasClan("Salubri").test(game, t))
+                                        && isVampire().test(game, t) && !hasClan(Clan.SALUBRI).test(game, t))
                                 .ifPresent(t -> CombatView.createFromAction(game, action, t.id(), false)))
                         .build())
-                .assignable(allOf(isVampire(), hasClan("Salubri")))
+                .assignable(allOf(isVampire(), hasClan(Clan.SALUBRI)))
                 .usable(READY_MINION_ACTION)
                 .usable((game, provider, subject) -> game != null
                         && provider != null
@@ -210,7 +210,7 @@ public final class ArchetypeMasterActions {
                         && game.views().anyMatch(v -> isVampire().test(game, v)
                         && isReady().test(game, v)
                         && !v.isAnyContested()
-                        && !hasClan("Salubri").test(game, v)
+                        && !hasClan(Clan.SALUBRI).test(game, v)
                         && !isMinionImmuneToOtherPlayerAction(subject.controllerId(), v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .description("Choose a ready non-Salubri vampire to enter combat with")
@@ -222,7 +222,7 @@ public final class ArchetypeMasterActions {
                             return game.views()
                                     .filter(v -> isVampire().test(game, v))
                                     .filter(v -> isReady().test(game, v) && !v.isAnyContested())
-                                    .filter(v -> !hasClan("Salubri").test(game, v))
+                                    .filter(v -> !hasClan(Clan.SALUBRI).test(game, v))
                                     .filter(v -> !isMinionImmuneToOtherPlayerAction(ctrlId, v))
                                     .map(View::id)
                                     .toList();
@@ -242,7 +242,7 @@ public final class ArchetypeMasterActions {
         return GameActionDefinitionBuilder.create(SAULOTS_GUIDING_WISDOM_ABSTAIN)
                 .name("Force Abstain (Saulot's Guiding Wisdom)")
                 .use()
-                .assignable(allOf(isVampire(), hasClan("Salubri")))
+                .assignable(allOf(isVampire(), hasClan(Clan.SALUBRI)))
                 .usable((game, provider, subject) -> {
                     if (game == null || provider == null || subject == null
                             || !provider.isInPlay()
@@ -320,7 +320,7 @@ public final class ArchetypeMasterActions {
         return GameActionDefinitionBuilder.create(SAULOTS_GUIDING_WISDOM_END_COMBAT)
                 .name("End Combat (Saulot's Guiding Wisdom)")
                 .use()
-                .assignable(allOf(isVampire(), hasClan("Salubri")))
+                .assignable(allOf(isVampire(), hasClan(Clan.SALUBRI)))
                 .usable((game, provider, subject) -> {
                     if (game == null || provider == null || subject == null
                             || !provider.isInPlay()
@@ -403,7 +403,7 @@ public final class ArchetypeMasterActions {
                                     }
                                 }))
                         .build())
-                .assignable(allOf(isVampire(), hasClan("Salubri")))
+                .assignable(allOf(isVampire(), hasClan(Clan.SALUBRI)))
                 .usable(READY_MINION_ACTION)
                 .usable((game, provider, subject) -> game != null
                         && provider != null

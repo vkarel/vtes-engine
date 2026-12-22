@@ -221,7 +221,7 @@ public final class MasterShard6StubHelpersS2 {
                 .location()
                 .clan(CLAN_LASOMBRA)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_LASOMBRA)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.LASOMBRA)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":scry")
                         .name("St. Patrick's Cathedral: Look at & Reorder Top 3 Library Cards")
                         .use()
@@ -359,7 +359,7 @@ public final class MasterShard6StubHelpersS2 {
                 .unique()
                 .location()
                 .clan(CLAN_NOSFERATU_ANTITRIBU)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_NOSFERATU_ANTITRIBU)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.NOSFERATU_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":peek")
                         .name("Steam Tunnels: Look at Top 3 Cards of Prey's Library")
                         .use()
@@ -422,7 +422,7 @@ public final class MasterShard6StubHelpersS2 {
                 .unique()
                 .location()
                 .clan(CLAN_NOSFERATU)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_NOSFERATU)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":close_range")
                         .name("Storm Sewers: Lock for Close Range Combat")
                         .use()
@@ -774,7 +774,7 @@ public final class MasterShard6StubHelpersS2 {
     public static CardBuilder svadharma(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> readyRavnos = (game, v) -> v != null && v.isInPlay() && !v.isAnyContested()
-                && isReady().test(game, v) && vampireOfClan(CLAN_RAVNOS).test(game, v);
+                && isReady().test(game, v) && vampireOfClan(Clan.RAVNOS).test(game, v);
         return CardBuilder.create(id)
                 .name("Svadharma")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -782,7 +782,7 @@ public final class MasterShard6StubHelpersS2 {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(allOf(controlsReadyClan(CLAN_RAVNOS), existsViewMatching(readyRavnos)))
+                        .usable(allOf(controlsReadyClan(Clan.RAVNOS), existsViewMatching(readyRavnos)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready Ravnos to gain 2 blood")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -809,7 +809,7 @@ public final class MasterShard6StubHelpersS2 {
     public static CardBuilder swissCut(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> readyGiovanni = (game, v) -> v != null && v.isInPlay() && !v.isAnyContested()
-                && isReady().test(game, v) && vampireOfClan(CLAN_GIOVANNI).test(game, v);
+                && isReady().test(game, v) && vampireOfClan(Clan.GIOVANNI).test(game, v);
         return CardBuilder.create(id)
                 .name("Swiss Cut")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -820,7 +820,7 @@ public final class MasterShard6StubHelpersS2 {
                 .burnsAtZeroBlood()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
-                        .usable(controlsReadyClan(CLAN_GIOVANNI))
+                        .usable(controlsReadyClan(Clan.GIOVANNI))
                         .evaluate((game, av) -> {
                             PlayerView player = game.view().player(av.controllerId());
                             StandardGameActions.putPlayedMasterInPlay(game, av, player);
@@ -894,7 +894,7 @@ public final class MasterShard6StubHelpersS2 {
      */
     public static CardBuilder tabrizAssembly(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
-        BiPredicate<Game, View> validTrueBrujah = allOf(activeReadyOrTorporVampire(), vampireOfClan(CLAN_TRUE_BRUJAH));
+        BiPredicate<Game, View> validTrueBrujah = allOf(activeReadyOrTorporVampire(), vampireOfClan(Clan.TRUE_BRUJAH));
         return CardBuilder.create(id)
                 .name("Tabriz Assembly")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -902,7 +902,7 @@ public final class MasterShard6StubHelpersS2 {
                 .clan(CLAN_TRUE_BRUJAH)
                 .burnOption()
                 .attributeEffect(Attributes.HAND_SIZE, 1)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_TRUE_BRUJAH)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TRUE_BRUJAH)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":gain_blood")
                         .name("Tabriz Assembly: True Brujah Gains 1 Blood")
                         .use()
@@ -954,12 +954,12 @@ public final class MasterShard6StubHelpersS2 {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(allOf(controlsReadyClan(CLAN_BANU_HAQIM),
+                        .usable(allOf(controlsReadyClan(Clan.BANU_HAQIM),
                                 (game, s) -> !game.view().optionalBoolean(Attributes.TAJDID_ACTIVE, false)))
                         .evaluate((game, av) -> {
                             game.view().set(Attributes.TAJDID_ACTIVE, true);
                             game.views()
-                                    .filter(v -> v.isInPlay() && hasClan(CLAN_BANU_HAQIM).test(game, v))
+                                    .filter(v -> v.isInPlay() && hasClan(Clan.BANU_HAQIM).test(game, v))
                                     .forEach(v -> {
                                         v.set(Card.BLOOD_CURSED, false);
                                         v.syncProvidedGameActions();
@@ -980,7 +980,7 @@ public final class MasterShard6StubHelpersS2 {
      */
     public static CardBuilder talonsOfTheDead(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
-        BiPredicate<Game, View> validHost = allOf(activeReadyOrTorporVampire(), vampireOfClan(CLAN_GANGREL_ANTITRIBU));
+        BiPredicate<Game, View> validHost = allOf(activeReadyOrTorporVampire(), vampireOfClan(Clan.GANGREL_ANTITRIBU));
         return CardBuilder.create(id)
                 .name("Talons of the Dead")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -993,7 +993,7 @@ public final class MasterShard6StubHelpersS2 {
                         .master()
                         .assignable(isPlayer())
                         .usable(canPayCardPool(2))
-                        .usable(allOf(controlsReadyClan(CLAN_GANGREL_ANTITRIBU),
+                        .usable(allOf(controlsReadyClan(Clan.GANGREL_ANTITRIBU),
                                 controlsMinionMatching(validHost)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Gangrel antitribu you control to receive Talons of the Dead")
@@ -1124,7 +1124,7 @@ public final class MasterShard6StubHelpersS2 {
     public static CardBuilder tendTheFlock(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> infernalBaali = (game, v) -> v != null && v.isInPlay() && !v.isAnyContested()
-                && isReadyAndUnlocked().test(game, v) && vampireOfClan(CLAN_BAALI).test(game, v)
+                && isReadyAndUnlocked().test(game, v) && vampireOfClan(Clan.BAALI).test(game, v)
                 && isInfernal().test(game, v);
         return CardBuilder.create(id)
                 .name("Tend the Flock")
@@ -1311,7 +1311,7 @@ public final class MasterShard6StubHelpersS2 {
                         .master()
                         .assignable(isPlayer())
                         .usable(canPayCardPool(2))
-                        .usable(allOf(controlsReadyClan(CLAN_BLOOD_BROTHER), (game, s) -> {
+                        .usable(allOf(controlsReadyClan(Clan.BLOOD_BROTHER), (game, s) -> {
                             UUID pid = MasterCardHelpers.playerIdOf(s);
                             return pid != null && !readyBloodBrothersWithUncontrolledMatch(game, pid).isEmpty();
                         }))
@@ -1488,7 +1488,7 @@ public final class MasterShard6StubHelpersS2 {
     public static CardBuilder toreadorGrandBall(String id) {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> readyToreador = (game, v) -> v != null && v.isInPlay() && !v.isAnyContested()
-                && isReady().test(game, v) && isVampire().test(game, v) && hasClan(CLAN_TOREADOR).test(game, v);
+                && isReady().test(game, v) && isVampire().test(game, v) && hasClan(Clan.TOREADOR).test(game, v);
         return CardBuilder.create(id)
                 .name("Toreador Grand Ball")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -1543,7 +1543,7 @@ public final class MasterShard6StubHelpersS2 {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
                         .name("Toreador Grand Ball: Burn")
                         .action(ActionDefinition.builder(id + ":burn")
-                                .baseStealth((game, action) -> hasClan(CLAN_NOSFERATU).test(game, action.actingMinion()) ? -1 : 0)
+                                .baseStealth((game, action) -> hasClan(Clan.NOSFERATU).test(game, action.actingMinion()) ? -1 : 0)
                                 .directed(true)
                                 .resolveAction((game, action) -> action.sourceCard()
                                         .filter(src -> src.isInPlay() && !src.isAnyContested())
@@ -1574,7 +1574,7 @@ public final class MasterShard6StubHelpersS2 {
                 .location()
                 .clan(CLAN_GIOVANNI)
                 .poolCost(2)
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_GIOVANNI)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.GIOVANNI)))
                 .providedGameAction(GameActionDefinitionBuilder.create(TOWER_OF_LONDON_LOCK_POOL)
                         .name("Tower of London: Lock for +1 Pool")
                         .use()
@@ -2172,13 +2172,13 @@ public final class MasterShard6StubHelpersS2 {
 
     private static boolean isReadyControlledBloodBrother(Game game, UUID ctrlId, View v) {
         return v != null && v.isInPlay() && !v.isAnyContested() && ctrlId.equals(v.controllerId())
-                && isReady().test(game, v) && isVampire().test(game, v) && hasClan(CLAN_BLOOD_BROTHER).test(game, v);
+                && isReady().test(game, v) && isVampire().test(game, v) && hasClan(Clan.BLOOD_BROTHER).test(game, v);
     }
 
     private static boolean isEligibleUncontrolledSameCircleBb(Game game, UUID ctrlId, View readyBb, View unc) {
         return unc != null && unc.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
                 && ctrlId.equals(unc.controllerId()) && isVampire().test(game, unc)
-                && hasClan(CLAN_BLOOD_BROTHER).test(game, unc)
+                && hasClan(Clan.BLOOD_BROTHER).test(game, unc)
                 && unc.optionalCard().map(Card::isUnique).orElse(false)
                 && ActionModifier.sameBloodBrotherCircleForSanguinus(readyBb, unc)
                 && !wouldContestInPlay(game, unc);
@@ -2280,7 +2280,7 @@ public final class MasterShard6StubHelpersS2 {
                         && !CombatModifier.isPermanentSuppressed(host.game(), provider)
                         && host.id().equals(provider.optionalId(Attributes.GRAND_BALL_LOCKED_VAMPIRE).orElse(null))
                         && CardRequirements.evaluateWithoutPlayAsAliases(
-                        () -> hasClan(CLAN_TOREADOR).test(host.game(), host));
+                        () -> hasClan(Clan.TOREADOR).test(host.game(), host));
             }
 
             @Override

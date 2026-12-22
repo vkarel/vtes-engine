@@ -493,7 +493,7 @@ class ActionViewTest {
                                                         CardRequirements.allOf(
                                                                 CardRequirements.isReady(),
                                                                 CardRequirements.hasClan(
-                                                                        "Ventrue")))
+                                                                        Clan.VENTRUE)))
                                                 .test(game, game.getView(
                                                         pid)))
                                         .orElse(false)));

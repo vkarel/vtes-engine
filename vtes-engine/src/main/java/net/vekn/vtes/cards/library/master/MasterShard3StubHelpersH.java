@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -249,7 +250,7 @@ public final class MasterShard3StubHelpersH {
                         .masterOutOfTurnPlayableOnOwnTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_DAUGHTER_OF_CACOPHONY),
+                                controlsReadyClan(Clan.DAUGHTER_OF_CACOPHONY),
                                 inPhase(Phase.INFLUENCE),
                                 inWindow(GameWindow.INFLUENCE_PHASE),
                                 isActivePlayer(),
@@ -283,7 +284,7 @@ public final class MasterShard3StubHelpersH {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> indOrAnarchBanu = allOf(
                 isVampire(),
-                hasClan(MasterCardHelpers.CLAN_BANU_HAQIM),
+                hasClan(Clan.BANU_HAQIM),
                 anyOf(hasSect(Sect.INDEPENDENT), hasSect(Sect.ANARCH)));
         return CardBuilder.create(id)
                 .name("Haqim's Law: Judgment")
@@ -295,7 +296,7 @@ public final class MasterShard3StubHelpersH {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(MasterCardHelpers.CLAN_BANU_HAQIM),
+                                controlsReadyClan(Clan.BANU_HAQIM),
                                 (game, subject) -> subject instanceof PlayerView p
                                         && !eligibleJudgmentLockers(game, p.id(), indOrAnarchBanu).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION_2)
@@ -370,13 +371,13 @@ public final class MasterShard3StubHelpersH {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsReadyClan(MasterCardHelpers.CLAN_BANU_HAQIM))
+                        .usable(controlsReadyClan(Clan.BANU_HAQIM))
                         .evaluate((game, av) -> StandardGameActions.putPlayedMasterInPlay(
                                 game, av, game.view().player(av.controllerId()))))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bleed")
                         .name("Haqim's Law: Retribution: Discard Combat Card for +1 Bleed")
                         .use()
-                        .assignable(vampireOfClan(MasterCardHelpers.CLAN_BANU_HAQIM))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(
                                 hasActiveAction(),
                                 hasImpulse(),
@@ -443,7 +444,7 @@ public final class MasterShard3StubHelpersH {
         Objects.requireNonNull(id, ERR_CARD_ID_NULL);
         BiPredicate<Game, View> tzimisceVampire = allOf(
                 isVampire(),
-                hasClan(CLAN_TZIMISCE),
+                hasClan(Clan.TZIMISCE),
                 anyOf(isReady(), isInTorpor()));
         return CardBuilder.create(id)
                 .name("Haven Affinity")
@@ -456,7 +457,7 @@ public final class MasterShard3StubHelpersH {
                         .assignable(isPlayer())
                         .usable(canPayCardPool(1))
                         .usable(allOf(
-                                controlsReadyClan(CLAN_TZIMISCE),
+                                controlsReadyClan(Clan.TZIMISCE),
                                 (game, subject) -> game.views().anyMatch(
                                         v -> v.isInPlay() && !v.isAnyContested()
                                                 && tzimisceVampire.test(game, v))))
@@ -594,7 +595,7 @@ public final class MasterShard3StubHelpersH {
                 .poolCost(1)
                 .usesCounters(Attributes.BLOOD)
                 .gameAction(StandardGameActions.locationPlay(
-                        1, controlsReadyClan(MasterCardHelpers.CLAN_BANU_HAQIM)))
+                        1, controlsReadyClan(Clan.BANU_HAQIM)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":add_blood")
                         .name("Heartblood of the Clan: Add 1 Blood")
                         .action(ActionDefinition.builder()
@@ -608,7 +609,7 @@ public final class MasterShard3StubHelpersH {
                                             loc.set(Attributes.BLOOD, loc.optionalInteger(Attributes.BLOOD, 0) + 1);
                                             game.reconcile();
                                         })))
-                        .assignable(vampireOfClan(MasterCardHelpers.CLAN_BANU_HAQIM))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && subject != null && !subject.isAnyContested()))
@@ -630,7 +631,7 @@ public final class MasterShard3StubHelpersH {
                                 && !MasterCardHelpers.uncontrolledMatching(
                                         game,
                                         player.id(),
-                                        v -> vampireOfClan(MasterCardHelpers.CLAN_BANU_HAQIM).test(game, v))
+                                        v -> vampireOfClan(Clan.BANU_HAQIM).test(game, v))
                                 .isEmpty())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose an uncontrolled Banu Haqim to receive blood")
@@ -639,7 +640,7 @@ public final class MasterShard3StubHelpersH {
                                 .candidates(av -> MasterCardHelpers.uncontrolledMatching(
                                         av.game(),
                                         av.controllerId(),
-                                        v -> vampireOfClan(MasterCardHelpers.CLAN_BANU_HAQIM).test(av.game(), v)))
+                                        v -> vampireOfClan(Clan.BANU_HAQIM).test(av.game(), v)))
                                 .build())
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .description("Choose how much blood to move from Heartblood of the Clan")
@@ -662,7 +663,7 @@ public final class MasterShard3StubHelpersH {
                                             .filter(unc -> unc.optionalEnum(Attributes.REGION, Region.class, null)
                                                     == Region.UNCONTROLLED
                                                     && av.controllerId().equals(unc.controllerId())
-                                                    && vampireOfClan(MasterCardHelpers.CLAN_BANU_HAQIM).test(game, unc))
+                                                    && vampireOfClan(Clan.BANU_HAQIM).test(game, unc))
                                             .ifPresent(unc -> {
                                                 int remaining = avail - move;
                                                 loc.set(Attributes.BLOOD, remaining > 0 ? String.valueOf(remaining) : null);
@@ -829,7 +830,7 @@ public final class MasterShard3StubHelpersH {
                         .assignable(isPlayer())
                         .usable(canPayCardPool(1))
                         .usable(allOf(
-                                controlsReadyClan(MasterCardHelpers.CLAN_VENTRUE),
+                                controlsReadyClan(Clan.VENTRUE),
                                 (game, subject) -> game.views().anyMatch(v -> cap6OrLessVampire.test(game, v))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a vampire with capacity 6 or less for Hostile Takeover")
@@ -893,7 +894,7 @@ public final class MasterShard3StubHelpersH {
                 .poolCost(1)
                 .gameAction(MasterCardHelpers.attachMasterToControlledMinion(
                         id, 1, MasterCardHelpers.CLAN_SAMEDI,
-                        allOf(isReady(), vampireOfClan(MasterCardHelpers.CLAN_SAMEDI)), 0))
+                        allOf(isReady(), vampireOfClan(Clan.SAMEDI)), 0))
                 .providedGameAction(GameActionDefinitionBuilder.create(unlockGainId)
                         .name("Houngan: Attached Samedi Gains 1 Blood")
                         .use()
@@ -928,7 +929,7 @@ public final class MasterShard3StubHelpersH {
                 .providedGameAction(GameActionDefinitionBuilder.create(lockExtraId)
                         .name("Houngan: Lock Samedi for +1 Blood")
                         .use()
-                        .assignable(vampireOfClan(MasterCardHelpers.CLAN_SAMEDI))
+                        .assignable(vampireOfClan(Clan.SAMEDI))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 inPhase(Phase.UNLOCK),
@@ -979,7 +980,7 @@ public final class MasterShard3StubHelpersH {
                                                 game.reconcile();
                                             });
                                 }))
-                        .assignable(vampireOfClan(MasterCardHelpers.CLAN_SAMEDI))
+                        .assignable(vampireOfClan(Clan.SAMEDI))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && subject != null

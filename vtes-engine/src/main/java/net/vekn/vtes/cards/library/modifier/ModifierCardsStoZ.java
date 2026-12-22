@@ -105,7 +105,7 @@ public final class ModifierCardsStoZ {
                                                 .ifPresent(p -> StandardGameActions.payPool(game, p, 1));
                                     }
                                 }))
-                        .assignable(vampireOfClan("Toreador"))
+                        .assignable(vampireOfClan(Clan.TOREADOR))
                         .usable(allOf(
                                 isReady(),
                                 isPoliticalAction(),
@@ -707,7 +707,7 @@ public final class ModifierCardsStoZ {
                                         .toList())
                                 .selections(1, 1)
                                 .build())
-                        .assignable(allOf(vampireWith("dom"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("dom"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(
                                 isReady(),
                                 canPayBlood(1),
@@ -757,7 +757,7 @@ public final class ModifierCardsStoZ {
                                         .toList())
                                 .selections(1, 1)
                                 .build())
-                        .assignable(allOf(vampireWithSuperior("dom"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("dom"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(
                                 isReady(),
                                 canPayBlood(1),
@@ -865,7 +865,7 @@ public final class ModifierCardsStoZ {
                         .modifier(ActionEffectDefinition.modifier()
                                 .forbidsBlock((game, action, effect, blocker) ->
                                         CardRequirements.isAlly().test(game, blocker)))
-                        .assignable(allOf(vampireWith("pre"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWith("pre"), hasClan(Clan.RAVNOS)))
                         .usable(isReady()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -873,7 +873,7 @@ public final class ModifierCardsStoZ {
                                         CardRequirements.isAlly().test(game, blocker))
                                 .delta(Attributes.BLEED_AMOUNT, 2, "+2 bleed from Visions of Gehenna")
                                 .limitedBleed())
-                        .assignable(allOf(vampireWithSuperior("pre"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithSuperior("pre"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(isReady(), isBleedAction()))));
 
         add(cards, voterCaptivation("102131"));
@@ -997,14 +997,14 @@ public final class ModifierCardsStoZ {
     }
 
     private static List<View> otherReadyCircleBloodBrothers(Game game, View subject) {
-        if (game == null || subject == null || !hasClan(BLOOD_BROTHERS_CLAN).test(game, subject)) {
+        if (game == null || subject == null || !hasClan(Clan.BLOOD_BROTHER).test(game, subject)) {
             return List.of();
         }
         return game.views()
                 .filter(v -> !v.id().equals(subject.id()))
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
-                .filter(v -> hasClan(BLOOD_BROTHERS_CLAN).test(game, v))
+                .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .toList();
     }
@@ -1196,7 +1196,7 @@ public final class ModifierCardsStoZ {
     private static CardBuilder slakeTheThirst(String id) {
         BiPredicate<Game, View> eligibleBloodBrother = (game, subject) -> game != null
                 && subject != null
-                && hasClan(BLOOD_BROTHERS_CLAN).test(game, subject)
+                && hasClan(Clan.BLOOD_BROTHER).test(game, subject)
                 && subject.optionalInteger(Attributes.LAST_BLOOD_GAINED, 0) > 0
                 && !otherReadyCircleBloodBrothers(game, subject).isEmpty();
         GameActionArgument targetArg = EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1224,7 +1224,7 @@ public final class ModifierCardsStoZ {
                                         eff.optionalId(Attributes.TARGET_MINION).orElse(null)))
                                 .build())
                         .argument(targetArg)
-                        .assignable(allOf(vampireWith("san"), hasClan(BLOOD_BROTHERS_CLAN)))
+                        .assignable(allOf(vampireWith("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(eligibleBloodBrother))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":mod")
                         .name("Slake the Thirst [SAN] (Action Modifier)")
@@ -1233,7 +1233,7 @@ public final class ModifierCardsStoZ {
                                         game, eff.subject().orElse(null),
                                         eff.optionalId(Attributes.TARGET_MINION).orElse(null))))
                         .argument(targetArg)
-                        .assignable(allOf(vampireWithSuperior("san"), hasClan(BLOOD_BROTHERS_CLAN)))
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReady(), eligibleBloodBrother)))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":mod_post")
                         .name("Slake the Thirst [SAN] (Post-Action Modifier)")
@@ -1243,7 +1243,7 @@ public final class ModifierCardsStoZ {
                                         game, eff.subject().orElse(null),
                                         eff.optionalId(Attributes.TARGET_MINION).orElse(null))))
                         .argument(targetArg)
-                        .assignable(allOf(vampireWithSuperior("san"), hasClan(BLOOD_BROTHERS_CLAN)))
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReady(), eligibleBloodBrother)));
     }
 
@@ -1372,7 +1372,7 @@ public final class ModifierCardsStoZ {
                                     StandardGameActions.gainBloodCapped(action.actingMinion(), 1);
                                     StandardGameActions.gainActingPlayerPool(action, 1);
                                 }))
-                        .assignable(vampireOfClan("Brujah antitribu"))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(allOf(isReady(), isActingMinion(), isDirectedAction(), LibraryCardSupport.isActionSucceeded())));
     }
 
@@ -1779,7 +1779,7 @@ public final class ModifierCardsStoZ {
                                 .onAttach((game, action, eff) -> eff.subject()
                                         .ifPresent(s -> game.view().currentReferendum()
                                                 .ifPresent(ref -> ref.addUnexpectedCoalitionSubject(s.id())))))
-                        .assignable(vampireOfClan(BRUJAH_ANTITRIBU))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(allOf(isReady(), pollingPolitical)))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":react")
                         .name("Unexpected Coalition (Reaction)")
@@ -1787,7 +1787,7 @@ public final class ModifierCardsStoZ {
                                 .onAttach((game, action, eff) -> eff.subject()
                                         .ifPresent(s -> game.view().currentReferendum()
                                                 .ifPresent(ref -> ref.addUnexpectedCoalitionSubject(s.id())))))
-                        .assignable(vampireOfClan(BRUJAH_ANTITRIBU))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(allOf(isReadyToReact(), pollingPolitical)));
     }
 
@@ -2073,7 +2073,7 @@ public final class ModifierCardsStoZ {
                                 .usablePostAction()
                                 .onAttach((game, action, eff) ->
                                         StandardGameActions.gainBloodCapped(action.actingMinion(), 1)))
-                        .assignable(vampireOfClan("Akunanse"))
+                        .assignable(vampireOfClan(Clan.AKUNANSE))
                         .usable(allOf(
                                 isReady(),
                                 isActingMinion(),
@@ -2089,7 +2089,7 @@ public final class ModifierCardsStoZ {
                                 .onAttach((game, action, eff) -> eff.subjectId().ifPresent(subId ->
                                         game.view().currentReferendum()
                                                 .ifPresent(ref -> ref.addMinionBonusVotes(subId, 1)))))
-                        .assignable(vampireOfClan("Akunanse"))
+                        .assignable(vampireOfClan(Clan.AKUNANSE))
                         .usable(allOf(isReady(), referendumEligible))
                         .evaluate((game, av) -> {
                             if (game.view().currentAction().isEmpty()) {
@@ -2104,7 +2104,7 @@ public final class ModifierCardsStoZ {
                                 .onAttach((game, action, eff) -> eff.subjectId().ifPresent(subId ->
                                         game.view().currentReferendum()
                                                 .ifPresent(ref -> ref.addMinionBonusVotes(subId, 1)))))
-                        .assignable(vampireOfClan("Akunanse"))
+                        .assignable(vampireOfClan(Clan.AKUNANSE))
                         .usable(allOf(isReady(), referendumEligible))
                         .evaluate((game, av) -> {
                             if (game.view().currentAction().isEmpty()) {
@@ -2120,7 +2120,7 @@ public final class ModifierCardsStoZ {
                                 .onAttach((game, action, eff) -> eff.subjectId().ifPresent(subId ->
                                         game.view().currentReferendum()
                                                 .ifPresent(ref -> ref.addMinionBonusVotes(subId, 1)))))
-                        .assignable(vampireOfClan("Akunanse"))
+                        .assignable(vampireOfClan(Clan.AKUNANSE))
                         .usable(allOf(isReady(), referendumEligible))
                         .evaluate((game, av) -> {
                             if (game.view().currentAction().isEmpty()) {

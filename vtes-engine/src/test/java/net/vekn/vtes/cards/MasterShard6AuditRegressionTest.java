@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
@@ -1094,8 +1095,8 @@ class MasterShard6AuditRegressionTest {
         t.enterMasterPhase(t.alice(), 1);
         t.playMaster(t.alice(), appearance, Arg.of(Attributes.TARGET_MINION, nosAntiVictim));
         assertThat(appearance.attachedToId()).contains(nosAntiVictim.id());
-        assertThat(CardRequirements.hasClan("Pander").test(t.game(), nosAntiVictim)).isTrue();
-        assertThat(CardRequirements.hasClan("Nosferatu antitribu").test(t.game(), nosAntiVictim)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.PANDER).test(t.game(), nosAntiVictim)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.NOSFERATU_ANTITRIBU).test(t.game(), nosAntiVictim)).isFalse();
 
         // Any Nosferatu antitribu can enter combat with attached vampire via 102055:enter_combat
         t.enterMinionPhase(t.alice());
@@ -1374,7 +1375,7 @@ class MasterShard6AuditRegressionTest {
         assertThat(progeny.optionalBoolean(Attributes.PROGENY_VAMPIRE, false)).isTrue();
         assertThat(progeny.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(2);
         assertThat(progeny.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), progeny)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(t.game(), progeny)).isTrue();
 
         assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
                 .isEqualTo("102035:choose_discipline_card");

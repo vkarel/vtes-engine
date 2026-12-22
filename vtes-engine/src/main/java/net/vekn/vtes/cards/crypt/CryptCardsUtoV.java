@@ -771,6 +771,8 @@ public final class CryptCardsUtoV {
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus cel obf pot PRE")
                 .bleed(2)
+                .cardPlayClanMatcher((game, subject, requiredClan, activePlay) ->
+                        CryptCardHelpers.vidalMeetsClan(subject, requiredClan))
                 .trigger(vidalClearClaimedRequirementTrigger())
                 .providedGameAction(vidalClaimRequirement()));
 
@@ -1263,7 +1265,7 @@ public final class CryptCardsUtoV {
             return List.of();
         }
         return ctrl.crypt().stream()
-                .filter(c -> hasClan("Tremere").test(game, c))
+                .filter(c -> hasClan(Clan.TREMERE).test(game, c))
                 .map(View::id)
                 .toList();
     }
@@ -2052,7 +2054,7 @@ public final class CryptCardsUtoV {
                     return 0;
                 }
                 return CardRequirements.isVampire().test(game, minion)
-                        && CardRequirements.hasClan("Ministry").test(game, minion)
+                        && CardRequirements.hasClan(Clan.MINISTRY).test(game, minion)
                         ? -1
                         : 0;
             }
@@ -2107,7 +2109,7 @@ public final class CryptCardsUtoV {
             public int bleedDelta(
                     Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
                 return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && CardRequirements.hasClan("Giovanni").test(game, actingMinion)
+                        && CardRequirements.hasClan(Clan.GIOVANNI).test(game, actingMinion)
                         && ActionModifier.controlsReadyClanVampire(game, targetPlayer.id(), "Brujah")
                         ? 1
                         : 0;
@@ -2567,7 +2569,7 @@ public final class CryptCardsUtoV {
                         hasCardsInHand(),
                         isBleedAction(),
                         inPreResolutionUnblockedState(),
-                        actingMinionMatches(hasClan("Banu Haqim")),
+                        actingMinionMatches(hasClan(Clan.BANU_HAQIM)),
                         (game, subject) -> game.view().currentAction()
                                 .map(action -> action.outcome().isEmpty())
                                 .orElse(false)))
@@ -2934,13 +2936,13 @@ public final class CryptCardsUtoV {
                             garg.set(Attributes.SECT, Sect.INDEPENDENT);
                             game.reconcile();
                         }))
-                .assignable(allOf(isVampire(), CardRequirements.hasClan("Gargoyle")))
+                .assignable(allOf(isVampire(), CardRequirements.hasClan(Clan.GARGOYLE)))
                 .usable(allOf(
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
                         notAnyContested(),
-                        hasClan("Gargoyle"),
+                        hasClan(Clan.GARGOYLE),
                         isSlave()))
                 .usable(providerAllOf(
                         providerReady(),
@@ -2978,14 +2980,14 @@ public final class CryptCardsUtoV {
                             return List.of(ctrl.prey().id());
                         }).orElse(List.of()))
                         .build())
-                .assignable(allOf(isVampire(), CardRequirements.hasClan("Gargoyle")))
+                .assignable(allOf(isVampire(), CardRequirements.hasClan(Clan.GARGOYLE)))
                 .usable(allOf(
                         inPhase(Phase.MINION),
                         isActivePlayer(),
                         isReadyAndUnlocked(),
                         notAnyContested(),
                         hasBlood(1),
-                        hasClan("Gargoyle"),
+                        hasClan(Clan.GARGOYLE),
                         not(isSlave()),
                         (game, subject) -> {
                             PlayerView ctrl = game.view().player(subject.controllerId());

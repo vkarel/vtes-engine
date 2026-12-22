@@ -457,6 +457,7 @@ public final class CryptCardsT {
                 .group(2)
                 .sect(Sect.SABBAT)
                 .disciplines("for obt AUS DEM OBF")
+                .attributeEffect(theronDerangedMalkavianAntitribuEffect())
                 .gameAction(theronPutDerangementCounter()));
 
         add(cards, CardBuilder.create("201365")
@@ -1391,7 +1392,7 @@ public final class CryptCardsT {
                     return Optional.empty();
                 }
                 View opp = game.getView(oppId);
-                if (isVampire().test(game, opp) && hasClan("Salubri").test(game, opp)) {
+                if (isVampire().test(game, opp) && hasClan(Clan.SALUBRI).test(game, opp)) {
                     return Optional.of("Tangin\u00e9 cannot strike a Salubri except to dodge or end combat");
                 }
                 return Optional.empty();
@@ -1408,7 +1409,7 @@ public final class CryptCardsT {
                 .filter(v -> {
                     if (isMinion().test(game, v)) {
                         return v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && (!isVampire().test(game, v) || !hasClan("Salubri").test(game, v));
+                                && (!isVampire().test(game, v) || !hasClan(Clan.SALUBRI).test(game, v));
                     }
                     return v.optionalCard()
                             .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
@@ -1646,7 +1647,7 @@ public final class CryptCardsT {
                         isReady(),
                         notAnyContested(),
                         hasBlood(1),
-                        hasClan("Banu Haqim"),
+                        hasClan(Clan.BANU_HAQIM),
                         hasSect(Sect.CAMARILLA),
                         notInInterruptWindow(),
                         isPollingReferendum(),
@@ -1727,7 +1728,7 @@ public final class CryptCardsT {
                 .usable(allOf(
                         isReadyAndUnlocked(),
                         notAnyContested(),
-                        hasClan("Banu Haqim")))
+                        hasClan(Clan.BANU_HAQIM)))
                 .usable(providerAllOf(
                         providerReady(),
                         providerNotAnyContested()));
@@ -2004,6 +2005,40 @@ public final class CryptCardsT {
                                 }
                             }
                         }));
+    }
+
+    private static AttributeEffect theronDerangedMalkavianAntitribuEffect() {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.CLAN;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                if (host == null || host.isAnyContested()) {
+                    return false;
+                }
+                int counters = host.optionalInteger(THERON_DERANGEMENT_COUNTERS, 0);
+                if (counters <= 0) {
+                    return false;
+                }
+                int cap = host.integerValue(Attributes.CAPACITY, 0).value();
+                return cap > 0 && counters >= cap;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return Value.of(
+                        Clan.MALKAVIAN_ANTITRIBU.displayName(),
+                        "Theron: derangement counters >= capacity -> Malkavian antitribu");
+            }
+        };
     }
 
     /**
@@ -2721,7 +2756,7 @@ public final class CryptCardsT {
                         || action.actionKind() != ActionKind.BLEED
                         || actingMinion == null
                         || !isVampire().test(game, actingMinion)
-                        || !hasClan("Malkavian").test(game, actingMinion)) {
+                        || !hasClan(Clan.MALKAVIAN).test(game, actingMinion)) {
                     return 0;
                 }
                 return 1;
@@ -2759,7 +2794,7 @@ public final class CryptCardsT {
                         .isPresent();
                 if (!isActiveMalkavianBleed
                         || !isVampire().test(ctx.game(), ctx.payingMinion())
-                        || !hasClan("Malkavian").test(ctx.game(), ctx.payingMinion())) {
+                        || !hasClan(Clan.MALKAVIAN).test(ctx.game(), ctx.payingMinion())) {
                     return CostDelta.ZERO;
                 }
                 return CostDelta.blood(1);

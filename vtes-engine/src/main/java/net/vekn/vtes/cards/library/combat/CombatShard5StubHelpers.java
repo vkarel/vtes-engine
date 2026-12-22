@@ -23,6 +23,7 @@ import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.CombatEffectDuration;
 import net.vekn.vtes.enums.CombatRange;
 import net.vekn.vtes.enums.CombatStep;
@@ -252,8 +253,8 @@ public final class CombatShard5StubHelpers {
         if (game == null || subject == null || !isVampire().test(game, subject)) {
             return List.of();
         }
-        String clan = effectiveClanOf(subject);
-        if (clan.isBlank()) {
+        Clan clan = Clan.fromName(effectiveClanOf(subject)).orElse(null);
+        if (clan == null) {
             return List.of();
         }
         int cap = LibraryCardSupport.capacityOf(subject);

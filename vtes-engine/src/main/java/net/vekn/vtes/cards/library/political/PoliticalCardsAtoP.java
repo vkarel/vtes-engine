@@ -265,8 +265,10 @@ public final class PoliticalCardsAtoP {
                         .political(ReferendumDefinition.builder()
                                 .term(StandardGameActions.clanArgument(Attributes.CLAN))
                                 .resolvePassed((game, referendum) -> {
-                                    String chosen = referendum.optionalString(Attributes.CLAN).orElse("").trim();
-                                    if (chosen.isEmpty()) {
+                                    Clan chosen = referendum.optionalString(Attributes.CLAN)
+                                            .flatMap(Clan::fromName)
+                                            .orElse(null);
+                                    if (chosen == null) {
                                         return;
                                     }
                                     game.views()
@@ -899,7 +901,7 @@ public final class PoliticalCardsAtoP {
                                     int count = (int) game.views()
                                             .filter(v -> caller.id().equals(v.controllerId())
                                                     && isReady().test(game, v)
-                                                    && vampireOfClan("Daughter of Cacophony").test(game, v))
+                                                    && vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, v))
                                             .count();
                                     PoliticalCardHelpers.gainPool(caller, count);
                                     for (UUID voterId : ref.minionsWhoVotedFor()) {
@@ -908,12 +910,12 @@ public final class PoliticalCardsAtoP {
                                         }
                                         View v = game.getView(voterId);
                                         if (isVampire().test(game, v)
-                                                && !hasClan("Daughter of Cacophony").test(game, v)) {
+                                                && !hasClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, v)) {
                                             StandardGameActions.gainBloodCapped(v, 1);
                                         }
                                     }
                                 }))
-                        .assignable(vampireOfClan("Daughter of Cacophony"))
+                        .assignable(vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY))
                         .usable(isReadyAndUnlocked()));
     }
 
@@ -1196,7 +1198,7 @@ public final class PoliticalCardsAtoP {
                         .political(ReferendumDefinition.builder()
                                 .term(PoliticalReferendumActions.clanArgument(Attributes.CLAN))
                                 .resolvePassed((game, ref) -> ref.optionalString(Attributes.CLAN)
-                                        .filter(cl -> !cl.isBlank())
+                                        .flatMap(Clan::fromName)
                                         .ifPresent(clan -> game.views()
                                                 .filter(v -> isReady().test(game, v)
                                                         && vampireOfClan(clan).test(game, v))
@@ -1217,7 +1219,7 @@ public final class PoliticalCardsAtoP {
                 vampireWithTitle(Title.PRINCE, Title.JUSTICAR, Title.INNER_CIRCLE),
                 isReadyAndUnlocked(),
                 (game, ref) -> game.views()
-                        .filter(v -> isReady().test(game, v) && vampireOfClan("Ministry").test(game, v))
+                        .filter(v -> isReady().test(game, v) && vampireOfClan(Clan.MINISTRY).test(game, v))
                         .toList()
                         .forEach(m -> {
                             int b = m.optionalInteger(Attributes.BLOOD, 0);
@@ -1388,13 +1390,13 @@ public final class PoliticalCardsAtoP {
                         .political(ReferendumDefinition.builder()
                                 .resolvePassed((game, ref) -> PoliticalCardHelpers.putReferendumCardInPlayOnPlayer(
                                         game, ref, game.view().player(ref.callingPlayerId()))))
-                        .assignable(vampireOfClan("Brujah antitribu"))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":enter_combat")
                         .name("Dogs of War: Enter Combat with Minion")
                         .action(ActionDefinition.builder()
                                 .enterCombat())
-                        .assignable(vampireOfClan("Brujah antitribu"))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null && provider.isInPlay()
                                 && !provider.isContested())
@@ -1409,7 +1411,7 @@ public final class PoliticalCardsAtoP {
                                 .filter(r -> StandardGameActions.BLOOD_HUNT_REFERENDUM
                                         .equals(r.definition().id()))
                                 .flatMap(ReferendumView::targetMinion)
-                                .map(m -> hasClan("Brujah antitribu").test(game, m))
+                                .map(m -> hasClan(Clan.BRUJAH_ANTITRIBU).test(game, m))
                                 .orElse(false))
                         .evaluate((game, av) -> {
                             av.provider().ifPresent(p -> StandardGameActions.burnPermanentToAshHeap(game, p));
@@ -1481,7 +1483,7 @@ public final class PoliticalCardsAtoP {
     private static List<UUID> eligibleKinTargets(Game game, View actor) {
         int cap = actor.integerValue(Attributes.CAPACITY, 0).value();
         boolean isLaibon = hasSect(Sect.LAIBON).test(game, actor);
-        String clan = actor.optionalCard().map(c -> c.get(Card.CLAN)).orElse(null);
+        Clan clan = evaluatedClan(actor).orElse(null);
         return game.views()
                 .filter(v -> !v.id().equals(actor.id())
                         && isReady().test(game, v)
@@ -1881,7 +1883,7 @@ public final class PoliticalCardsAtoP {
      */
     private static CardBuilder hierophant(String id) {
         BiPredicate<Game, View> targetFilter = allOf(
-                anyOf(isReady(), isInTorpor()), vampireOfClan("Ministry"));
+                anyOf(isReady(), isInTorpor()), vampireOfClan(Clan.MINISTRY));
         return CardBuilder.create(id)
                 .name("Hierophant")
                 .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
@@ -1901,7 +1903,7 @@ public final class PoliticalCardsAtoP {
                                             PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v);
                                             v.set(Attributes.OPTION, "blockBurnBlood:1");
                                         })))
-                        .assignable(vampireOfClan("Ministry"))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))));
     }
 
@@ -1927,7 +1929,7 @@ public final class PoliticalCardsAtoP {
                                         game.reconcile();
                                     }
                                 })))
-                        .assignable(vampireOfClan("Ventrue"))
+                        .assignable(vampireOfClan(Clan.VENTRUE))
                         .usable(isReadyAndUnlocked()));
     }
 
@@ -2043,7 +2045,7 @@ public final class PoliticalCardsAtoP {
                                         }
                                     });
                                 }))
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(isReadyAndUnlocked()));
     }
 

@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -333,7 +334,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .location()
                 .clan(CLAN_NOSFERATU)
                 .poolCost(2)
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_NOSFERATU)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_nosferatu")
                         .name("Warsaw Station: Unlock Acting Nosferatu After Successful Undirected Action")
                         .use()
@@ -461,7 +462,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .clan(CLAN_TREMERE)
                 .usesCounters()
                 .survivesZeroCounters()
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_TREMERE)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TREMERE)))
                 .providedGameAction(StandardGameActions.wasserschlossAddBlood())
                 .providedGameAction(StandardGameActions.wasserschlossToUncontrolled())
                 .providedGameAction(StandardGameActions.wasserschlossBurn());
@@ -488,7 +489,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .location()
                 .clan(CLAN_BRUJAH_ANTITRIBU)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_BRUJAH_ANTITRIBU)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.BRUJAH_ANTITRIBU)))
                 .providedGameAction(StandardGameActions.wasteManagementReturn());
     }
 
@@ -810,7 +811,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .usable(allOf(
-                                controlsReadyClan(CLAN_RAVNOS),
+                                controlsReadyClan(Clan.RAVNOS),
                                 (game, subject) -> !game.view().optionalBoolean(
                                         Attributes.WEEK_OF_NIGHTMARES_PLAYED, false)))
                         .evaluate((game, av) -> Optional.ofNullable(av.controller())
@@ -851,7 +852,7 @@ public final class MasterShard7StubHelpersWtoZ {
                                             actor.id(), action.id(), stolen));
                                 })
                                 .build())
-                        .assignable(vampireOfClan(CLAN_RAVNOS))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, subject) -> subject != null
@@ -1158,7 +1159,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 .location()
                 .clan(CLAN_BANU_HAQIM)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_BANU_HAQIM)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.BANU_HAQIM)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":fail_action")
                         .name("Yoruba Shrine: Lock to Fail Directed Action")
                         .use()
@@ -1558,7 +1559,7 @@ public final class MasterShard7StubHelpersWtoZ {
         View actor = action.actingMinion();
         return actor != null
                 && isVampire().test(game, actor)
-                && hasClan(CLAN_NOSFERATU).test(game, actor);
+                && hasClan(Clan.NOSFERATU).test(game, actor);
     }
 
     private static boolean isTorporNosferatu(Game game, View view) {
@@ -1566,7 +1567,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 && view.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
                 && !view.isAnyContested()
                 && isVampire().test(game, view)
-                && hasClan(CLAN_NOSFERATU).test(game, view);
+                && hasClan(Clan.NOSFERATU).test(game, view);
     }
 
     private static List<UUID> torporNosferatuIds(Game game) {
@@ -1698,7 +1699,7 @@ public final class MasterShard7StubHelpersWtoZ {
                         && !v.isAnyContested()
                         && !v.id().equals(actorId)
                         && isVampire().test(game, v)
-                        && hasClan(CLAN_RAVNOS).test(game, v))
+                        && hasClan(Clan.RAVNOS).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -1708,7 +1709,7 @@ public final class MasterShard7StubHelpersWtoZ {
                 && view.isInPlay()
                 && !view.isAnyContested()
                 && isVampire().test(game, view)
-                && hasClan(CLAN_RAVNOS).test(game, view);
+                && hasClan(Clan.RAVNOS).test(game, view);
     }
 
     private static List<UUID> inPlayRavnosIds(Game game) {
@@ -1738,7 +1739,7 @@ public final class MasterShard7StubHelpersWtoZ {
         game.views()
                 .filter(v -> v.isInPlay()
                         && isVampire().test(game, v)
-                        && hasClan(CLAN_RAVNOS).test(game, v)
+                        && hasClan(Clan.RAVNOS).test(game, v)
                         && v.optionalInteger(Attributes.NIGHTMARE_COUNTERS, 0) > 0)
                 .toList()
                 .forEach(ravnos -> {

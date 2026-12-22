@@ -196,7 +196,7 @@ public final class MasterShard1StubHelpersA {
                 .unique()
                 .location()
                 .clan(MasterCardHelpers.CLAN_BRUJAH)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(MasterCardHelpers.CLAN_BRUJAH)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.BRUJAH)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":recycle")
                         .name("Academia de Campe\u00f5es: Move up to 2 [pot] Combat Cards to Bottom of Library")
                         .use()
@@ -284,7 +284,7 @@ public final class MasterShard1StubHelpersA {
                             return 0;
                         }
                         if (!isVampire().test(game, actingMinion)
-                                || !hasClan(CLAN_BLOOD_BROTHER).test(game, actingMinion)) {
+                                || !hasClan(Clan.BLOOD_BROTHER).test(game, actingMinion)) {
                             return 0;
                         }
                         String chosenCircle = source.optionalString(Attributes.ACHILLES_HEEL_CIRCLE).orElse("");
@@ -295,7 +295,7 @@ public final class MasterShard1StubHelpersA {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_BLOOD_BROTHER),
+                                controlsReadyClan(Clan.BLOOD_BROTHER),
                                 (game, subject) -> subject != null && game.views().anyMatch(v ->
                                         opponentVampire.test(game, v)
                                                 && !subject.id().equals(v.controllerId()))))
@@ -348,7 +348,7 @@ public final class MasterShard1StubHelpersA {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isVampire().test(game, v)
-                && hasClan(CLAN_TOREADOR).test(game, v)
+                && hasClan(Clan.TOREADOR).test(game, v)
                 && isReadyOrTorpor(v);
         return CardBuilder.create(id)
                 .name("Aching Beauty")
@@ -360,7 +360,7 @@ public final class MasterShard1StubHelpersA {
                         .assignable(isPlayer())
                         .usable(canPayCardPool(2))
                         .usable(allOf(
-                                controlsReadyClan(CLAN_TOREADOR),
+                                controlsReadyClan(Clan.TOREADOR),
                                 existsViewMatching(validToreador)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Toreador to receive Aching Beauty")
@@ -399,7 +399,7 @@ public final class MasterShard1StubHelpersA {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isReadyOrTorpor(v)
-                && vampireOfClan(CLAN_GIOVANNI).test(game, v);
+                && vampireOfClan(Clan.GIOVANNI).test(game, v);
         return CardBuilder.create(id)
                 .name("Acquired Ventrue Assets")
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -407,7 +407,7 @@ public final class MasterShard1StubHelpersA {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsReadyClan(CLAN_GIOVANNI))
+                        .usable(controlsReadyClan(Clan.GIOVANNI))
                         .evaluate((game, av) -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
                             int giovanniCount = (int) game.views()
@@ -476,7 +476,7 @@ public final class MasterShard1StubHelpersA {
                         })))
                 .providedGameAction(burnPermanentDirectedActionStrict(
                         id + ":burn", "Burn Acquired Ventrue Assets",
-                        allOf(isMinion(), not(hasClan(MasterCardHelpers.CLAN_VENTRUE))), null));
+                        allOf(isMinion(), not(hasClan(Clan.VENTRUE))), null));
     }
 
     /**
@@ -713,7 +713,7 @@ public final class MasterShard1StubHelpersA {
                 .unique()
                 .location()
                 .clan(MasterCardHelpers.CLAN_BRUJAH)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(MasterCardHelpers.CLAN_BRUJAH)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.BRUJAH)))
                 .providedGameAction(discardPrompt)
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":search_weapon")
                         .name("Al's Army Apparatus: Search Library for Weapon")
@@ -790,7 +790,7 @@ public final class MasterShard1StubHelpersA {
                             }
                             View actor = game.getView(actorId);
                             if (!isVampire().test(game, actor)
-                                    || !hasClan(MasterCardHelpers.CLAN_BANU_HAQIM).test(game, actor)) {
+                                    || !hasClan(Clan.BANU_HAQIM).test(game, actor)) {
                                 return;
                             }
                             UUID actorCtrlId = actor.controllerId();
@@ -803,7 +803,7 @@ public final class MasterShard1StubHelpersA {
                                             Attributes.COUNTERS,
                                             alamut.optionalInteger(Attributes.COUNTERS, 0) + poolLost));
                         }))
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(MasterCardHelpers.CLAN_BANU_HAQIM)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.BANU_HAQIM)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":votes")
                         .name("Alamut: Burn Counters for +X Votes")
                         .use()
@@ -877,7 +877,7 @@ public final class MasterShard1StubHelpersA {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isReady().test(game, v)
-                && vampireOfClan(CLAN_GARGOYLE).test(game, v)
+                && vampireOfClan(Clan.GARGOYLE).test(game, v)
                 && isSlave().test(game, v);
         return CardBuilder.create(id)
                 .name("Alvusia")
@@ -888,7 +888,7 @@ public final class MasterShard1StubHelpersA {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsReadyClan(MasterCardHelpers.CLAN_TREMERE))
+                        .usable(controlsReadyClan(Clan.TREMERE))
                         .evaluate((game, av) -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
                             int totalCount = countControlledTremereOrGargoyle(game, ctrl.id(), false);
@@ -1697,7 +1697,7 @@ public final class MasterShard1StubHelpersA {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(MasterCardHelpers.CLAN_TOREADOR_ANTITRIBU),
+                                controlsReadyClan(Clan.TOREADOR_ANTITRIBU),
                                 (game, subject) -> subject != null && game.views().anyMatch(v ->
                                         stealableAlly.test(game, v)
                                                 && !subject.id().equals(v.controllerId()))))
@@ -1745,7 +1745,7 @@ public final class MasterShard1StubHelpersA {
                 && !v.isAnyContested()
                 && isReady().test(game, v)
                 && isVampire().test(game, v)
-                && hasClan(MasterCardHelpers.CLAN_BRUJAH).test(game, v);
+                && hasClan(Clan.BRUJAH).test(game, v);
         return MasterCardHelpers.masterCard(
                         id, "Artistically Inept", MasterCardHelpers.CLAN_BRUJAH, 1, false, false, false, false)
                 .actionModifier(new ActionModifier() {
@@ -1760,7 +1760,7 @@ public final class MasterShard1StubHelpersA {
                         }
                         return source.attachedToId().map(actor.id()::equals).orElse(false)
                                 && isVampire().test(game, candidateBlocker)
-                                && hasClan(CLAN_TOREADOR).test(game, candidateBlocker);
+                                && hasClan(Clan.TOREADOR).test(game, candidateBlocker);
                     }
                 })
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1768,7 +1768,7 @@ public final class MasterShard1StubHelpersA {
                         .assignable(isPlayer())
                         .usable(canPayCardPool(1))
                         .usable(allOf(
-                                controlsReadyClan(MasterCardHelpers.CLAN_BRUJAH),
+                                controlsReadyClan(Clan.BRUJAH),
                                 existsViewMatching(readyBrujah)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready Brujah to receive Artistically Inept")
@@ -1792,7 +1792,7 @@ public final class MasterShard1StubHelpersA {
                             game.reconcile();
                         }))
                 .providedGameAction(burnPermanentDirectedActionStrict(
-                        id + ":burn", "Burn Artistically Inept", vampireOfClan(CLAN_TOREADOR), CLAN_TOREADOR));
+                        id + ":burn", "Burn Artistically Inept", vampireOfClan(Clan.TOREADOR), CLAN_TOREADOR));
     }
 
     /**
@@ -2305,7 +2305,7 @@ public final class MasterShard1StubHelpersA {
                             int daughters = (int) game.views()
                                     .filter(v -> ctrl.id().equals(v.controllerId())
                                             && isReadyUncontestedVampire(game, v)
-                                            && hasClan(MasterCardHelpers.CLAN_DAUGHTER).test(game, v))
+                                            && hasClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, v))
                                     .count();
                             loc.set(Attributes.LOCKED, true);
                             int votes = daughters > 0 ? daughters : 1;
@@ -2365,7 +2365,7 @@ public final class MasterShard1StubHelpersA {
                         .masterOutOfTurnPlayableOnOwnTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_OSEBO),
+                                controlsReadyClan(Clan.OSEBO),
                                 hasActiveCombat(),
                                 (game, subject) -> !eligibleBattleFrenzyTargets(game).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -2383,7 +2383,7 @@ public final class MasterShard1StubHelpersA {
                                     && target != null
                                     && combat.isCombatant(target.id())
                                     && isVampire().test(game, target)
-                                    && hasClan(CLAN_OSEBO).test(game, target)
+                                    && hasClan(Clan.OSEBO).test(game, target)
                                     && canBeAffectedByFrenzy().test(game, target)) {
                                 UUID cardEntityId = av.provider().map(View::id).orElse(null);
                                 combat.attachEffect(combatEffId, target.id(), cardEntityId, id);
@@ -2589,10 +2589,11 @@ public final class MasterShard1StubHelpersA {
 
     private static CardBuilder clanUncontrolledBloodLocation(
             String id, String name, String clan, int poolCost) {
+        Clan requiredClan = MasterCardHelpers.parseClanOrThrow(clan);
         BiPredicate<Game, View> uncClanVamp = (game, v) -> v != null
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
                 && isVampire().test(game, v)
-                && hasClan(clan).test(game, v);
+                && hasClan(requiredClan).test(game, v);
         return CardBuilder.create(id)
                 .name(name)
                 .type(MasterCardHelpers.MASTER_TYPE)
@@ -2600,7 +2601,7 @@ public final class MasterShard1StubHelpersA {
                 .poolCost(poolCost)
                 .unique()
                 .location()
-                .gameAction(StandardGameActions.locationPlay(poolCost, controlsReadyClan(clan)))
+                .gameAction(StandardGameActions.locationPlay(poolCost, controlsReadyClan(requiredClan)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
                         .name(name + ": Put Blood on Uncontrolled " + clan)
                         .use()
@@ -2757,7 +2758,7 @@ public final class MasterShard1StubHelpersA {
                 .filter(v -> v.isInPlay()
                         && !v.isAnyContested()
                         && isVampire().test(game, v)
-                        && hasClan(CLAN_BLOOD_BROTHER).test(game, v))
+                        && hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .forEach(bb -> {
                     String explicit = explicitBloodBrotherCircle(bb);
                     if (explicit != null && !explicit.regionMatches(true, 0, UNIQUE_CIRCLE_PREFIX, 0, 7)) {
@@ -2902,8 +2903,8 @@ public final class MasterShard1StubHelpersA {
                         && !v.isAnyContested()
                         && (readyOnly ? isReady().test(game, v) : isReadyOrTorpor(v))
                         && isVampire().test(game, v)
-                        && (hasClan(MasterCardHelpers.CLAN_TREMERE).test(game, v)
-                                || hasClan(CLAN_GARGOYLE).test(game, v)))
+                        && (hasClan(Clan.TREMERE).test(game, v)
+                                || hasClan(Clan.GARGOYLE).test(game, v)))
                 .count();
     }
 
@@ -3222,7 +3223,7 @@ public final class MasterShard1StubHelpersA {
                     .filter(v -> v.isInPlay()
                             && !v.isAnyContested()
                             && isVampire().test(game, v)
-                            && hasClan(CLAN_OSEBO).test(game, v)
+                            && hasClan(Clan.OSEBO).test(game, v)
                             && canBeAffectedByFrenzy().test(game, v))
                     .ifPresent(v -> targets.add(v.id()));
         }

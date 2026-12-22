@@ -280,7 +280,7 @@ public final class ActionCardsUtoZ {
                 .clan("Ahrimane")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Ahrimane"))
+                        .assignable(vampireOfClan(Clan.AHRIMANE))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("102135")
@@ -336,7 +336,7 @@ public final class ActionCardsUtoZ {
                                 .putsVampireInPlay()
                                 .resolveAction(StandardGameActions::resolveWatersOfDuat))
                         .assignable(allOf(
-                                vampireOfClan("Ministry"),
+                                vampireOfClan(Clan.MINISTRY),
                                 isNonSterile(),
                                 hasMinCapacity(5)))
                         .usable(readyWithBlood(1))
@@ -352,7 +352,7 @@ public final class ActionCardsUtoZ {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder().putsVampireInPlay())
-                        .assignable(vampireOfClan("Banu Haqim"))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(readyWithPool(1))));
 
         add(cards, wellMarked("102172"));
@@ -366,7 +366,7 @@ public final class ActionCardsUtoZ {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Ahrimane"))
+                        .assignable(vampireOfClan(Clan.AHRIMANE))
                         .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("102182")
@@ -506,7 +506,7 @@ public final class ActionCardsUtoZ {
                                         .map(View::id)
                                         .toList())
                                 .build())
-                        .assignable(vampireOfClan("True Brujah"))
+                        .assignable(vampireOfClan(Clan.TRUE_BRUJAH))
                         .usable(allOf(isReadyAndUnlocked(), (game, s) -> game.view().players().stream()
                                 .filter(p -> !p.isOusted())
                                 .anyMatch(p -> !p.hand().isEmpty()))));
@@ -527,7 +527,7 @@ public final class ActionCardsUtoZ {
                                 .baseStealth(3)
                                 .directed(true)
                                 .resolveAction(StandardGameActions::resolveBleedAction))
-                        .assignable(vampireOfClan("Nosferatu antitribu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU_ANTITRIBU))
                         .usable(readyWithBlood(1)));
     }
 
@@ -669,7 +669,7 @@ public final class ActionCardsUtoZ {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
                                     action.actingMinion().set(Attributes.UNLOCK_AT_END_OF_TURN, true);
                                 }))
-                        .assignable(vampireOfClan("Akunanse"))
+                        .assignable(vampireOfClan(Clan.AKUNANSE))
                         .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))));
     }
 

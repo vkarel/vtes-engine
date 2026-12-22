@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -148,7 +149,7 @@ public final class MasterShard5StubHelpersP1 {
                 .huntingGround()
                 .gameAction(StandardGameActions.clanHuntingGroundPlay(CLAN_GURUHI, 1))
                 .providedGameAction(StandardGameActions.huntingGroundGainBlood(
-                        allOf(hasClan(CLAN_GURUHI), hasBlood(1))));
+                        allOf(hasClan(Clan.GURUHI), hasBlood(1))));
     }
 
     /**
@@ -168,7 +169,7 @@ public final class MasterShard5StubHelpersP1 {
                 .location()
                 .clan(CLAN_CAITIFF)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_CAITIFF)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.CAITIFF)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":support")
                         .name("Palavra Sagrada: Lock Ready Caitiff for +1 Stealth or +1 Intercept")
                         .use()
@@ -288,7 +289,7 @@ public final class MasterShard5StubHelpersP1 {
                         View actor = action.actingMinion();
                         return actor != null
                                 && !actor.isAnyContested()
-                                && vampireOfClan(CLAN_TOREADOR_ANTITRIBU).test(game, actor);
+                                && vampireOfClan(Clan.TOREADOR_ANTITRIBU).test(game, actor);
                     }
 
                     @Override
@@ -300,7 +301,7 @@ public final class MasterShard5StubHelpersP1 {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsReadyClan(CLAN_TOREADOR_ANTITRIBU))
+                        .usable(controlsReadyClan(Clan.TOREADOR_ANTITRIBU))
                         .evaluate((game, av) -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
                             StandardGameActions.putPlayedMasterInPlay(game, av, ctrl);
@@ -555,7 +556,7 @@ public final class MasterShard5StubHelpersP1 {
                 .clan(CLAN_DAUGHTER)
                 .poolCost(2)
                 .burnOption()
-                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(CLAN_DAUGHTER)))
+                .gameAction(StandardGameActions.locationPlay(2, controlsReadyClan(Clan.DAUGHTER_OF_CACOPHONY)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":stealth_daughter")
                         .name("Paris Opera House: Lock for +1 Stealth (Daughter of Cacophony)")
                         .use()
@@ -580,7 +581,7 @@ public final class MasterShard5StubHelpersP1 {
                                     && actor.isInPlay()
                                     && !actor.isAnyContested()
                                     && player.id().equals(actor.controllerId())
-                                    && vampireOfClan(CLAN_DAUGHTER).test(game, actor)
+                                    && vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, actor)
                                     && canGainStealth().test(game, actor);
                         })
                         .evaluate((game, av) -> av.provider().ifPresent(loc -> {
@@ -595,7 +596,7 @@ public final class MasterShard5StubHelpersP1 {
                                     || !actor.isInPlay()
                                     || actor.isAnyContested()
                                     || !ctrlId.equals(actor.controllerId())
-                                    || !vampireOfClan(CLAN_DAUGHTER).test(game, actor)
+                                    || !vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, actor)
                                     || !canGainStealthDuringEval(action)) {
                                 return;
                             }
@@ -1901,7 +1902,7 @@ public final class MasterShard5StubHelpersP1 {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsReadyClan(CLAN_LASOMBRA))
+                        .usable(controlsReadyClan(Clan.LASOMBRA))
                         .usable(canPayCardPool(2))
                         .usable((game, subject) -> subject instanceof PlayerView player
                                 && !otherMethuselahLocations(game, player.id()).isEmpty())
@@ -2130,7 +2131,7 @@ public final class MasterShard5StubHelpersP1 {
                 && !v.isAnyContested()
                 && ctrlId.equals(v.controllerId())
                 && isReadyAndUnlocked().test(game, v)
-                && vampireOfClan(CLAN_CAITIFF).test(game, v);
+                && vampireOfClan(Clan.CAITIFF).test(game, v);
     }
 
     private static boolean canGainStealthDuringEval(ActionView action) {
@@ -2242,7 +2243,7 @@ public final class MasterShard5StubHelpersP1 {
                 || v.isAnyContested()
                 || !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                 || !isReady().test(game, v)
-                || !vampireOfClan(CLAN_VENTRUE).test(game, v)) {
+                || !vampireOfClan(Clan.VENTRUE).test(game, v)) {
             return false;
         }
         if (!v.optionalId(Attributes.INFLUENCE_READY_PLAYER).map(ctrlId::equals).orElse(false)) {
@@ -2271,7 +2272,7 @@ public final class MasterShard5StubHelpersP1 {
                 && !v.isAnyContested()
                 && ctrlId.equals(v.controllerId())
                 && isReadyAndUnlocked().test(game, v)
-                && vampireOfClan(CLAN_DAUGHTER).test(game, v);
+                && vampireOfClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, v);
     }
 
     private static List<UUID> readyUnlockedControlledDaughters(Game game, UUID ctrlId) {
@@ -2382,7 +2383,7 @@ public final class MasterShard5StubHelpersP1 {
                         && !v.isAnyContested()
                         && isReady().test(game, v)
                         && ctrlId.equals(v.controllerId())
-                        && vampireOfClan(CLAN_SALUBRI).test(game, v)
+                        && vampireOfClan(Clan.SALUBRI).test(game, v)
                         && hasNoPath().test(game, v));
     }
 

@@ -220,7 +220,7 @@ class CryptShard20AuditRegressionTest {
         // Mylan Horseed normally requires Giovanni, which Kiasyd Winterlich lacks
         boolean canRecruitMylan = CardRequirements.evaluateWithoutPlayAsAliases(() ->
                 CardRequirements.evaluateWithPlayAsVampire(t.game(), winterlich, CARD_MYLAN, GameActionType.ACTION,
-                        () -> CardRequirements.hasClan("Giovanni").test(t.game(), winterlich)));
+                        () -> CardRequirements.hasClan(Clan.GIOVANNI).test(t.game(), winterlich)));
         assertThat(canRecruitMylan).isTrue();
         // Ready Winterlich gives -1 pool discount on Changeling (Mylan printed 4 -> effective 3)
         CostModifier.CostContext mylanCtx = new CostModifier.CostContext(
@@ -236,7 +236,7 @@ class CryptShard20AuditRegressionTest {
         assertThat(CardCostCalculator.effectiveCost(mylanCtx).poolCost()).isEqualTo(4);
         boolean torporCanRecruit = CardRequirements.evaluateWithPlayAsVampire(
                 t.game(), winterlich, CARD_MYLAN, GameActionType.ACTION,
-                () -> CardRequirements.hasClan("Giovanni").test(t.game(), winterlich));
+                () -> CardRequirements.hasClan(Clan.GIOVANNI).test(t.game(), winterlich));
         assertThat(torporCanRecruit).isFalse();
     }
 

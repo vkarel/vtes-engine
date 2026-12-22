@@ -93,7 +93,7 @@ class ActionEndToEndTest {
                                         (g, act, eff) -> act.targetPlayer()
                                                 .map(tp -> controlsMinionMatching(
                                                         allOf(isReady(), hasClan(
-                                                                "Ventrue")))
+                                                                Clan.VENTRUE)))
                                                         .test(g, tp))
                                                 .orElse(false)))
                         .usable(isVampire()))

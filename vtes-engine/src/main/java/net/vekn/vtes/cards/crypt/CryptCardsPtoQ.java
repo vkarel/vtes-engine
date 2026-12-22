@@ -347,6 +347,11 @@ public final class CryptCardsPtoQ {
                 .infernal()
                 .redList()
                 .strength(2)
+                .cardPlayClanMatcher((game, subject, requiredClan, activePlay) ->
+                        subject.isInPlay()
+                                && !subject.isAnyContested()
+                                && activePlay != null
+                                && activePlay.isAllyWithSubtypeBy(subject, "Werewolf"))
                 .combatEffect(petaniquaAdvPress()));
 
         add(cards, CardBuilder.create("201115")
@@ -930,7 +935,8 @@ public final class CryptCardsPtoQ {
             return Optional.ofNullable(best);
         }
         String clan = card.get(Card.CLAN);
-        if (clan != null && !clan.isBlank() && !hasClan(clan).test(game, patrizia)) {
+        if (clan != null && !clan.isBlank()
+                && !Clan.fromName(clan).map(c -> hasClan(c).test(game, patrizia)).orElse(false)) {
             return Optional.empty();
         }
         int baseBlood = CryptCardHelpers.parseIntSafe(card.get(Card.BLOOD_COST), 0) + 1;
@@ -1004,7 +1010,7 @@ public final class CryptCardsPtoQ {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Tremere").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.TREMERE).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -1026,7 +1032,7 @@ public final class CryptCardsPtoQ {
                 && !v.id().equals(pavlo.id())
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && isVampire().test(game, v)
-                && hasClan("Blood Brother").test(game, v)
+                && hasClan(Clan.BLOOD_BROTHER).test(game, v)
                 && (v.optionalCard().map(c -> c.hasSubtype("Kiev")).orElse(false)
                 || "Kiev".equalsIgnoreCase(v.optionalString(Attributes.NEW_BLOOD_CIRCLE).orElse(""))
                 || ActionModifier.isWildcardBloodBrotherCircle(v));
@@ -1528,7 +1534,7 @@ public final class CryptCardsPtoQ {
                         .resolveAction((game, action) -> action.targetMinion().ifPresent(trem -> {
                             if (trem.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                     && !trem.isAnyContested()
-                                    && hasClan("Tremere").test(game, trem)
+                                    && hasClan(Clan.TREMERE).test(game, trem)
                                     && trem.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 StandardGameActions.payBlood(trem, 1);
                             }
@@ -1775,7 +1781,7 @@ public final class CryptCardsPtoQ {
                         isReady(),
                         notAnyContested(),
                         hasBlood(1),
-                        hasClan("Tremere antitribu"),
+                        hasClan(Clan.TREMERE_ANTITRIBU),
                         isCombatant(),
                         hasCombatImpulse(),
                         inCombatStep(CombatStep.PRESS),
@@ -1802,7 +1808,7 @@ public final class CryptCardsPtoQ {
                 .assignable(isVampire())
                 .usable(allOf(
                         isReady(),
-                        hasClan("Tremere antitribu"),
+                        hasClan(Clan.TREMERE_ANTITRIBU),
                         isCombatant(),
                         hasCombatImpulse(),
                         inCombatStep(CombatStep.PRESS),
@@ -1844,8 +1850,7 @@ public final class CryptCardsPtoQ {
                             .flatMap(s -> s.optionalString(Attributes.CLAN)
                                     .or(() -> s.optionalCard().map(c -> c.get(Card.CLAN))))
                             .orElse("");
-                    return java.util.Arrays.stream(Clan.values())
-                            .filter(c -> c != Clan.IMBUED)
+                    return Clan.vampireClans().stream()
                             .filter(c -> !CardRequirements.clansMatch(c.displayName(), currentClan))
                             .toList();
                 }))
@@ -1858,22 +1863,9 @@ public final class CryptCardsPtoQ {
     }
 
     private static String normalizeVampireClanName(String rawClan) {
-        String display = rawClan.trim();
-        try {
-            display = Clan.valueOf(display).displayName();
-        } catch (IllegalArgumentException ignored) {
-            // Already a display name
-        }
-        if ("Assamite".equalsIgnoreCase(display)) {
-            return "Banu Haqim";
-        }
-        if ("Followers of Set".equalsIgnoreCase(display)) {
-            return "Ministry";
-        }
-        if (display.endsWith(" Antitribu")) {
-            return display.substring(0, display.length() - " Antitribu".length()) + " antitribu";
-        }
-        return display;
+        return Clan.fromName(rawClan)
+                .map(Clan::displayName)
+                .orElseGet(rawClan::trim);
     }
 
     /**
@@ -2239,11 +2231,12 @@ public final class CryptCardsPtoQ {
     }
 
     private static List<UUID> findOwnUncontrolledByType(Game game, UUID ctrlId, String type, String clan) {
+        Clan requiredClan = clan != null ? Clan.fromName(clan).orElse(null) : null;
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> type == null || type.equalsIgnoreCase(v.get(Card.TYPE)))
-                .filter(v -> clan == null || hasClan(clan).test(game, v))
+                .filter(v -> clan == null || (requiredClan != null && hasClan(requiredClan).test(game, v)))
                 .map(View::id)
                 .toList();
     }
@@ -2338,7 +2331,7 @@ public final class CryptCardsPtoQ {
                                 ActionState.BLOCK_ATTEMPT,
                                 ActionState.BLOCKS_DECLINED),
                         hasImpulse(),
-                        actingMinionMatches(allOf(isVampire(), hasClan("Ravnos"))),
+                        actingMinionMatches(allOf(isVampire(), hasClan(Clan.RAVNOS))),
                         (game, subject) -> game.view().currentAction()
                                 .filter(action -> action.outcome().isEmpty()
                                         && subject.id().equals(action.actingMinion().controllerId()))
@@ -2424,7 +2417,7 @@ public final class CryptCardsPtoQ {
                             if (paulo.optionalInteger(Attributes.BLOOD, 0) < 1
                                     || target.optionalEnum(Attributes.REGION, Region.class, null)
                                     != Region.UNCONTROLLED
-                                    || !hasClan("Lasombra").test(game, target)) {
+                                    || !hasClan(Clan.LASOMBRA).test(game, target)) {
                                 return;
                             }
                             StandardGameActions.payBlood(paulo, 1);

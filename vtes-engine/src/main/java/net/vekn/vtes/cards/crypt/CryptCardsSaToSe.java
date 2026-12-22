@@ -261,8 +261,8 @@ public final class CryptCardsSaToSe {
                 .gameAction(CryptCardHelpers.enterCombatAction(
                         "201225", "Salinger: Enter Combat with a Lasombra or Tzimisce", 0, 0,
                         (actor, cand) -> isVampire().test(actor.game(), cand)
-                                && (hasClan("Lasombra").test(actor.game(), cand)
-                                || hasClan("Tzimisce").test(actor.game(), cand)))));
+                                && (hasClan(Clan.LASOMBRA).test(actor.game(), cand)
+                                || hasClan(Clan.TZIMISCE).test(actor.game(), cand)))));
 
         add(cards, CardBuilder.create("201226")
                 .name("Salvador Garcia (G4)")
@@ -1057,7 +1057,7 @@ public final class CryptCardsSaToSe {
                                 .filter(v -> !v.id().equals(sabine.id()))
                                 .filter(v -> sabine.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                 .filter(v -> isVampire().test(av.game(), v))
-                                .filter(v -> hasClan("Tremere").test(av.game(), v))
+                                .filter(v -> hasClan(Clan.TREMERE).test(av.game(), v))
                                 .map(View::id)
                                 .toList()).orElse(List.of()))
                         .build())
@@ -1078,7 +1078,7 @@ public final class CryptCardsSaToSe {
                         && !v.id().equals(provider.id())
                         && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && isVampire().test(game, v)
-                        && hasClan("Tremere").test(game, v)))
+                        && hasClan(Clan.TREMERE).test(game, v)))
                 .evaluate((game, av) -> av.provider()
                         .filter(sabine -> sabine.isInPlay()
                                 && !sabine.isAnyContested()
@@ -1093,7 +1093,7 @@ public final class CryptCardsSaToSe {
                                         && !target.id().equals(sabine.id())
                                         && sabine.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
                                         && isVampire().test(game, target)
-                                        && hasClan("Tremere").test(game, target))
+                                        && hasClan(Clan.TREMERE).test(game, target))
                                 .ifPresent(target -> {
                                     StandardGameActions.payBlood(sabine, 1);
                                     StandardGameActions.gainBloodCapped(target, 1);
@@ -2294,7 +2294,7 @@ public final class CryptCardsSaToSe {
                     return false;
                 }
                 if (CardRequirements.isVampire().test(game, src)
-                        && CardRequirements.hasClan("Baali").test(game, src)) {
+                        && CardRequirements.hasClan(Clan.BAALI).test(game, src)) {
                     return true;
                 }
                 if (src instanceof CombatEffectView eff) {

@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.enums.Region;
@@ -54,7 +55,7 @@ public final class LibraryMasterHelpers {
                 })
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> isVampire().test(game, v) && hasClan("Brujah").test(game, v))
+                .filter(v -> isVampire().test(game, v) && hasClan(Clan.BRUJAH).test(game, v))
                 .toList();
         int maxCap = brujah.stream()
                 .mapToInt(v -> v.integerValue(Attributes.CAPACITY, 0).value())
@@ -86,7 +87,7 @@ public final class LibraryMasterHelpers {
         if (!hunter.isInPlay() || hunter.isAnyContested()) {
             return;
         }
-        if (isVampire().test(game, hunter) && hasClan("Banu Haqim").test(game, hunter)) {
+        if (isVampire().test(game, hunter) && hasClan(Clan.BANU_HAQIM).test(game, hunter)) {
             UUID hunterCtrlId = hunter.controllerId();
             game.views()
                     .filter(v -> v.isInPlay()
@@ -106,7 +107,7 @@ public final class LibraryMasterHelpers {
                 && !view.isAnyContested()
                 && controllerId.equals(view.optionalId(Attributes.CONTROLLER).orElse(null))
                 && isVampire().test(game, view)
-                && hasClan("Banu Haqim").test(game, view);
+                && hasClan(Clan.BANU_HAQIM).test(game, view);
     }
 
     public static boolean referendumChoosesControlledReadyBanuHaqim(

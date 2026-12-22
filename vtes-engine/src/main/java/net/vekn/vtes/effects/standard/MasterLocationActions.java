@@ -838,9 +838,11 @@ public final class MasterLocationActions {
      */
     public static GameActionDefinitionBuilder clanHuntingGroundPlay(String clan, int poolCost) {
         Objects.requireNonNull(clan, "Clan is null");
+        Clan parsedClan = Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
         return huntingGroundPlay(
                 poolCost,
-                CardRequirements.controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(clan))));
+                CardRequirements.controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(parsedClan))));
     }
 
     /**
@@ -1829,7 +1831,7 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
                         && game.views().anyMatch(v -> isVampire().test(game, v)
-                        && hasClan("Gangrel").test(game, v)
+                        && hasClan(Clan.GANGREL).test(game, v)
                         && inRegion(Region.UNCONTROLLED).test(game, v)
                         && player.id().equals(v.controllerId())))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -1841,7 +1843,7 @@ public final class MasterLocationActions {
                             UUID controllerId = actionView.controllerId();
                             return actionView.game().views()
                                     .filter(v -> isVampire().test(actionView.game(), v)
-                                            && hasClan("Gangrel").test(actionView.game(), v)
+                                            && hasClan(Clan.GANGREL).test(actionView.game(), v)
                                             && inRegion(Region.UNCONTROLLED).test(actionView.game(), v)
                                             && controllerId.equals(v.controllerId()))
                                     .map(View::id)
@@ -1860,7 +1862,7 @@ public final class MasterLocationActions {
                     if (target == null || !inRegion(Region.UNCONTROLLED).test(game, target)
                             || !actionView.controllerId().equals(target.controllerId())
                             || !isVampire().test(game, target)
-                            || !hasClan("Gangrel").test(game, target)) {
+                            || !hasClan(Clan.GANGREL).test(game, target)) {
                         return;
                     }
                     provider.set(Attributes.LOCKED, true);
@@ -2819,7 +2821,7 @@ public final class MasterLocationActions {
                                 .map(game::getView)
                                 .filter(View::isInPlay)
                                 .ifPresent(stone -> burnPermanentToAshHeap(game, stone))))
-                .assignable(allOf(isVampire(), hasClan("Banu Haqim")))
+                .assignable(allOf(isVampire(), hasClan(Clan.BANU_HAQIM)))
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
@@ -3202,9 +3204,9 @@ public final class MasterLocationActions {
     }
 
     private static List<UUID> eligibleGroomingTargets(Game game, PlayerView player, View donor) {
-        String donorClan = donor.value(Attributes.CLAN).value();
+        Clan donorClan = CardRequirements.evaluatedClan(donor).orElse(null);
         int donorCap = donor.integerValue(Attributes.CAPACITY, 0).value();
-        if (donorClan == null || donorClan.isBlank()) {
+        if (donorClan == null) {
             return List.of();
         }
         return player.uncontrolled().stream()
@@ -3314,7 +3316,7 @@ public final class MasterLocationActions {
                 .assignable(isPlayer())
                 .usable(allOf(
                         inPhase(Phase.MASTER),
-                        controlsMinionMatching(allOf(isReady(), isVampire(), hasClan("Hecata"),
+                        controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(Clan.HECATA),
                                 (g, v) -> !v.isAnyContested())),
                         (game, subject) -> subject instanceof PlayerView player && !player.crypt().isEmpty()))
                 .evaluate((game, actionView) -> {
@@ -3324,7 +3326,7 @@ public final class MasterLocationActions {
                     List<CardView> crypt = List.copyOf(player.crypt());
                     CardView top = crypt.getFirst();
                     String cardName = top.optionalCard().map(Card::name).orElse("Crypt card");
-                    if (hasClan("Hecata").test(game, top)) {
+                    if (hasClan(Clan.HECATA).test(game, top)) {
                         int uncIdx = player.uncontrolled().size();
                         top.moveTo(Region.UNCONTROLLED);
                         top.set(Attributes.INDEX, uncIdx);
@@ -3728,7 +3730,7 @@ public final class MasterLocationActions {
                 .assignable(isPlayer())
                 .usable(allOf(
                         inPhase(Phase.MASTER),
-                        controlsMinionMatching(allOf(isReady(), hasClan("Ravnos")))))
+                        controlsMinionMatching(allOf(isReady(), hasClan(Clan.RAVNOS)))))
                 .usable(canPayCardPool(1))
                 .evaluate((game, actionView) -> {
                     if (!(actionView.controller() instanceof PlayerView player)) {
@@ -3739,7 +3741,7 @@ public final class MasterLocationActions {
                             .filter(v -> v.isInPlay()
                                     && !v.isAnyContested()
                                     && player.id().equals(v.controllerId())
-                                    && isVampire().and(hasClan("Ravnos")).test(game, v))
+                                    && isVampire().and(hasClan(Clan.RAVNOS)).test(game, v))
                             .count();
                     actionView.provider()
                             .filter(v -> v.type() == EntityType.CARD)
@@ -3769,7 +3771,7 @@ public final class MasterLocationActions {
                         || context.game() == null
                         || context.payingPlayer() == null
                         || context.payingMinion() == null
-                        || !hasClan("Ravnos").test(context.game(), context.payingMinion())
+                        || !hasClan(Clan.RAVNOS).test(context.game(), context.payingMinion())
                         || !isCardBeingPlayed(context.sourceCardView())
                         || !isActionCard(context.card())
                         || context.actionType() != GameActionType.ACTION) {
@@ -3820,7 +3822,7 @@ public final class MasterLocationActions {
                         .filter(pay -> pay.optionalId(Attributes.COST_PAYING_MINION)
                                 .filter(game::hasView)
                                 .map(game::getView)
-                                .filter(minion -> hasClan("Ravnos").test(game, minion))
+                                .filter(minion -> hasClan(Clan.RAVNOS).test(game, minion))
                                 .isPresent())
                         .flatMap(pay -> pay.optionalId(Attributes.COST_SOURCE_CARD))
                         .filter(game::hasView)
@@ -3993,7 +3995,7 @@ public final class MasterLocationActions {
                         && !provider.isUsedThisTurn()
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
-                        && game.views().anyMatch(v -> isReady().and(isVampire()).and(hasClan("Tremere")).test(game, v)
+                        && game.views().anyMatch(v -> isReady().and(isVampire()).and(hasClan(Clan.TREMERE)).test(game, v)
                         && !v.isAnyContested()
                         && player.id().equals(v.controllerId())
                         && v.optionalInteger(Attributes.BLOOD, 0) >= 1))
@@ -4007,7 +4009,7 @@ public final class MasterLocationActions {
                             return actionView.game().views()
                                     .filter(v -> pid.equals(v.controllerId())
                                             && !v.isAnyContested()
-                                            && isReady().and(isVampire()).and(hasClan("Tremere"))
+                                            && isReady().and(isVampire()).and(hasClan(Clan.TREMERE))
                                             .test(actionView.game(), v)
                                             && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                     .map(View::id)
@@ -4026,7 +4028,7 @@ public final class MasterLocationActions {
                         return;
                     }
                     View tremere = game.getView(targetId);
-                    if (!isReady().and(isVampire()).and(hasClan("Tremere")).test(game, tremere)
+                    if (!isReady().and(isVampire()).and(hasClan(Clan.TREMERE)).test(game, tremere)
                             || tremere.isAnyContested()
                             || !provider.controllerId().equals(tremere.controllerId())) {
                         return;
@@ -4067,7 +4069,7 @@ public final class MasterLocationActions {
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
                         && player.uncontrolled().stream()
-                        .anyMatch(v -> isVampire().and(hasClan("Tremere")).test(game, v)))
+                        .anyMatch(v -> isVampire().and(hasClan(Clan.TREMERE)).test(game, v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose a Tremere in your uncontrolled region to receive all counters")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -4075,7 +4077,7 @@ public final class MasterLocationActions {
                         .selections(1, 1)
                         .candidates(actionView -> actionView.controller() instanceof PlayerView player
                                 ? player.uncontrolled().stream()
-                                .filter(v -> isVampire().and(hasClan("Tremere")).test(actionView.game(), v))
+                                .filter(v -> isVampire().and(hasClan(Clan.TREMERE)).test(actionView.game(), v))
                                 .map(View::id)
                                 .toList()
                                 : List.of())
@@ -4098,7 +4100,7 @@ public final class MasterLocationActions {
                     View target = game.getView(targetId);
                     if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED
                             || !provider.controllerId().equals(target.controllerId())
-                            || !isVampire().and(hasClan("Tremere")).test(game, target)) {
+                            || !isVampire().and(hasClan(Clan.TREMERE)).test(game, target)) {
                         return;
                     }
                     provider.set(Attributes.LOCKED, true);
@@ -4121,7 +4123,7 @@ public final class MasterLocationActions {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .burnsLocation(true)
-                        .baseStealth((g, a) -> hasClan("Malkavian").test(g, a.actingMinion()) ? 1 : 0)
+                        .baseStealth((g, a) -> hasClan(Clan.MALKAVIAN).test(g, a.actingMinion()) ? 1 : 0)
                         .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
                                 .or(() -> action.optionalId(Attributes.PROVIDER))
                                 .filter(game::hasView)

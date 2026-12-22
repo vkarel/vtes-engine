@@ -355,7 +355,7 @@ final class ModifierShard3StubHelpers {
                                 .onSuccess((game, action, eff) -> openShellGameUnlockPrompt(
                                         game, action, eff, unlockInfId)))
                         .argument(chooseBrothers)
-                        .assignable(allOf(vampireWith("san"), hasClan(BLOOD_BROTHERS_CLAN)))
+                        .assignable(allOf(vampireWith("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReady(), asActionIsAnnounced(), hasBrothersToLock)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -366,7 +366,7 @@ final class ModifierShard3StubHelpers {
                                 .onSuccess((game, action, eff) -> openShellGameUnlockPrompt(
                                         game, action, eff, unlockSupId)))
                         .argument(chooseBrothers)
-                        .assignable(allOf(vampireWithSuperior("san"), hasClan(BLOOD_BROTHERS_CLAN)))
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReady(), asActionIsAnnounced(), hasBrothersToLock)));
     }
 
@@ -681,7 +681,7 @@ final class ModifierShard3StubHelpers {
                         .modifier(ActionEffectDefinition.modifier()
                                 .asActionIsAnnounced()
                                 .onAttach((game, action, eff) -> action.addBlockAttemptCost("VAMPIRE_BLOOD:1")))
-                        .assignable(vampireOfClan("Samedi"))
+                        .assignable(vampireOfClan(Clan.SAMEDI))
                         .usable(allOf(isReady(), asActionIsAnnounced())));
     }
 
@@ -1141,7 +1141,7 @@ final class ModifierShard3StubHelpers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 2, "+2 stealth from Uncontrolled Impulse"))
-                        .assignable(vampireOfClan("Ishtarri"))
+                        .assignable(vampireOfClan(Clan.ISHTARRI))
                         .usable(allOf(
                                 isReady(),
                                 canPayBlood(1),
@@ -1224,7 +1224,7 @@ final class ModifierShard3StubHelpers {
      */
     static CardBuilder unleashTheHounds(String id) {
         BiPredicate<Game, View> isUniqueSlaveGargoyle = (game, subject) -> {
-            if (subject == null || !hasClan("Gargoyle").test(game, subject)) {
+            if (subject == null || !hasClan(Clan.GARGOYLE).test(game, subject)) {
                 return false;
             }
             boolean unique = subject.optionalCard().map(Card::isUnique).orElse(false);
@@ -1249,7 +1249,7 @@ final class ModifierShard3StubHelpers {
                                 .limitedBleed()
                                 .onAttach((game, action, eff) -> {
                                     View actor = action.actingMinion();
-                                    String slaveClan = slaveClanOf(actor);
+                                    Clan slaveClan = Clan.fromName(slaveClanOf(actor)).orElse(null);
                                     int count = slaveClan == null ? 0 : (int) game.views()
                                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                             .filter(v -> !v.isContested())
@@ -1400,14 +1400,14 @@ final class ModifierShard3StubHelpers {
                                 .limitedBleed()
                                 .onAttach(applyWalkOfCaine))
                         .argument(chooseOtherBrothers)
-                        .assignable(allOf(vampireWith("san"), hasClan(BLOOD_BROTHERS_CLAN)))
+                        .assignable(allOf(vampireWith("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReady(), isBleedAction(), asActionIsAnnounced(), hasRawBlood(1))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .limitedBleed()
                                 .onAttach(applyWalkOfCaine))
                         .argument(chooseOtherBrothers)
-                        .assignable(allOf(vampireWithSuperior("san"), hasClan(BLOOD_BROTHERS_CLAN)))
+                        .assignable(allOf(vampireWithSuperior("san"), hasClan(Clan.BLOOD_BROTHER)))
                         .usable(allOf(isReady(), isBleedAction(), hasRawBlood(1))));
     }
 
@@ -1449,7 +1449,7 @@ final class ModifierShard3StubHelpers {
                                         }
                                     }
                                 }))
-                        .assignable(vampireOfClan("Malkavian antitribu"))
+                        .assignable(vampireOfClan(Clan.MALKAVIAN_ANTITRIBU))
                         .usable(allOf(isReady(), canPayBlood(1))));
     }
 
@@ -1654,7 +1654,7 @@ final class ModifierShard3StubHelpers {
                                                     || (subject != null
                                                     && LibraryCardSupport.isYoungerVampire(game, blocker, subject));
                                         }))
-                        .assignable(vampireOfClan("Ravnos"))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1))));
     }
 
@@ -1770,7 +1770,7 @@ final class ModifierShard3StubHelpers {
     }
 
     private static List<UUID> otherReadyUnlockedControlledCircleBBs(Game game, View subject) {
-        if (game == null || subject == null || !hasClan(BLOOD_BROTHERS_CLAN).test(game, subject)) {
+        if (game == null || subject == null || !hasClan(Clan.BLOOD_BROTHER).test(game, subject)) {
             return List.of();
         }
         UUID ctrlId = subject.controllerId();
@@ -1780,14 +1780,14 @@ final class ModifierShard3StubHelpers {
                 .filter(v -> !v.isContested())
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> ctrlId.equals(v.controllerId()))
-                .filter(v -> hasClan(BLOOD_BROTHERS_CLAN).test(game, v))
+                .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .map(View::id)
                 .toList();
     }
 
     private static List<UUID> otherReadyControlledCircleBBsWithBlood(Game game, View subject) {
-        if (game == null || subject == null || !hasClan(BLOOD_BROTHERS_CLAN).test(game, subject)) {
+        if (game == null || subject == null || !hasClan(Clan.BLOOD_BROTHER).test(game, subject)) {
             return List.of();
         }
         UUID ctrlId = subject.controllerId();
@@ -1797,7 +1797,7 @@ final class ModifierShard3StubHelpers {
                 .filter(v -> !v.isContested())
                 .filter(v -> ctrlId.equals(v.controllerId()))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
-                .filter(v -> hasClan(BLOOD_BROTHERS_CLAN).test(game, v))
+                .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> ActionModifier.sameBloodBrotherCircleForSanguinus(subject, v))
                 .map(View::id)
                 .toList();

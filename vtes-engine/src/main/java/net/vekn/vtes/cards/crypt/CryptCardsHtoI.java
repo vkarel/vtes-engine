@@ -1562,8 +1562,8 @@ public final class CryptCardsHtoI {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Gangrel").test(game, v)
-                        || CardRequirements.hasClan("Gangrel antitribu").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.GANGREL).test(game, v)
+                        || CardRequirements.hasClan(Clan.GANGREL_ANTITRIBU).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -3287,7 +3287,7 @@ public final class CryptCardsHtoI {
                     return 0;
                 }
                 if (!CardRequirements.isVampire().test(game, actingMinion)
-                        || CardRequirements.hasClan("Ravnos").test(game, actingMinion)) {
+                        || CardRequirements.hasClan(Clan.RAVNOS).test(game, actingMinion)) {
                     return 0;
                 }
                 boolean targetsHazimel = action.targetMinionId().map(source.id()::equals).orElse(false);

@@ -42,6 +42,7 @@ public final class CardBuilder {
     private final List<CombatModifier> combatModifiers = new ArrayList<>();
     private final List<ReferendumModifier> referendumModifiers = new ArrayList<>();
     private final List<ActionModifier> actionModifiers = new ArrayList<>();
+    private final List<CardPlayClanMatcher> cardPlayClanMatchers = new ArrayList<>();
     private Boolean implementedOverride;
 
     private record PendingAction(GameActionDefinitionBuilder builder, boolean provided) {
@@ -109,7 +110,7 @@ public final class CardBuilder {
      * @return this builder
      */
     public CardBuilder clan(Clan clan) {
-        attributes.put(Card.CLAN, clan.toString());
+        attributes.put(Card.CLAN, clan.displayName());
         return this;
     }
 
@@ -1979,7 +1980,22 @@ public final class CardBuilder {
                 rescueCostModifiers,
                 combatModifiers,
                 referendumModifiers,
-                actionModifiers);
+                actionModifiers,
+                cardPlayClanMatchers);
+    }
+
+    /**
+     * Adds a {@link CardPlayClanMatcher} hook allowing a minion backed by this card to satisfy
+     * clan requirements during card play via a card-specific ability.
+     *
+     * @param matcher the clan play matcher to add
+     * @return this builder
+     */
+    public CardBuilder cardPlayClanMatcher(CardPlayClanMatcher matcher) {
+        if (matcher != null) {
+            cardPlayClanMatchers.add(matcher);
+        }
+        return this;
     }
 
     /**

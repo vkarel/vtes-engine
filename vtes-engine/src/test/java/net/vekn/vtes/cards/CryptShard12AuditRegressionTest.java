@@ -376,7 +376,7 @@ class CryptShard12AuditRegressionTest {
         CardView mata = tMata.spawnVampire(tMata.alice(), "200955", 7);
         tMata.game().reconcile();
         // Outside card play: actual clan Ravnos, sect Independent
-        assertThat(CardRequirements.hasClan("Ventrue").test(tMata.game(), mata)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(tMata.game(), mata)).isFalse();
         assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(tMata.game(), mata)).isFalse();
         // Inside active card play: meets Camarilla titled requirement (e.g. Hand Intervention 100881 [LSJ 20050526])
         boolean meetsCamTitled = CardRequirements.evaluateWithPlayAsVampire(

@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryActionModifiers;
@@ -70,7 +71,7 @@ public final class MasterCardsCtoD {
                 .clan("Hecata")
                 .gameAction(StandardGameActions.locationPlay(
                         0,
-                        controlsMinionMatching(allOf(isReady(), hasClan("Hecata"))))));
+                        controlsMinionMatching(allOf(isReady(), hasClan(Clan.HECATA))))));
 
         add(cards, CardBuilder.create("100297")
                 .name("Carfax Abbey")
@@ -261,7 +262,7 @@ public final class MasterCardsCtoD {
                 .gameAction(StandardGameActions.locationPlay(
                         1,
                         controlsMinionMatching(
-                                allOf(isReady(), hasClan("Harbinger of Skulls")))))
+                                allOf(isReady(), hasClan(Clan.HARBINGER_OF_SKULLS)))))
                 .providedGameAction(StandardGameActions.crematoriumBurnVampire()));
 
         add(cards, MasterShard2StubHelpersC.theCrocodileTemple("100449"));
@@ -392,7 +393,7 @@ public final class MasterCardsCtoD {
                         Game game = provider.game();
                         View actor = action.actingMinion();
                         return game != null && actor != null
-                                && vampireOfClan(MasterCardHelpers.CLAN_BRUJAH).test(game, actor)
+                                && vampireOfClan(Clan.BRUJAH).test(game, actor)
                                 && hasActualTitle(Title.PRINCE, Title.JUSTICAR).test(game, actor);
                     }
 
@@ -402,7 +403,7 @@ public final class MasterCardsCtoD {
                         return current.alter(String.valueOf(base + 1), "+1 stealth from Carthage Remembered");
                     }
                 })
-                .gameAction(MasterCardHelpers.putInPlayMasterAction(1, controlsReadyClan(MasterCardHelpers.CLAN_BRUJAH)))
+                .gameAction(MasterCardHelpers.putInPlayMasterAction(1, controlsReadyClan(Clan.BRUJAH)))
                 .providedGameAction(MasterCardHelpers.burnPermanentDirectedAction(
                         id + ":burn",
                         "Burn Carthage Remembered",
@@ -410,8 +411,8 @@ public final class MasterCardsCtoD {
                         0,
                         (game, action) -> {
                             View m = action.actingMinion();
-                            return hasClan(MasterCardHelpers.CLAN_VENTRUE).test(game, m)
-                                    || hasClan(MasterCardHelpers.CLAN_MALKAVIAN).test(game, m) ? -1 : 0;
+                            return hasClan(Clan.VENTRUE).test(game, m)
+                                    || hasClan(Clan.MALKAVIAN).test(game, m) ? -1 : 0;
                         }));
     }
 
@@ -424,7 +425,7 @@ public final class MasterCardsCtoD {
                 null,
                 false,
                 false,
-                allOf(isVampire(), hasClan(MasterCardHelpers.CLAN_BANU_HAQIM)),
+                allOf(isVampire(), hasClan(Clan.BANU_HAQIM)),
                 isReady(),
                 false,
                 MasterCardHelpers.CLAN_BANU_HAQIM);

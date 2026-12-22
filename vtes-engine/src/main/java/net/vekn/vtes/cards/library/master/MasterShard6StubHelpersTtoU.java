@@ -395,7 +395,7 @@ public final class MasterShard6StubHelpersTtoU {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_RAVNOS),
+                                controlsReadyClan(Clan.RAVNOS),
                                 (game, subject) -> subject instanceof PlayerView player
                                         && !eligibleTreatmentPrinces(game, player).isEmpty()))
                         .usable(canPayCardPool(1))
@@ -473,8 +473,8 @@ public final class MasterShard6StubHelpersTtoU {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_MINISTRY),
-                                controlsReadyClan(CLAN_TREMERE)))
+                                controlsReadyClan(Clan.MINISTRY),
+                                controlsReadyClan(Clan.TREMERE)))
                         .evaluate((game, av) -> {
                             StandardGameActions.putPlayedMasterInPlay(game, av, av.controller());
                             game.reconcile();
@@ -510,13 +510,13 @@ public final class MasterShard6StubHelpersTtoU {
                             return 0;
                         }
                         int delta = 0;
-                        if (hasClan(CLAN_TREMERE).test(game, actingMinion)
+                        if (hasClan(Clan.TREMERE).test(game, actingMinion)
                                 && ActionModifier.actionRequiresDiscipline(
                                 game, action, Disciplines.BLOOD_SORCERY)) {
                             delta += 1;
                         }
                         if (burnActionId.equals(action.definition().id())
-                                && hasClan(CLAN_MALKAVIAN).test(game, actingMinion)) {
+                                && hasClan(Clan.MALKAVIAN).test(game, actingMinion)) {
                             delta -= 1;
                         }
                         return delta;
@@ -525,7 +525,7 @@ public final class MasterShard6StubHelpersTtoU {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsReadyClan(CLAN_TREMERE))
+                        .usable(controlsReadyClan(Clan.TREMERE))
                         .evaluate((game, av) -> {
                             StandardGameActions.putPlayedMasterInPlay(game, av, av.controller());
                             game.reconcile();
@@ -828,11 +828,11 @@ public final class MasterShard6StubHelpersTtoU {
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(
                         2,
-                        controlsMinionMatching(allOf(isReady(), hasClan(CLAN_GANGREL_ANTITRIBU)))))
+                        controlsMinionMatching(allOf(isReady(), hasClan(Clan.GANGREL_ANTITRIBU)))))
                 .providedGameAction(StandardGameActions.locationStealthUse(
                         StandardGameActions.TWISTED_FOREST_STEALTH,
                         "Twisted Forest",
-                        hasClan(CLAN_GANGREL_ANTITRIBU),
+                        hasClan(Clan.GANGREL_ANTITRIBU),
                         true));
     }
 
@@ -943,11 +943,11 @@ public final class MasterShard6StubHelpersTtoU {
                                 .directed(true)
                                 .requiredClans(CLAN_NOSFERATU_ANTITRIBU)
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                        .assignable(vampireOfClan(CLAN_NOSFERATU_ANTITRIBU))
+                        .assignable(vampireOfClan(Clan.NOSFERATU_ANTITRIBU))
                         .usable(allOf(
                                 inPhase(Phase.MINION),
                                 isReadyAndUnlocked(),
-                                vampireOfClan(CLAN_NOSFERATU_ANTITRIBU)))
+                                vampireOfClan(Clan.NOSFERATU_ANTITRIBU)))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && subject != null
                                 && !subject.isAnyContested()
@@ -1087,7 +1087,7 @@ public final class MasterShard6StubHelpersTtoU {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsMinionMatching(allOf(isReady(), isImbued(), hasClan(CLAN_VISIONARY))))
+                        .usable(controlsMinionMatching(allOf(isReady(), isImbued(), hasClan(Clan.VISIONARY))))
                         .evaluate((game, av) -> {
                             StandardGameActions.putPlayedMasterInPlay(game, av, av.controller());
                             game.reconcile();
@@ -1277,7 +1277,7 @@ public final class MasterShard6StubHelpersTtoU {
                 .type(MasterCardHelpers.MASTER_TYPE)
                 .clan(CLAN_NOSFERATU_ANTITRIBU)
                 .poolCost(1)
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_NOSFERATU_ANTITRIBU)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU_ANTITRIBU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":edge_pool")
                         .name("Using the Advantage: Gain 1 Pool (With Edge)")
                         .use()
@@ -1468,7 +1468,7 @@ public final class MasterShard6StubHelpersTtoU {
                 && !v.isAnyContested()
                 && anyOf(isReady(), isInTorpor()).test(game, v)
                 && isVampire().test(game, v)
-                && hasClan(CLAN_TOREADOR).test(game, v);
+                && hasClan(Clan.TOREADOR).test(game, v);
     }
 
     private static List<UUID> inPlayToreadorIds(Game game, UUID excludeId) {
@@ -1640,7 +1640,7 @@ public final class MasterShard6StubHelpersTtoU {
                 && !v.isAnyContested()
                 && anyOf(isReady(), isInTorpor()).test(game, v)
                 && isVampire().test(game, v)
-                && hasClan(CLAN_NOSFERATU_ANTITRIBU).test(game, v);
+                && hasClan(Clan.NOSFERATU_ANTITRIBU).test(game, v);
     }
 
     private static List<UUID> inPlayNosferatuAntitribuIds(Game game) {

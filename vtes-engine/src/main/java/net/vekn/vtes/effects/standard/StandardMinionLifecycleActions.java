@@ -525,6 +525,10 @@ public final class StandardMinionLifecycleActions {
         if (controllerId == null) {
             return 0;
         }
+        Clan parsedClan = Clan.fromName(clan).orElse(null);
+        if (parsedClan == null) {
+            return 0;
+        }
         long otherSameClanInPlay = game.views()
                 .filter(v -> v.isInPlay()
                         && !v.isAnyContested()
@@ -532,7 +536,7 @@ public final class StandardMinionLifecycleActions {
                         && !v.id().equals(subject.id())
                         && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && isVampire().test(game, v)
-                        && hasClan(clan).test(game, v))
+                        && hasClan(parsedClan).test(game, v))
                 .count();
         return (int) (otherSameClanInPlay * 3L);
     }
@@ -737,7 +741,8 @@ public final class StandardMinionLifecycleActions {
                 continue;
             }
             boolean matches = true;
-            if (clanReq != null && !clanReq.isBlank() && !hasClan(clanReq).test(game, minion)) {
+            if (clanReq != null && !clanReq.isBlank()
+                    && !Clan.fromName(clanReq).map(c -> hasClan(c).test(game, minion)).orElse(false)) {
                 matches = false;
             }
             if (matches && sectReq != null && !sectReq.isBlank()) {
@@ -981,9 +986,10 @@ public final class StandardMinionLifecycleActions {
                                     || !Optional.of(controllerId).equals(action.impulsePlayerId())) {
                                 return false;
                             }
-                            Optional<String> masterClan = CardRequirements.slaveClanOf(subject);
-                            return masterClan.isPresent()
-                                    && hasClan(masterClan.get()).test(game, action.actingMinion());
+                            return CardRequirements.slaveClanOf(subject)
+                                    .flatMap(Clan::fromName)
+                                    .map(c -> hasClan(c).test(game, action.actingMinion()))
+                                    .orElse(false);
                         }))
                 .evaluate((game, actionView) -> {
                     View slave = actionView.subject()
@@ -1926,7 +1932,7 @@ public final class StandardMinionLifecycleActions {
         moveRescuedVampireToReady(game, target);
         if (actor != null
                 && hasAttachedCard(actor, ARCHETYPE_SAULOTS_HEALING_TOUCH)
-                && !hasClan("Tremere").test(game, target)) {
+                && !hasClan(Clan.TREMERE).test(game, target)) {
             gainBloodCapped(target, 1);
         }
         if (actor != null && target != null

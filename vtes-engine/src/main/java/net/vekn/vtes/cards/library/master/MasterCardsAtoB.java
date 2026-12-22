@@ -283,14 +283,14 @@ public final class MasterCardsAtoB {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(allOf(canPayPool(2), controlsReadyClan("Toreador antitribu")))
+                        .usable(allOf(canPayPool(2), controlsReadyClan(Clan.TOREADOR_ANTITRIBU)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready Toreador antitribu for The Art of Pain")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
                                         .filter(v -> isReady().test(av.game(), v)
-                                                && vampireOfClan("Toreador antitribu").test(av.game(), v))
+                                                && vampireOfClan(Clan.TOREADOR_ANTITRIBU).test(av.game(), v))
                                         .map(View::id)
                                         .toList())
                                 .build())
@@ -321,11 +321,11 @@ public final class MasterCardsAtoB {
                 .clan("Gangrel")
                 .poolCost(2)
                 .gameAction(StandardGameActions.locationPlay(
-                        2, controlsMinionMatching(allOf(isReady(), hasClan("Gangrel")))))
+                        2, controlsMinionMatching(allOf(isReady(), hasClan(Clan.GANGREL)))))
                 .providedGameAction(StandardGameActions.locationStealthUse(
                         StandardGameActions.BACKWAYS_STEALTH,
                         "Backways",
-                        hasClan("Gangrel"),
+                        hasClan(Clan.GANGREL),
                         true));
     }
 
@@ -338,10 +338,10 @@ public final class MasterCardsAtoB {
                         .master()
                         .usable(existsViewMatching(allOf(
                                 isVampire(),
-                                hasClan("Gangrel antitribu"),
+                                hasClan(Clan.GANGREL_ANTITRIBU),
                                 anyOf(isReady(), isInTorpor()))))
                         .argument(StandardGameActions.minionTargetArgument(
-                                allOf(isVampire(), hasClan("Gangrel antitribu"),
+                                allOf(isVampire(), hasClan(Clan.GANGREL_ANTITRIBU),
                                         anyOf(isReady(), isInTorpor())),
                                 Region.READY, Region.TORPOR))
                         .evaluate((game, actionView) -> StandardGameActions.putPlayedMasterInPlay(
@@ -351,7 +351,7 @@ public final class MasterCardsAtoB {
     }
 
     private static CardBuilder bloodBuff(String id) {
-        BiPredicate<Game, View> validHost = allOf(isVampire(), hasClan("Blood Brother"), isReady());
+        BiPredicate<Game, View> validHost = allOf(isVampire(), hasClan(Clan.BLOOD_BROTHER), isReady());
         return CardBuilder.create(id)
                 .name("Blood Buff")
                 .type(MasterCardHelpers.MASTER_TYPE)

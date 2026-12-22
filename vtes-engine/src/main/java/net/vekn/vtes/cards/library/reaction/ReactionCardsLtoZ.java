@@ -57,7 +57,7 @@ public final class ReactionCardsLtoZ {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction())
-                        .assignable(vampireOfClan("Malkavian"))
+                        .assignable(vampireOfClan(Clan.MALKAVIAN))
                         .usable(allOf(
                                 readyToReactWithBlood(1),
                                 isPoliticalAction(),
@@ -166,7 +166,7 @@ public final class ReactionCardsLtoZ {
                                                 action.optionalInteger(Attributes.STEALTH, 0) - currentStealth);
                                     }
                                 }))
-                        .assignable(allOf(vampireWithAll("obf", "pre"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithAll("obf", "pre"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(readyToReactWithBlood(1),
                                 inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT, ActionState.BLOCKS_DECLINED))))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -181,7 +181,7 @@ public final class ReactionCardsLtoZ {
                                 .carryoversRequireSubjectBlock()
                                 .combatCarryover(CombatCarryoverSpec.onBlocked(
                                         CombatCarryoverSpec.Target.EFFECT_SUBJECT, "102254:sce")))
-                        .assignable(allOf(vampireWithAllSuperior("obf", "pre"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithAllSuperior("obf", "pre"), hasClan(Clan.RAVNOS)))
                         .usable(allOf(readyToReactWithBlood(1),
                                 inActionState(ActionState.SELECT_BLOCKERS, ActionState.BLOCK_ATTEMPT, ActionState.BLOCKS_DECLINED)))));
 
@@ -230,7 +230,7 @@ public final class ReactionCardsLtoZ {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 2, "+2 intercept from One With the Land"))
-                        .assignable(allOf(vampireWith("pro"), hasClan("Tzimisce")))
+                        .assignable(allOf(vampireWith("pro"), hasClan(Clan.TZIMISCE)))
                         .usable(allOf(isReadyToReact(), canGainIntercept(), isDirectedAtController())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -243,7 +243,7 @@ public final class ReactionCardsLtoZ {
                                 .combatCarryover(CombatCarryoverSpec.onBlocked(
                                         CombatCarryoverSpec.Target.DEFENDING_MINION, "102256:combat")))
                         .usableByLockedMinion()
-                        .assignable(allOf(vampireWithSuperior("pro"), hasClan("Tzimisce")))
+                        .assignable(allOf(vampireWithSuperior("pro"), hasClan(Clan.TZIMISCE)))
                         .usable(allOf(isDirectedAtController(), StandardGameActions::canMinionAttemptUnlockBlock))));
 
         add(cards, openDossier("101322"));
@@ -815,7 +815,7 @@ public final class ReactionCardsLtoZ {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 2, "+2 intercept from Venetian Conference"))
-                        .assignable(vampireOfClan("Giovanni"))
+                        .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(allOf(
                                 readyToReactWithBlood(1),
                                 actingMinionMatches(allOf(isVampire(), hasSect(Sect.CAMARILLA))),
@@ -877,7 +877,7 @@ public final class ReactionCardsLtoZ {
                                         (g, act, eff) -> eff.subject()
                                                 .map(s -> isTitled().test(g, s))
                                                 .orElse(false)))
-                        .assignable(vampireOfClan("Nosferatu"))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(allOf(readyToReactWithBlood(1), isDirectedAtController(), canGainIntercept()))));
 
         add(cards, CardBuilder.create("102154")
@@ -922,7 +922,7 @@ public final class ReactionCardsLtoZ {
                         .map(c -> c.get(Card.SUBTYPE))
                         .map(s -> s != null && s.toLowerCase(Locale.ROOT).contains("gargoyle"))
                         .orElse(false))
-                        || (isVampire().test(game, v) && hasClan("Gargoyle").test(game, v)
+                        || (isVampire().test(game, v) && hasClan(Clan.GARGOYLE).test(game, v)
                         && isSlave().test(game, v)))
                 .map(View::id)
                 .toList();
@@ -1114,7 +1114,7 @@ public final class ReactionCardsLtoZ {
                                         .ifPresent(sid -> ReactionShard2StubHelpers.forceSubjectAgainstReferendum(game, sid)))
                                 .onReferendumResolved(ReactionShard2StubHelpers::maybePromptLoyalistMoveBlood))
                         .usableByLockedMinion()
-                        .assignable(vampireOfClan("Ventrue antitribu"))
+                        .assignable(vampireOfClan(Clan.VENTRUE_ANTITRIBU))
                         .usable(allOf(
                                 isReady(),
                                 LibraryCardSupport.referendumVotingWindow(),
@@ -1149,14 +1149,14 @@ public final class ReactionCardsLtoZ {
                                     eff.subject().ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     action.endImmediatelyWithNra();
                                 }))
-                        .assignable(allOf(vampireWith("obf"), not(hasClan("Ministry"))))
+                        .assignable(allOf(vampireWith("obf"), not(hasClan(Clan.MINISTRY))))
                         .usable(allOf(readyToReactWithBlood(1), isBlockingMinion(),
                                 ReactionCardHelpers.actingMinionIsAllyOrYounger())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onlyWhenBlocked()
                                 .onAttach((game, action, eff) -> action.endImmediatelyWithNra()))
-                        .assignable(allOf(vampireWithSuperior("obf"), not(hasClan("Ministry"))))
+                        .assignable(allOf(vampireWithSuperior("obf"), not(hasClan(Clan.MINISTRY))))
                         .usable(allOf(readyToReactWithBlood(1), isBlockingMinion(),
                                 ReactionCardHelpers.actingMinionIsAllyOrYounger())))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1167,7 +1167,7 @@ public final class ReactionCardsLtoZ {
                                     action.endImmediatelyWithNra();
                                 }))
                         .bloodCostDelta(-1)
-                        .assignable(allOf(vampireWith("obf"), hasClan("Ministry")))
+                        .assignable(allOf(vampireWith("obf"), hasClan(Clan.MINISTRY)))
                         .usable(allOf(isReadyToReact(), isBlockingMinion(),
                                 ReactionCardHelpers.actingMinionIsAllyOrYounger())))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1175,7 +1175,7 @@ public final class ReactionCardsLtoZ {
                                 .onlyWhenBlocked()
                                 .onAttach((game, action, eff) -> action.endImmediatelyWithNra()))
                         .bloodCostDelta(-1)
-                        .assignable(allOf(vampireWithSuperior("obf"), hasClan("Ministry")))
+                        .assignable(allOf(vampireWithSuperior("obf"), hasClan(Clan.MINISTRY)))
                         .usable(allOf(isReadyToReact(), isBlockingMinion(),
                                 ReactionCardHelpers.actingMinionIsAllyOrYounger())));
     }
@@ -1263,7 +1263,7 @@ public final class ReactionCardsLtoZ {
                                 isHuntAction(),
                                 (game, subject) -> game.view().currentAction()
                                         .map(ActionView::actingMinion)
-                                        .map(a -> vampireOfClan("Ventrue antitribu").test(game, a))
+                                        .map(a -> vampireOfClan(Clan.VENTRUE_ANTITRIBU).test(game, a))
                                         .orElse(false))));
     }
 
@@ -1279,7 +1279,7 @@ public final class ReactionCardsLtoZ {
         BiPredicate<Game, View> legalActor = (game, subject) -> game != null
                 && game.view().currentAction()
                 .map(ActionView::actingMinion)
-                .filter(actor -> !hasClan("Banu Haqim").test(game, actor)
+                .filter(actor -> !hasClan(Clan.BANU_HAQIM).test(game, actor)
                         && !ReactionShard2StubHelpers.isWraith(game, actor)
                         && !LibraryCardSupport.hasDisciplineLevel(actor, "fli", false))
                 .isPresent();
@@ -1298,7 +1298,7 @@ public final class ReactionCardsLtoZ {
                                                     || (isVampire().test(g, actor)
                                                     && actor.integerValue(Attributes.CAPACITY, 0).value() <= 5));
                                         }))
-                        .assignable(vampireOfClan("Banu Haqim"))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController(), legalActor)));
     }
 
@@ -1977,7 +1977,7 @@ public final class ReactionCardsLtoZ {
                                     action.failFromEffect();
                                 }))
                         .usableByLockedMinion()
-                        .assignable(vampireOfClan("Tremere"))
+                        .assignable(vampireOfClan(Clan.TREMERE))
                         .usable(allOf(
                                 isReady(),
                                 canPayBlood(2),
@@ -2571,7 +2571,7 @@ public final class ReactionCardsLtoZ {
                                     LibraryCardSupport.attachEffectCardTo(game, eff, actor,
                                             eff.effectPlayerId().orElse(eff.controllerId()));
                                 }))
-                        .assignable(vampireOfClan("Ministry"))
+                        .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(allOf(
                                 readyToReactWithBlood(2),
                                 inActionState(ActionState.BLOCKS_DECLINED),
@@ -2832,7 +2832,7 @@ public final class ReactionCardsLtoZ {
                                 .candidates(av -> av.subject().map(s -> gargoyleUnlockTargets(av.game(), s.controllerId()))
                                         .orElse(List.of()))
                                 .build())
-                        .assignable(allOf(isVampire(), hasAnyClan("Tremere", "Tremere antitribu")))
+                        .assignable(allOf(isVampire(), hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)))
                         .usable(allOf(isReady(), hasActiveAction(),
                                 (game, s) -> !gargoyleUnlockTargets(game, s.controllerId()).isEmpty())));
     }
@@ -2967,7 +2967,7 @@ public final class ReactionCardsLtoZ {
                                         LibraryCardSupport.attachEffectCardTo(game, eff, actor, actor.controllerId());
                                     }
                                 }))
-                        .assignable(vampireOfClan("Baali"))
+                        .assignable(vampireOfClan(Clan.BAALI))
                         .usable(allOf(isReadyToReact(), isBlockingMinion(), ReactionCardHelpers.actingMinionMatches(isVampire()))));
     }
 
@@ -3158,7 +3158,7 @@ public final class ReactionCardsLtoZ {
                             return false;
                         }
                         Game game = provider.game();
-                        if (!vampireOfClan("Brujah antitribu").test(game, host)) {
+                        if (!vampireOfClan(Clan.BRUJAH_ANTITRIBU).test(game, host)) {
                             return false;
                         }
                         UUID markedId = provider.optionalId(Attributes.ATTACHED_TO).orElse(null);
@@ -3195,7 +3195,7 @@ public final class ReactionCardsLtoZ {
                                         LibraryCardSupport.attachEffectCardTo(game, eff, actor, actor.controllerId());
                                     }
                                 }))
-                        .assignable(vampireOfClan("Brujah antitribu"))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(allOf(
                                 isReadyToReact(),
                                 LibraryCardSupport.isActionSucceeded(),
@@ -3221,7 +3221,7 @@ public final class ReactionCardsLtoZ {
                                     }
                                     StandardGameActions.resolveEnterCombatAction(game, action);
                                 }))
-                        .assignable(vampireOfClan("Brujah antitribu"))
+                        .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
@@ -3311,6 +3311,7 @@ public final class ReactionCardsLtoZ {
                                 canGrantIntercept(),
                                 not(isBlockingMinion()),
                                 (game, subject) -> CardRequirements.slaveClanOf(subject)
+                                        .flatMap(Clan::fromName)
                                         .flatMap(clan -> game.view().currentAction()
                                                 .flatMap(ActionView::blockingMinion)
                                                 .map(blocker -> isVampire().test(game, blocker)

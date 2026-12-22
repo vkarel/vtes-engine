@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.CombatStep;
 import net.vekn.vtes.enums.Region;
@@ -206,7 +207,7 @@ class V5CTzimisceFinishTest {
         assertThat(childe.optionalInteger(Attributes.BLOOD, -1)).isEqualTo(0);
         assertThat(CardRequirements.isVampire().test(t.game(), childe)).isTrue();
         assertThat(CardRequirements.hasSect(Sect.ANARCH).test(t.game(), childe)).isTrue();
-        assertThat(CardRequirements.hasClan("Tzimisce").test(t.game(), childe)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.TZIMISCE).test(t.game(), childe)).isTrue();
 
         // Follow-up discipline search prompt opened -> attach Protean from library
         assertThat(t.game().view().currentGameAction()).isPresent();

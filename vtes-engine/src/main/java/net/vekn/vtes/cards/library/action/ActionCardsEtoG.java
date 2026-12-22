@@ -119,7 +119,7 @@ public final class ActionCardsEtoG {
                 .clan("Nagaraja")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Nagaraja"))
+                        .assignable(vampireOfClan(Clan.NAGARAJA))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100640")
@@ -383,7 +383,7 @@ public final class ActionCardsEtoG {
                                 .directed(true)
                                 .resolveAction((game, action) -> resolveBleedAction(
                                         game, action)))
-                        .assignable(allOf(vampireWith("dom"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("dom"), hasClan(Clan.SALUBRI)))
                         .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -443,7 +443,7 @@ public final class ActionCardsEtoG {
                                 })
                                 .selections(0, 1)
                                 .build())
-                        .assignable(allOf(vampireWithSuperior("dom"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("dom"), hasClan(Clan.SALUBRI)))
                         .usable(readyWithBlood(1))));
 
         add(cards, feeStakeCard("100712", "Boston")
@@ -496,7 +496,7 @@ public final class ActionCardsEtoG {
                                     int dealt = resolveBleedAction(game, action);
                                     if (dealt > 0) {
                                         View actor = action.actingMinion();
-                                        if (hasClan("Tzimisce").test(game, actor)) {
+                                        if (hasClan(Clan.TZIMISCE).test(game, actor)) {
                                             actor.set(Attributes.FIENDISH_TONGUE_UNLOCK_READY, true);
                                         }
                                     }
@@ -626,7 +626,7 @@ public final class ActionCardsEtoG {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Guruhi"))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(readyWithBlood(1))));
 
         add(cards, CardBuilder.create("100782")
@@ -696,7 +696,7 @@ public final class ActionCardsEtoG {
                                             game.checkContest(card);
                                             game.reconcile();
                                         })))
-                        .assignable(vampireOfClan("Hecata"))
+                        .assignable(vampireOfClan(Clan.HECATA))
                         .usable(isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create("102290:unlock_counter")
                         .name("The Gate of Acheron: Add 1 Counter")
@@ -844,7 +844,7 @@ public final class ActionCardsEtoG {
                                                         Attributes.COUNTERS,
                                                         0)
                                                         + 1))))
-                        .assignable(allOf(vampireOfClan("Hecata"), hasMinCapacity(4)))
+                        .assignable(allOf(vampireOfClan(Clan.HECATA), hasMinCapacity(4)))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
@@ -876,7 +876,7 @@ public final class ActionCardsEtoG {
                 .poolCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Gangrel"))
+                        .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(readyWithPool(1))));
 
         add(cards, gearUp("100813"));
@@ -887,7 +887,7 @@ public final class ActionCardsEtoG {
                 .clan("Harbinger of Skulls")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Harbinger of Skulls"))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100827")
@@ -896,7 +896,7 @@ public final class ActionCardsEtoG {
                 .clan("Gangrel")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Gangrel"))
+                        .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, goAnarch("100840"));
@@ -1371,7 +1371,7 @@ public final class ActionCardsEtoG {
                                         game.reconcile();
                                     });
                                 }))
-                        .assignable(vampireOfClan("Osebo"))
+                        .assignable(vampireOfClan(Clan.OSEBO))
                         .usable(allOf(isReadyAndUnlocked(), (game, subject) -> subject != null
                                 && subject.attachedViews().stream().noneMatch(att -> att.isInPlay()
                                 && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null))))));
@@ -1887,7 +1887,7 @@ public final class ActionCardsEtoG {
                                     return items;
                                 })
                                 .build())
-                        .assignable(vampireOfClan("Ravnos"))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(allOf(isReadyAndUnlocked(), LibraryCardSupport.existsActorScopedView(targetFilter))));
     }
 

@@ -333,7 +333,7 @@ public final class CryptCardsG {
                                                 gengis.reconcile();
                                             });
                                 }))
-                        .assignable(vampireOfClan("Brujah"))
+                        .assignable(vampireOfClan(Clan.BRUJAH))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 notUsedThisTurn("200502:take_control")))
@@ -2108,7 +2108,7 @@ public final class CryptCardsG {
                                     .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                             && !t.isContested()
                                             && CardRequirements.isVampire().test(game, t)
-                                            && CardRequirements.hasClan("Tremere antitribu").test(game, t))
+                                            && CardRequirements.hasClan(Clan.TREMERE_ANTITRIBU).test(game, t))
                                     .ifPresent(target -> target.burn(Region.ASH_HEAP));
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -2125,7 +2125,7 @@ public final class CryptCardsG {
                                     .filter(v -> !actor.controllerId().equals(
                                             v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> CardRequirements.isVampire().test(av.game(), v))
-                                    .filter(v -> CardRequirements.hasClan("Tremere antitribu").test(av.game(), v))
+                                    .filter(v -> CardRequirements.hasClan(Clan.TREMERE_ANTITRIBU).test(av.game(), v))
                                     .map(View::id)
                                     .toList();
                         })
@@ -2140,7 +2140,7 @@ public final class CryptCardsG {
                                 && !subject.controllerId().equals(
                                 v.optionalId(Attributes.CONTROLLER).orElse(null))
                                 && isVampire().test(game, v)
-                                && hasClan("Tremere antitribu").test(game, v))));
+                                && hasClan(Clan.TREMERE_ANTITRIBU).test(game, v))));
     }
 
     private static GameActionDefinitionBuilder goratrixAdvMergedBurnBleed() {
@@ -2467,7 +2467,7 @@ public final class CryptCardsG {
                                 && !v.id().equals(actingMinion.id())
                                 && actingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                 && CardRequirements.isVampire().test(game, v)
-                                && CardRequirements.hasClan("Nosferatu").test(game, v)
+                                && CardRequirements.hasClan(Clan.NOSFERATU).test(game, v)
                                 && v.optionalCard().map(Card::isUnique).orElse(false)
                                 && v.integerValue(Attributes.CAPACITY, 0).value() > guardCap);
                 return hasOlderUniqueNos
@@ -3042,7 +3042,7 @@ public final class CryptCardsG {
                                         StandardGameActions.resolveEnterCombatAction(game, action);
                                     });
                         }))
-                .assignable(vampireOfClan("Lasombra"))
+                .assignable(vampireOfClan(Clan.LASOMBRA))
                 .usable(allOf(
                         inPhase(Phase.MINION),
                         isActivePlayer(),
@@ -3181,7 +3181,7 @@ public final class CryptCardsG {
                 if (!source.controllerId().equals(ctx.payingMinion().controllerId())) {
                     return CostDelta.ZERO;
                 }
-                if (!CardRequirements.hasClan("Tremere").test(ctx.game(), ctx.payingMinion())) {
+                if (!CardRequirements.hasClan(Clan.TREMERE).test(ctx.game(), ctx.payingMinion())) {
                     return CostDelta.ZERO;
                 }
                 if (!ctx.card().isAlly() || !ctx.card().hasSubtype("Mage")) {
@@ -3214,7 +3214,7 @@ public final class CryptCardsG {
             return false;
         }
         if (!CardRequirements.isVampire().test(game, actor)
-                || !CardRequirements.hasClan("Giovanni").test(game, actor)) {
+                || !CardRequirements.hasClan(Clan.GIOVANNI).test(game, actor)) {
             return false;
         }
         String nec = card.get(Disciplines.NECROMANCY);

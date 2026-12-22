@@ -187,9 +187,9 @@ class VampireWave10GTest {
         t.game().reconcile();
 
         // Lisandro Giovanni (200840): satisfies Samedi and Ventrue antitribu clan requirements
-        assertThat(CardRequirements.meetsClanRequirement("Samedi").test(t.game(), lisandro)).isTrue();
-        assertThat(CardRequirements.meetsClanRequirement("Ventrue antitribu").test(t.game(), lisandro)).isTrue();
-        assertThat(CardRequirements.meetsClanRequirement("Toreador").test(t.game(), lisandro)).isFalse();
+        assertThat(CardRequirements.meetsClanRequirement(Clan.SAMEDI).test(t.game(), lisandro)).isTrue();
+        assertThat(CardRequirements.meetsClanRequirement(Clan.VENTRUE_ANTITRIBU).test(t.game(), lisandro)).isTrue();
+        assertThat(CardRequirements.meetsClanRequirement(Clan.TOREADOR).test(t.game(), lisandro)).isFalse();
 
         // Len Konopka (201622) & Tarbaby Jack (201343): ready at start of influence phase -> +2 transfers (1 + 2 = 3)
         assertThat(len.region()).isEqualTo(Region.READY);

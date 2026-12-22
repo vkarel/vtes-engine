@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.ally;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -353,7 +354,7 @@ public final class AllyShard2StubHelpersVtoZ {
         String actionId = id + ":steal_or_burn_demon";
         return AllyCardHelpers.allyBase(id, "Veneficti", SUBTYPE_MAGE, 2, 1, 2,
                         true, CLAN_BAALI, 0, 1,
-                        allOf(vampireOfClan(CLAN_BAALI), isInfernal()), readyWithPool(1))
+                        allOf(vampireOfClan(Clan.BAALI), isInfernal()), readyWithPool(1))
                 .stealth(1)
                 .burnOption()
                 .gameAction(GameActionDefinitionBuilder.create(actionId)
@@ -731,7 +732,7 @@ public final class AllyShard2StubHelpersVtoZ {
                 && !candidate.isAnyContested()
                 && controllerId.equals(candidate.controllerId())
                 && isVampire().test(game, candidate)
-                && hasClan(CLAN_TZIMISCE).test(game, candidate)
+                && hasClan(Clan.TZIMISCE).test(game, candidate)
                 && candidate.optionalInteger(Attributes.BLOOD, 0) >= 1;
     }
 
@@ -909,7 +910,7 @@ public final class AllyShard2StubHelpersVtoZ {
                         .name("The Vozhd of Szczecin: Burn 1 Blood to Unlock")
                         .use()
                         .allowOutOfTurn()
-                        .assignable(vampireOfClan(CLAN_TZIMISCE))
+                        .assignable(vampireOfClan(Clan.TZIMISCE))
                         .usable(allOf(
                                 inPhase(Phase.MINION),
                                 not(isActivePlayer()),
@@ -976,7 +977,7 @@ public final class AllyShard2StubHelpersVtoZ {
                                 || !source.id().equals(blocker.id())) {
                             return 0;
                         }
-                        return hasClan(CLAN_MINISTRY).test(game, actor) ? 1 : 0;
+                        return hasClan(Clan.MINISTRY).test(game, actor) ? 1 : 0;
                     }
                 })
                 .costModifier(new CostModifier() {
@@ -1230,7 +1231,7 @@ public final class AllyShard2StubHelpersVtoZ {
      */
     private static CardBuilder werewolfPack(String id) {
         return AllyCardHelpers.allyBase(id, "Werewolf Pack", SUBTYPE_WEREWOLF, 3, 3, 0,
-                        true, CLAN_GANGREL, 0, 4, vampireOfClan(CLAN_GANGREL), readyWithPool(4))
+                        true, CLAN_GANGREL, 0, 4, vampireOfClan(Clan.GANGREL), readyWithPool(4))
                 .combatModifier(new CombatModifier() {
                     @Override
                     public boolean isImmuneToDamage(
@@ -1411,7 +1412,7 @@ public final class AllyShard2StubHelpersVtoZ {
                                     game, action, 0, poolCost, false,
                                     null, null, null, null);
                         }))
-                .assignable(vampireOfClan(CLAN_TZIMISCE))
+                .assignable(vampireOfClan(Clan.TZIMISCE))
                 .usable(readyWithPool(poolCost))
                 .usable(StandardGameActions.handProviderUsable());
     }

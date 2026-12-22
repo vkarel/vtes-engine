@@ -968,10 +968,10 @@ public final class CryptCardsEtoF {
                                 (game, subject) -> game.views().anyMatch(v ->
                                         isReady().test(game, v)
                                                 && isVampire().test(game, v)
-                                                && hasClan("Banu Haqim").test(game, v)
+                                                && hasClan(Clan.BANU_HAQIM).test(game, v)
                                                 && !subject.controllerId().equals(v.controllerId()))))
                         .argument(StandardGameActions.otherControllerMinionTargetArgument(
-                                allOf(isReady(), isVampire(), hasClan("Banu Haqim"))))));
+                                allOf(isReady(), isVampire(), hasClan(Clan.BANU_HAQIM))))));
 
         add(cards, CardBuilder.create("201588")
                 .name("Faruq Abd al-Qadir (G6)")
@@ -1424,6 +1424,9 @@ public final class CryptCardsEtoF {
     private static final String FRANCISCUS_COMBAT_DAMAGE = "franciscusCombatDamage";
 
     private static CombatModifier aggravatedHandVsClans(String... clans) {
+        Clan[] requiredClans = java.util.Arrays.stream(clans)
+                .map(c -> Clan.fromName(c).orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + c)))
+                .toArray(Clan[]::new);
         return new CombatModifier() {
             @Override
             public boolean isHandStrikeAggravated(Game game, CombatView combat, View source, View striker) {
@@ -1434,7 +1437,7 @@ public final class CryptCardsEtoF {
                 if (oppId == null || !game.hasView(oppId)) {
                     return false;
                 }
-                return CardRequirements.hasAnyClan(clans).test(game, game.getView(oppId));
+                return CardRequirements.hasAnyClan(requiredClans).test(game, game.getView(oppId));
             }
         };
     }
@@ -2148,7 +2151,7 @@ public final class CryptCardsEtoF {
                 3,
                 (game, actor, target) -> !actor.controllerId().equals(target.controllerId())
                         && CardRequirements.isVampire().test(game, target)
-                        && CardRequirements.hasClan("Tremere").test(game, target));
+                        && CardRequirements.hasClan(Clan.TREMERE).test(game, target));
     }
 
     /**
@@ -2677,7 +2680,7 @@ public final class CryptCardsEtoF {
                         && target != null
                         && !actor.controllerId().equals(target.controllerId())
                         && CardRequirements.isVampire().test(actor.game(), target)
-                        && CardRequirements.hasClan("Nosferatu").test(actor.game(), target));
+                        && CardRequirements.hasClan(Clan.NOSFERATU).test(actor.game(), target));
     }
 
     /**
@@ -2782,7 +2785,7 @@ public final class CryptCardsEtoF {
                 .filter(v -> !v.isContested())
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> isVampire().test(game, v))
-                .filter(v -> hasClan("Banu Haqim").test(game, v))
+                .filter(v -> hasClan(Clan.BANU_HAQIM).test(game, v))
                 .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() >= 7)
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                 .map(View::id)
@@ -2827,7 +2830,7 @@ public final class CryptCardsEtoF {
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         || ctrlId.equals(v.optionalId(Attributes.OWNER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
-                .filter(v -> CardRequirements.hasClan("Harbinger of Skulls").test(game, v))
+                .filter(v -> CardRequirements.hasClan(Clan.HARBINGER_OF_SKULLS).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -3029,7 +3032,7 @@ public final class CryptCardsEtoF {
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && v.optionalBoolean(Attributes.LOCKED, false)
                 && isVampire().test(game, v)
-                && hasClan("Tremere antitribu").test(game, v);
+                && hasClan(Clan.TREMERE_ANTITRIBU).test(game, v);
     }
 
     private static boolean isReadyPreyMinion(Game game, View actor, View cand) {

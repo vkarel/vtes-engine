@@ -211,7 +211,7 @@ public final class MasterShard7StubHelpersV {
                         return isActiveInPlayPermanent(game, provider)
                                 && !host.isAnyContested()
                                 && isReady().test(game, host)
-                                && vampireOfClan(CLAN_VENTRUE).test(game, host)
+                                && vampireOfClan(Clan.VENTRUE).test(game, host)
                                 && game.view().currentReferendum()
                                         .flatMap(ReferendumView::action)
                                         .filter(a -> a.actionKind() == ActionKind.POLITICAL)
@@ -224,13 +224,13 @@ public final class MasterShard7StubHelpersV {
                         return current.alter(String.valueOf(base + 1), "+1 vote from Ventrue Directorate Assembly");
                     }
                 })
-                .gameAction(MasterCardHelpers.putInPlayMasterAction(2, controlsReadyClan(CLAN_VENTRUE)))
+                .gameAction(MasterCardHelpers.putInPlayMasterAction(2, controlsReadyClan(Clan.VENTRUE)))
                 .providedGameAction(MasterCardHelpers.burnPermanentDirectedAction(
                         id + ":burn",
                         "Burn Ventrue Directorate Assembly",
                         isMinion(),
                         0,
-                        (game, action) -> hasClan(CLAN_BRUJAH).test(game, action.actingMinion()) ? 1 : 0));
+                        (game, action) -> hasClan(Clan.BRUJAH).test(game, action.actingMinion()) ? 1 : 0));
     }
 
     // =========================================================================
@@ -254,7 +254,7 @@ public final class MasterShard7StubHelpersV {
                 .poolCost(1)
                 .unique()
                 .location()
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_VENTRUE)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.VENTRUE)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
                         .name("Ventrue Headquarters: Cast 3 Votes")
                         .use()
@@ -317,7 +317,7 @@ public final class MasterShard7StubHelpersV {
                             .filter(v -> v.isInPlay() && !v.isAnyContested())
                             .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                             .filter(v -> isVampire().test(game, v)
-                                    && hasClan(CLAN_VENTRUE_ANTITRIBU).test(game, v))
+                                    && hasClan(Clan.VENTRUE_ANTITRIBU).test(game, v))
                             .count();
                 });
     }
@@ -439,7 +439,7 @@ public final class MasterShard7StubHelpersV {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
-                        .usable(controlsMinionMatching(allOf(isReady(), isImbued(), hasClan(CLAN_DEFENDER))))
+                        .usable(controlsMinionMatching(allOf(isReady(), isImbued(), hasClan(Clan.DEFENDER))))
                         .evaluate((game, av) -> {
                             StandardGameActions.putPlayedMasterInPlay(game, av, av.controller());
                             game.reconcile();
@@ -449,12 +449,12 @@ public final class MasterShard7StubHelpersV {
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Vigil: The Thin Line"))
                         .inPlayProvidedAbility()
-                        .assignable(allOf(isMinion(), isImbued(), hasClan(CLAN_DEFENDER)))
+                        .assignable(allOf(isMinion(), isImbued(), hasClan(Clan.DEFENDER)))
                         .usable(allOf(
                                 isBlockingMinion(),
                                 canGainIntercept(),
                                 isImbued(),
-                                hasClan(CLAN_DEFENDER),
+                                hasClan(Clan.DEFENDER),
                                 (game, subject) -> isMonsterActing(game)))
                         .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
                                 && !provider.optionalBoolean(Attributes.LOCKED, false)
@@ -483,7 +483,7 @@ public final class MasterShard7StubHelpersV {
                                                         .filter(b -> !subject.id().equals(b.controllerId())
                                                                 && !b.isAnyContested()
                                                                 && isImbued().test(game, b)
-                                                                && hasClan(CLAN_DEFENDER).test(game, b))
+                                                                && hasClan(Clan.DEFENDER).test(game, b))
                                                         .isPresent())
                                         .isPresent()))
                         .usable(MasterShard7StubHelpersV::isUnlockedActivePermanentControlledBy)
@@ -502,7 +502,7 @@ public final class MasterShard7StubHelpersV {
                                     .filter(b -> !owner.id().equals(b.controllerId())
                                             && !b.isAnyContested()
                                             && isImbued().test(game, b)
-                                            && hasClan(CLAN_DEFENDER).test(game, b))
+                                            && hasClan(Clan.DEFENDER).test(game, b))
                                     .orElse(null);
                             if (blocker == null) {
                                 return;
@@ -967,7 +967,7 @@ public final class MasterShard7StubHelpersV {
     }
 
     private static boolean isInPlayTzimisce(Game game, View v) {
-        return isInPlayVampire(game, v) && hasClan(CLAN_TZIMISCE).test(game, v);
+        return isInPlayVampire(game, v) && hasClan(Clan.TZIMISCE).test(game, v);
     }
 
     private static List<UUID> inPlayTzimisceIds(Game game) {

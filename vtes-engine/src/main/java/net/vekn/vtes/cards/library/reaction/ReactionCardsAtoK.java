@@ -217,7 +217,7 @@ public final class ReactionCardsAtoK {
                                         (game, action, effect) -> StandardGameActions.applyDoggedPursuitResolution(
                                                 game, action, effect, false))))
                         .usableByLockedMinion()
-                        .assignable(allOf(vampireWith("ani"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWith("ani"), hasClan(Clan.RAVNOS)))
                         .usable(StandardGameActions::canMinionAttemptUnlockBlock)
                         .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -229,7 +229,7 @@ public final class ReactionCardsAtoK {
                                         (game, action, effect) -> StandardGameActions.applyDoggedPursuitResolution(
                                                 game, action, effect, true))))
                         .usableByLockedMinion()
-                        .assignable(allOf(vampireWithSuperior("ani"), hasClan("Ravnos")))
+                        .assignable(allOf(vampireWithSuperior("ani"), hasClan(Clan.RAVNOS)))
                         .usable(StandardGameActions::canMinionAttemptUnlockBlock)
                         .usable((game, provider, subject) -> provider != null && provider.region() == Region.HAND))
                 .gameAction(GameActionDefinitionBuilder.create(StandardGameActions.DOGGED_PURSUIT_INTERCEPT)
@@ -420,7 +420,7 @@ public final class ReactionCardsAtoK {
                                             }
                                         })))
                         .usableByLockedMinion()
-                        .assignable(vampireOfClan("Gangrel"))
+                        .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(StandardGameActions::canMinionAttemptUnlockBlock)));
 
         add(cards, faerieWards("100690"));
@@ -910,7 +910,7 @@ public final class ReactionCardsAtoK {
                                     }
                                     action.endImmediatelyUnsuccessfully();
                                 }))
-                        .assignable(vampireOfClan("Baali"))
+                        .assignable(vampireOfClan(Clan.BAALI))
                         .usable(allOf(isReadyToReact(), isBlockingMinion(), ReactionCardHelpers.actingMinionIsAllyOrYounger())));
     }
 
@@ -992,13 +992,13 @@ public final class ReactionCardsAtoK {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder camaraderie(String id) {
-        BiPredicate<Game, View> hasOtherUnlockedSameCircleBB = (game, s) -> hasClan("Blood Brother").test(game, s)
+        BiPredicate<Game, View> hasOtherUnlockedSameCircleBB = (game, s) -> hasClan(Clan.BLOOD_BROTHER).test(game, s)
                 && game.views().anyMatch(v ->
                 !s.id().equals(v.id())
                         && s.controllerId().equals(v.controllerId())
                         && isReady().test(game, v)
                         && !v.optionalBoolean(Attributes.LOCKED, false)
-                        && hasClan("Blood Brother").test(game, v)
+                        && hasClan(Clan.BLOOD_BROTHER).test(game, v)
                         && ActionModifier.sameBloodBrotherCircleForSanguinus(s, v));
         return CardBuilder.create(id)
                 .name("Camaraderie")
@@ -1228,14 +1228,10 @@ public final class ReactionCardsAtoK {
         if (game == null || subject == null) {
             return List.of();
         }
-        String clan = subject.value(Attributes.CLAN, "").value();
-        if (clan == null || clan.isBlank()) {
-            clan = subject.optionalCard().map(c -> c.get(Card.CLAN)).orElse("");
-        }
-        if (clan == null || clan.isBlank()) {
+        Clan resolvedClan = evaluatedClan(subject).orElse(null);
+        if (resolvedClan == null) {
             return List.of();
         }
-        String resolvedClan = clan;
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested()
                         && isReady().test(game, v)
@@ -1328,13 +1324,13 @@ public final class ReactionCardsAtoK {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.BLEED_AMOUNT, -1, "-1 bleed from Covincraft"))
-                        .assignable(vampireOfClan("Kiasyd"))
+                        .assignable(vampireOfClan(Clan.KIASYD))
                         .usable(allOf(isReadyToReact(), isBleedAction(), isDirectedAtController())))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .usableInStandaloneReferendum()
                                 .delta(Attributes.VOTES, 4, "+4 votes from Covincraft"))
-                        .assignable(vampireOfClan("Kiasyd"))
+                        .assignable(vampireOfClan(Clan.KIASYD))
                         .usable(allOf(isReadyToReact(), LibraryCardSupport.referendumVotingWindow())));
     }
 
@@ -1668,7 +1664,7 @@ public final class ReactionCardsAtoK {
                                         ReactionCardHelpers.burnPool(game, ref.callingPlayer(), burn);
                                     }
                                 }))
-                        .assignable(vampireOfClan("Ventrue"))
+                        .assignable(vampireOfClan(Clan.VENTRUE))
                         .usable(allOf(isReadyToReact(), ReactionCardHelpers.beforeAnyVotesOrBallotsCast())));
     }
 
@@ -1787,7 +1783,7 @@ public final class ReactionCardsAtoK {
     }
 
     private static List<View> eligibleCircleBloodBrothers(Game game, View reacting) {
-        if (game == null || reacting == null || !hasClan("Blood Brother").test(game, reacting)) {
+        if (game == null || reacting == null || !hasClan(Clan.BLOOD_BROTHER).test(game, reacting)) {
             return List.of();
         }
         UUID ctrlId = reacting.controllerId();
@@ -1800,7 +1796,7 @@ public final class ReactionCardsAtoK {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> hasClan("Blood Brother").test(game, v))
+                .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(reacting, v))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                 .forEach(result::add);
@@ -3315,7 +3311,7 @@ public final class ReactionCardsAtoK {
                                         game.reconcile();
                                     }
                                 }))
-                        .assignable(vampireOfClan("Guruhi"))
+                        .assignable(vampireOfClan(Clan.GURUHI))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(allOf(isReadyToReact(), LibraryCardSupport.referendumVotingWindow())))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_steal")

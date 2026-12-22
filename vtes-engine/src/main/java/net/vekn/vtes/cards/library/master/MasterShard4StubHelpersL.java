@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.master;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.CardRequirements;
@@ -112,13 +113,13 @@ public final class MasterShard4StubHelpersL {
                 .poolCost(1)
                 .unique()
                 .location()
-                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(CLAN_NOSFERATU)))
+                .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.NOSFERATU)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
                         .name("The Labyrinth: +1 Stealth")
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from The Labyrinth"))
                         .inPlayProvidedAbility()
-                        .assignable(vampireOfClan(CLAN_NOSFERATU))
+                        .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(allOf(isActingMinion(), canGainStealth()))
                         .usable((game, provider, subject) -> isUnlockedActivePermanent(game, provider)
                                 && subject != null
@@ -179,7 +180,7 @@ public final class MasterShard4StubHelpersL {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isReady().test(game, v)
-                && vampireOfClan(CLAN_HARBINGER).test(game, v);
+                && vampireOfClan(Clan.HARBINGER_OF_SKULLS).test(game, v);
         BiPredicate<Game, View> validReadyVampire = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
@@ -195,7 +196,7 @@ public final class MasterShard4StubHelpersL {
                         .master()
                         .assignable(isPlayer())
                         .usable(allOf(
-                                controlsReadyClan(CLAN_HARBINGER),
+                                controlsReadyClan(Clan.HARBINGER_OF_SKULLS),
                                 (game, s) -> s instanceof PlayerView p
                                         && game.views().anyMatch(v -> p.id().equals(v.controllerId())
                                         && validHost.test(game, v))))
@@ -233,7 +234,7 @@ public final class MasterShard4StubHelpersL {
                                                 StandardGameActions.payBlood(target, burn);
                                             }
                                         })))
-                        .assignable(vampireOfClan(CLAN_HARBINGER))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> isActivePermanent(game, provider)
                                 && subject != null
@@ -574,7 +575,7 @@ public final class MasterShard4StubHelpersL {
                             game.views()
                                     .filter(v -> v.isInPlay() && !v.isAnyContested()
                                             && isReady().test(game, v)
-                                            && vampireOfClan(CLAN_TREMERE).test(game, v))
+                                            && vampireOfClan(Clan.TREMERE).test(game, v))
                                     .toList()
                                     .forEach(v -> {
                                         v.set(Attributes.LOCKED, true);
@@ -929,7 +930,7 @@ public final class MasterShard4StubHelpersL {
                 .unique()
                 .location()
                 .clan(CLAN_TOREADOR)
-                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(CLAN_TOREADOR)))
+                .gameAction(StandardGameActions.locationPlay(0, controlsReadyClan(Clan.TOREADOR)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":lock")
                         .name("The Louvre, Paris: Lock Toreador (or Minion with Prince of Paris)")
                         .use()
@@ -1718,7 +1719,7 @@ public final class MasterShard4StubHelpersL {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && isReadyAndUnlocked().test(game, v)
-                && (hasParis ? isMinion().test(game, v) : vampireOfClan(CLAN_TOREADOR).test(game, v));
+                && (hasParis ? isMinion().test(game, v) : vampireOfClan(Clan.TOREADOR).test(game, v));
     }
 
     // -------------------------------------------------------------------------

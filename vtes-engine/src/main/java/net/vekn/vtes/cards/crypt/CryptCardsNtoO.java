@@ -514,7 +514,7 @@ public final class CryptCardsNtoO {
                                 inPhase(Phase.INFLUENCE),
                                 isActivePlayer(),
                                 notInInterruptWindow(),
-                                hasUncontrolledVampireMatching(hasClan("Nosferatu")),
+                                hasUncontrolledVampireMatching(hasClan(Clan.NOSFERATU)),
                                 (game, subject) -> game.view().hasEdge(subject.id())))
                         .usable(providerAllOf(
                                 providerControlledBySubject(),
@@ -532,7 +532,7 @@ public final class CryptCardsNtoO {
                                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
                                                     && ctrlId.equals(v.controllerId())
                                                     && isVampire().test(actionView.game(), v)
-                                                    && CardRequirements.hasClan("Nosferatu").test(actionView.game(), v))
+                                                    && CardRequirements.hasClan(Clan.NOSFERATU).test(actionView.game(), v))
                                             .map(View::id)
                                             .toList();
                                 })
@@ -1170,6 +1170,9 @@ public final class CryptCardsNtoO {
     private static final String OLIVER_BLEED_ACTION = "oliverBleedAction";
 
     private static ActionModifier bleedVsTargetWithInPlayClans(int delta, String... clans) {
+        Clan[] requiredClans = java.util.Arrays.stream(clans)
+                .map(c -> Clan.fromName(c).orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + c)))
+                .toArray(Clan[]::new);
         return new ActionModifier() {
             @Override
             public int bleedDelta(
@@ -1182,7 +1185,7 @@ public final class CryptCardsNtoO {
                         && !v.isAnyContested()
                         && targetPid.equals(v.controllerId())
                         && CardRequirements.isVampire().test(game, v)
-                        && CardRequirements.hasAnyClan(clans).test(game, v));
+                        && CardRequirements.hasAnyClan(requiredClans).test(game, v));
                 return hasClan ? delta : 0;
             }
         };
@@ -1219,7 +1222,7 @@ public final class CryptCardsNtoO {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> isVampire().test(game, v))
-                .filter(v -> hasClan("Nosferatu").test(game, v))
+                .filter(v -> hasClan(Clan.NOSFERATU).test(game, v))
                 .map(View::id)
                 .toList();
     }
@@ -1824,7 +1827,7 @@ public final class CryptCardsNtoO {
                                     .filter(View::isInPlay)
                                     .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> CardRequirements.isVampire().test(game, v))
-                                    .filter(v -> CardRequirements.hasClan("Salubri").test(game, v))
+                                    .filter(v -> CardRequirements.hasClan(Clan.SALUBRI).test(game, v))
                                     .count();
                             if (count >= 4) {
                                 ob.burn(Region.ASH_HEAP);
@@ -2543,7 +2546,7 @@ public final class CryptCardsNtoO {
                         && !source.isAnyContested()
                         && referendum.callingMinionId().map(source.id()::equals).orElse(false)
                         && minion != null
-                        && CardRequirements.hasClan("Lasombra").test(game, minion);
+                        && CardRequirements.hasClan(Clan.LASOMBRA).test(game, minion);
             }
 
             @Override
@@ -2602,7 +2605,7 @@ public final class CryptCardsNtoO {
                                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                 .filter(v -> !v.isAnyContested())
                                 .filter(v -> av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                .filter(v -> isVampire().test(av.game(), v) && hasClan("Ministry").test(av.game(), v))
+                                .filter(v -> isVampire().test(av.game(), v) && hasClan(Clan.MINISTRY).test(av.game(), v))
                                 .map(View::id)
                                 .toList())
                         .build())
@@ -2620,7 +2623,7 @@ public final class CryptCardsNtoO {
                                 && !v.isAnyContested()
                                 && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                 && isVampire().test(game, v)
-                                && hasClan("Ministry").test(game, v)))
+                                && hasClan(Clan.MINISTRY).test(game, v)))
                 .evaluate((game, av) -> av.provider().ifPresent(nonu -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
@@ -2894,7 +2897,7 @@ public final class CryptCardsNtoO {
                                 && !v.isAnyContested()
                                 && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                 && isVampire().test(game, v)
-                                && hasClan("Guruhi").test(game, v));
+                                && hasClan(Clan.GURUHI).test(game, v));
                 return hasReadyGuruhi ? 1 : 0;
             }
         };

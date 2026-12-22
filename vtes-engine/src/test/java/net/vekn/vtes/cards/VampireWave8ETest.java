@@ -83,7 +83,7 @@ class VampireWave8ETest {
         t.game().reconcile();
 
         // Lady Scarlett Churchill satisfies Toreador card requirements
-        assertThat(CardRequirements.meetsClanRequirement("Toreador").test(t.game(), scarlett)).isTrue();
+        assertThat(CardRequirements.meetsClanRequirement(Clan.TOREADOR).test(t.game(), scarlett)).isTrue();
 
         // Mickey Wheeler gets +1 strength (1 -> 2) in combat with older vampire (cap 10 > 5)
         assertThat(mickey.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(1);

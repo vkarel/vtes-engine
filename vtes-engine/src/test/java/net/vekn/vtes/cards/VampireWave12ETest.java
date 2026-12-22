@@ -100,16 +100,16 @@ class VampireWave12ETest {
         assertThat(aliceAshRetainer.optionalId(Attributes.ATTACHED_TO)).contains(patrizia.id());
 
         // Theron (201364): D put derangement counters on vampire; counters >= capacity -> Malkavian antitribu
-        assertThat(CardRequirements.hasClan("Malkavian antitribu").test(t.game(), bobSmall)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.MALKAVIAN_ANTITRIBU).test(t.game(), bobSmall)).isFalse();
         t.playAction(alice, "201364:put_derangement", theron, theron,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobSmall));
         t.resolveCurrentActionUnblocked();
-        assertThat(CardRequirements.hasClan("Malkavian antitribu").test(t.game(), bobSmall)).isFalse(); // 1 < 2
+        assertThat(CardRequirements.hasClan(Clan.MALKAVIAN_ANTITRIBU).test(t.game(), bobSmall)).isFalse(); // 1 < 2
         theron.set(Attributes.LOCKED, false);
         t.playAction(alice, "201364:put_derangement", theron, theron,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobSmall));
         t.resolveCurrentActionUnblocked();
-        assertThat(CardRequirements.hasClan("Malkavian antitribu").test(t.game(), bobSmall)).isTrue(); // 2 >= 2
+        assertThat(CardRequirements.hasClan(Clan.MALKAVIAN_ANTITRIBU).test(t.game(), bobSmall)).isTrue(); // 2 >= 2
 
         // Virgil (201451): D steal a retainer; +1 stealth steal all life from attached retainer as blood
         t.playAction(alice, "201451:steal_retainer", virgil, virgil,

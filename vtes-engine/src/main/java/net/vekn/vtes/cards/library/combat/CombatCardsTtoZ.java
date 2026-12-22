@@ -436,12 +436,12 @@ public final class CombatCardsTtoZ {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(LibraryCombatHelpers.tranquilityShieldEffect(1))
-                        .assignable(allOf(vampireWith("for"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWith("for"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(canPayBlood(1), inCombatRound(1)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(LibraryCombatHelpers.tranquilityShieldEffect(2))
-                        .assignable(allOf(vampireWithSuperior("for"), hasClan("Salubri")))
+                        .assignable(allOf(vampireWithSuperior("for"), hasClan(Clan.SALUBRI)))
                         .usable(allOf(canPayBlood(1), inCombatRound(1)))
                         .usable(StandardGameActions.handProviderUsable())));
 
@@ -1227,7 +1227,7 @@ public final class CombatCardsTtoZ {
                                                     CombatEffectDuration.ROUND, bb.id(), 1, id);
                                         }))
                                 .build())
-                        .assignable(vampireOfClan(CombatCardHelpers.BLOOD_BROTHER_CLAN))
+                        .assignable(vampireOfClan(Clan.BLOOD_BROTHER))
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1), sameCircleInCombat))
                         .usable(StandardGameActions.handProviderUsable()));
     }
@@ -1256,8 +1256,8 @@ public final class CombatCardsTtoZ {
     private static CardBuilder toreadorsBane(String id) {
         BiPredicate<Game, View> targetOk = (game, subject) -> CombatCardHelpers.opposingCombatant(game, subject)
                 .map(opp -> isAlly().test(game, opp)
-                        || hasClan("Toreador").test(game, opp)
-                        || hasClan("Toreador antitribu").test(game, opp)
+                        || hasClan(Clan.TOREADOR).test(game, opp)
+                        || hasClan(Clan.TOREADOR_ANTITRIBU).test(game, opp)
                         || (isVampire().test(game, opp)
                         && opp.integerValue(Attributes.CAPACITY, 0).value()
                         < subject.integerValue(Attributes.CAPACITY, 0).value()))
@@ -1343,7 +1343,7 @@ public final class CombatCardsTtoZ {
                                                 game, eff, combat.opposingMinionId(sid),
                                                 card -> card.set(Attributes.TRACKERS_MARK_MARKER, sid))))
                                 .build())
-                        .assignable(vampireOfClan("Salubri antitribu"))
+                        .assignable(vampireOfClan(Clan.SALUBRI_ANTITRIBU))
                         .usable(allOf(
                                 isReady(),
                                 notPlayedCombatCardInCombat(id),

@@ -226,7 +226,7 @@ class NewBlood2GangrelMinistryTest {
         // Waters of Duat became a 1-capacity Ministry vampire with 0 blood
         assertThat(waters.region()).isEqualTo(Region.READY);
         assertThat(CardRequirements.isVampire().test(t.game(), waters)).isTrue();
-        assertThat(CardRequirements.hasClan("Ministry").test(t.game(), waters)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.MINISTRY).test(t.game(), waters)).isTrue();
         assertThat(waters.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(1);
         assertThat(waters.optionalInteger(Attributes.BLOOD, -1)).isZero();
 

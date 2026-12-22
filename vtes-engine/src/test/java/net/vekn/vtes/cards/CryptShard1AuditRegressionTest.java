@@ -157,7 +157,7 @@ class CryptShard1AuditRegressionTest {
         abraham.set(Attributes.CONTESTED, false);
 
         // Abraham Mellon is NOT treated as Tremere for in-play effects (Adonai +1 strength vs Tremere)
-        assertThat(CardRequirements.hasClan("Tremere").test(t.game(), abraham)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.TREMERE).test(t.game(), abraham)).isFalse();
         CombatView combat = t.startStandaloneCombat(adonai, abraham);
         assertThat(adonai.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(1);
         combat.enterEndOfCombat();

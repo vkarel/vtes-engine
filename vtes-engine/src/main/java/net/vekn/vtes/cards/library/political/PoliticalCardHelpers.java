@@ -109,9 +109,10 @@ public final class PoliticalCardHelpers {
                                 .resolvePassed((game, ref) -> {
                                     putReferendumCardInPlayOnPlayer(
                                             game, ref, game.view().player(ref.callingPlayerId()));
+                                    Clan requiredClan = parseClanOrThrow(clan);
                                     game.views()
                                             .filter(v -> anyOf(isReady(), isInTorpor()).test(game, v)
-                                                    && vampireOfClan(clan).test(game, v))
+                                                    && vampireOfClan(requiredClan).test(game, v))
                                             .toList()
                                             .forEach(v -> v.set(Attributes.SECT, Sect.CAMARILLA));
                                 }))
@@ -171,7 +172,7 @@ public final class PoliticalCardHelpers {
                             ? findSabbatLucitaInPlay(game).orElse(acting)
                             : acting;
                     attachCityTitleCard(game, recipient, card);
-                    if (unlockClan != null && hasClan(unlockClan).test(game, acting)) {
+                    if (unlockClan != null && hasClan(parseClanOrThrow(unlockClan)).test(game, acting)) {
                         acting.set(Attributes.UNLOCK_NEXT_DISCARD_PHASE, true);
                     }
                 });
@@ -348,11 +349,12 @@ public final class PoliticalCardHelpers {
      */
     public static CardBuilder praxisSeizureWithClanCapacity(String id, String city, String bonusClan) {
         Objects.requireNonNull(bonusClan, "Bonus clan is null");
+        Clan requiredClan = parseClanOrThrow(bonusClan);
         return praxisSeizureBase(id, city, null, null)
                 .attributeEffect(
                         Attributes.CAPACITY,
                         1,
-                        host -> host != null && hasClan(bonusClan).test(host.game(), host));
+                        host -> host != null && hasClan(requiredClan).test(host.game(), host));
     }
 
     /**
@@ -368,15 +370,21 @@ public final class PoliticalCardHelpers {
      */
     public static CardBuilder praxisSeizureWithClanLockAndVotes(String id, String city, String clan) {
         Objects.requireNonNull(clan, "Clan is null");
+        Clan requiredClan = parseClanOrThrow(clan);
         return praxisSeizureBase(id, city, clan, (game, acting) -> {
-            if (!hasClan(clan).test(game, acting)) {
+            if (!hasClan(requiredClan).test(game, acting)) {
                 game.views()
                         .filter(v -> v.isInPlay() && !v.isAnyContested())
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                        .filter(v -> isVampire().test(game, v) && hasClan(clan).test(game, v))
+                        .filter(v -> isVampire().test(game, v) && hasClan(requiredClan).test(game, v))
                         .forEach(v -> v.set(Attributes.LOCKED, true));
             }
         });
+    }
+
+    private static Clan parseClanOrThrow(String clan) {
+        return Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
     }
 
     static GameActionDefinitionBuilder.ProviderPredicate providerAttachedToMinion() {

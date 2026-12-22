@@ -133,7 +133,7 @@ public final class ActionCardsAtoB {
                 .clan("Ahrimane")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Ahrimane"))
+                        .assignable(vampireOfClan(Clan.AHRIMANE))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, theAilingSpirit("100030"));
@@ -367,7 +367,7 @@ public final class ActionCardsAtoB {
 
         add(cards, ActionCardHelpers.gainPoolAction(
                 "100099", "Art Scam", "Toreador antitribu",
-                vampireOfClan("Toreador antitribu"), 2));
+                vampireOfClan(Clan.TOREADOR_ANTITRIBU), 2));
 
         add(cards, CardBuilder.create("100100")
                 .name("Art's Traumatic Essence")
@@ -691,7 +691,7 @@ public final class ActionCardsAtoB {
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Salubri antitribu"))
+                        .assignable(vampireOfClan(Clan.SALUBRI_ANTITRIBU))
                         .usable(allOf(isReady(), canPayBlood(1)))));
 
         add(cards, blitheAcceptance("100191"));
@@ -862,7 +862,7 @@ public final class ActionCardsAtoB {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
                         .assignable(allOf(
-                                vampireOfClan("Salubri antitribu"),
+                                vampireOfClan(Clan.SALUBRI_ANTITRIBU),
                                 isNonSterile(),
                                 hasMinCapacity(3)))
                         .usable(readyWithPool(1))));
@@ -875,7 +875,7 @@ public final class ActionCardsAtoB {
                 .clan("Ravnos")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action()
-                        .assignable(vampireOfClan("Ravnos"))
+                        .assignable(vampireOfClan(Clan.RAVNOS))
                         .usable(isReadyAndUnlocked())));
 
         add(cards, CardBuilder.create("100266")
@@ -936,8 +936,8 @@ public final class ActionCardsAtoB {
     private static List<View> ailingSpiritTargets(Game game) {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested() && isReady().test(game, v))
-                .filter(v -> hasClan("Malkavian").test(game, v)
-                        || hasClan("Malkavian antitribu").test(game, v)
+                .filter(v -> hasClan(Clan.MALKAVIAN).test(game, v)
+                        || hasClan(Clan.MALKAVIAN_ANTITRIBU).test(game, v)
                         || isAlly().test(game, v))
                 .toList();
     }
@@ -1435,7 +1435,7 @@ public final class ActionCardsAtoB {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> ActionCardHelpers.putActionCardInPlayOnController(game, action, null)))
-                        .assignable(vampireOfClan("Osebo"))
+                        .assignable(vampireOfClan(Clan.OSEBO))
                         .usable(isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":siphon")
                         .name("419 Operation: Move 1 Pool from Prey to Card")

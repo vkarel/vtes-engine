@@ -259,8 +259,8 @@ class CryptShard18AuditRegressionTest {
         assertThat(hasUsableAction(theron, "201364:put_derangement")).isTrue();
         assertThat(hasUsableAction(otherThr, "201364:put_derangement")).isFalse();
         bobSab2.set(CryptCardsT.THERON_DERANGEMENT_COUNTERS, 2);
-        assertThat(CardRequirements.hasClan("Malkavian antitribu").test(thrT.game(), bobSab2)).isTrue();
-        assertThat(CardRequirements.hasClan("Lasombra").test(thrT.game(), bobSab2)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.MALKAVIAN_ANTITRIBU).test(thrT.game(), bobSab2)).isTrue();
+        assertThat(CardRequirements.hasClan(Clan.LASOMBRA).test(thrT.game(), bobSab2)).isFalse();
 
         // 10. Thomas Steed, The Angry (201367): .gameAction ownership
         CardTestHarness steedT = CardTestHarness.twoPlayer();
@@ -335,9 +335,9 @@ class CryptShard18AuditRegressionTest {
         // 3. Tatiana Stepanova, Alastor (201348): playAsClan Brujah & Gangrel
         CardTestHarness tatT = CardTestHarness.twoPlayer();
         CardView tatiana = tatT.spawnVampire(tatT.alice(), "201348", 7);
-        assertThat(CardRequirements.meetsClanRequirement("Brujah").test(tatT.game(), tatiana)).isTrue();
-        assertThat(CardRequirements.meetsClanRequirement("Gangrel").test(tatT.game(), tatiana)).isTrue();
-        assertThat(CardRequirements.meetsClanRequirement("Ventrue").test(tatT.game(), tatiana)).isFalse();
+        assertThat(CardRequirements.meetsClanRequirement(Clan.BRUJAH).test(tatT.game(), tatiana)).isTrue();
+        assertThat(CardRequirements.meetsClanRequirement(Clan.GANGREL).test(tatT.game(), tatiana)).isTrue();
+        assertThat(CardRequirements.meetsClanRequirement(Clan.VENTRUE).test(tatT.game(), tatiana)).isFalse();
 
         // 4. Tears, The Dark Pierrot (201351): blocked bleed burns 1 blood before combat begins; hunt does not
         CardTestHarness tearT = CardTestHarness.twoPlayer();

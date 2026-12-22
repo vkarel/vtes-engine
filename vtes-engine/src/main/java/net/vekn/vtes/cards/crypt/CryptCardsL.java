@@ -134,7 +134,7 @@ public final class CryptCardsL {
                         0,
                         0,
                         (actor, target) -> isVampire().test(actor.game(), target)
-                                && hasClan("Baali").test(actor.game(), target))));
+                                && hasClan(Clan.BAALI).test(actor.game(), target))));
 
         add(cards, CardBuilder.create("200806")
                 .name("Laecanus (G4)")
@@ -897,7 +897,7 @@ public final class CryptCardsL {
                                             .toList();
                                 }).orElse(List.of()))
                                 .build())
-                        .assignable(vampireOfClan("Gangrel"))
+                        .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(allOf(
                                 inPhase(Phase.MINION),
                                 isActivePlayer(),
@@ -2707,7 +2707,7 @@ public final class CryptCardsL {
                 return referendum != null
                         && !referendum.isBloodHunt()
                         && referendum.callingMinionId().filter(source.id()::equals).isPresent()
-                        && CardRequirements.hasClan("Ministry").test(game, minion)
+                        && CardRequirements.hasClan(Clan.MINISTRY).test(game, minion)
                         && !referendum.callingPlayerId()
                         .equals(minion.optionalId(Attributes.CONTROLLER).orElse(null));
             }
@@ -4023,7 +4023,7 @@ public final class CryptCardsL {
                                 .filter(v -> !v.isContested())
                                 .filter(v -> !v.id().equals(lupo.id()))
                                 .filter(v -> lupo.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                .filter(v -> vampireOfClan("Giovanni").test(av.game(), v))
+                                .filter(v -> vampireOfClan(Clan.GIOVANNI).test(av.game(), v))
                                 .map(View::id)
                                 .toList()).orElse(List.of()))
                         .build())
@@ -4039,7 +4039,7 @@ public final class CryptCardsL {
                         isReady().test(game, v)
                                 && !v.id().equals(provider.id())
                                 && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && vampireOfClan("Giovanni").test(game, v)))
+                                && vampireOfClan(Clan.GIOVANNI).test(game, v)))
                 .evaluate((game, av) -> av.provider().ifPresent(lupo -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
@@ -4073,7 +4073,7 @@ public final class CryptCardsL {
                 .filter(v -> !v.isContested())
                 .filter(v -> !v.id().equals(selfId))
                 .filter(v -> isVampire().test(game, v)
-                        && (hasClan("Tremere").test(game, v) || hasClan("Tremere antitribu").test(game, v)))
+                        && (hasClan(Clan.TREMERE).test(game, v) || hasClan(Clan.TREMERE_ANTITRIBU).test(game, v)))
                 .map(View::id)
                 .toList();
     }

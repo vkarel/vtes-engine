@@ -211,7 +211,7 @@ class VampireWave11GTest {
         assertThat(ReferendumModifier.minionVoteBonus(t.game(), ref, kemintiriAdv)).isZero();
         assertThat(CardRequirements.isTitled().test(t.game(), kemintiriAdv)).isFalse();
         assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), kemintiriAdv)).isFalse();
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), kemintiriAdv)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(t.game(), kemintiriAdv)).isFalse();
         assertThat(CardRequirements.hasTitle(Title.JUSTICAR).test(t.game(), kemintiriAdv)).isFalse();
 
         kemintiriAdv.set(Attributes.MERGED, true);
@@ -220,7 +220,7 @@ class VampireWave11GTest {
         // Per [LSJ 20050128-2] & [RTR 20070707], merged Kemintiri (ADV) is NOT seen as Camarilla,
         // Ventrue, or Justicar outside playing a minion card, but CAN play minion cards requiring them.
         assertThat(CardRequirements.hasSect(Sect.CAMARILLA).test(t.game(), kemintiriAdv)).isFalse();
-        assertThat(CardRequirements.hasClan("Ventrue").test(t.game(), kemintiriAdv)).isFalse();
+        assertThat(CardRequirements.hasClan(Clan.VENTRUE).test(t.game(), kemintiriAdv)).isFalse();
         assertThat(CardRequirements.hasTitle(Title.JUSTICAR).test(t.game(), kemintiriAdv)).isFalse();
         assertThat(CardRequirements.hasActualTitle(Title.JUSTICAR).test(t.game(), kemintiriAdv)).isFalse();
         // Playing a Justicar or Ventrue minion card succeeds via active minion card play scoping

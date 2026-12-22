@@ -1237,7 +1237,7 @@ public final class MinionActionResolvers {
         return GameActionDefinitionBuilder.create(FIENDISH_TONGUE_UNLOCK)
                 .name("Fiendish Tongue: Unlock")
                 .use()
-                .assignable(allOf(isVampire(), hasClan("Tzimisce")))
+                .assignable(allOf(isVampire(), hasClan(Clan.TZIMISCE)))
                 .usable((game, subject) -> game != null && subject != null
                         && game.view().phase() == Phase.DISCARD
                         && subject.controllerId().equals(game.view().activePlayerId())
@@ -1519,7 +1519,7 @@ public final class MinionActionResolvers {
                             return actionView.game().views()
                                     .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                            && hasClan("Salubri").test(actionView.game(), v))
+                                            && hasClan(Clan.SALUBRI).test(actionView.game(), v))
                                     .map(View::id)
                                     .toList();
                         })

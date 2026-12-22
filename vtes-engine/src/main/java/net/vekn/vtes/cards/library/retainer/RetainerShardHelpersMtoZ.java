@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.retainer;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Disciplines;
@@ -288,7 +289,7 @@ public final class RetainerShardHelpersMtoZ {
                 .life(1)
                 .attributeEffect(LibraryActionModifiers.narShepthaCombatHandSizeBonus())
                 .gameAction(employRetainerAction(0, 1, 1, null,
-                        vampireOfClan(CLAN_BANU_HAQIM), readyWithPool(1)));
+                        vampireOfClan(Clan.BANU_HAQIM), readyWithPool(1)));
     }
 
     /**
@@ -316,7 +317,7 @@ public final class RetainerShardHelpersMtoZ {
                 .poolCost(1)
                 .life(1)
                 .gameAction(employRetainerAction(0, 1, 1, null,
-                        vampireOfClan(CLAN_BANU_HAQIM), readyWithPool(1)))
+                        vampireOfClan(Clan.BANU_HAQIM), readyWithPool(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":set_close")
                         .name("Omael Kuman: Burn 1 Blood to Set Range Close")
                         .inPlayProvidedAbility()
@@ -414,7 +415,7 @@ public final class RetainerShardHelpersMtoZ {
                     @Override
                     public Value<String> alter(View provider, View host, Value<String> current) {
                         if (host == null || host.game() == null
-                                || !hasClan(CLAN_MINISTRY).test(host.game(), host)) {
+                                || !hasClan(Clan.MINISTRY).test(host.game(), host)) {
                             return current;
                         }
                         ActionView action = host.game().view().currentAction().orElse(null);
@@ -456,7 +457,7 @@ public final class RetainerShardHelpersMtoZ {
                     }
                 })
                 .gameAction(employRetainerAction(1, 0, 1, null,
-                        vampireOfClan(CLAN_MINISTRY), allOf(readyWithBlood(1), noPriestessYet)));
+                        vampireOfClan(Clan.MINISTRY), allOf(readyWithBlood(1), noPriestessYet)));
     }
 
     /**
@@ -523,10 +524,10 @@ public final class RetainerShardHelpersMtoZ {
                 .poolCost(2)
                 .life(2)
                 .attributeEffect(conditionalHostDelta(
-                        Attributes.INTERCEPT, 1, "+1 intercept from Razor Bat", hasClan(CLAN_GARGOYLE)))
+                        Attributes.INTERCEPT, 1, "+1 intercept from Razor Bat", hasClan(Clan.GARGOYLE)))
                 .retainerCombatDamage(1, false, 0, CLAN_GARGOYLE, false)
                 .gameAction(employRetainerAction(0, 2, 2, null,
-                        vampireOfClan(CLAN_GARGOYLE), readyWithPool(2)));
+                        vampireOfClan(Clan.GARGOYLE), readyWithPool(2)));
     }
 
     /**
@@ -590,7 +591,7 @@ public final class RetainerShardHelpersMtoZ {
                                 .usage(CombatGrantUsage.ONCE_PER_COMBAT)
                                 .build()))
                 .gameAction(employRetainerAction(0, 0, 1, null,
-                        vampireOfClan(CLAN_TOREADOR), isReadyAndUnlocked()));
+                        vampireOfClan(Clan.TOREADOR), isReadyAndUnlocked()));
     }
 
     /**
@@ -610,7 +611,7 @@ public final class RetainerShardHelpersMtoZ {
                 .life(2)
                 .attributeEffect(Attributes.INTERCEPT, 1)
                 .gameAction(employRetainerAction(1, 0, 2, null,
-                        vampireOfClan(CLAN_TZIMISCE), readyWithBlood(1)));
+                        vampireOfClan(Clan.TZIMISCE), readyWithBlood(1)));
     }
 
     /**
@@ -761,7 +762,7 @@ public final class RetainerShardHelpersMtoZ {
                 .life(1)
                 .immuneToNonAggravated()
                 .gameAction(employRetainerAction(3, 0, 1, null,
-                        vampireOfClan(CLAN_GIOVANNI), readyWithBlood(3)));
+                        vampireOfClan(Clan.GIOVANNI), readyWithBlood(3)));
     }
 
     /**
@@ -786,7 +787,7 @@ public final class RetainerShardHelpersMtoZ {
                 .life(4)
                 .retainerCombatDamage(1, true, 0, CLAN_GARGOYLE, false)
                 .gameAction(employRetainerAction(0, 3, 4, null,
-                        vampireOfClan(CLAN_GARGOYLE), readyWithPool(3)))
+                        vampireOfClan(Clan.GARGOYLE), readyWithPool(3)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":rush")
                         .name("Stone Dog: Enter Combat")
                         .action(ActionDefinition.builder(id + ":rush")
@@ -807,7 +808,7 @@ public final class RetainerShardHelpersMtoZ {
                                             .toList();
                                 })
                                 .build())
-                        .assignable(vampireOfClan(CLAN_GARGOYLE))
+                        .assignable(vampireOfClan(Clan.GARGOYLE))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, s) -> s != null && game.views().anyMatch(
@@ -930,7 +931,7 @@ public final class RetainerShardHelpersMtoZ {
                 .life(2)
                 .alternateCostSource(szlachtaAssistantAlternateCostSource(id))
                 .gameAction(employRetainerAction(0, 0, 2, null,
-                        vampireOfClan(CLAN_TZIMISCE), isReadyAndUnlocked()))
+                        vampireOfClan(Clan.TZIMISCE), isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":reduce_cost")
                         .name("Szlachta Assistant: Reduce Ghoul Ally Cost (-2)")
                         .use()
@@ -1054,7 +1055,7 @@ public final class RetainerShardHelpersMtoZ {
                 .bloodCost(1)
                 .life(2)
                 .gameAction(employRetainerAction(1, 0, 2, null,
-                        vampireOfClan(CLAN_TZIMISCE), readyWithBlood(1)))
+                        vampireOfClan(Clan.TZIMISCE), readyWithBlood(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":prevent")
                         .name("Szlachta Bodyguard: Lock to Prevent 1 Damage")
                         .use()
@@ -1243,7 +1244,7 @@ public final class RetainerShardHelpersMtoZ {
                 .attributeEffect(Attributes.BLEED_AMOUNT, 1)
                 .retainerCombatDamage(1, true)
                 .gameAction(employRetainerAction(1, 0, 2, null,
-                        vampireOfClan(CLAN_HARBINGER_OF_SKULLS), readyWithBlood(1)));
+                        vampireOfClan(Clan.HARBINGER_OF_SKULLS), readyWithBlood(1)));
     }
 
     /**
@@ -1289,7 +1290,7 @@ public final class RetainerShardHelpersMtoZ {
                 .life(2)
                 .retainerCombatDamage(1, true)
                 .gameAction(employRetainerAction(1, 0, 2, null,
-                        vampireOfClan(CLAN_GIOVANNI), readyWithBlood(1)))
+                        vampireOfClan(Clan.GIOVANNI), readyWithBlood(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":consume")
                         .name("Zombie: Burn to Gain 2 Blood (+1 Stealth)")
                         .action(ActionDefinition.builder(id + ":consume")

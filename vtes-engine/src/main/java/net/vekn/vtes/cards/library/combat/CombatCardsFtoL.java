@@ -451,7 +451,7 @@ public final class CombatCardsFtoL {
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .reusableInRound(true)
                                 .strikeDefinition(LibraryCombatHelpers.stealBloodStrikeDefinition("102227:inf", 1)))
-                        .assignable(allOf(vampireWith("tha"), hasClan("Banu Haqim")))
+                        .assignable(allOf(vampireWith("tha"), hasClan(Clan.BANU_HAQIM)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(CombatEffectDefinition.builder("102227:sup")
@@ -459,7 +459,7 @@ public final class CombatCardsFtoL {
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .reusableInRound(true)
                                 .strikeDefinition(LibraryCombatHelpers.stealBloodStrikeDefinition("102227:sup", 2)))
-                        .assignable(allOf(vampireWithSuperior("tha"), hasClan("Banu Haqim")))
+                        .assignable(allOf(vampireWithSuperior("tha"), hasClan(Clan.BANU_HAQIM)))
                         .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, CardBuilder.create("102329")
@@ -1146,7 +1146,7 @@ public final class CombatCardsFtoL {
                                             });
                                 }))
                                 .build())
-                        .assignable(vampireOfClan(BANU_HAQIM_CLAN))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(isReady(), notPlayedCombatCardInCombat(id)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":discount")
@@ -1166,7 +1166,7 @@ public final class CombatCardsFtoL {
                                             .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
                                 })
                                 .build())
-                        .assignable(vampireOfClan(BANU_HAQIM_CLAN))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
                                 && !provider.isContested()
@@ -2788,7 +2788,7 @@ public final class CombatCardsFtoL {
                 .clan("Gangrel antitribu")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .combat(eff)
-                        .assignable(vampireOfClan("Gangrel antitribu"))
+                        .assignable(vampireOfClan(Clan.GANGREL_ANTITRIBU))
                         .usable(allOf(
                                 hasPendingDamageFromSource(DamageSourceKind.MINION, DamageType.NORMAL),
                                 notPlayedCombatCardInRound(id)))
@@ -3010,7 +3010,7 @@ public final class CombatCardsFtoL {
                                 .initialUses(1)
                                 .strikeDefinition(LibraryCardSupport.handStrikeDefinition(id + ":s", id, 3))
                                 .build())
-                        .assignable(vampireOfClan(BANU_HAQIM_CLAN))
+                        .assignable(vampireOfClan(Clan.BANU_HAQIM))
                         .usable(allOf(isReady(), CombatShard3StubHelpers.isChosenForContractOnOpposingMinion()))
                         .usable(StandardGameActions.handProviderUsable()));
     }

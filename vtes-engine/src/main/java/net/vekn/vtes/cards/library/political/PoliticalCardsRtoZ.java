@@ -3,6 +3,7 @@ package net.vekn.vtes.cards.library.political;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.library.LibraryActionModifiers;
 import net.vekn.vtes.effects.NumericAttributeEffect;
@@ -62,7 +63,7 @@ public final class PoliticalCardsRtoZ {
                                         caller.reconcile();
                                     }
                                 }))
-                        .assignable(vampireOfClan("Lasombra"))
+                        .assignable(vampireOfClan(Clan.LASOMBRA))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, subject) -> game != null && subject != null
@@ -641,8 +642,7 @@ public final class PoliticalCardsRtoZ {
                                         .regions(Region.READY, Region.TORPOR)
                                         .candidates(av -> av.game().view().currentAction()
                                                 .map(ActionView::actingMinion)
-                                                .flatMap(View::optionalCard)
-                                                .map(c -> c.get(Card.CLAN))
+                                                .flatMap(CardRequirements::evaluatedClan)
                                                 .map(clan -> av.game().views()
                                                         .filter(v -> isVampire().test(av.game(), v)
                                                                 && anyOf(isReady(), isInTorpor()).test(av.game(), v)
@@ -658,8 +658,7 @@ public final class PoliticalCardsRtoZ {
                                                 Events.changeMinionRegion(
                                                         vid, Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT)))))
                         .assignable(allOf(vampireOfSect(Sect.SABBAT), hasMinCapacity(8)))
-                        .usable(allOf(isReadyAndUnlocked(), (game, actor) -> actor.optionalCard()
-                                .map(c -> c.get(Card.CLAN))
+                        .usable(allOf(isReadyAndUnlocked(), (game, actor) -> evaluatedClan(actor)
                                 .map(clan -> game.views().anyMatch(v -> isVampire().test(game, v)
                                         && anyOf(isReady(), isInTorpor()).test(game, v)
                                         && hasClan(clan).test(game, v)
@@ -1045,7 +1044,7 @@ public final class PoliticalCardsRtoZ {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder traditionUpheld(String id) {
-        BiPredicate<Game, View> readyCaitiff = allOf(isReady(), vampireOfClan("Caitiff"));
+        BiPredicate<Game, View> readyCaitiff = allOf(isReady(), vampireOfClan(Clan.CAITIFF));
         return CardBuilder.create(id)
                 .name("Tradition Upheld")
                 .type(PoliticalCardHelpers.POLITICAL_ACTION_TYPE)
@@ -1105,7 +1104,7 @@ public final class PoliticalCardsRtoZ {
                             .filter(v -> p.id().equals(v.controllerId())
                                     && isVampire().test(game, v)
                                     && anyOf(isReady(), isInTorpor()).test(game, v)
-                                    && hasClan("Banu Haqim").test(game, v))
+                                    && hasClan(Clan.BANU_HAQIM).test(game, v))
                             .count();
                     StandardGameActions.payPool(game, p, bhCount + 1);
                 }));
@@ -1218,7 +1217,7 @@ public final class PoliticalCardsRtoZ {
                                                 Events.changeMinionRegion(
                                                         vid, Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT))))
                                 .resolveFailed((game, ref) -> game.view().set(blockedFlag, true)))
-                        .assignable(vampireOfClan("Gangrel"))
+                        .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(allOf(isReadyAndUnlocked(), canPayPool(3),
                                 (game, actor) -> !game.view().optionalBoolean(blockedFlag, false)
                                         && !eligibleVelesHuntTargets(game, actor).isEmpty())));

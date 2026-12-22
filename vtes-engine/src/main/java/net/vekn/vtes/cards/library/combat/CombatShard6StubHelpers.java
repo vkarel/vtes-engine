@@ -1,6 +1,7 @@
 package net.vekn.vtes.cards.library.combat;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
@@ -513,7 +514,7 @@ public final class CombatShard6StubHelpers {
                                         && host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                 .ifPresent(host -> CombatView.createFromAction(game, action, host.id(), false)))
                         .build())
-                .assignable(vampireOfClan("Salubri antitribu"))
+                .assignable(vampireOfClan(Clan.SALUBRI_ANTITRIBU))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isContested()
@@ -530,8 +531,8 @@ public final class CombatShard6StubHelpers {
                                 && !Objects.equals(subject.controllerId(), host.controllerId())
                                 && host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                                 && isVampire().test(game, host)
-                                && (hasClan("Tremere").test(game, host)
-                                || hasClan("Baali").test(game, host)))
+                                && (hasClan(Clan.TREMERE).test(game, host)
+                                || hasClan(Clan.BAALI).test(game, host)))
                         .isPresent())
                 .evaluate((game, av) -> av.provider().flatMap(View::attachedTo).ifPresent(host -> {
                     av.set(Attributes.TARGET_MINION, host.id());

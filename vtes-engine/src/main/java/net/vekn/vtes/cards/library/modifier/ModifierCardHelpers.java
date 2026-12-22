@@ -175,15 +175,21 @@ public final class ModifierCardHelpers {
     }
 
     static boolean isOldestReadyUntitledLaibonOfClan(Game game, View candidate, String clan) {
+        Clan requiredClan = parseClanOrThrow(clan);
         int cap = candidate.integerValue(Attributes.CAPACITY, 0).value();
         return game.views()
                 .filter(v -> !v.id().equals(candidate.id()))
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> hasSect(Sect.LAIBON).test(game, v))
-                .filter(v -> hasClan(clan).test(game, v))
+                .filter(v -> hasClan(requiredClan).test(game, v))
                 .filter(v -> !isTitled().test(game, v))
                 .noneMatch(v -> v.integerValue(Attributes.CAPACITY, 0).value() > cap);
+    }
+
+    private static Clan parseClanOrThrow(String clan) {
+        return Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
     }
 
     static boolean isPreyPlayer(Game game, UUID controllerId, UUID targetPlayerId) {
@@ -208,12 +214,13 @@ public final class ModifierCardHelpers {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder kholo(String id, String name, String clan) {
+        Clan requiredClan = parseClanOrThrow(clan);
         BiPredicate<Game, View> eligibleKholo = (game, subject) -> game != null
                 && subject != null
                 && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !subject.isContested()
                 && hasSect(Sect.LAIBON).test(game, subject)
-                && hasClan(clan).test(game, subject)
+                && hasClan(requiredClan).test(game, subject)
                 && !isTitled().test(game, subject)
                 && isOldestReadyUntitledLaibonOfClan(game, subject, clan)
                 && inActiveNonAutoPassReferendum(game);
@@ -264,7 +271,7 @@ public final class ModifierCardHelpers {
                                 .onAttach((game, action, eff) -> attachKholo(
                                         game, eff.subject().orElse(null),
                                         eff.optionalId(Attributes.SOURCE_CARD).orElse(null), clan)))
-                        .assignable(allOf(vampireOfClan(clan), vampireOfSect(Sect.LAIBON)))
+                        .assignable(allOf(vampireOfClan(requiredClan), vampireOfSect(Sect.LAIBON)))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(eligibleKholo)
                         .evaluate((game, av) -> {
@@ -281,7 +288,7 @@ public final class ModifierCardHelpers {
                                 .onAttach((game, action, eff) -> attachKholo(
                                         game, eff.subject().orElse(null),
                                         eff.optionalId(Attributes.SOURCE_CARD).orElse(null), clan)))
-                        .assignable(allOf(vampireOfClan(clan), vampireOfSect(Sect.LAIBON)))
+                        .assignable(allOf(vampireOfClan(requiredClan), vampireOfSect(Sect.LAIBON)))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(eligibleKholo)
                         .evaluate((game, av) -> {
@@ -297,7 +304,7 @@ public final class ModifierCardHelpers {
                                 .onAttach((game, action, eff) -> attachKholo(
                                         game, eff.subject().orElse(null),
                                         eff.optionalId(Attributes.SOURCE_CARD).orElse(null), clan)))
-                        .assignable(allOf(vampireOfClan(clan), vampireOfSect(Sect.LAIBON)))
+                        .assignable(allOf(vampireOfClan(requiredClan), vampireOfSect(Sect.LAIBON)))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(eligibleKholo)
                         .evaluate((game, av) -> {
@@ -355,6 +362,7 @@ public final class ModifierCardHelpers {
         if (game == null || kholoCard == null || !kholoCard.isInPlay()) {
             return;
         }
+        Clan requiredClan = parseClanOrThrow(clan);
         View currentHost = kholoCard.attachedTo().orElse(null);
         boolean hostLeaving = currentHost != null && currentHost.id().equals(leavingMinionId);
         boolean hostStillValid = currentHost != null
@@ -362,7 +370,7 @@ public final class ModifierCardHelpers {
                 && currentHost.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !currentHost.isContested()
                 && hasSect(Sect.LAIBON).test(game, currentHost)
-                && hasClan(clan).test(game, currentHost);
+                && hasClan(requiredClan).test(game, currentHost);
         int hostCap = hostStillValid ? currentHost.integerValue(Attributes.CAPACITY, 0).value() : -1;
 
         Optional<View> bestCandidate = game.views()
@@ -371,7 +379,7 @@ public final class ModifierCardHelpers {
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                 .filter(v -> !v.isContested())
                 .filter(v -> hasSect(Sect.LAIBON).test(game, v))
-                .filter(v -> hasClan(clan).test(game, v))
+                .filter(v -> hasClan(requiredClan).test(game, v))
                 .filter(v -> !isTitled().test(game, v))
                 .max(Comparator.comparingInt(v -> v.integerValue(Attributes.CAPACITY, 0).value()));
 

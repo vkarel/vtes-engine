@@ -351,7 +351,7 @@ public final class PoliticalReferendumActions {
             java.util.Set<UUID> readyLasombraIds = game.views()
                     .filter(v -> isVampire().test(game, v)
                             && isReady().test(game, v)
-                            && hasClan("Lasombra").test(game, v)
+                            && hasClan(Clan.LASOMBRA).test(game, v)
                             && Optional.of(actorPlayerId).equals(v.optionalId(Attributes.CONTROLLER)))
                     .map(View::id)
                     .collect(java.util.stream.Collectors.toSet());
@@ -645,7 +645,7 @@ public final class PoliticalReferendumActions {
         game.views()
                 .filter(v -> isVampire().test(game, v)
                         && isReady().test(game, v)
-                        && hasClan("Lasombra").test(game, v)
+                        && hasClan(Clan.LASOMBRA).test(game, v)
                         && Optional.of(actorPlayerId).equals(v.optionalId(Attributes.CONTROLLER)))
                 .map(View::id)
                 .forEach(id -> caps.put(id, 1));
@@ -1245,12 +1245,14 @@ public final class PoliticalReferendumActions {
      */
     public static GameActionDefinitionBuilder clanJusticarAction(String clan) {
         Objects.requireNonNull(clan, "Clan is null");
+        Clan parsedClan = Clan.fromName(clan)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
         BiPredicate<Game, View> eligibleCandidate = (game, v) -> v != null
                 && !v.isContested()
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && isVampire().test(game, v)
                 && hasSect(Sect.CAMARILLA).test(game, v)
-                && hasClan(clan).test(game, v);
+                && hasClan(parsedClan).test(game, v);
         return GameActionDefinitionBuilder.create()
                 .political(ReferendumDefinition.builder()
                         .bonusVoteClan(clan)
