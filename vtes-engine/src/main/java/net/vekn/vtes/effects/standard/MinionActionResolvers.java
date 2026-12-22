@@ -944,6 +944,52 @@ public final class MinionActionResolvers {
                 && net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(game, target, damageSource)) {
             return;
         }
+        // Charnas the Imp (100335) [LSJ 20010627]: immune to non-combat damage from its employer.
+        if (damageSource != null
+                && target.isInPlay()
+                && !target.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)
+                && "100335".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && target.attachedToId().map(damageSource.id()::equals).orElse(false)) {
+            return;
+        }
+        // Ilomba (100956) [ANK 20180525]: non-combat damage redirects to ready uncontested host.
+        if (target.isInPlay()
+                && !target.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)
+                && target.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.HOST_TAKES_RETAINER_LOSS)))
+                        .orElse(false)
+                && target.attachedTo().isPresent()) {
+            View host = target.attachedTo().get();
+            if (host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !host.isAnyContested()) {
+                boolean isVamp = CardRequirements.isVampire().test(game, host);
+                if (isVamp) {
+                    int cur = host.optionalInteger(Attributes.BLOOD, 0);
+                    if (cur >= amount) {
+                        host.set(Attributes.BLOOD, cur - amount);
+                    } else {
+                        host.set(Attributes.BLOOD, 0);
+                        StandardGameActions.burnPermanentToAshHeap(game, host);
+                    }
+                } else {
+                    int cur = host.optionalInteger(Attributes.LIFE, 0);
+                    int next = Math.max(0, cur - amount);
+                    host.set(Attributes.LIFE, next);
+                    if (next <= 0) {
+                        boolean isImbued = host.optionalCard().map(Card::isImbued).orElse(false);
+                        if (isImbued) {
+                            game.queue().push(Events.changeMinionRegion(
+                                    host.id(), Region.INCAPACITATED, RegionChangeCause.ZERO_LIFE));
+                        } else {
+                            StandardGameActions.burnPermanentToAshHeap(game, host);
+                        }
+                    }
+                }
+                return;
+            }
+        }
         if (!aggravated
                 && !target.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)

@@ -442,7 +442,8 @@ public class ActionView extends View {
                 .filter(src -> src.isInPlay()
                         && src.attachedToId().map(actingMinion.id()::equals).orElse(false)
                         && src.optionalCard()
-                        .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                        .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE))
+                                || "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
                         .orElse(false))
                 .ifPresent(src -> actionView.set("requireProviderAttachedToActor", true));
 
@@ -2114,6 +2115,20 @@ public class ActionView extends View {
      */
     public void failCurrentBlock() {
         blockingMinionId().ifPresent(this::returnFromFailedBlock);
+    }
+
+    /**
+     * Cancels a successful block during {@link ActionState#ACTION_BLOCKED} (e.g., {@code Crypt's
+     * Sons} {@code 100476}), preventing the blocker from attempting to block again and returning
+     * cleanly to {@link ActionState#SELECT_BLOCKERS} without dispatching {@code BLOCK_FAILED}
+     * triggers ({@code [ANK 20190116]}) and clearing blocked-window state for any subsequent block.
+     */
+    public void cancelBlockAndContinueWithoutBlockFailed() {
+        set(Attributes.ACTION_OUTCOME, (String) null);
+        set("actionBlockedWindowDone", (String) null);
+        set("blockerActionBlockedDone", (String) null);
+        set("actionDefOnBlockedDone", (String) null);
+        blockingMinionId().ifPresent(blockerId -> returnFromFailedBlock(blockerId, false));
     }
 
     /**

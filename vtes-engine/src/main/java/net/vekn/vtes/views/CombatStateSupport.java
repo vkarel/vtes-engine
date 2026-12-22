@@ -37,9 +37,27 @@ final class CombatStateSupport {
                 return true;
             }
         }
-        return combat.attachedEffects().stream()
+        if (combat.attachedEffects().stream()
                 .filter(e -> minionId.equals(e.subjectId().orElse(null)))
-                .anyMatch(e -> e.definition().equipmentForbidden());
+                .anyMatch(e -> e.definition().equipmentForbidden())) {
+            return true;
+        }
+        // Spiritual Protector (101853) [TOM 19951208-2]: opposing minion cannot use equipment when
+        // combat resulted from a block, for as long as Spiritual Protector remains active on opponent.
+        if (combat.optionalBoolean(Attributes.COMBAT_FROM_BLOCK, false) && combat.isCombatant(minionId)) {
+            UUID oppId = combat.opposingMinionId(minionId);
+            if (oppId != null && game.hasView(oppId)) {
+                View opp = game.getView(oppId);
+                if (!opp.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                        && opp.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                                && !att.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, att)
+                                && "101853".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     static boolean isWeaponForbidden(CombatView combat, UUID minionId) {
@@ -1069,8 +1087,25 @@ final class CombatStateSupport {
         }
         if (target != null
                 && target.isInPlay()
+                && !target.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, target)
                 && "100335".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
                 && target.attachedToId().map(packet.sourceEntityId()::equals).orElse(false)) {
+            return null;
+        }
+        // [LSJ 20010627]: Retainers immune to non-aggravated damage (e.g., Masquer, Spiritual Protector)
+        // take no non-aggravated damage (no spurious DAMAGE_RESOLUTION window opens).
+        if (target != null
+                && target.type() != EntityType.MINION
+                && !combat.isCombatant(packet.targetMinionId())
+                && packet.damageType() != DamageType.AGGRAVATED
+                && !packet.ignoresNonAggravatedImmunity()
+                && !target.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, target)
+                && (target.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
+                || target.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
+                        .orElse(false))) {
             return null;
         }
         DamagePacket effectivePacket = packet;
@@ -2355,6 +2390,11 @@ final class CombatStateSupport {
                                 && !allowedForRestrictedPass) {
                             return;
                         }
+                        String retainerWeaponRound = combat.id() + ":" + combat.round();
+                        if (retainerWeaponRound.equals(
+                                attached.optionalString(Attributes.RETAINER_USED_WEAPON_ROUND).orElse(null))) {
+                            return;
+                        }
                         if (weapon.oncePerCombat() && combat.hasUsedWeaponThisCombat(attached.id())) {
                             return;
                         }
@@ -2603,6 +2643,10 @@ final class CombatStateSupport {
                     context.require(() -> !combat.hasUsedWeaponThisRound(weaponCardId),
                             "Weapon has already been used to strike this round");
                 }
+                String retainerWeaponRound = combat.id() + ":" + combat.round();
+                context.require(() -> !retainerWeaponRound.equals(
+                                weaponView.optionalString(Attributes.RETAINER_USED_WEAPON_ROUND).orElse(null)),
+                        "Weapon has already been used by a retainer this round");
                 if (weaponDef.oncePerCombat()) {
                     context.require(() -> !combat.hasUsedWeaponThisCombat(weaponCardId),
                             "Weapon has already been used to strike this combat");
@@ -2690,6 +2734,10 @@ final class CombatStateSupport {
                         context.require(() -> !combat.hasUsedWeaponThisRound(weaponCardId),
                                 "Weapon has already been used to strike this round");
                     }
+                    String retainerCeRound = combat.id() + ":" + combat.round();
+                    context.require(() -> !retainerCeRound.equals(
+                                    weaponView.optionalString(Attributes.RETAINER_USED_WEAPON_ROUND).orElse(null)),
+                            "Weapon has already been used by a retainer this round");
                     if (weaponDef.oncePerCombat()) {
                         context.require(() -> !combat.hasUsedWeaponThisCombat(weaponCardId),
                                 "Weapon has already been used to strike this combat");
@@ -3100,20 +3148,26 @@ final class CombatStateSupport {
         }
 
         if (targetView.type() != EntityType.MINION && !combat.isCombatant(targetId)) {
-            boolean immuneNonAgg = targetView.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
+            boolean retainerActive = !targetView.isAnyContested()
+                    && !CombatModifier.isPermanentSuppressed(game, targetView);
+            boolean immuneNonAgg = retainerActive
+                    && (targetView.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
                     || targetView.optionalCard()
                     .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
-                    .orElse(false);
+                    .orElse(false));
             int effectiveRetainerDamage = immuneNonAgg ? aggTotal : totalDamage;
             if (effectiveRetainerDamage <= 0) {
                 return;
             }
-            boolean hostTakesLoss = targetView.optionalCard()
+            boolean hostTakesLoss = retainerActive
+                    && targetView.optionalCard()
                     .map(c -> Boolean.parseBoolean(c.get(Attributes.HOST_TAKES_RETAINER_LOSS)))
                     .orElse(false);
             if (hostTakesLoss && targetView.attachedTo().isPresent()) {
                 View host = targetView.attachedTo().get();
-                if (host.isInPlay()) {
+                if (host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !host.isAnyContested()
+                        && combat.pendingRegionChange(host.id()).isEmpty()) {
                     applyIlombaRedirectedLoss(game, host, effectiveRetainerDamage);
                     return;
                 }
@@ -3373,20 +3427,34 @@ final class CombatStateSupport {
         }
     }
 
-    private static void applyIlombaRedirectedLoss(Game game, View host, int amount) {
+    static void applyIlombaRedirectedLoss(Game game, View host, int amount) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(host, "host is null");
         if (amount <= 0) {
             return;
         }
         boolean isVamp = CardRequirements.isVampire().test(game, host);
-        String attr = isVamp ? Attributes.BLOOD : Attributes.LIFE;
-        int cur = host.optionalInteger(attr, 0);
-        if (cur >= amount) {
-            host.set(attr, cur - amount);
+        if (isVamp) {
+            int cur = host.optionalInteger(Attributes.BLOOD, 0);
+            if (cur >= amount) {
+                host.set(Attributes.BLOOD, cur - amount);
+            } else {
+                host.set(Attributes.BLOOD, 0);
+                StandardGameActions.burnPermanentToAshHeap(game, host);
+            }
         } else {
-            host.set(attr, 0);
-            host.burn(Region.ASH_HEAP);
+            int cur = host.optionalInteger(Attributes.LIFE, 0);
+            int next = Math.max(0, cur - amount);
+            host.set(Attributes.LIFE, next);
+            if (next <= 0) {
+                boolean isImbued = host.optionalCard().map(Card::isImbued).orElse(false);
+                if (isImbued) {
+                    game.queue().push(Events.changeMinionRegion(
+                            host.id(), Region.INCAPACITATED, RegionChangeCause.ZERO_LIFE));
+                } else {
+                    StandardGameActions.burnPermanentToAshHeap(game, host);
+                }
+            }
         }
     }
 }

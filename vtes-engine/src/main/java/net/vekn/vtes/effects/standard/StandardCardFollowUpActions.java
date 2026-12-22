@@ -1612,7 +1612,8 @@ public final class StandardCardFollowUpActions {
         boolean forbiddenByAnachronism = isEquipmentCard
                 && actingMinion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
                 && card.optionalCard().map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow).orElse(false);
-        if (actingMinion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+        if (!net.vekn.vtes.cards.library.LibraryCardSupport.canReceiveEquipmentOrRetainer(
+                game, card, actingMinion)
                 || alreadyHasVehicle
                 || forbiddenByAnachronism
                 || (isEquipmentCard && !isLocationEquip
@@ -1635,6 +1636,7 @@ public final class StandardCardFollowUpActions {
         }
         if (effectiveLife > 0) {
             card.set(Attributes.LIFE, effectiveLife);
+            card.set(Attributes.STARTING_LIFE, effectiveLife);
         }
         card.moveTo(Region.IN_PLAY);
         actingMinion.attachView(card);
@@ -1650,6 +1652,9 @@ public final class StandardCardFollowUpActions {
         if (!action.actingPlayerId().equals(cardCtrlId)) {
             game.view().player(cardCtrlId).reconcile();
         }
+        net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
+                game, net.vekn.vtes.triggers.TriggerContext.of(
+                        net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
     }
 
     /**
@@ -2181,7 +2186,8 @@ public final class StandardCardFollowUpActions {
         boolean ashurReady = game.views().anyMatch(v ->
                 "201741".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
                         && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
         return ashurReady ? 1 : 0;
     }
@@ -2202,7 +2208,8 @@ public final class StandardCardFollowUpActions {
         boolean carmineInPlay = game.views().anyMatch(v ->
                 "200247".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && v.isInPlay()
-                        && !v.isContested());
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v));
         return carmineInPlay ? 1 : 0;
     }
 

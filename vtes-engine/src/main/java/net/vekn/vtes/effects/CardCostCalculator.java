@@ -484,7 +484,9 @@ public final class CardCostCalculator {
         PlayerView payingPlayer = targetActionView.controller() instanceof PlayerView pv ? pv : null;
         String effectLevel = targetActionView.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
 
-        boolean fromInPlayPermanent = sourceCardView != null && isInPlayRegion(sourceCardView);
+        boolean fromInPlayPermanent = sourceCardView != null
+                && (isInPlayRegion(sourceCardView)
+                || (card != null && card.providedGameActionIds().contains(targetActionView.definition().id())));
         String masterCardId = card != null ? card.id() : null;
         boolean isMinionTap = "101217".equals(masterCardId);
         boolean isVillein = "102121".equals(masterCardId);
@@ -655,7 +657,10 @@ public final class CardCostCalculator {
         PlayerView payingPlayer = targetAction.actingPlayer();
         String effectLevel = targetAction.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
 
-        boolean fromInPlayPermanent = sourceCardView != null && isInPlayRegion(sourceCardView);
+        boolean fromInPlayPermanent = sourceCardView != null
+                && (isInPlayRegion(sourceCardView)
+                || targetAction.optionalBoolean("requireProviderAttachedToActor", false)
+                || (card != null && card.providedGameActionIds().contains(targetAction.definition().id())));
         net.vekn.vtes.effects.definitions.GameActionDefinition gaDef = game.gameActionDefinitions()
                 .findById(targetAction.definition().id())
                 .orElse(null);
@@ -666,6 +671,10 @@ public final class CardCostCalculator {
                                 && !CombatModifier.isPermanentSuppressed(game, m)
                                 && "100039".equals(m.optionalString(Attributes.CARD_ID).orElse(null)))
                         .isPresent()) ? 1 : 0;
+        int printedBlood = fromInPlayPermanent
+                ? 0
+                : Math.max(0, parsePrintedCost(card, Card.BLOOD_COST)
+                        + (gaDef != null ? gaDef.bloodCostDelta() : 0));
         CostContext context = new CostContext(
                 game,
                 card,
@@ -674,7 +683,7 @@ public final class CardCostCalculator {
                 payingMinion,
                 payingPlayer,
                 effectLevel,
-                fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.BLOOD_COST),
+                printedBlood,
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetAction.definition().variableBloodCost(game, targetAction),
                 targetAction.definition().variablePoolCost(game, targetAction) + aliaPoolSurcharge,

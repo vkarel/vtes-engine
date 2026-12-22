@@ -280,6 +280,19 @@ public interface ActionModifier {
                 return false;
             }
         }
+        Card sourceCard = source.optionalCard().orElse(null);
+        if (sourceCard != null && "Retainer".equalsIgnoreCase(sourceCard.get(Card.TYPE))) {
+            View host = source.attachedTo().orElse(null);
+            if (host != null) {
+                if (host.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+                    return false;
+                }
+                if (!sourceCard.isRetainerTorporActive()
+                        && host.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
+                    return false;
+                }
+            }
+        }
         return true;
     }
 

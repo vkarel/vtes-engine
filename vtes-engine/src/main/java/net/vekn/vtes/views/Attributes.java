@@ -4355,4 +4355,85 @@ public interface Attributes {
      * ({@code 102245}) granted immunity to non-aggravated damage.
      */
     String VALERIE_DIAZ_IMMUNE_PACKETS = "valerieDiazImmunePackets";
+
+    /**
+     * Action-scoped boolean flag set by pre-block hooks (e.g., {@code Ghoul Messenger} {@code 100818})
+     * indicating that a successful block does not lock the blocking minion (without unlocking an
+     * already-locked woken blocker).
+     */
+    String SKIPS_BLOCKER_LOCK_ON_BLOCK = "skipsBlockerLockOnBlock";
+
+    /**
+     * Game-action-scoped boolean marker preventing {@code Infernal Familiar} ({@code 100978}) from
+     * adding duplicate investment counters when finalization re-enters after {@code PAY_COST}.
+     */
+    String INFERNAL_FAMILIAR_CHECKED = "infernalFamiliarChecked";
+
+    /**
+     * Combat-scoped UUID storing the original acting minion ID before {@code Nar-Sheptha}
+     * ({@code 101264}) swapped roles, enabling immediate mid-combat reversion if burned/suppressed
+     * ({@code [ANK 20211022]}).
+     */
+    String NAR_SHEPTHA_ORIGINAL_ACTING = "narShepthaOriginalActing";
+
+    /**
+     * Combat-scoped UUID storing the original defending minion ID before {@code Nar-Sheptha}
+     * ({@code 101264}) swapped roles.
+     */
+    String NAR_SHEPTHA_ORIGINAL_DEFENDING = "narShepthaOriginalDefending";
+
+    /**
+     * Combat-scoped UUID of the {@code Nar-Sheptha} ({@code 101264}) retainer entity that swapped
+     * the acting and defending minion roles for the current combat.
+     */
+    String NAR_SHEPTHA_SWAPPED_BY = "narShepthaSwappedBy";
+
+    /**
+     * Round-scoped {@code combatId:round} token stamped on an equipped weapon used by a
+     * {@code Ghoul Retainer} ({@code 100819}) so neither the employing minion nor another retainer
+     * can reuse that weapon during the same round.
+     */
+    String RETAINER_USED_WEAPON_ROUND = "retainerUsedWeaponRound";
+
+    /**
+     * Static card attribute specifying superior-level retainer combat damage (e.g., {@code Hatch
+     * the Viper} {@code [PRO][SER]} dealing 2 damage instead of 1).
+     */
+    String RETAINER_COMBAT_SUPERIOR_DAMAGE = "retainerCombatSuperiorDamage";
+
+    /**
+     * Static card attribute restricting a retainer's automatic combat damage to hosts matching the
+     * given clan (e.g., {@code "Gargoyle"} on {@code Razor Bat} and {@code Stone Dog}).
+     */
+    String RETAINER_COMBAT_HOST_CLAN = "retainerCombatHostClan";
+
+    /**
+     * Static card attribute restricting a retainer's automatic combat damage to combating the
+     * acting minion only (e.g., {@code Elephant Guardian} {@code 100626}).
+     */
+    String RETAINER_COMBAT_VS_ACTING_ONLY = "retainerCombatVsActingOnly";
+
+    /**
+     * Round-scoped player choice on {@code Duma Rafiki} ({@code 100593}): {@code "DAMAGE"} or a
+     * chosen opposing weapon UUID.
+     */
+    String DUMA_RAFIKI_CHOICE = "dumaRafikiChoice";
+
+    /**
+     * Round-scoped player choice on {@code Ghoul Retainer} ({@code 100819}): {@code "DAMAGE"} or a
+     * chosen equipped weapon UUID.
+     */
+    String GHOUL_RETAINER_CHOICE = "ghoulRetainerChoice";
+
+    /**
+     * Game-level boolean marker indicating that a queued follow-up combat (e.g., {@code Psyche!})
+     * is deferred until post-combat hand-size draw/discard adjustments complete ({@code [LSJ 20030530]}).
+     */
+    String DEFERRED_QUEUED_COMBAT = "deferredQueuedCombat";
+
+    /**
+     * Combat-round-scoped choice attribute storing whether {@code Ilomba} ({@code 100956}) or its
+     * host resolves simultaneous damage first ({@code [LSJ 20090617-2]}).
+     */
+    String ILOMBA_DAMAGE_ORDER = "ilombaDamageOrder";
 }

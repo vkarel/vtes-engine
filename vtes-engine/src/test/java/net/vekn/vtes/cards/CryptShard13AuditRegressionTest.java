@@ -313,8 +313,8 @@ class CryptShard13AuditRegressionTest {
         assertThat(CombatModifier.isPermanentSuppressed(t1.game(), crows)).isTrue();
         assertThat(CombatModifier.isPermanentSuppressed(t1.game(), dogPack)).isTrue();
         assertThat(CombatModifier.isPermanentSuppressed(t1.game(), mastiff)).isTrue();
-        // Dread Mastiff's 102317:press must NOT be usable while suppressed
-        assertThat(isProvidedUsable(t1, mastiff, "102317:press", opp1)).isFalse();
+        // Dread Mastiff's continuous press grant must NOT be available while suppressed
+        assertThat(t1.currentCombat().availablePressGrants(opp1.id())).isEmpty();
         // Dog Pack must NOT forbid Strike: Combat Ends while suppressed
         assertThat(t1.currentCombat().strikeRestrictionReason(
                 midget.id(),

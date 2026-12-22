@@ -140,11 +140,13 @@ class RetainerWave25Test {
         t.passActionImpulse(t.bob());
         t.currentAction().declareBlocked(t.alice().id());
         t.game().handleAllEvents();
+        t.passActionImpulseTo(t.alice());
 
-        // Ghoul Escort burns to unlock actor and avoid combat
+        // Ghoul Escort burns to unlock actor and avoid combat (blocker remains locked!)
         t.playAction(t.alice(), "100817:escape", actor, escort);
         assertThat(escort.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(actor.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(blocker.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(t.game().view().currentCombat()).isEmpty();
 
         // Ghoul Messenger (100818): delivers to another ready vampire (+1 blood, actor unlocks at EOT)
@@ -178,13 +180,15 @@ class RetainerWave25Test {
         assertThat(ilomba.region()).isEqualTo(Region.IN_PLAY);
         assertThat(vamp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
 
-        // Infernal Familiar (100978): allows vampire without dom to play Conditioning [dom]
+        // Infernal Familiar (100978): vampire does not actually possess [dom] ([LSJ 19980303]),
+        // but can play Conditioning [dom] from hand
         CardView familiar = t.spawnInPlayCard(t.alice(), "100978");
         familiar.set(Attributes.LIFE, 2);
         vamp.attachView(familiar);
-        assertThat(CardRequirements.vampireWith("dom").test(t.game(), vamp)).isTrue();
+        assertThat(CardRequirements.vampireWith("dom").test(t.game(), vamp)).isFalse();
 
         CardView cond = t.spawnHandCard(t.alice(), "100401");
+        assertThat(t.game().gameActionDefinitions().byId("100401").isAssignable(t.game(), vamp)).isTrue();
         t.enterMinionPhase(t.alice());
         t.declareBleed(t.alice(), vamp);
         t.playAction(t.alice(), "100401", vamp, cond);
@@ -207,7 +211,8 @@ class RetainerWave25Test {
         nar.set(Attributes.LIFE, 1);
         actor.attachView(nar);
 
-        // Masquer grants +1 intercept; burning another Masquer during BLOCK_ATTEMPT gives +1 more intercept (= 2)
+        // Masquer grants +1 intercept; burning another Masquer when stealth > intercept gives +1 more intercept (= 2)
+        actor.set(Attributes.STEALTH, 2);
         t.enterMinionPhase(t.alice());
         t.declareBleed(t.alice(), actor);
         t.passActionImpulse(t.alice());
@@ -217,16 +222,16 @@ class RetainerWave25Test {
         assertThat(t.currentAction().intercept()).isEqualTo(2);
         assertThat(masquer2.region()).isEqualTo(Region.ASH_HEAP);
 
-        // Enter combat: Nar-Sheptha gives Alice +2 hand size and makes opposing minion (blocker) the acting minion!
-        int aliceHandBefore = t.alice().optionalInteger(Attributes.HAND_SIZE, 7);
+        // Enter combat: Nar-Sheptha gives Alice +2 effective hand size and makes opposing minion (blocker) the acting minion!
+        int aliceHandBefore = t.alice().effectiveHandSize();
         t.passActionImpulse(t.bob());
         t.declareBlocked(t.alice());
         t.passActionImpulse(t.bob());
         CombatView combat = t.currentCombat();
         assertThat(combat.actingMinionId()).isEqualTo(blocker.id());
-        assertThat(t.alice().optionalInteger(Attributes.HAND_SIZE, 7)).isEqualTo(aliceHandBefore + 2);
+        assertThat(t.alice().effectiveHandSize()).isEqualTo(aliceHandBefore + 2);
         t.resolveHandStrikeCombat();
-        assertThat(t.alice().optionalInteger(Attributes.HAND_SIZE, 7)).isEqualTo(aliceHandBefore);
+        assertThat(t.alice().effectiveHandSize()).isEqualTo(aliceHandBefore);
     }
 
     @Test

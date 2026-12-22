@@ -98,6 +98,7 @@ class NewBlood3CTzimisceTest {
         t.passActionImpulse(t.bob()); // impulse -> Alice
         bleed.declareBlocked(t.alice().id());
         assertThat(bleed.state()).isEqualTo(ActionState.ACTION_BLOCKED);
+        t.passActionImpulseTo(t.alice());
 
         assertThat(isUsable(t, "100476:cancel_block", clara, cryptsSons)).isTrue();
         t.playAction(t.alice(), "100476:cancel_block", clara, cryptsSons);

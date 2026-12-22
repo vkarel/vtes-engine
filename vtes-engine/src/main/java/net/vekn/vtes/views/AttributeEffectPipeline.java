@@ -85,6 +85,9 @@ final class AttributeEffectPipeline {
         if (host != null && isNonLocationEquipmentOwner() && isHostEquipmentForbidden(host)) {
             return List.of();
         }
+        if (host != null && isRetainerSuppressedByHost(host)) {
+            return List.of();
+        }
         List<AttributeEffect> effects = new ArrayList<>();
         for (AttributeEffect effect : directEffects) {
             if (!effect.isGlobal() && effect.matchesEffectLevel(owner)) {
@@ -99,6 +102,26 @@ final class AttributeEffectPipeline {
             }
         });
         return Collections.unmodifiableList(effects);
+    }
+
+    private boolean isRetainerSuppressedByHost(View host) {
+        Card card = owner.optionalCard().orElse(null);
+        if (card == null || !"Retainer".equalsIgnoreCase(card.get(Card.TYPE))) {
+            return false;
+        }
+        if (!card.isRetainerTorporActive()
+                && host.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
+            return true;
+        }
+        if (Boolean.TRUE.equals(CHECKING_EQUIP_FORBIDDEN.get())) {
+            return false;
+        }
+        CHECKING_EQUIP_FORBIDDEN.set(Boolean.TRUE);
+        try {
+            return host.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value();
+        } finally {
+            CHECKING_EQUIP_FORBIDDEN.set(Boolean.FALSE);
+        }
     }
 
     private boolean isNonLocationEquipmentOwner() {
@@ -266,19 +289,28 @@ final class AttributeEffectPipeline {
         }
         try {
             Value<String> result = current;
-            List<View> providers = game.views()
-                    .filter(v -> v.isInPlay()
-                            && !v.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v))
-                    .toList();
+            List<View> providers = game.views().toList();
             for (View provider : providers) {
+                if (!provider.isInPlay()) {
+                    continue;
+                }
                 Card providerCard = provider.optionalCard().orElse(null);
-                if (providerCard != null) {
+                Card mergedCard = provider.optionalMergedCard().orElse(null);
+                boolean hasMatchingPrimary = hasGlobalEffectFor(providerCard, attribute);
+                boolean hasMatchingMerged = mergedCard != null
+                        && (providerCard == null || !mergedCard.id().equals(providerCard.id()))
+                        && hasGlobalEffectFor(mergedCard, attribute);
+                if (!hasMatchingPrimary && !hasMatchingMerged) {
+                    continue;
+                }
+                if (provider.isAnyContested()
+                        || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)) {
+                    continue;
+                }
+                if (hasMatchingPrimary) {
                     result = applyGlobalCardEffects(providerCard, attribute, provider, result);
                 }
-                Card mergedCard = provider.optionalMergedCard().orElse(null);
-                if (mergedCard != null
-                        && (providerCard == null || !mergedCard.id().equals(providerCard.id()))) {
+                if (hasMatchingMerged) {
                     result = applyGlobalCardEffects(mergedCard, attribute, provider, result);
                 }
             }
@@ -289,6 +321,18 @@ final class AttributeEffectPipeline {
                 ACTIVE_GLOBAL_EVAL.remove();
             }
         }
+    }
+
+    private static boolean hasGlobalEffectFor(Card card, String attribute) {
+        if (card == null) {
+            return false;
+        }
+        for (AttributeEffect effect : card.attributeEffects()) {
+            if (effect.isGlobal() && attribute.equals(effect.attribute())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Value<String> applyGlobalCardEffects(

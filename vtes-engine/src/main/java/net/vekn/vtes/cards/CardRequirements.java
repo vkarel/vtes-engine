@@ -624,7 +624,8 @@ public final class CardRequirements {
         }
         DisciplineLevel base = subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value();
         if (base == DisciplineLevel.INFERIOR
-                && key.equals(subject.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).orElse(null))) {
+                && csvContainsIgnoreCase(
+                        subject.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).orElse(null), key)) {
             return DisciplineLevel.SUPERIOR;
         }
         // Ian Forestal (200616): each attached Master: Discipline gives him the superior level of that Discipline
@@ -1151,7 +1152,7 @@ public final class CardRequirements {
                 && !isDisciplineUsageForbidden(game, subject, key)
                 && (effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE
                 || canPlayCardsAsSuperiorDiscipline(game, subject, key)
-                || canPlayCardsAsBasicDiscipline(subject)
+                || canPlayCardsAsBasicDiscipline(game, subject)
                 || canPlayBasicNecromancyViaPhagian(game, subject, key)
                 || net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
                 .canPlayBasicTemporisViaAmulet(game, subject, key)
@@ -1395,7 +1396,7 @@ public final class CardRequirements {
                     return true;
                 }
             }
-            return !superiorOnly && canPlayCardsAsBasicDiscipline(subject);
+            return !superiorOnly && canPlayCardsAsBasicDiscipline(game, subject);
         };
     }
 
@@ -1428,7 +1429,7 @@ public final class CardRequirements {
                 return true;
             }
             // [LSJ 20020218]: Inceptor does not stack with Infernal Familiar / Ian Forestal.
-            return !superiorOnly && !inceptorUsed && missing == 1 && canPlayCardsAsBasicDiscipline(subject);
+            return !superiorOnly && !inceptorUsed && missing == 1 && canPlayCardsAsBasicDiscipline(game, subject);
         };
         return taggedCodes.isEmpty() ? pred : new DisciplineTaggedPredicate(pred, taggedCodes);
     }
@@ -1500,22 +1501,67 @@ public final class CardRequirements {
         return base + (2 * oruns);
     }
 
-    private static boolean canPlayCardsAsBasicDiscipline(View subject) {
-        if (subject == null || subject.isContested()) {
+    private static boolean canPlayCardsAsBasicDiscipline(Game game, View subject) {
+        if (subject == null || subject.isAnyContested()) {
             return false;
         }
-        if (hasInfernalFamiliar(subject)) {
+        ActiveCardPlay acp = ACTIVE_CARD_PLAY.get();
+        if (acp != null && acp.card() != null && !acp.card().isCrypt()
+                && !activeInfernalFamiliars(game, subject).isEmpty()) {
             return true;
         }
         return subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && "200616".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
-    private static boolean hasInfernalFamiliar(View subject) {
+    private static final ThreadLocal<Boolean> SUPPRESS_INFERNAL_FAMILIAR = new ThreadLocal<>();
+
+    /**
+     * Evaluates {@code evaluator} with {@code Infernal Familiar} ({@code 100978}) discipline
+     * substitution temporarily suppressed, allowing callers to determine whether a played card's
+     * chosen mode actually required {@code Infernal Familiar} ({@code [RTR 20020501]} /
+     * {@code [LSJ 20100517]}).
+     *
+     * @param evaluator predicate supplier to evaluate
+     * @return result of {@code evaluator} without Infernal Familiar substitution
+     */
+    public static boolean evaluateWithoutInfernalFamiliar(BooleanSupplier evaluator) {
+        Boolean prev = SUPPRESS_INFERNAL_FAMILIAR.get();
+        SUPPRESS_INFERNAL_FAMILIAR.set(Boolean.TRUE);
+        try {
+            return evaluator.getAsBoolean();
+        } finally {
+            if (prev == null) {
+                SUPPRESS_INFERNAL_FAMILIAR.remove();
+            } else {
+                SUPPRESS_INFERNAL_FAMILIAR.set(prev);
+            }
+        }
+    }
+
+    /**
+     * Returns all active, uncontested, unsuppressed {@code Infernal Familiar} ({@code 100978})
+     * retainers attached to a ready, uncontested vampire that is allowed to have/use retainers.
+     *
+     * @param game    the active game, may be null
+     * @param subject candidate employing vampire view
+     * @return list of active {@code Infernal Familiar} views on {@code subject}
+     */
+    public static java.util.List<View> activeInfernalFamiliars(Game game, View subject) {
+        if (Boolean.TRUE.equals(SUPPRESS_INFERNAL_FAMILIAR.get())
+                || subject == null
+                || subject.isAnyContested()
+                || subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !isVampire().test(game, subject)
+                || subject.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+            return java.util.List.of();
+        }
         return subject.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isContested()
-                        && "100978".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att))
+                        && "100978".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList();
     }
 
     private static boolean meetsDisciplineLevel(DisciplineLevel level, boolean superiorOnly) {
@@ -2550,7 +2596,7 @@ public final class CardRequirements {
                 return true;
             }
             if (subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
-                    && !canPlayCardsAsBasicDiscipline(subject)) {
+                    && !canPlayCardsAsBasicDiscipline(game, subject)) {
                 return false;
             }
             int available = paysBloodWithLife(subject)
@@ -2576,7 +2622,7 @@ public final class CardRequirements {
             }
             if ((cardBloodCost > 0 || effectBloodBurn > 0)
                     && subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
-                    && !canPlayCardsAsBasicDiscipline(subject)) {
+                    && !canPlayCardsAsBasicDiscipline(game, subject)) {
                 return false;
             }
             int available = paysBloodWithLife(subject)
@@ -2624,7 +2670,7 @@ public final class CardRequirements {
                 return false;
             }
             if (cost > 0 && subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
-                    && !canPlayCardsAsBasicDiscipline(subject)) {
+                    && !canPlayCardsAsBasicDiscipline(game, subject)) {
                 return false;
             }
             if (game == null) {
@@ -2682,9 +2728,13 @@ public final class CardRequirements {
             Card activeCard = activePlay != null && subject.id().equals(activePlay.subjectId())
                     ? activePlay.card()
                     : null;
+            net.vekn.vtes.enums.GameActionType activeType = activePlay != null
+                    && subject.id().equals(activePlay.subjectId())
+                    ? activePlay.actionType()
+                    : null;
             View payingMinion = subject.type() == EntityType.PLAYER ? null : subject;
             CostContext ctx = new CostContext(
-                    game, activeCard, null, null, payingMinion, payingPlayer, null,
+                    game, activeCard, null, activeType, payingMinion, payingPlayer, null,
                     0, cost, 0, 0);
             return CardCostCalculator.canPayEffectiveCost(ctx);
         };
@@ -4676,6 +4726,38 @@ public final class CardRequirements {
      * @return attached-to-subject in-play provider predicate
      */
     public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerAttachedToSubject() {
+        return (game, provider, subject) -> {
+            if (provider == null
+                    || subject == null
+                    || !provider.isInPlay()
+                    || provider.isAnyContested()
+                    || (game != null && net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider))
+                    || !subject.id().equals(provider.optionalId(Attributes.ATTACHED_TO).orElse(null))) {
+                return false;
+            }
+            Card providerCard = provider.optionalCard().orElse(null);
+            if (providerCard != null && "Retainer".equalsIgnoreCase(providerCard.get(Card.TYPE))) {
+                if (subject.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+                    return false;
+                }
+                if (!providerCard.isRetainerTorporActive()
+                        && (subject.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || subject.isAnyContested())) {
+                    return false;
+                }
+            }
+            return true;
+        };
+    }
+
+    /**
+     * Requires the action {@code provider} to be in play, uncontested, unsuppressed, and attached
+     * directly to {@code subject}, allowing torpor hosts (for retainers explicitly active in
+     * torpor such as {@code Swarm} or {@code Charnas the Imp}).
+     *
+     * @return attached-to-in-play-subject provider predicate
+     */
+    public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerAttachedToInPlaySubject() {
         return (game, provider, subject) -> provider != null
                 && subject != null
                 && provider.isInPlay()
@@ -4969,7 +5051,10 @@ public final class CardRequirements {
             if (isVampire().test(game, view)) {
                 return true;
             }
-            if (!isAlly().test(game, view) || isImbued().test(game, view)) {
+            boolean isRetainer = view.optionalCard()
+                    .map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
+                    .orElse(false);
+            if ((!isAlly().test(game, view) && !isRetainer) || isImbued().test(game, view)) {
                 return false;
             }
             String sub = view.optionalString(Card.SUBTYPE)

@@ -653,6 +653,7 @@ public final class LibraryActionModifiers {
             @Override
             public Value<String> alter(View provider, View host, Value<String> current) {
                 if (provider == null || !(host instanceof PlayerView target)
+                        || provider.isAnyContested()
                         || !Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                         provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))) {
                     return current;
@@ -671,10 +672,71 @@ public final class LibraryActionModifiers {
                         || !provider.optionalId(Attributes.ATTACHED_TO).map(oppMinionId::equals).orElse(false)) {
                     return current;
                 }
+                View oppMinion = provider.game().hasView(oppMinionId)
+                        ? provider.game().getView(oppMinionId)
+                        : null;
+                if (oppMinion == null
+                        || oppMinion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+                    return current;
+                }
                 int base = current.value() != null && !current.value().isBlank()
                         ? Integer.parseInt(current.value())
                         : 0;
                 return current.alter(Integer.toString(base - 1), "Raptor [ANI]");
+            }
+        };
+    }
+
+    /**
+     * Global dynamic {@link AttributeEffect} for {@code Nar-Sheptha} ({@code 101264}): while the
+     * employing vampire is in combat and Nar-Sheptha is active, uncontested, and unsuppressed,
+     * the vampire's controller gets {@code +2} hand size (ceasing immediately if Nar-Sheptha leaves
+     * play or is suppressed mid-combat per {@code [ANK 20211022]}).
+     *
+     * @return global hand-size attribute effect
+     */
+    public static AttributeEffect narShepthaCombatHandSizeBonus() {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.HAND_SIZE;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current;
+            }
+
+            @Override
+            public Value<String> alter(View provider, View host, Value<String> current) {
+                if (provider == null || !(host instanceof PlayerView target)
+                        || provider.isAnyContested()) {
+                    return current;
+                }
+                Game game = provider.game();
+                CombatView combat = game.view().currentCombat().orElse(null);
+                if (combat == null) {
+                    return current;
+                }
+                UUID bearerId = provider.optionalId(Attributes.ATTACHED_TO).orElse(null);
+                if (bearerId == null || !combat.isCombatant(bearerId) || !game.hasView(bearerId)) {
+                    return current;
+                }
+                View bearer = game.getView(bearerId);
+                if (!CardRequirements.isVampire().test(game, bearer)
+                        || bearer.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                        || !target.id().equals(bearer.controllerId())) {
+                    return current;
+                }
+                int base = current.value() != null && !current.value().isBlank()
+                        ? Integer.parseInt(current.value())
+                        : 7;
+                return current.alter(Integer.toString(base + 2), "Nar-Sheptha");
             }
         };
     }

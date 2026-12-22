@@ -2313,12 +2313,61 @@ public final class CardBuilder {
      * @return this builder
      */
     public CardBuilder retainerCombatDamage(int amount, boolean closeRangeOnly) {
+        return retainerCombatDamage(amount, closeRangeOnly, 0, null, false);
+    }
+
+    /**
+     * Marks a retainer card as automatically dealing normal damage to the opposing minion during
+     * normal strike resolution via the pre-strike snapshotted retainer combat pipeline, with
+     * optional superior-level damage, required host clan, and acting-minion-only target filter.
+     *
+     * @param amount         positive normal damage dealt at base/inferior level
+     * @param closeRangeOnly {@code true} if damage applies only at close range
+     * @param superiorAmount superior-level normal damage (0 to use {@code amount})
+     * @param hostClan       optional required clan on the employing minion (e.g., {@code "Gargoyle"}), or null
+     * @param vsActingOnly   {@code true} if damage applies only against the acting minion
+     * @return this builder
+     */
+    public CardBuilder retainerCombatDamage(
+            int amount, boolean closeRangeOnly, int superiorAmount, String hostClan, boolean vsActingOnly) {
         if (amount > 0) {
             this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_DAMAGE, Integer.toString(amount));
             if (closeRangeOnly) {
                 this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_DAMAGE_CLOSE_ONLY, "true");
             }
+            if (superiorAmount > 0) {
+                this.attributes.put(
+                        net.vekn.vtes.views.Attributes.RETAINER_COMBAT_SUPERIOR_DAMAGE,
+                        Integer.toString(superiorAmount));
+            }
+            if (hostClan != null && !hostClan.isBlank()) {
+                this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_HOST_CLAN, hostClan);
+            }
+            if (vsActingOnly) {
+                this.attributes.put(net.vekn.vtes.views.Attributes.RETAINER_COMBAT_VS_ACTING_ONLY, "true");
+            }
         }
+        return this;
+    }
+
+    /**
+     * Marks this card as restricted to at most one copy per minion across employ, put-into-play,
+     * and transfer effects.
+     *
+     * @return this builder
+     */
+    public CardBuilder maxOnePerMinion() {
+        this.attributes.put(Card.MAX_ONE_PER_MINION, "true");
+        return this;
+    }
+
+    /**
+     * Marks this retainer card as remaining active even while attached to a vampire in torpor.
+     *
+     * @return this builder
+     */
+    public CardBuilder retainerTorporActive() {
+        this.attributes.put(Card.RETAINER_TORPOR_ACTIVE, "true");
         return this;
     }
 

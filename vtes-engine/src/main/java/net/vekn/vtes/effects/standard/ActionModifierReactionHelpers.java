@@ -1013,6 +1013,44 @@ public final class ActionModifierReactionHelpers {
      */
     public static void burnPermanentToAshHeap(Game game, View permanent) {
         boolean wasInPlay = permanent.isInPlay();
+        // Ilomba (100956): if Ilomba would be burned while its ready uncontested host is not also
+        // burning, host burns 1 blood/life instead (or burns/incapacitates if it cannot).
+        if (wasInPlay
+                && !permanent.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, permanent)
+                && permanent.optionalCard()
+                        .map(c -> Boolean.parseBoolean(c.get(Attributes.HOST_TAKES_RETAINER_LOSS)))
+                        .orElse(false)
+                && permanent.attachedTo().isPresent()) {
+            View host = permanent.attachedTo().get();
+            if (host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !host.isAnyContested()
+                    && !host.optionalBoolean("ilombaHostCurrentlyBurning", false)) {
+                boolean hostIsVamp = isVampire().test(game, host);
+                if (hostIsVamp) {
+                    int cur = host.optionalInteger(Attributes.BLOOD, 0);
+                    if (cur >= 1) {
+                        host.set(Attributes.BLOOD, cur - 1);
+                    } else {
+                        burnPermanentToAshHeap(game, host);
+                    }
+                } else {
+                    int cur = host.optionalInteger(Attributes.LIFE, 0);
+                    int next = Math.max(0, cur - 1);
+                    host.set(Attributes.LIFE, next);
+                    if (next <= 0) {
+                        boolean isImbued = host.optionalCard().map(Card::isImbued).orElse(false);
+                        if (isImbued) {
+                            game.queue().push(Events.changeMinionRegion(
+                                    host.id(), Region.INCAPACITATED, RegionChangeCause.ZERO_LIFE));
+                        } else {
+                            burnPermanentToAshHeap(game, host);
+                        }
+                    }
+                }
+                return;
+            }
+        }
         // Guardian Ghoul (100867): burn Guardian Ghoul to prevent a location you control from being burned.
         if (wasInPlay
                 && permanent.optionalCard().map(Card::isLocation).orElse(false)
@@ -1068,21 +1106,33 @@ public final class ActionModifierReactionHelpers {
                     game, net.vekn.vtes.triggers.TriggerContext.of(
                             net.vekn.vtes.triggers.TriggerType.CARD_LEAVE_PLAY, permanent.id()));
         }
+        Region burnDest = net.vekn.vtes.events.GameEventHandler.maybeExilePreyBurnedMinionForCharigger(
+                game, ctrlId, wasMinion, Region.ASH_HEAP);
+        View reattachCharnas = (wasMinion && burnDest == Region.ASH_HEAP)
+                ? net.vekn.vtes.events.GameEventHandler.maybeDetachAndPromptCharnasReattach(game, permanent)
+                : null;
         UUID pendingPromptSubjectId = game.view().currentGameAction()
                 .flatMap(GameActionView::subjectId)
                 .orElse(null);
         // [LSJ 20021128]: Burning an in-play permanent also recursively burns cards attached to it
         // (e.g., Elder Michaelis's Hold's chosen action modifier, Magazine -> stored ammo),
-        // skipping any attached card currently awaiting an async leave-ready prompt (Priority Contract).
-        for (View attached : List.copyOf(permanent.attachedViews())) {
-            if (attached.id().equals(pendingPromptSubjectId)) {
-                continue;
+        // skipping any attached card currently awaiting an async leave-ready prompt (Priority Contract)
+        // or Charnas the Imp awaiting optional reattach.
+        permanent.set("ilombaHostCurrentlyBurning", true);
+        try {
+            for (View attached : List.copyOf(permanent.attachedViews())) {
+                if (attached.id().equals(pendingPromptSubjectId)
+                        || (reattachCharnas != null && attached.id().equals(reattachCharnas.id()))) {
+                    continue;
+                }
+                if (attached.type() == EntityType.CARD) {
+                    burnPermanentToAshHeap(game, attached);
+                } else {
+                    permanent.detachView(attached);
+                }
             }
-            if (attached.type() == EntityType.CARD) {
-                burnPermanentToAshHeap(game, attached);
-            } else {
-                permanent.detachView(attached);
-            }
+        } finally {
+            permanent.set("ilombaHostCurrentlyBurning", (String) null);
         }
         net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersTtoZ
                 .onVialOfZapathasuraBurned(game, permanent);
@@ -1100,13 +1150,21 @@ public final class ActionModifierReactionHelpers {
                 && !permanent.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, permanent)
                 && "100926".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null));
-        permanent.moveTo(Region.ASH_HEAP);
+        permanent.moveTo(burnDest);
         if (burnContext != null) {
             net.vekn.vtes.events.GameEventHandler.dispatchCardBurnedTriggers(
                     game, permanent.id(), selfBurnTriggers, burnContext);
         }
         // Harzomatuili (100890): if burning this permanent removes the active blocking minion, fail the block.
         game.view().currentAction().ifPresent(act -> act.failBlockIfBlockerLeftPlay(permanent.id()));
+        if (game.view().currentCombat().isPresent()) {
+            CombatView activeCombat = game.view().currentCombat().get();
+            activeCombat.syncNarShepthaSwap();
+            if (activeCombat.optionalBoolean("combatHadHandSizeEffect", false)
+                    || activeCombat.hasCombatHandSizeEffect()) {
+                net.vekn.vtes.events.GameEventHandler.syncCombatHandSizes(game);
+            }
+        }
         if (wasUncontestedHighMuseum && ctrlId != null && game.hasView(ctrlId)) {
             PlayerView ctrl = game.view().player(ctrlId);
             if (ctrl != null && !ctrl.isOusted()) {

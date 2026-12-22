@@ -201,7 +201,7 @@ final class GameActionAssigner {
             return;
         }
         revokeProvided();
-        boolean providerActiveInPlay = owner.isInPlay() && !owner.isContested();
+        boolean providerActiveInPlay = isProviderActiveInPlay(game, owner);
         List<GameActionDefinition> provided = new ArrayList<>();
         owner.optionalCard().ifPresent(card -> card.providedGameActions(game).forEach(provided::add));
         owner.optionalMergedCard().ifPresent(mergedCard -> mergedCard.providedGameActions(game).forEach(provided::add));
@@ -271,10 +271,10 @@ final class GameActionAssigner {
             return;
         }
         for (View provider : game.views().toList()) {
-            if (provider.id().equals(ownerId)) {
+            if (provider.id().equals(ownerId) || !hasPotentialProvidedActions(game, provider)) {
                 continue;
             }
-            boolean providerActiveInPlay = provider.isInPlay() && !provider.isContested();
+            boolean providerActiveInPlay = isProviderActiveInPlay(game, provider);
             if (!providerActiveInPlay) {
                 if (owner.type() != EntityType.PLAYER) {
                     continue;
@@ -399,6 +399,41 @@ final class GameActionAssigner {
                     return "Equipment".equals(cardType) || "Retainer".equals(cardType);
                 })
                 .orElse(false);
+    }
+
+    private static boolean hasPotentialProvidedActions(Game game, View provider) {
+        Card primary = provider.optionalCard().orElse(null);
+        if (primary != null && !primary.providedGameActionIds().isEmpty()) {
+            return true;
+        }
+        Card merged = provider.optionalMergedCard().orElse(null);
+        if (merged != null && !merged.providedGameActionIds().isEmpty()) {
+            return true;
+        }
+        return provider.isInPlay() && net.vekn.vtes.cards.CardRequirements.isRedList().test(game, provider);
+    }
+
+    private static boolean isProviderActiveInPlay(Game game, View provider) {
+        if (!provider.isInPlay()
+                || provider.isAnyContested()
+                || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)) {
+            return false;
+        }
+        Card card = provider.optionalCard().orElse(null);
+        if (card != null && "Retainer".equalsIgnoreCase(card.get(Card.TYPE))) {
+            View host = provider.attachedTo().orElse(null);
+            if (host != null) {
+                if (host.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()) {
+                    return false;
+                }
+                if (!card.isRetainerTorporActive()
+                        && host.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class, null)
+                        == net.vekn.vtes.enums.Region.TORPOR) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private static boolean isGlobalAttachedProvidedAction(String defId) {

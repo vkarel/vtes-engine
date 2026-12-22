@@ -318,9 +318,7 @@ class StandardCardsCombatIntegrationTest {
                 .resolveCurrentActionUnblocked();
 
         CombatView combat = t.currentCombat();
-        assertThat(combat.attachedEffects())
-                .extracting(CombatEffectView::definitionId)
-                .contains("101254:strike");
+        assertThat(crowsInHand.attachedToId()).contains(aliceActor.id());
 
         // Advance to CHOOSE_STRIKES; Pass 0: Alice hand-strikes, Bob plays Dodge
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)

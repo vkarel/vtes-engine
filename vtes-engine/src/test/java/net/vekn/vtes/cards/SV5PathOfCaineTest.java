@@ -109,11 +109,13 @@ class SV5PathOfCaineTest {
         assertThat(anson.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(ansonBloodBefore - 1);
 
         // Superior Dread Mastiff provides 1 optional press in PRESS step -> immediately presses to CONTINUE
-        assertThat(isUsable(t, "102317:press", algirdas, mastiff)).isTrue();
-        t.playAction(t.alice(), "102317:press", algirdas, mastiff);
+        var pressOpts = combat.availablePressGrants(algirdas.id());
+        assertThat(pressOpts).isNotEmpty();
+        t.press(t.alice(), pressOpts.getFirst().sourceId(), pressOpts.getFirst().grant().grantId(),
+                net.vekn.vtes.enums.PressDirection.CONTINUE);
         assertThat(combat.pressContinues()).isTrue();
         // Cannot use Dread Mastiff's press a second time in the same combat
-        assertThat(isUsable(t, "102317:press", algirdas, mastiff)).isFalse();
+        assertThat(combat.availablePressGrants(algirdas.id())).isEmpty();
         // Finish round 2 cleanly
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES);
         t.chooseStrike(t.alice(), StrikeKind.DODGE);

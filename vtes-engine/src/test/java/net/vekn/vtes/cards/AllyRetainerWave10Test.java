@@ -298,15 +298,17 @@ class AllyRetainerWave10Test {
             assertThat(c.range()).isEqualTo(CombatRange.LONG);
         }
 
-        // 19. Robert Carter (101644): +2 bleed & unlock phase upkeep burns 1 blood
+        // 19. Robert Carter (101644): +2 bleed & mandatory unlock phase choice burns 1 blood or Carter
         {
             CardTestHarness t = CardTestHarness.twoPlayer();
             CardView a = t.spawnVampire(t.alice(), VAMP_THA, 3);
-            t.attachInPlayCard(t.alice(), a, "101644");
+            CardView rc = t.attachInPlayCard(t.alice(), a, "101644");
             t.game().reconcile();
 
             assertThat(a.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(3);
             t.enterUnlockPhase(t.alice());
+            t.playAction(t.alice(), "101644:unlock", t.alice(), rc,
+                    CardTestHarness.Arg.of(Attributes.OPTION, "BURN_BLOOD"));
             assertThat(a.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
         }
 

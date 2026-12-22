@@ -240,6 +240,17 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      * Library card flag indicating that this card makes a vampire Anarch (e.g. {@code Go Anarch}, {@code Galaric's Legacy}).
      */
     String MAKES_ANARCH = "makesAnarch";
+    /**
+     * Retainer/equipment card flag enforcing at most one copy of this card per minion across
+     * employ, put-into-play, and transfer effects (e.g., {@code Elephant Guardian}, {@code Ilomba},
+     * {@code Priestess of Sekhmet}, {@code Swarm}).
+     */
+    String MAX_ONE_PER_MINION = "maxOnePerMinion";
+    /**
+     * Retainer card flag indicating that its effects remain active even while its employing vampire
+     * is in torpor (e.g., {@code Charnas the Imp}, {@code Faithful Servant}, {@code Swarm}).
+     */
+    String RETAINER_TORPOR_ACTIVE = "retainerTorporActive";
 
     /**
      * The unique card identifier.
@@ -327,6 +338,24 @@ public interface Card extends AttributeProvider, GameActionProvider, AttributeEf
      */
     default boolean cannotAct() {
         return Boolean.parseBoolean(get(CANNOT_ACT));
+    }
+
+    /**
+     * Checks whether at most one copy of this card may be attached to any single minion.
+     *
+     * @return {@code true} if restricted to max 1 per minion
+     */
+    default boolean isMaxOnePerMinion() {
+        return Boolean.parseBoolean(get(MAX_ONE_PER_MINION));
+    }
+
+    /**
+     * Checks whether this retainer card remains active while attached to a vampire in torpor.
+     *
+     * @return {@code true} if active while host is in torpor
+     */
+    default boolean isRetainerTorporActive() {
+        return Boolean.parseBoolean(get(RETAINER_TORPOR_ACTIVE));
     }
 
     /**

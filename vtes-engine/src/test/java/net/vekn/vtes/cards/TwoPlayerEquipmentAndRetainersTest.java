@@ -428,6 +428,7 @@ class TwoPlayerEquipmentAndRetainersTest {
                 .initialAmount(2)
                 .build());
 
+        combat.setImpulsePlayer(t.bob().id());
         t.game().input().receive(t.bobExt(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .actionId("102361:prevent").subjectId(t.bob().id()).providerId(bodyguardE.id()).build());
@@ -455,6 +456,9 @@ class TwoPlayerEquipmentAndRetainersTest {
         passCancelWindowIfOpen(t);
 
         assertThat(t.game().view().currentAction()).isPresent();
+        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.alice().id()).build());
+        t.game().handleAllEvents();
         t.game().input().receive(t.bobExt(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())
                 .actionId("102361:fail_action").subjectId(t.bob().id()).providerId(bodyguardE.id()).build());

@@ -494,6 +494,9 @@ public final class LibraryCombatHelpers {
         if (card == null) {
             return;
         }
+        if (!LibraryCardSupport.canReceiveEquipmentOrRetainer(game, retainer, subject)) {
+            return;
+        }
         CardCostCalculator.EffectiveCost eff = contrabandEffectiveCost(game, subject, retainer);
         PlayerView controller = game.view().player(subject.controllerId());
         if (eff.poolCost() > 0) {
@@ -506,10 +509,17 @@ public final class LibraryCombatHelpers {
         if (life <= 0) {
             life = 1;
         }
-        if (hasSuperiorDiscipline("ani").test(game, subject) && "101550".equals(card.id())) {
-            life = 2;
+        if (hasSuperiorDiscipline("ani").test(game, subject)) {
+            int supLife = cardInt(card, Attributes.SUPERIOR_LIFE);
+            if (supLife > life) {
+                life = supLife;
+            }
+            retainer.setEffectLevel(Attributes.EFFECT_LEVEL_SUPERIOR);
+        } else {
+            retainer.setEffectLevel(Attributes.EFFECT_LEVEL_INFERIOR);
         }
         retainer.set(Attributes.LIFE, life);
+        retainer.set(Attributes.STARTING_LIFE, life);
         retainer.moveTo(Region.IN_PLAY);
         subject.attachView(retainer);
         game.checkContest(retainer);

@@ -823,6 +823,8 @@ public final class LibraryCardSupport {
                 && card.optionalCard()
                         .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
                         .orElse(false);
+        boolean isMaxOnePerMinion = card.optionalCard().map(Card::isMaxOnePerMinion).orElse(false);
+        String cardDefId = card.optionalString(Attributes.CARD_ID).orElse(null);
         boolean forbidden = newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 || forbiddenByAnachronism
                 || (isEquip && !isLocation
@@ -832,7 +834,12 @@ public final class LibraryCardSupport {
                 && !att.isAnyContested()
                 && !att.id().equals(card.id())
                 && (leavingHostIds == null || !leavingHostIds.contains(att.id()))
-                && att.optionalCard().map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE))).orElse(false)));
+                && att.optionalCard().map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE))).orElse(false)))
+                || (isMaxOnePerMinion && cardDefId != null && newHost.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !att.id().equals(card.id())
+                && (leavingHostIds == null || !leavingHostIds.contains(att.id()))
+                && cardDefId.equals(att.optionalString(Attributes.CARD_ID).orElse(null))));
         return !forbidden;
     }
 
