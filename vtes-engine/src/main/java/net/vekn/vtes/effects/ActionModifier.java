@@ -316,6 +316,38 @@ public interface ActionModifier {
         if (actingMinion.isContested() || actionDefId == null || actionDefId.isBlank()) {
             return Optional.empty();
         }
+        // Shock Troops (101768): animated vampires cannot attempt bleeds or political actions,
+        // and must hunt on the turn they were created.
+        if (actingMinion.optionalBoolean(Attributes.SHOCK_TROOPS_VAMPIRE, false)) {
+            if (net.vekn.vtes.effects.standard.StandardGameActions.BLEED.equals(actionDefId)) {
+                return Optional.of("Shock Troops vampires cannot attempt bleeds");
+            }
+            var actionDef = game.actionDefinitions().findById(actionDefId).orElse(null);
+            if (actionDef != null && (actionDef.actionKind() == ActionKind.BLEED
+                    || actionDef.actionKind() == ActionKind.POLITICAL)) {
+                return Optional.of("Shock Troops vampires cannot attempt bleeds or political actions");
+            }
+            int mustHuntTurn = actingMinion.optionalInteger(Attributes.SHOCK_TROOPS_MUST_HUNT_TURN, -1);
+            if (mustHuntTurn >= 0
+                    && mustHuntTurn == game.view().turnNumber()
+                    && !actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
+                    && !net.vekn.vtes.effects.standard.StandardGameActions.HUNT.equals(actionDefId)
+                    && (actionDef == null || actionDef.actionKind() != ActionKind.HUNT)) {
+                return Optional.of("Shock Troops vampires must hunt on the turn they are created");
+            }
+        }
+        // XTC-Laced Blood (102198): attached vampire must hunt (even at full capacity) during its controller's minion phase.
+        if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
+                && actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value())) {
+            var actionDef = game.actionDefinitions().findById(actionDefId).orElse(null);
+            if (!net.vekn.vtes.effects.standard.StandardGameActions.HUNT.equals(actionDefId)
+                    && (actionDef == null || actionDef.actionKind() != ActionKind.HUNT)) {
+                return Optional.of("This vampire must hunt (XTC-Laced Blood)");
+            }
+        }
         for (View source : game.views().toList()) {
             if (!isActiveModifierSource(game, source)) {
                 continue;
@@ -402,6 +434,26 @@ public interface ActionModifier {
         Objects.requireNonNull(actingPlayerId, "actingPlayerId is null");
         if (actingMinion.isContested()) {
             return Optional.empty();
+        }
+        if (actingMinion.optionalBoolean(Attributes.SHOCK_TROOPS_VAMPIRE, false)) {
+            if (action.actionKind() == ActionKind.BLEED || action.actionKind() == ActionKind.POLITICAL) {
+                return Optional.of("Shock Troops vampires cannot attempt bleeds or political actions");
+            }
+            int mustHuntTurn = actingMinion.optionalInteger(Attributes.SHOCK_TROOPS_MUST_HUNT_TURN, -1);
+            if (mustHuntTurn >= 0
+                    && mustHuntTurn == game.view().turnNumber()
+                    && !actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
+                    && action.actionKind() != ActionKind.HUNT) {
+                return Optional.of("Shock Troops vampires must hunt on the turn they are created");
+            }
+        }
+        if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
+                && action.actionKind() != ActionKind.HUNT
+                && actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value())) {
+            return Optional.of("This vampire must hunt (XTC-Laced Blood)");
         }
         for (View source : game.views().toList()) {
             if (!isActiveModifierSource(game, source)) {
@@ -567,6 +619,26 @@ public interface ActionModifier {
             View actionSource = action.sourceCard().orElse(null);
             for (ActionModifier mod : actionCardModifiers(game, action, actionSource)) {
                 if (mod.isBlockingForbidden(game, action, actionSource, actor, candidateBlocker)) {
+                    return true;
+                }
+            }
+        }
+        // Trophy: Clan Respect (102028) & True Faith (102040): attached block prohibitions
+        if (actor != null) {
+            for (View att : actor.attachedViews()) {
+                if (!att.isInPlay() || att.isAnyContested() || CombatModifier.isPermanentSuppressed(game, att)) {
+                    continue;
+                }
+                String attCardId = att.optionalString(Attributes.CARD_ID).orElse(null);
+                if ("102028".equals(attCardId)) {
+                    String chosenClan = att.optionalString(Attributes.TROPHY_CLAN_RESPECT).orElse(null);
+                    if (chosenClan != null && !chosenClan.isBlank()
+                            && CardRequirements.isVampire().test(game, candidateBlocker)
+                            && CardRequirements.hasClan(chosenClan).test(game, candidateBlocker)) {
+                        return true;
+                    }
+                } else if ("102040".equals(attCardId)
+                        && CardRequirements.isInfernal().test(game, candidateBlocker)) {
                     return true;
                 }
             }
@@ -769,6 +841,15 @@ public interface ActionModifier {
         if (CardRequirements.isAlly().test(game, actingMinion)
                 && actingMinion.optionalInteger(CryptCardsD.GRAFT_COUNTERS, 0) > 0) {
             total -= 1;
+        }
+        // Shock Troops (101768): animated vampires get -1 stealth on all actions
+        if (actingMinion.optionalBoolean(Attributes.SHOCK_TROOPS_VAMPIRE, false)) {
+            total -= 1;
+        }
+        // Sunset Strip, Hollywood (101904): +1 stealth on hunts for all vampires until next unlock phase
+        if (action.actionKind() == ActionKind.HUNT
+                && CardRequirements.isVampire().test(game, actingMinion)) {
+            total += game.view().optionalInteger(Attributes.SUNSET_STRIP_HUNT_STEALTH, 0);
         }
         return total;
     }

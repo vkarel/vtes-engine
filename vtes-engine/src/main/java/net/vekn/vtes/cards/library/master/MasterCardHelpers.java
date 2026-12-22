@@ -70,6 +70,89 @@ public final class MasterCardHelpers {
             .map(d -> new ArgumentPromptSpec.OptionItem(d, d))
             .toList();
 
+    /**
+     * Creates a standard Discipline Master play action allowing placement on any in-play
+     * uncontested vampire (ready or in torpor, including {@code EntityType.CARD} vampires) that
+     * does not already have {@code discipline} at superior level (evaluated independently of
+     * discipline-usage prohibitions), optionally further restricted by {@code extraTargetFilter}.
+     *
+     * @param discipline        the discipline name or 3-letter code granted by this card
+     * @param extraTargetFilter optional additional host predicate (e.g. {@code Abombwe} Laibon or {@code [pro]})
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder disciplineMaster(
+            String discipline, BiPredicate<Game, View> extraTargetFilter) {
+        Objects.requireNonNull(discipline, "Discipline is null");
+        String canonical = net.vekn.vtes.cards.DisciplineHelper.toDiscipline(discipline);
+        BiPredicate<Game, View> validTarget = (game, v) -> {
+            if (game == null || v == null || !v.isInPlay() || v.isAnyContested() || !isVampire().test(game, v)) {
+                return false;
+            }
+            Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+            if (r != Region.READY && r != Region.TORPOR) {
+                return false;
+            }
+            DisciplineLevel level = v.enumValue(canonical, DisciplineLevel.class, DisciplineLevel.NONE).value();
+            if (level == DisciplineLevel.SUPERIOR) {
+                return false;
+            }
+            return extraTargetFilter == null || extraTargetFilter.test(game, v);
+        };
+        return GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        inPhase(Phase.MASTER),
+                        existsViewMatching(validTarget)))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a vampire to receive " + canonical)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.TORPOR)
+                        .candidates(actionView -> actionView.game().views()
+                                .filter(v -> validTarget.test(actionView.game(), v))
+                                .map(View::id)
+                                .toList())
+                        .build())
+                .evaluate((game, actionView) -> {
+                    View card = actionView.provider()
+                            .filter(v -> v.type() == EntityType.CARD)
+                            .or(() -> actionView.subject().filter(v -> v.type() == EntityType.CARD))
+                            .orElseThrow(() -> net.vekn.vtes.exceptions.TraceContext.of(actionView, "disciplineMaster")
+                                    .noSuchElement("Subject is missing for discipline master action")
+                                    .build());
+                    UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
+                    if (!game.hasView(targetId)) {
+                        StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        return;
+                    }
+                    View targetMinion = game.getView(targetId);
+                    if (!validTarget.test(game, targetMinion)) {
+                        StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        return;
+                    }
+                    UUID prevCtrlId = card.optionalId(Attributes.CONTROLLER).orElse(null);
+                    UUID hostCtrlId = targetMinion.optionalId(Attributes.CONTROLLER).orElse(prevCtrlId);
+                    if (hostCtrlId != null && !hostCtrlId.equals(prevCtrlId)) {
+                        card.set(Attributes.CONTROLLER, hostCtrlId);
+                    }
+                    card.moveTo(Region.IN_PLAY);
+                    if (card.providedAttributeEffects(targetMinion).isEmpty()) {
+                        String sourceName = card.optionalCard().map(Card::name).orElse(null);
+                        StandardGameActions.disciplineMasterEffects(discipline, sourceName)
+                                .forEach(card::addAttributeEffect);
+                    }
+                    targetMinion.attachView(card);
+                    if (hostCtrlId != null && !hostCtrlId.equals(prevCtrlId)) {
+                        if (prevCtrlId != null && game.hasView(prevCtrlId)) {
+                            game.view().player(prevCtrlId).reconcile();
+                        }
+                        if (game.hasView(hostCtrlId)) {
+                            game.view().player(hostCtrlId).reconcile();
+                        }
+                    }
+                });
+    }
+
     static AttributeEffect actionScopedStrengthEffect(String cardId, String cardName) {
         return new AttributeEffect() {
             @Override
@@ -94,6 +177,10 @@ public final class MasterCardHelpers {
                 if (action == null) {
                     return false;
                 }
+                String attrKey = "counterBuffStrength:" + cardId + ":" + host.id();
+                if (action.optionalInteger(attrKey, 0) > 0) {
+                    return true;
+                }
                 String key = action.id() + ":" + host.id();
                 return key.equals(provider.optionalString(Attributes.OPTION).orElse(""))
                         && provider.optionalInteger(Attributes.AMOUNT, 0) > 0;
@@ -101,7 +188,19 @@ public final class MasterCardHelpers {
 
             @Override
             public Value<String> alter(View provider, View host, Value<String> current) {
-                int bonus = provider.optionalInteger(Attributes.AMOUNT, 0);
+                ActionView action = provider != null && provider.game() != null
+                        ? provider.game().view().currentAction().orElse(null)
+                        : null;
+                int bonus = 0;
+                if (action != null && host != null) {
+                    bonus = action.optionalInteger("counterBuffStrength:" + cardId + ":" + host.id(), 0);
+                }
+                if (bonus <= 0 && provider != null) {
+                    bonus = provider.optionalInteger(Attributes.AMOUNT, 0);
+                }
+                if (bonus <= 0) {
+                    return current;
+                }
                 int base = Conversions.toInteger(current.value());
                 return current.alter(String.valueOf(base + bonus), "+" + bonus + " strength from " + cardName);
             }
@@ -135,18 +234,25 @@ public final class MasterCardHelpers {
     }
 
     static void applyUnpreventableDamage(Game game, View target, int amount) {
-        if (amount <= 0) {
+        if (amount <= 0 || target == null) {
             return;
         }
-        int cur = target.optionalInteger(Attributes.BLOOD, 0);
-        if (cur >= amount) {
-            StandardGameActions.payBlood(target, amount);
-        } else {
-            target.set(Attributes.BLOOD, 0);
-            if (isVampire().test(game, target)) {
-                game.queue().push(Events.changeMinionRegion(
-                        target.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
+        if (isVampire().test(game, target)) {
+            int cur = target.optionalInteger(Attributes.BLOOD, 0);
+            if (cur >= amount) {
+                StandardGameActions.payBlood(target, amount);
             } else {
+                target.set(Attributes.BLOOD, 0);
+                if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+                    game.queue().push(Events.changeMinionRegion(
+                            target.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
+                }
+            }
+        } else {
+            int curLife = target.optionalInteger(Attributes.LIFE, 0);
+            int remaining = Math.max(0, curLife - amount);
+            target.set(Attributes.LIFE, remaining);
+            if (remaining <= 0) {
                 StandardGameActions.burnPermanentToAshHeap(game, target);
             }
         }
@@ -173,21 +279,24 @@ public final class MasterCardHelpers {
                 .master()
                 .assignable(isPlayer());
         if (poolCost > 0) {
-            builder.usable(canPayPool(poolCost));
+            builder.usable(canPayCardPool(poolCost));
         }
         if (requiredClan != null) {
             builder.usable(controlsReadyClan(requiredClan));
         }
         builder.usable((game, s) -> s instanceof PlayerView p && game.views()
-                .anyMatch(v -> p.id().equals(v.controllerId())
+                .anyMatch(v -> v.isInPlay() && !v.isAnyContested()
+                        && p.id().equals(v.controllerId())
                         && targetFilter.test(game, v)
                         && (maxCopies <= 0 || MasterLocationActions.countAttachedCards(v, cardId) < maxCopies)));
         return builder
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a minion you control")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
-                        .regions(Region.READY)
+                        .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> av.game().views()
-                                .filter(v -> av.controllerId().equals(v.controllerId())
+                                .filter(v -> v.isInPlay() && !v.isAnyContested()
+                                        && av.controllerId().equals(v.controllerId())
                                         && targetFilter.test(av.game(), v)
                                         && (maxCopies <= 0
                                         || MasterLocationActions.countAttachedCards(v, cardId) < maxCopies))
@@ -196,32 +305,46 @@ public final class MasterCardHelpers {
                         .build())
                 .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView).map(game::getView)
-                        .ifPresent(host -> StandardGameActions.putPlayedMasterInPlay(game, av, host)));
+                        .filter(host -> host.isInPlay() && !host.isAnyContested()
+                                && av.controllerId().equals(host.controllerId())
+                                && targetFilter.test(game, host)
+                                && (maxCopies <= 0 || MasterLocationActions.countAttachedCards(host, cardId) < maxCopies))
+                        .ifPresentOrElse(
+                                host -> StandardGameActions.putPlayedMasterInPlay(game, av, host),
+                                () -> StandardGameActions.discardPlayedMasterCard(game, av)));
     }
 
     static GameActionDefinitionBuilder attachMasterToMinion(
             BiPredicate<Game, View> hostFilter,
             boolean controlledOnly) {
+        BiPredicate<Game, View> safeFilter = (g, v) -> v != null && v.isInPlay() && !v.isAnyContested()
+                && hostFilter.test(g, v);
         return GameActionDefinitionBuilder.create()
                 .master()
-                .usable(controlledOnly ? controlsMinionMatching(hostFilter) : existsViewMatching(hostFilter))
+                .usable(controlledOnly ? controlsMinionMatching(safeFilter) : existsViewMatching(safeFilter))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a target minion")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> {
                             Game g = av.game();
                             UUID ctrlId = av.controllerId();
                             return g.views()
-                                    .filter(v -> v.isInPlay() && !v.isContested())
+                                    .filter(v -> safeFilter.test(g, v))
                                     .filter(v -> !controlledOnly
                                             || ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                    .filter(v -> hostFilter.test(g, v))
                                     .map(View::id)
                                     .toList();
                         })
                         .build())
                 .evaluate((game, av) -> {
-                    View target = game.getView(av.mandatoryId(Attributes.TARGET_MINION));
+                    UUID targetId = av.mandatoryId(Attributes.TARGET_MINION);
+                    View target = game.hasView(targetId) ? game.getView(targetId) : null;
+                    if (target == null || !safeFilter.test(game, target)
+                            || (controlledOnly && !av.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null)))) {
+                        StandardGameActions.discardPlayedMasterCard(game, av);
+                        return;
+                    }
                     StandardGameActions.putPlayedMasterInPlay(game, av, target);
                     game.reconcile();
                 });
@@ -234,27 +357,31 @@ public final class MasterCardHelpers {
             Consumer<CardView> customizer) {
         GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create().master();
         BiPredicate<Game, View> hasTarget = (game, s) -> game.views()
-                .anyMatch(v -> v.isInPlay() && !v.isContested() && targetFilter.test(game, v));
-        BiPredicate<Game, View> usable = poolCost > 0 ? allOf(canPayPool(poolCost), hasTarget) : hasTarget;
-        if (extraReq != null) {
-            usable = allOf(usable, extraReq);
+                .anyMatch(v -> v.isInPlay() && !v.isAnyContested() && targetFilter.test(game, v));
+        if (poolCost > 0) {
+            b.usable(canPayCardPool(poolCost));
         }
+        BiPredicate<Game, View> usable = extraReq != null ? allOf(hasTarget, extraReq) : hasTarget;
         return b.usable(usable)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a target minion")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> av.game().views()
-                                .filter(v -> v.isInPlay() && !v.isContested() && targetFilter.test(av.game(), v))
+                                .filter(v -> v.isInPlay() && !v.isAnyContested() && targetFilter.test(av.game(), v))
                                 .map(View::id).toList())
                         .build())
                 .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
                         .flatMap(tid -> findView_Wave21(game, tid))
-                        .ifPresent(target -> attachMasterToView(game, av, target, customizer)));
+                        .filter(target -> target.isInPlay() && !target.isAnyContested() && targetFilter.test(game, target))
+                        .ifPresentOrElse(
+                                target -> attachMasterToView(game, av, target, customizer),
+                                () -> StandardGameActions.discardPlayedMasterCard(game, av)));
     }
 
     static void attachMasterToView(
             Game game, GameActionView av, View host, Consumer<CardView> customizer) {
-        av.provider().ifPresent(v -> {
+        av.provider().or(av::subject).ifPresent(v -> {
             if (v instanceof CardView card) {
                 card.moveTo(Region.IN_PLAY);
                 card.set(Attributes.CONTROLLER, av.controllerId());
@@ -262,6 +389,8 @@ public final class MasterCardHelpers {
                 if (customizer != null) {
                     customizer.accept(card);
                 }
+                game.checkContest(card);
+                card.syncProvidedGameActions();
                 game.reconcile();
             }
         });
@@ -273,24 +402,28 @@ public final class MasterCardHelpers {
                 .master()
                 .assignable(isPlayer());
         if (poolCost > 0) {
-            b.usable(canPayPool(poolCost));
+            b.usable(canPayCardPool(poolCost));
         }
         if (extraUsable != null) {
             b.usable(extraUsable);
         }
         return b.usable((game, subject) -> game.views()
-                        .anyMatch(v -> v.isInPlay() && !v.isContested() && targetPred.test(game, v)))
+                        .anyMatch(v -> v.isInPlay() && !v.isAnyContested() && targetPred.test(game, v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a target minion")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> av.game().views()
-                                .filter(v -> v.isInPlay() && !v.isContested() && targetPred.test(av.game(), v))
+                                .filter(v -> v.isInPlay() && !v.isAnyContested() && targetPred.test(av.game(), v))
                                 .map(View::id)
                                 .toList())
                         .build())
                 .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
                         .flatMap(tid -> findView(game, tid))
-                        .ifPresent(host -> StandardGameActions.putPlayedMasterInPlay(game, av, host)));
+                        .filter(host -> host.isInPlay() && !host.isAnyContested() && targetPred.test(game, host))
+                        .ifPresentOrElse(
+                                host -> StandardGameActions.putPlayedMasterInPlay(game, av, host),
+                                () -> StandardGameActions.discardPlayedMasterCard(game, av)));
     }
 
     static AttributeEffect booleanTrueEffect(String attributeName, String description) {
@@ -309,16 +442,80 @@ public final class MasterCardHelpers {
 
     static GameActionDefinitionBuilder burnMasterAsAction(
             String cardId, String cardName, int stealth, boolean directed) {
+        return burnMasterAsAction(cardId, cardName, stealth, directed, isMinion());
+    }
+
+    static GameActionDefinitionBuilder burnMasterAsAction(
+            String cardId, String cardName, int stealth, boolean directed, BiPredicate<Game, View> actorFilter) {
         return GameActionDefinitionBuilder.create(cardId + ":burn")
                 .name("Burn " + cardName)
                 .action(ActionDefinition.builder()
                         .baseStealth(stealth)
                         .directed(directed)
                         .resolveAction((game, action) -> findActionSource(game, action)
+                                .filter(src -> src.isInPlay() && !src.isAnyContested())
                                 .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
+                .assignable(actorFilter)
+                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider));
+    }
+
+    static GameActionDefinitionBuilder burnPermanentDirectedAction(
+            String actionId,
+            String actionName,
+            BiPredicate<Game, View> actorFilter,
+            int bloodCost,
+            boolean burnsLocation,
+            boolean requiresTitled,
+            String requiredClan,
+            Sect... requiredSects) {
+        ActionDefinition.Builder ad = ActionDefinition.builder()
+                .directed(true)
+                .resolveAction((game, action) -> {
+                    View card = action.optionalId(Attributes.SOURCE_CARD)
+                            .or(() -> action.optionalId(Attributes.PROVIDER))
+                            .filter(game::hasView).map(game::getView)
+                            .filter(c -> c.isInPlay() && !c.isAnyContested())
+                            .orElse(null);
+                    if (card == null) {
+                        return;
+                    }
+                    if (bloodCost > 0) {
+                        if (action.actingMinion().optionalInteger(Attributes.BLOOD, 0) < bloodCost) {
+                            return;
+                        }
+                        StandardGameActions.payBlood(action.actingMinion(), bloodCost);
+                    }
+                    StandardGameActions.burnPermanentToAshHeap(game, card);
+                });
+        if (burnsLocation) {
+            ad.burnsLocation(true);
+        }
+        if (requiresTitled) {
+            ad.requiresTitled(true);
+        }
+        if (requiredClan != null && !requiredClan.isBlank()) {
+            ad.requiredClans(requiredClan);
+        }
+        if (requiredSects != null && requiredSects.length > 0) {
+            ad.requiredSects(requiredSects);
+        }
+        GameActionDefinitionBuilder builder = GameActionDefinitionBuilder.create(actionId)
+                .name(actionName)
+                .action(ad)
                 .assignable(isMinion())
-                .usable(isReadyAndUnlocked())
-                .usable((game, provider, subject) -> provider != null && provider.isInPlay());
+                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), actorFilter));
+        if (bloodCost > 0) {
+            builder.usable(canPayBlood(bloodCost));
+        }
+        return builder.usable((game, provider, subject) -> provider != null
+                && provider.isInPlay()
+                && !provider.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                && subject != null);
     }
 
     static GameActionDefinitionBuilder burnPermanentDirectedAction(
@@ -331,13 +528,21 @@ public final class MasterCardHelpers {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> {
-                            if (bloodCost > 0) {
-                                StandardGameActions.payBlood(action.actingMinion(), bloodCost);
-                            }
-                            action.optionalId(Attributes.SOURCE_CARD)
+                            View card = action.optionalId(Attributes.SOURCE_CARD)
                                     .or(() -> action.optionalId(Attributes.PROVIDER))
                                     .filter(game::hasView).map(game::getView)
-                                    .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                                    .filter(c -> c.isInPlay() && !c.isAnyContested())
+                                    .orElse(null);
+                            if (card == null) {
+                                return;
+                            }
+                            if (bloodCost > 0) {
+                                if (action.actingMinion().optionalInteger(Attributes.BLOOD, 0) < bloodCost) {
+                                    return;
+                                }
+                                StandardGameActions.payBlood(action.actingMinion(), bloodCost);
+                            }
+                            StandardGameActions.burnPermanentToAshHeap(game, card);
                         }))
                 .assignable(actorFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()));
@@ -346,7 +551,8 @@ public final class MasterCardHelpers {
         }
         return builder.usable((game, provider, subject) -> provider != null
                 && provider.isInPlay()
-                && !provider.isContested()
+                && !provider.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                 && subject != null);
     }
 
@@ -359,13 +565,21 @@ public final class MasterCardHelpers {
         ActionDefinition.Builder ad = ActionDefinition.builder()
                 .directed(true)
                 .resolveAction((game, action) -> {
-                    if (bloodCost > 0) {
-                        StandardGameActions.payBlood(action.actingMinion(), bloodCost);
-                    }
-                    action.optionalId(Attributes.SOURCE_CARD)
+                    View card = action.optionalId(Attributes.SOURCE_CARD)
                             .or(() -> action.optionalId(Attributes.PROVIDER))
                             .flatMap(cid -> findView(game, cid))
-                            .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
+                            .filter(c -> c.isInPlay() && !c.isAnyContested())
+                            .orElse(null);
+                    if (card == null) {
+                        return;
+                    }
+                    if (bloodCost > 0) {
+                        if (action.actingMinion().optionalInteger(Attributes.BLOOD, 0) < bloodCost) {
+                            return;
+                        }
+                        StandardGameActions.payBlood(action.actingMinion(), bloodCost);
+                    }
+                    StandardGameActions.burnPermanentToAshHeap(game, card);
                 });
         if (dynamicStealth != null) {
             ad.baseStealth(dynamicStealth);
@@ -379,7 +593,9 @@ public final class MasterCardHelpers {
             b.usable(canPayBlood(bloodCost));
         }
         return b.usable((game, provider, subject) -> provider != null
-                && provider.isInPlay() && !provider.isContested() && subject != null);
+                && provider.isInPlay() && !provider.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                && subject != null);
     }
 
     static void burnPool(Game game, PlayerView player, int amount) {
@@ -405,6 +621,20 @@ public final class MasterCardHelpers {
             BiPredicate<Game, View> chosenFilter,
             BiPredicate<Game, View> hostFilter,
             boolean forbidSameController) {
+        return chosenVampireContract(
+                id, name, clanReq, trifle, burnOption, chosenFilter, hostFilter, forbidSameController, clanReq);
+    }
+
+    static CardBuilder chosenVampireContract(
+            String id,
+            String name,
+            String clanReq,
+            boolean trifle,
+            boolean burnOption,
+            BiPredicate<Game, View> chosenFilter,
+            BiPredicate<Game, View> hostFilter,
+            boolean forbidSameController,
+            String actionRequiredClan) {
         CardBuilder cb = CardBuilder.create(id)
                 .name(name)
                 .type(MASTER_TYPE)
@@ -424,36 +654,46 @@ public final class MasterCardHelpers {
         if (clanReq != null) {
             play.usable(controlsReadyClan(clanReq));
         }
-        play.usable((game, subject) -> game.views().anyMatch(v -> v.isInPlay() && !v.isContested() && chosenFilter.test(game, v))
-                        && game.views().anyMatch(v -> v.isInPlay() && !v.isContested()
+        play.usable((game, subject) -> game.views().anyMatch(v -> v.isInPlay() && !v.isAnyContested() && chosenFilter.test(game, v))
+                        && game.views().anyMatch(v -> v.isInPlay() && !v.isAnyContested()
                         && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(game, v)
                         && hostFilter.test(game, v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose the target vampire to receive " + name)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> av.game().views()
-                                .filter(v -> v.isInPlay() && !v.isContested()
+                                .filter(v -> v.isInPlay() && !v.isAnyContested()
                                         && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(av.game(), v)
                                         && hostFilter.test(av.game(), v))
                                 .map(View::id)
                                 .toList())
                         .build())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION_2)
+                        .description("Choose the vampire who may enter combat via " + name)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> av.game().views()
-                                .filter(v -> v.isInPlay() && !v.isContested() && chosenFilter.test(av.game(), v))
+                                .filter(v -> v.isInPlay() && !v.isAnyContested() && chosenFilter.test(av.game(), v))
                                 .map(View::id)
                                 .toList())
                         .build())
                 .evaluate((game, av) -> {
-                    View host = av.optionalId(Attributes.TARGET_MINION).flatMap(tid -> findView(game, tid)).orElse(null);
+                    View host = av.optionalId(Attributes.TARGET_MINION)
+                            .flatMap(tid -> findView(game, tid))
+                            .filter(v -> v.isInPlay() && !v.isAnyContested()
+                                    && net.vekn.vtes.cards.CardRequirements.canReceiveContract().test(game, v)
+                                    && hostFilter.test(game, v))
+                            .orElse(null);
                     UUID chosenId = av.optionalId(Attributes.TARGET_MINION_2).orElse(null);
                     if (host != null) {
                         StandardGameActions.putPlayedMasterInPlay(game, av, host);
                         if (chosenId != null) {
-                            av.provider().ifPresent(card -> card.set(Attributes.OPTION, chosenId.toString()));
+                            av.provider().or(av::subject)
+                                    .ifPresent(card -> card.set(Attributes.OPTION, chosenId.toString()));
                         }
+                    } else {
+                        StandardGameActions.discardPlayedMasterCard(game, av);
                     }
                 });
         return cb.gameAction(play)
@@ -462,7 +702,8 @@ public final class MasterCardHelpers {
                         name + ": Enter Combat",
                         chosenFilter,
                         true,
-                        forbidSameController));
+                        forbidSameController,
+                        actionRequiredClan));
     }
 
     /**
@@ -495,7 +736,7 @@ public final class MasterCardHelpers {
                             View target = game.getView(av.mandatoryId(Attributes.TARGET_CARD));
                             int moved = 0;
                             for (View v : game.views()
-                                    .filter(v -> v.isInPlay() && !v.isContested())
+                                    .filter(v -> v.isInPlay() && !v.isAnyContested())
                                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                     .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> isVampire().test(game, v) && hasClan(clan).test(game, v))
@@ -529,16 +770,48 @@ public final class MasterCardHelpers {
             BiPredicate<Game, View> actorFilter,
             boolean requireChosenMatch,
             boolean forbidSameController) {
+        return contractEnterCombatAction(
+                actionId, actionName, actorFilter, requireChosenMatch, forbidSameController, null);
+    }
+
+    static GameActionDefinitionBuilder contractEnterCombatAction(
+            String actionId,
+            String actionName,
+            BiPredicate<Game, View> actorFilter,
+            boolean requireChosenMatch,
+            boolean forbidSameController,
+            String requiredClan) {
+        return contractEnterCombatAction(
+                actionId, actionName, actorFilter, requireChosenMatch, forbidSameController, requiredClan, new Sect[0]);
+    }
+
+    static GameActionDefinitionBuilder contractEnterCombatAction(
+            String actionId,
+            String actionName,
+            BiPredicate<Game, View> actorFilter,
+            boolean requireChosenMatch,
+            boolean forbidSameController,
+            String requiredClan,
+            Sect... requiredSects) {
+        ActionDefinition.Builder ad = ActionDefinition.builder()
+                .enterCombat()
+                .baseStealth(1)
+                .resolveAction(StandardGameActions::resolveEnterCombatAction);
+        if (requiredClan != null && !requiredClan.isBlank()) {
+            ad.requiredClans(requiredClan);
+        }
+        if (requiredSects != null && requiredSects.length > 0) {
+            ad.requiredSects(requiredSects);
+        }
         return GameActionDefinitionBuilder.create(actionId)
                 .name(actionName)
-                .action(ActionDefinition.builder()
-                        .enterCombat()
-                        .baseStealth(1)
-                        .resolveAction(StandardGameActions::resolveEnterCombatAction))
+                .action(ad)
                 .assignable(actorFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> {
-                    if (provider == null || !provider.isInPlay() || provider.isContested() || subject == null) {
+                    if (provider == null || !provider.isInPlay() || provider.isAnyContested()
+                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || subject == null) {
                         return false;
                     }
                     if (requireChosenMatch) {
@@ -548,18 +821,22 @@ public final class MasterCardHelpers {
                         }
                     }
                     View host = provider.optionalId(Attributes.ATTACHED_TO).flatMap(h -> findView(game, h)).orElse(null);
-                    if (host == null || !isReady().test(game, host) || host.id().equals(subject.id())) {
+                    if (host == null || !isReady().test(game, host) || host.isAnyContested()
+                            || host.id().equals(subject.id())
+                            || isMinionImmuneToOtherPlayerAction(subject.controllerId(), host)) {
                         return false;
                     }
                     return !forbidSameController || !Objects.equals(host.controllerId(), subject.controllerId());
                 })
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose the contracted minion to enter combat with")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.provider()
                                 .flatMap(p -> p.optionalId(Attributes.ATTACHED_TO))
                                 .filter(hid -> findView(av.game(), hid)
-                                        .filter(h -> isReady().test(av.game(), h))
+                                        .filter(h -> isReady().test(av.game(), h) && !h.isAnyContested()
+                                                && !isMinionImmuneToOtherPlayerAction(av.controllerId(), h))
                                         .isPresent())
                                 .map(List::of)
                                 .orElse(List.of()))
@@ -587,7 +864,7 @@ public final class MasterCardHelpers {
                         .build())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
-                        .regions(Region.READY)
+                        .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> av.game().views()
                                 .filter(v -> av.controllerId().equals(v.controllerId())
                                         && targetFilter.test(av.game(), v))
@@ -678,7 +955,7 @@ public final class MasterCardHelpers {
 
     static Optional<View> findView(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
-        return id == null ? Optional.empty() : Optional.of(game.getView(id));
+        return id != null && game.hasView(id) ? Optional.of(game.getView(id)) : Optional.empty();
     }
 
     static Optional<View> findView_Wave21(Game game, UUID id) {
@@ -703,7 +980,14 @@ public final class MasterCardHelpers {
                 .orElse(false);
     }
 
-    static boolean hasCardType(Card c, String expectedType) {
+    /**
+     * Tests whether {@code c}'s type string contains {@code expectedType} (handling multi-type cards).
+     *
+     * @param c            static card definition
+     * @param expectedType expected card type token
+     * @return {@code true} when {@code c} has {@code expectedType}
+     */
+    public static boolean hasCardType(Card c, String expectedType) {
         if (c == null || expectedType == null) {
             return false;
         }
@@ -735,7 +1019,9 @@ public final class MasterCardHelpers {
         CardBuilder b = CardBuilder.create(id)
                 .name(name)
                 .type(MASTER_TYPE)
-                .investment();
+                .investment()
+                .usesCounters(Attributes.BLOOD)
+                .burnsAtZeroBlood();
         if (poolCost > 0) {
             b.poolCost(poolCost);
         }
@@ -743,15 +1029,17 @@ public final class MasterCardHelpers {
             b.clan(requiredClan);
         }
         BiPredicate<Game, View> usable = (game, subject) -> true;
-        if (poolCost > 0) {
-            usable = allOf(usable, canPayPool(poolCost));
-        }
         if (requiredClan != null && !requiredClan.isBlank()) {
             usable = allOf(usable, controlsReadyClan(requiredClan));
         }
-        return b.gameAction(GameActionDefinitionBuilder.create()
-                        .master()
-                        .usable(usable)
+        GameActionDefinitionBuilder playBuilder = GameActionDefinitionBuilder.create()
+                .master()
+                .assignable(isPlayer())
+                .usable(usable);
+        if (poolCost > 0) {
+            playBuilder.usable(canPayCardPool(poolCost));
+        }
+        return b.gameAction(playBuilder
                         .evaluate((game, av) -> {
                             PlayerView player = game.view().player(av.controllerId());
                             int blood = Math.max(0, initialBloodSupplier.apply(game, av));
@@ -764,6 +1052,41 @@ public final class MasterCardHelpers {
                             game.reconcile();
                         }))
                 .providedGameAction(withdrawInvestmentBloodToPool(id, name));
+    }
+
+    /**
+     * Burns all other in-play Watchtower Master cards ({@code 102155}, {@code 102156}, {@code 102158})
+     * whenever {@code incomingWatchtower} enters play.
+     *
+     * @param game               the current game instance
+     * @param incomingWatchtower the newly entering Watchtower card view, may be {@code null}
+     */
+    static void burnOtherWatchtowers(Game game, View incomingWatchtower) {
+        if (game == null) {
+            return;
+        }
+        UUID incomingId = incomingWatchtower != null ? incomingWatchtower.id() : null;
+        game.views()
+                .filter(v -> v.isInPlay()
+                        && (incomingId == null || !incomingId.equals(v.id()))
+                        && isWatchtowerCard(v))
+                .toList()
+                .forEach(wt -> StandardGameActions.burnPermanentToAshHeap(game, wt));
+    }
+
+    /**
+     * Returns whether {@code view} is a Watchtower Master card ({@code 102155}, {@code 102156},
+     * or {@code 102158}).
+     *
+     * @param view entity view to inspect
+     * @return {@code true} if {@code view} is a Watchtower card
+     */
+    static boolean isWatchtowerCard(View view) {
+        if (view == null) {
+            return false;
+        }
+        String cid = view.optionalString(Attributes.CARD_ID).orElse(null);
+        return "102155".equals(cid) || "102156".equals(cid) || "102158".equals(cid);
     }
 
     static boolean isMinionLibraryCard(Card c) {
@@ -884,14 +1207,27 @@ public final class MasterCardHelpers {
                     if (ctx == null || ctx.game() == null || ctx.card() == null || ctx.payingMinion() == null) {
                         return CostModifier.CostDelta.ZERO;
                     }
+                    if (ctx.sourceCardView() != null && ctx.sourceCardView().isInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
                     boolean pathActive = ctx.game().views()
                             .anyMatch(v -> v.isInPlay()
-                                    && !v.isContested()
+                                    && !v.isAnyContested()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(ctx.game(), v)
                                     && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
                     if (!pathActive) {
                         return CostModifier.CostDelta.ZERO;
                     }
-                    if (ctx.card().get(discName) == null) {
+                    boolean matchesDiscipline;
+                    if (ctx.gameActionDefinition() != null
+                            && !ctx.gameActionDefinition().requiredDisciplines().isEmpty()) {
+                        matchesDiscipline = ctx.gameActionDefinition().requiredDisciplines().stream()
+                                .map(DisciplineHelper::toDiscipline)
+                                .anyMatch(discName::equalsIgnoreCase);
+                    } else {
+                        matchesDiscipline = ctx.card().get(discName) != null;
+                    }
+                    if (!matchesDiscipline) {
                         return CostModifier.CostDelta.ZERO;
                     }
                     View payer = ctx.payingMinion();
@@ -905,7 +1241,8 @@ public final class MasterCardHelpers {
                 })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
-                        .usable(allOf(canPayPool(1), controlsReadyClan(clan)))
+                        .usable(controlsReadyClan(clan))
+                        .usable(canPayCardPool(1))
                         .evaluate((game, av) -> StandardGameActions.putPlayedMasterInPlay(
                                 game, av, game.view().player(av.controllerId()))))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
@@ -913,13 +1250,16 @@ public final class MasterCardHelpers {
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .resolveAction((game, action) -> {
-                                    action.optionalId(Attributes.SOURCE_CARD)
+                                    View path = action.optionalId(Attributes.SOURCE_CARD)
                                             .or(() -> action.optionalId(Attributes.PROVIDER))
+                                            .filter(game::hasView)
                                             .map(game::getView)
-                                            .ifPresent(path -> {
-                                                path.moveTo(Region.ASH_HEAP);
-                                                game.reconcile();
-                                            });
+                                            .filter(p -> p.isInPlay() && !p.isAnyContested())
+                                            .orElse(null);
+                                    if (path == null) {
+                                        return;
+                                    }
+                                    StandardGameActions.burnPermanentToAshHeap(game, path);
                                     View actor = action.actingMinion();
                                     if (isVampire().test(game, actor)) {
                                         applyUnpreventableNormalDamage(game, actor, 1);
@@ -929,7 +1269,8 @@ public final class MasterCardHelpers {
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                                 && subject != null));
     }
 
@@ -950,7 +1291,7 @@ public final class MasterCardHelpers {
                 .master()
                 .assignable(isPlayer());
         if (poolCost > 0) {
-            b.usable(canPayPool(poolCost));
+            b.usable(canPayCardPool(poolCost));
         }
         if (extraUsable != null) {
             b.usable(extraUsable);
@@ -963,21 +1304,16 @@ public final class MasterCardHelpers {
 
     static GameActionDefinitionBuilder putInPlayMasterAction_Wave21(int poolCost, BiPredicate<Game, View> extraReq) {
         GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create().master();
-        BiPredicate<Game, View> usable = poolCost > 0 ? canPayPool(poolCost) : null;
+        if (poolCost > 0) {
+            b.usable(canPayCardPool(poolCost));
+        }
         if (extraReq != null) {
-            usable = usable != null ? allOf(usable, extraReq) : extraReq;
+            b.usable(extraReq);
         }
-        if (usable != null) {
-            b.usable(usable);
-        }
-        return b.evaluate((game, av) -> av.provider().ifPresent(card -> {
-            if (card instanceof CardView cv) {
-                cv.moveTo(Region.IN_PLAY);
-                cv.set(Attributes.CONTROLLER, av.controllerId());
-                cv.set(Attributes.ATTACHED_TO, av.controllerId());
-                game.reconcile();
-            }
-        }));
+        return b.evaluate((game, av) -> {
+            PlayerView ctrl = game.view().player(av.controllerId());
+            StandardGameActions.putPlayedMasterInPlay(game, av, ctrl);
+        });
     }
 
     static EntityChoiceArgument readyVampireTargetArg() {
@@ -990,7 +1326,7 @@ public final class MasterCardHelpers {
 
     static List<View> readyVampires(Game game) {
         return game.views()
-                .filter(v -> v.isInPlay() && !v.isContested()
+                .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && isReady().test(game, v) && isVampire().test(game, v))
                 .toList();
     }
@@ -999,18 +1335,30 @@ public final class MasterCardHelpers {
             String actionId,
             String actionName,
             BiPredicate<Game, View> callerFilter) {
+        return referendumBurnMasterAction(actionId, actionName, callerFilter, false);
+    }
+
+    static GameActionDefinitionBuilder referendumBurnMasterAction(
+            String actionId,
+            String actionName,
+            BiPredicate<Game, View> callerFilter,
+            boolean requiresTitled) {
+        ActionDefinition.Builder ad = ActionDefinition.builder()
+                .actionKind(ActionKind.POLITICAL)
+                .directed(false)
+                .referendumDefinitionId(actionId + ":ref");
+        if (requiresTitled) {
+            ad.requiresTitled(true);
+        }
         return GameActionDefinitionBuilder.create(actionId)
                 .name(actionName)
-                .action(ActionDefinition.builder()
-                        .actionKind(ActionKind.POLITICAL)
-                        .baseStealth(1)
-                        .directed(false)
-                        .referendumDefinitionId(actionId + ":ref"))
+                .action(ad)
                 .assignable(callerFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                         && subject != null);
     }
 
@@ -1070,25 +1418,33 @@ public final class MasterCardHelpers {
                 .master()
                 .assignable(isPlayer());
         if (poolCost > 0) {
-            play.usable(canPayPool(poolCost));
+            play.usable(canPayCardPool(poolCost));
         }
         return cb.gameAction(play
-                .usable((game, subject) -> subject instanceof PlayerView p
-                        && !cryptMatching(game, p.id(), cryptFilter).isEmpty())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a matching vampire from your crypt (or none to fail to find)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.CRYPT)
+                        .selections(0, 1)
                         .candidates(av -> cryptMatching(av.game(), av.controllerId(), cryptFilter))
                         .build())
                 .evaluate((game, av) -> {
                     PlayerView ctrl = game.view().player(av.controllerId());
                     av.optionalId(Attributes.TARGET_CARD)
                             .flatMap(cid -> findCardView(game, cid))
+                            .filter(vamp -> vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.CRYPT
+                                    && ctrl.id().equals(vamp.controllerId())
+                                    && vamp.optionalCard().map(cryptFilter::test).orElse(false))
                             .ifPresent(vamp -> {
+                                vamp.set(Attributes.INDEX, ctrl.uncontrolled().size());
                                 vamp.moveTo(Region.UNCONTROLLED);
                                 if (initialBlood > 0) {
                                     vamp.set(Attributes.BLOOD, vamp.optionalInteger(Attributes.BLOOD, 0) + initialBlood);
                                 }
+                                String revealedName = vamp.optionalCard().map(Card::name).orElse("vampire");
+                                game.view().appendActionLogDetail(
+                                        av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                        "Revealed " + revealedName + " to all players");
                                 ctrl.reconcile();
                             });
                     ctrl.shuffle(ctrl.crypt());
@@ -1119,27 +1475,46 @@ public final class MasterCardHelpers {
                 .use()
                 .assignable(isPlayer());
         if (masterPhaseOnly) {
-            use.usable(allOf(isPlayer(), inPhase(Phase.MASTER), isActivePlayer()));
+            use.usable(allOf(
+                    isPlayer(),
+                    inPhase(Phase.MASTER),
+                    inWindow(GameWindow.MASTER_PHASE),
+                    isActivePlayer(),
+                    (game, subject) -> game != null && game.view().currentGameAction().isEmpty()));
         } else {
-            use.usable(allOf(isPlayer(), not(hasActiveAction())));
+            use.usable(allOf(
+                    isPlayer(),
+                    not(hasActiveAction()),
+                    (game, subject) -> game != null
+                            && game.view().currentCombat().isEmpty()
+                            && game.view().currentReferendum().isEmpty()
+                            && game.view().currentGameAction().isEmpty()
+                            && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                            && game.view().currentWindow() != GameWindow.PAY_COST));
         }
         return cb.gameAction(StandardGameActions.locationPlay(poolCost, null))
                 .providedGameAction(use
                         .usable((game, provider, subject) -> unlockedControlledByPlayer(provider, subject)
+                                && !provider.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                                 && game.views().filter(v -> subject.id().equals(v.controllerId())
                                 && isReady().test(game, v)
+                                && !v.isAnyContested()
                                 && vampFilter.test(game, v)).count() >= 2)
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .description("Choose the first ready vampire (blood source)")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
                                         .filter(v -> av.controllerId().equals(v.controllerId())
                                                 && isReady().test(av.game(), v)
+                                                && !v.isAnyContested()
                                                 && vampFilter.test(av.game(), v))
                                         .map(View::id)
                                         .toList())
                                 .build())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION_2)
+                                .description("Choose the second ready vampire (blood destination)")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> {
@@ -1147,6 +1522,7 @@ public final class MasterCardHelpers {
                                     return av.game().views()
                                             .filter(v -> av.controllerId().equals(v.controllerId())
                                                     && isReady().test(av.game(), v)
+                                                    && !v.isAnyContested()
                                                     && vampFilter.test(av.game(), v)
                                                     && !v.id().equals(srcId))
                                             .map(View::id)
@@ -1154,6 +1530,7 @@ public final class MasterCardHelpers {
                                 })
                                 .build())
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                                .description("Choose amount of blood to move from the first vampire to the second")
                                 .min(av -> 0)
                                 .max(av -> av.optionalId(Attributes.TARGET_MINION)
                                         .flatMap(sid -> findView(av.game(), sid))
@@ -1162,38 +1539,113 @@ public final class MasterCardHelpers {
                                 .unit("blood")
                                 .build())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .description("Choose equipment" + (allowRetainers ? " or retainers" : "")
+                                        + " on either vampire to move to the other")
                                 .entityTypes(EntityType.CARD)
-                                .selections(0, 1)
-                                .candidates(av -> av.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(sid -> findView(av.game(), sid))
-                                        .map(src -> src.attachedViews().stream()
-                                                .filter(att -> att.optionalCard()
-                                                        .map(c -> hasCardType(c, "Equipment")
-                                                                || (allowRetainers && hasCardType(c, "Retainer")))
-                                                        .orElse(false))
-                                                .map(View::id)
-                                                .toList())
-                                        .orElse(List.of()))
+                                .selections(0, 20)
+                                .candidates(av -> {
+                                    View src = av.optionalId(Attributes.TARGET_MINION)
+                                            .flatMap(sid -> findView(av.game(), sid)).orElse(null);
+                                    View dst = av.optionalId(Attributes.TARGET_MINION_2)
+                                            .flatMap(did -> findView(av.game(), did)).orElse(null);
+                                    if (src == null || dst == null) {
+                                        return List.of();
+                                    }
+                                    java.util.Set<UUID> srcIds = src.attachedViews().stream()
+                                            .map(View::id).collect(java.util.stream.Collectors.toSet());
+                                    java.util.Set<UUID> dstIds = dst.attachedViews().stream()
+                                            .map(View::id).collect(java.util.stream.Collectors.toSet());
+                                    List<UUID> result = new ArrayList<>();
+                                    for (View att : src.attachedViews()) {
+                                        if (att.isInPlay() && !att.isAnyContested()
+                                                && att.optionalCard().map(c -> hasCardType(c, "Equipment")
+                                                || (allowRetainers && hasCardType(c, "Retainer"))).orElse(false)
+                                                && net.vekn.vtes.cards.library.LibraryCardSupport
+                                                .canReceiveEquipmentOrRetainer(av.game(), att, dst, dstIds)) {
+                                            result.add(att.id());
+                                        }
+                                    }
+                                    for (View att : dst.attachedViews()) {
+                                        if (att.isInPlay() && !att.isAnyContested()
+                                                && att.optionalCard().map(c -> hasCardType(c, "Equipment")
+                                                || (allowRetainers && hasCardType(c, "Retainer"))).orElse(false)
+                                                && net.vekn.vtes.cards.library.LibraryCardSupport
+                                                .canReceiveEquipmentOrRetainer(av.game(), att, src, srcIds)) {
+                                            result.add(att.id());
+                                        }
+                                    }
+                                    return result;
+                                })
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(loc -> {
+                            if (!loc.isInPlay() || loc.isAnyContested()
+                                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, loc)
+                                    || loc.optionalBoolean(Attributes.LOCKED, false)) {
+                                return;
+                            }
                             View src = av.optionalId(Attributes.TARGET_MINION).flatMap(i -> findView(game, i)).orElse(null);
                             View dst = av.optionalId(Attributes.TARGET_MINION_2).flatMap(i -> findView(game, i)).orElse(null);
-                            if (src == null || dst == null || src.id().equals(dst.id())) {
+                            if (src == null || dst == null || src.id().equals(dst.id())
+                                    || !av.controllerId().equals(src.controllerId())
+                                    || !av.controllerId().equals(dst.controllerId())
+                                    || !isReady().test(game, src) || !isReady().test(game, dst)
+                                    || src.isAnyContested() || dst.isAnyContested()) {
+                                return;
+                            }
+                            int bloodMove = Math.min(src.optionalInteger(Attributes.BLOOD, 0),
+                                    Math.max(0, av.optionalInteger(Attributes.AMOUNT, 0)));
+                            List<UUID> transferIds = parseUuidList(av.optionalString(Attributes.TARGET_CARD).orElse(""));
+                            java.util.Set<UUID> selectedSet = new java.util.HashSet<>(transferIds);
+                            List<View> srcToDst = new ArrayList<>();
+                            List<View> dstToSrc = new ArrayList<>();
+                            for (UUID cid : transferIds) {
+                                View att = findView(game, cid).orElse(null);
+                                if (att == null || !att.isInPlay() || att.isAnyContested()) {
+                                    continue;
+                                }
+                                boolean validType = att.optionalCard()
+                                        .map(c -> hasCardType(c, "Equipment")
+                                                || (allowRetainers && hasCardType(c, "Retainer")))
+                                        .orElse(false);
+                                if (!validType) {
+                                    continue;
+                                }
+                                if (att.attachedToId().map(src.id()::equals).orElse(false)) {
+                                    if (net.vekn.vtes.cards.library.LibraryCardSupport
+                                            .canReceiveEquipmentOrRetainer(game, att, dst, selectedSet)) {
+                                        srcToDst.add(att);
+                                    }
+                                } else if (att.attachedToId().map(dst.id()::equals).orElse(false)) {
+                                    if (net.vekn.vtes.cards.library.LibraryCardSupport
+                                            .canReceiveEquipmentOrRetainer(game, att, src, selectedSet)) {
+                                        dstToSrc.add(att);
+                                    }
+                                }
+                            }
+                            if (bloodMove <= 0 && srcToDst.isEmpty() && dstToSrc.isEmpty()) {
                                 return;
                             }
                             loc.set(Attributes.LOCKED, true);
-                            int bloodMove = Math.min(src.optionalInteger(Attributes.BLOOD, 0),
-                                    Math.max(0, av.optionalInteger(Attributes.AMOUNT, 0)));
                             if (bloodMove > 0) {
                                 StandardGameActions.payBlood(src, bloodMove);
                                 StandardGameActions.gainBloodCapped(dst, bloodMove);
                             }
-                            av.optionalId(Attributes.TARGET_CARD)
-                                    .flatMap(cid -> findView(game, cid))
-                                    .ifPresent(att -> {
-                                        att.set(Attributes.ATTACHED_TO, dst.id());
-                                        game.reconcile();
-                                    });
+                            // Detach simultaneously first so bidirectional Vehicle-for-Vehicle swaps succeed cleanly.
+                            for (View att : srcToDst) {
+                                src.detachView(att);
+                            }
+                            for (View att : dstToSrc) {
+                                dst.detachView(att);
+                            }
+                            for (View att : srcToDst) {
+                                net.vekn.vtes.cards.library.LibraryCardSupport.transferEquipmentOrRetainer(
+                                        game, att, dst);
+                            }
+                            for (View att : dstToSrc) {
+                                net.vekn.vtes.cards.library.LibraryCardSupport.transferEquipmentOrRetainer(
+                                        game, att, src);
+                            }
+                            game.reconcile();
                         })));
     }
 
@@ -1225,19 +1677,25 @@ public final class MasterCardHelpers {
                 .use()
                 .assignable(isPlayer());
         if (influencePhaseOnly) {
-            useBuilder.usable(allOf(isPlayer(), inPhase(Phase.INFLUENCE), isActivePlayer()));
+            useBuilder.usable(allOf(isPlayer(), inPhase(Phase.INFLUENCE), inWindow(GameWindow.INFLUENCE_PHASE),
+                    isActivePlayer(), (game, subject) -> game != null && game.view().currentGameAction().isEmpty()));
         } else {
-            useBuilder.usable(isPlayer());
+            useBuilder.usable(allOf(isPlayer(), (game, subject) -> game != null
+                    && game.view().currentGameAction().isEmpty()
+                    && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                    && game.view().currentWindow() != GameWindow.PAY_COST));
         }
         return cb
                 .gameAction(StandardGameActions.locationPlay(
                         poolCost, requiredClan != null ? controlsReadyClan(requiredClan) : null))
                 .providedGameAction(useBuilder
                         .usable((game, provider, subject) -> unlockedLocationControlledByPlayer().test(game, provider, subject)
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                                 && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
                                 && targetPred.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                                .entityTypes(EntityType.CARD)
+                                .description("Choose a vampire in your uncontrolled region")
+                                .entityTypes(EntityType.CARD, EntityType.UNCONTROLLED, EntityType.MINION)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> av.game().views()
                                         .filter(v -> av.controllerId().equals(v.controllerId())
@@ -1245,11 +1703,21 @@ public final class MasterCardHelpers {
                                         .map(View::id)
                                         .toList())
                                 .build())
-                        .evaluate((game, av) -> av.provider().ifPresent(loc -> av.optionalId(Attributes.TARGET_MINION)
-                                .filter(game::hasView).map(game::getView).ifPresent(v -> {
-                                    loc.set(Attributes.LOCKED, true);
-                                    v.set(Attributes.BLOOD, v.optionalInteger(Attributes.BLOOD, 0) + 1);
-                                }))));
+                        .evaluate((game, av) -> av.provider().ifPresent(loc -> {
+                            if (!loc.isInPlay() || loc.isAnyContested()
+                                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, loc)
+                                    || loc.optionalBoolean(Attributes.LOCKED, false)
+                                    || !av.controllerId().equals(loc.controllerId())) {
+                                return;
+                            }
+                            av.optionalId(Attributes.TARGET_MINION)
+                                    .filter(game::hasView).map(game::getView)
+                                    .filter(v -> av.controllerId().equals(v.controllerId()) && targetPred.test(game, v))
+                                    .ifPresent(v -> {
+                                        loc.set(Attributes.LOCKED, true);
+                                        v.set(Attributes.BLOOD, v.optionalInteger(Attributes.BLOOD, 0) + 1);
+                                    });
+                        })));
     }
 
     static List<UUID> uncontrolledClanVampires(Game game, UUID controllerId, String clan) {
@@ -1273,7 +1741,7 @@ public final class MasterCardHelpers {
     static boolean unlockedControlledByPlayer(View provider, View subject) {
         return provider != null
                 && provider.isInPlay()
-                && !provider.isContested()
+                && !provider.isAnyContested()
                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                 && subject instanceof PlayerView player
                 && player.id().equals(provider.controllerId());
@@ -1282,7 +1750,8 @@ public final class MasterCardHelpers {
     static GameActionDefinitionBuilder.ProviderPredicate unlockedLocationControlledByPlayer() {
         return (game, provider, subject) -> provider != null
                 && provider.isInPlay()
-                && !provider.isContested()
+                && !provider.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                 && subject instanceof PlayerView player
                 && player.id().equals(provider.controllerId());
@@ -1293,6 +1762,42 @@ public final class MasterCardHelpers {
         return containsToken(encoded, "m:" + cardId);
     }
 
+    /**
+     * Moves the played Master card into play attached to {@code target}, transferring
+     * {@link Attributes#CONTROLLER} to {@code target}'s controller when attaching to another
+     * Methuselah's minion, checking contests, syncing provided game actions, and reconciling
+     * affected controllers.
+     *
+     * @param game   active game
+     * @param av     resolving master game action view
+     * @param target host minion view
+     * @return the attached in-play Master card view, or {@code null} if missing
+     */
+    public static View attachMasterTransferringController(Game game, GameActionView av, View target) {
+        View card = av.provider()
+                .or(() -> av.optionalId(Attributes.PLAYED_FROM_HAND_CARD).flatMap(cid -> findView(game, cid)))
+                .orElse(null);
+        if (card == null || target == null) {
+            return null;
+        }
+        UUID prevCtrlId = card.optionalId(Attributes.CONTROLLER).orElse(av.controllerId());
+        UUID hostCtrlId = target.optionalId(Attributes.CONTROLLER).orElse(prevCtrlId);
+        if (hostCtrlId != null && !hostCtrlId.equals(prevCtrlId)) {
+            card.set(Attributes.CONTROLLER, hostCtrlId);
+        }
+        card.moveTo(Region.IN_PLAY);
+        target.attachView(card);
+        game.checkContest(card);
+        card.syncProvidedGameActions();
+        if (prevCtrlId != null && game.hasView(prevCtrlId)) {
+            game.view().player(prevCtrlId).reconcile();
+        }
+        if (hostCtrlId != null && !hostCtrlId.equals(prevCtrlId) && game.hasView(hostCtrlId)) {
+            game.view().player(hostCtrlId).reconcile();
+        }
+        return card;
+    }
+
     static GameActionDefinitionBuilder withdrawInvestmentBloodToPool(String id, String name) {
         return GameActionDefinitionBuilder.create(id + ":withdraw")
                 .name(name + ": Move 1 Blood to Pool")
@@ -1300,17 +1805,24 @@ public final class MasterCardHelpers {
                 .assignable(isPlayer())
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                         && provider.optionalInteger(Attributes.BLOOD, 0) > 0
                         && subject != null
                         && subject.id().equals(provider.controllerId()))
                 .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                    if (!card.isInPlay()
+                            || card.isAnyContested()
+                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, card)
+                            || card.optionalInteger(Attributes.BLOOD, 0) <= 0) {
+                        return;
+                    }
                     PlayerView player = game.view().player(av.controllerId());
                     int remaining = card.optionalInteger(Attributes.BLOOD, 0) - 1;
                     player.set(Attributes.POOL, player.pool() + 1);
                     if (remaining <= 0) {
                         card.set(Attributes.BLOOD, 0);
-                        card.moveTo(Region.ASH_HEAP);
+                        StandardGameActions.burnPermanentToAshHeap(game, card);
                     } else {
                         card.set(Attributes.BLOOD, remaining);
                     }

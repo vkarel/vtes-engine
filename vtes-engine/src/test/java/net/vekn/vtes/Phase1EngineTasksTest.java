@@ -192,13 +192,16 @@ class Phase1EngineTasksTest {
         princeVamp.set(Attributes.CITY, "Chicago");
         assertThat(princeVamp.optionalEnum(Attributes.TITLE, Title.class, null)).isEqualTo(Title.PRINCE);
 
-        // Vampire changes sect to Sabbat -> Camarilla Prince title is removed on checkGameState
+        // Vampire changes sect to Sabbat -> [LSJ 20060904]: Camarilla Prince title benefits are
+        // dynamically suspended while TITLE/CITY are retained until sect becomes appropriate again.
         princeVamp.set(Attributes.SECT, Sect.SABBAT);
         f.game().queue().push(Events.checkGameState());
         drainEvents(f.game());
 
-        assertThat(princeVamp.optionalEnum(Attributes.TITLE, Title.class, null)).isNull();
-        assertThat(princeVamp.optionalString(Attributes.CITY)).isEmpty();
+        assertThat(princeVamp.enumValue(Attributes.TITLE, Title.class, null).value()).isNull();
+        assertThat(princeVamp.optionalEnum(Attributes.TITLE, Title.class, null)).isEqualTo(Title.PRINCE);
+        princeVamp.set(Attributes.SECT, Sect.CAMARILLA);
+        assertThat(princeVamp.enumValue(Attributes.TITLE, Title.class, null).value()).isEqualTo(Title.PRINCE);
     }
 
     @Test

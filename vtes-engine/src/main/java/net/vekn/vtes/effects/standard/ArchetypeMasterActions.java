@@ -72,42 +72,47 @@ public final class ArchetypeMasterActions {
     public static GameActionDefinitionBuilder archetypeMaster(boolean readyOnly, boolean trifle, boolean sabbatOnly) {
         BiPredicate<Game, View> baseTarget = readyOnly
                 ? allOf(isVampire(), isReady(), hasNoArchetype())
-                : allOf(isVampire(), hasNoArchetype());
+                : allOf(isVampire(), anyOf(isReady(), inRegion(Region.TORPOR)), hasNoArchetype());
         BiPredicate<Game, View> validTarget = sabbatOnly
                 ? allOf(baseTarget, hasSect(Sect.SABBAT))
                 : baseTarget;
+        BiPredicate<Game, View> uncontestedValidTarget = (game, v) -> v != null
+                && !v.isAnyContested()
+                && validTarget.test(game, v);
         Region[] regions = readyOnly
                 ? new Region[]{Region.READY}
                 : new Region[]{Region.READY, Region.TORPOR};
         return GameActionDefinitionBuilder.create()
                 .master()
                 .assignable(isPlayer())
-                .usable(allOf(inPhase(Phase.MASTER), controlsMinionMatching(validTarget)))
+                .usable(allOf(inPhase(Phase.MASTER), controlsMinionMatching(uncontestedValidTarget)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                        .entityTypes(EntityType.MINION)
+                        .description("Choose a vampire you control for this Archetype")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(regions)
                         .candidates(actionView -> {
                             Game game = actionView.game();
                             UUID controllerId = actionView.controllerId();
                             return game.views()
                                     .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                    .filter(v -> validTarget.test(game, v))
+                                    .filter(v -> uncontestedValidTarget.test(game, v))
                                     .map(View::id)
                                     .toList();
                         })
                         .build())
                 .evaluate((game, actionView) -> {
-                    View card = actionView.subject()
-                            .orElseThrow(() -> TraceContext.of(actionView, "archetypeMaster")
-                                    .noSuchElement("Subject is missing for archetype master action")
-                                    .build());
-                    View targetMinion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
-                    card.moveTo(Region.IN_PLAY);
-                    targetMinion.attachView(card);
-                    card.syncProvidedGameActions();
-                    if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
-                        card.controller().reconcile();
+                    UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
+                    if (!game.hasView(targetId)) {
+                        discardPlayedMasterCard(game, actionView);
+                        return;
                     }
+                    View targetMinion = game.getView(targetId);
+                    if (!actionView.controllerId().equals(targetMinion.optionalId(Attributes.CONTROLLER).orElse(null))
+                            || !uncontestedValidTarget.test(game, targetMinion)) {
+                        discardPlayedMasterCard(game, actionView);
+                        return;
+                    }
+                    putPlayedMasterInPlay(game, actionView, targetMinion);
                 });
     }
 
@@ -124,20 +129,24 @@ public final class ArchetypeMasterActions {
      */
     public static GameActionDefinitionBuilder salubriArchetypeMaster(int poolCost, boolean independentOnly) {
         BiPredicate<Game, View> validTarget = independentOnly
-                ? allOf(isVampire(), hasClan("Salubri"), hasSect(Sect.INDEPENDENT), hasNoArchetype())
-                : allOf(isVampire(), hasClan("Salubri"), hasNoArchetype());
+                ? allOf(anyOf(isReady(), isInTorpor()), (g, v) -> !v.isAnyContested(),
+                isVampire(), hasClan("Salubri"), hasSect(Sect.INDEPENDENT), hasNoArchetype())
+                : allOf(anyOf(isReady(), isInTorpor()), (g, v) -> !v.isAnyContested(),
+                isVampire(), hasClan("Salubri"), hasNoArchetype());
         BiPredicate<Game, View> baseUsable = allOf(
                 inPhase(Phase.MASTER),
-                controlsMinionMatching(allOf(isReady(), hasClan("Salubri"))),
+                controlsMinionMatching(allOf(isReady(), (g, v) -> !v.isAnyContested(), isVampire(), hasClan("Salubri"))),
                 controlsMinionMatching(validTarget));
-        BiPredicate<Game, View> usable = poolCost > 0
-                ? allOf(baseUsable, canPayPool(poolCost))
-                : baseUsable;
-        return GameActionDefinitionBuilder.create()
+        GameActionDefinitionBuilder builder = GameActionDefinitionBuilder.create()
                 .master()
                 .assignable(isPlayer())
-                .usable(usable)
+                .usable(baseUsable);
+        if (poolCost > 0) {
+            builder.usable(canPayCardPool(poolCost));
+        }
+        return builder
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a Salubri vampire you control for this Archetype")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(actionView -> {
@@ -151,18 +160,15 @@ public final class ArchetypeMasterActions {
                         })
                         .build())
                 .evaluate((game, actionView) -> {
-                    View card = actionView.subject()
-                            .orElseThrow(() -> TraceContext.of(actionView, "salubriArchetypeMaster")
-                                    .noSuchElement("Subject is missing for Salubri archetype master action")
-                                    .build());
-                    View targetMinion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
-                    card.moveTo(Region.IN_PLAY);
-                    targetMinion.attachView(card);
-                    game.checkContest(card);
-                    card.syncProvidedGameActions();
-                    if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
-                        card.controller().reconcile();
+                    UUID targetId = actionView.optionalId(Attributes.TARGET_MINION).orElse(null);
+                    View targetMinion = targetId != null && game.hasView(targetId) ? game.getView(targetId) : null;
+                    if (targetMinion == null
+                            || !actionView.controllerId().equals(targetMinion.optionalId(Attributes.CONTROLLER).orElse(null))
+                            || !validTarget.test(game, targetMinion)) {
+                        StandardGameActions.discardPlayedMasterCard(game, actionView);
+                        return;
                     }
+                    StandardGameActions.putPlayedMasterInPlay(game, actionView, targetMinion);
                 });
     }
 
@@ -181,30 +187,43 @@ public final class ArchetypeMasterActions {
                 .action(ActionDefinition.builder(SAULOTS_AVENGING_FIST_RUSH)
                         .enterCombat()
                         .directed(true)
+                        .requiredClans("Salubri")
                         .baseStealth((game, action) -> action.targetMinion()
                                 .map(t -> hasClan("Tremere").test(game, t) ? 1 : 0)
                                 .orElse(0))
                         .resolveAction((game, action) -> action.targetMinionId()
-                                .ifPresent(tId -> CombatView.createFromAction(game, action, tId, false)))
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .filter(t -> isReady().test(game, t) && !t.isAnyContested()
+                                        && isVampire().test(game, t) && !hasClan("Salubri").test(game, t))
+                                .ifPresent(t -> CombatView.createFromAction(game, action, t.id(), false)))
                         .build())
                 .assignable(allOf(isVampire(), hasClan("Salubri")))
                 .usable(READY_MINION_ACTION)
                 .usable((game, provider, subject) -> game != null
                         && provider != null
+                        && subject != null
                         && provider.isInPlay()
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.attachedToId().map(subject.id()::equals).orElse(false)
                         && game.views().anyMatch(v -> isVampire().test(game, v)
                         && isReady().test(game, v)
-                        && !hasClan("Salubri").test(game, v)))
+                        && !v.isAnyContested()
+                        && !hasClan("Salubri").test(game, v)
+                        && !isMinionImmuneToOtherPlayerAction(subject.controllerId(), v)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready non-Salubri vampire to enter combat with")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> {
                             Game game = actionView.game();
+                            UUID ctrlId = actionView.controllerId();
                             return game.views()
                                     .filter(v -> isVampire().test(game, v))
-                                    .filter(v -> isReady().test(game, v))
+                                    .filter(v -> isReady().test(game, v) && !v.isAnyContested())
                                     .filter(v -> !hasClan("Salubri").test(game, v))
+                                    .filter(v -> !isMinionImmuneToOtherPlayerAction(ctrlId, v))
                                     .map(View::id)
                                     .toList();
                         })
@@ -227,9 +246,14 @@ public final class ArchetypeMasterActions {
                 .usable((game, provider, subject) -> {
                     if (game == null || provider == null || subject == null
                             || !provider.isInPlay()
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.attachedToId().map(subject.id()::equals).orElse(false)
                             || !isReadyAndUnlocked().test(game, subject)
-                            || subject.isContested()) {
+                            || subject.isAnyContested()
+                            || game.view().currentGameAction().isPresent()
+                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                            || game.view().currentWindow() == GameWindow.PAY_COST) {
                         return false;
                     }
                     Optional<ReferendumView> refOpt = game.view().currentReferendum();
@@ -237,11 +261,18 @@ public final class ArchetypeMasterActions {
                         return false;
                     }
                     ReferendumView ref = refOpt.get();
+                    if (ref.optionalBoolean(Attributes.AUTO_PASSED, false)
+                            || (ref.state() != ReferendumState.PRE_POLLING
+                            && ref.state() != ReferendumState.POLLING)) {
+                        return false;
+                    }
                     return game.views().anyMatch(v -> isVampire().test(game, v)
                             && isReady().test(game, v)
+                            && !v.isAnyContested()
                             && !ref.isMinionAbstaining(v.id()));
                 })
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready vampire to force to abstain")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> {
@@ -253,20 +284,26 @@ public final class ArchetypeMasterActions {
                             ReferendumView ref = refOpt.get();
                             return game.views()
                                     .filter(v -> isVampire().test(game, v))
-                                    .filter(v -> isReady().test(game, v))
+                                    .filter(v -> isReady().test(game, v) && !v.isAnyContested())
                                     .filter(v -> !ref.isMinionAbstaining(v.id()))
                                     .map(View::id)
                                     .toList();
                         })
                         .build())
                 .evaluate((game, actionView) -> {
-                    View actor = actionView.subject()
-                            .orElseThrow(() -> TraceContext.of(actionView, "saulotsGuidingWisdomAbstain")
-                                    .noSuchElement("Subject is missing for Guiding Wisdom abstain")
-                                    .build());
-                    UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
+                    View provider = actionView.provider().orElse(null);
+                    View actor = actionView.subject().orElse(null);
+                    UUID targetId = actionView.optionalId(Attributes.TARGET_MINION).orElse(null);
+                    ReferendumView ref = game.view().currentReferendum().orElse(null);
+                    if (provider == null || !provider.isInPlay() || provider.isAnyContested()
+                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || actor == null || !isReadyAndUnlocked().test(game, actor)
+                            || targetId == null || !game.hasView(targetId)
+                            || ref == null || ref.optionalBoolean(Attributes.AUTO_PASSED, false)) {
+                        return;
+                    }
                     actor.set(Attributes.LOCKED, true);
-                    game.view().currentReferendum().ifPresent(ref -> ref.cancelMinionVotesAndAbstain(targetId, "Saulot's Guiding Wisdom"));
+                    ref.cancelMinionVotesAndAbstain(targetId, "Saulot's Guiding Wisdom");
                 });
     }
 
@@ -287,10 +324,15 @@ public final class ArchetypeMasterActions {
                 .usable((game, provider, subject) -> {
                     if (game == null || provider == null || subject == null
                             || !provider.isInPlay()
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.attachedToId().map(subject.id()::equals).orElse(false)
                             || provider.optionalBoolean(Attributes.ARCHETYPE_USED_THIS_TURN, false)
                             || !isReadyAndUnlocked().test(game, subject)
-                            || subject.isContested()) {
+                            || subject.isAnyContested()
+                            || game.view().currentGameAction().isPresent()
+                            || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                            || game.view().currentWindow() == GameWindow.PAY_COST) {
                         return false;
                     }
                     Optional<CombatView> combatOpt = game.view().currentCombat();
@@ -311,17 +353,19 @@ public final class ArchetypeMasterActions {
                             || controllerId.equals(combat.defendingPlayerId()));
                 })
                 .evaluate((game, actionView) -> {
-                    View provider = actionView.provider()
-                            .orElseThrow(() -> TraceContext.of(actionView, "saulotsGuidingWisdomEndCombat")
-                                    .noSuchElement("Provider is missing for Guiding Wisdom end combat")
-                                    .build());
-                    View actor = actionView.subject()
-                            .orElseThrow(() -> TraceContext.of(actionView, "saulotsGuidingWisdomEndCombat")
-                                    .noSuchElement("Subject is missing for Guiding Wisdom end combat")
-                                    .build());
+                    View provider = actionView.provider().orElse(null);
+                    View actor = actionView.subject().orElse(null);
+                    CombatView combat = game.view().currentCombat().orElse(null);
+                    if (provider == null || !provider.isInPlay() || provider.isAnyContested()
+                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || provider.optionalBoolean(Attributes.ARCHETYPE_USED_THIS_TURN, false)
+                            || actor == null || !isReadyAndUnlocked().test(game, actor)
+                            || combat == null || combat.step() != CombatStep.BEFORE_RANGE) {
+                        return;
+                    }
                     provider.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
                     actor.set(Attributes.LOCKED, true);
-                    game.view().currentCombat().ifPresent(CombatView::enterEndOfCombat);
+                    combat.enterEndOfCombat();
                 });
     }
 
@@ -339,21 +383,25 @@ public final class ArchetypeMasterActions {
                 .name("Heal Minion (Saulot's Healing Touch)")
                 .action(ActionDefinition.builder(SAULOTS_HEALING_TOUCH_HEAL)
                         .directed(false)
+                        .requiredClans("Salubri")
                         .baseStealth(1)
-                        .resolveAction((game, action) -> action.targetMinion().ifPresent(target -> {
-                            if (isVampire().test(game, target)) {
-                                gainBloodCapped(target, 1);
-                            } else {
-                                int startingLife = target.optionalCard()
-                                        .map(c -> c.get(Card.LIFE))
-                                        .map(Conversions::toInteger)
-                                        .orElse(0);
-                                int currentLife = target.optionalInteger(Attributes.LIFE, 0);
-                                if (startingLife > 0 && currentLife < startingLife) {
-                                    target.set(Attributes.LIFE, currentLife + 1);
-                                }
-                            }
-                        }))
+                        .resolveAction((game, action) -> action.targetMinion()
+                                .filter(t -> isReady().test(game, t) && !t.isAnyContested()
+                                        && !t.id().equals(action.actingMinionId()))
+                                .ifPresent(target -> {
+                                    if (isVampire().test(game, target)) {
+                                        gainBloodCapped(target, 1);
+                                    } else {
+                                        int startingLife = target.optionalCard()
+                                                .map(c -> c.get(Card.LIFE))
+                                                .map(Conversions::toInteger)
+                                                .orElse(0);
+                                        int currentLife = target.optionalInteger(Attributes.LIFE, 0);
+                                        if (startingLife > 0 && currentLife < startingLife) {
+                                            target.set(Attributes.LIFE, currentLife + 1);
+                                        }
+                                    }
+                                }))
                         .build())
                 .assignable(allOf(isVampire(), hasClan("Salubri")))
                 .usable(READY_MINION_ACTION)
@@ -361,11 +409,15 @@ public final class ArchetypeMasterActions {
                         && provider != null
                         && subject != null
                         && provider.isInPlay()
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.attachedToId().map(subject.id()::equals).orElse(false)
                         && game.views().anyMatch(v -> !v.id().equals(subject.id())
                         && isMinion().test(game, v)
-                        && isReady().test(game, v)))
+                        && isReady().test(game, v)
+                        && !v.isAnyContested()))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose another ready minion to gain 1 blood or life")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(actionView -> {
@@ -374,7 +426,7 @@ public final class ArchetypeMasterActions {
                             return game.views()
                                     .filter(v -> !v.id().equals(selfId))
                                     .filter(v -> isMinion().test(game, v))
-                                    .filter(v -> isReady().test(game, v))
+                                    .filter(v -> isReady().test(game, v) && !v.isAnyContested())
                                     .map(View::id)
                                     .toList();
                         })
@@ -394,11 +446,18 @@ public final class ArchetypeMasterActions {
                 .name("Choose Curmudgeon Target")
                 .use()
                 .assignable(isVampire())
-                .usable(allOf(isVampire(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE)))
+                .usable(allOf(
+                        isVampire(),
+                        isReady(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> {
                     if (game == null || provider == null || subject == null
                             || !provider.isInPlay()
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || subject.isAnyContested()
+                            || !provider.attachedToId().map(subject.id()::equals).orElse(false)
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || provider.optionalId(Attributes.CURMUDGEON_TARGET).isPresent()) {
                         return false;
@@ -414,9 +473,11 @@ public final class ArchetypeMasterActions {
                     }
                     return game.views().anyMatch(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                             && isMinion().test(game, v)
-                            && v.isInPlay());
+                            && v.isInPlay()
+                            && !v.isAnyContested());
                 })
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a vampire you control for this Archetype")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(actionView -> {
@@ -429,7 +490,7 @@ public final class ArchetypeMasterActions {
                             return game.views()
                                     .filter(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                     .filter(v -> isMinion().test(game, v))
-                                    .filter(View::isInPlay)
+                                    .filter(v -> v.isInPlay() && !v.isAnyContested())
                                     .map(View::id)
                                     .toList();
                         })
@@ -460,10 +521,22 @@ public final class ArchetypeMasterActions {
                 .usable((game, subject) -> false)
                 .argument(OptionChoiceArgument
                         .builder(Attributes.DABBLER_CHOICE, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .options(List.of(
-                                new ArgumentPromptSpec.OptionItem(DABBLER_OPTION_GAIN_BLOOD, DABBLER_OPTION_GAIN_BLOOD),
-                                new ArgumentPromptSpec.OptionItem(DABBLER_OPTION_BURN_TO_UNLOCK,
-                                        DABBLER_OPTION_BURN_TO_UNLOCK)))
+                        .description("Choose how to use Dabbler (or decline)")
+                        .options(av -> {
+                            List<ArgumentPromptSpec.OptionItem> opts = new ArrayList<>();
+                            opts.add(new ArgumentPromptSpec.OptionItem(
+                                    DABBLER_OPTION_GAIN_BLOOD, "Gain 1 blood"));
+                            View actor = av.subject().orElse(null);
+                            if (actor != null
+                                    && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && actor.optionalBoolean(Attributes.LOCKED, false)
+                                    && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                opts.add(new ArgumentPromptSpec.OptionItem(
+                                        DABBLER_OPTION_BURN_TO_UNLOCK, "Burn 1 blood to unlock"));
+                            }
+                            opts.add(new ArgumentPromptSpec.OptionItem("DECLINE", "Decline (do not use Dabbler)"));
+                            return opts;
+                        })
                         .build())
                 .evaluate((game, actionView) -> {
                     View actor = actionView.subject()
@@ -471,14 +544,23 @@ public final class ArchetypeMasterActions {
                                     .noSuchElement("Subject is missing for Dabbler choice")
                                     .build());
                     String choice = actionView.optionalString(Attributes.DABBLER_CHOICE)
-                            .orElse(DABBLER_OPTION_GAIN_BLOOD);
+                            .orElse("DECLINE");
+                    if ("DECLINE".equals(choice)) {
+                        return;
+                    }
+                    View arch = actionView.provider()
+                            .or(() -> findUnusedAttachedArchetype(actor, ARCHETYPE_DABBLER))
+                            .orElse(null);
+                    if (arch != null) {
+                        arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                    }
                     if (DABBLER_OPTION_BURN_TO_UNLOCK.equals(choice)
                             && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                             && actor.optionalBoolean(Attributes.LOCKED, false)
                             && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                         payBlood(actor, 1);
                         actor.set(Attributes.LOCKED, false);
-                    } else {
+                    } else if (DABBLER_OPTION_GAIN_BLOOD.equals(choice)) {
                         gainBloodCapped(actor, 1);
                     }
                 })
@@ -514,7 +596,10 @@ public final class ArchetypeMasterActions {
             }
         }
         boolean added = false;
-        List<String> chosen = action.effectDisciplines();
+        boolean isActionSourceCard = action.optionalId(Attributes.SOURCE_CARD)
+                .map(sourceCard.id()::equals)
+                .orElse(false);
+        List<String> chosen = isActionSourceCard ? action.effectDisciplines() : List.of();
         if (!chosen.isEmpty()) {
             for (String code : chosen) {
                 String resolved = code.length() == 3
@@ -536,12 +621,88 @@ public final class ArchetypeMasterActions {
         }
     }
 
+    /**
+     * Records the discipline(s) of a modifier or combat card that was canceled as it was played
+     * onto the active {@link ActionView} for {@code Dabbler} ({@code 100485}) per
+     * {@code [ANK 20220411]}.
+     *
+     * @param game            the current game instance
+     * @param cancelledAction the canceled {@link GameActionView}
+     */
+    public static void recordCancelledCardDisciplines(Game game, GameActionView cancelledAction) {
+        if (game == null || cancelledAction == null) {
+            return;
+        }
+        ActionView action = game.view().currentAction().orElse(null);
+        if (action == null) {
+            return;
+        }
+        UUID subjectId = cancelledAction.subject().map(View::id).orElse(null);
+        if (subjectId == null || !subjectId.equals(action.actingMinionId())) {
+            return;
+        }
+        View sourceCard = cancelledAction.provider()
+                .filter(v -> v.optionalCard().isPresent())
+                .orElse(null);
+        recordActionDisciplines(action, sourceCard, cancelledAction.definition().requiredDisciplines());
+    }
+
+    /**
+     * Records the specific {@code usedDisciplines} (falling back to {@code sourceCard}'s printed
+     * disciplines only when {@code usedDisciplines} is empty) on {@code action} for
+     * {@code Dabbler} ({@code 100485}).
+     *
+     * @param action          the active action view
+     * @param sourceCard      the played card view, may be {@code null}
+     * @param usedDisciplines the discipline codes actually used to play {@code sourceCard}
+     */
+    public static void recordActionDisciplines(ActionView action, View sourceCard, List<String> usedDisciplines) {
+        if (action == null) {
+            return;
+        }
+        Set<String> disciplines = new LinkedHashSet<>();
+        String existing = action.optionalString(Attributes.ACTION_DISCIPLINES_USED).orElse("");
+        if (!existing.isBlank()) {
+            for (String token : existing.split(",")) {
+                String trimmed = token.trim();
+                if (!trimmed.isEmpty()) {
+                    disciplines.add(trimmed);
+                }
+            }
+        }
+        boolean added = false;
+        if (usedDisciplines != null && !usedDisciplines.isEmpty()) {
+            for (String code : usedDisciplines) {
+                String resolved = code.length() == 3
+                        ? net.vekn.vtes.cards.DisciplineHelper.toDiscipline(code)
+                        : code;
+                if (resolved != null && !resolved.isBlank() && disciplines.add(resolved)) {
+                    added = true;
+                }
+            }
+        } else if (sourceCard != null) {
+            Card card = sourceCard.optionalCard().orElse(null);
+            if (card != null) {
+                for (String discipline : Disciplines.ALL) {
+                    if (card.get(discipline) != null && disciplines.add(discipline)) {
+                        added = true;
+                    }
+                }
+            }
+        }
+        if (added) {
+            action.set(Attributes.ACTION_DISCIPLINES_USED, String.join(",", disciplines));
+        }
+    }
+
     private static Optional<View> findUnusedAttachedArchetype(View minion, String cardId) {
         if (minion == null || cardId == null || !minion.isInPlay()) {
             return Optional.empty();
         }
         return minion.attachedViews().stream()
-                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(v.game(), v))
                 .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .filter(v -> !v.optionalBoolean(Attributes.ARCHETYPE_USED_THIS_TURN, false))
                 .findFirst();
@@ -563,18 +724,26 @@ public final class ArchetypeMasterActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         View actor = action.actingMinion();
-        if (!actor.isInPlay() || actor.isContested()) {
+        if (!actor.isInPlay() || actor.isAnyContested()) {
             return;
         }
         actor.set(Attributes.SUCCEEDED_ACTION_THIS_TURN, true);
 
-        boolean reactionCardPlayed = effects != null && effects.stream()
+        boolean reactionCardPlayed = (effects != null && effects.stream()
                 .anyMatch(e -> e.definition().effectKind() == GameActionType.REACTION
-                        && e.optionalId(Attributes.SOURCE_CARD).isPresent());
+                        && e.optionalId(Attributes.SOURCE_CARD).isPresent()))
+                || action.optionalString(Attributes.CANCELLED_PLAYED_CARDS)
+                .map(raw -> raw.contains("REACTION:"))
+                .orElse(false);
         if (!reactionCardPlayed) {
             findUnusedAttachedArchetype(actor, ARCHETYPE_PERFECTIONIST).ifPresent(arch -> {
-                arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
-                gainBloodCapped(actor, 1);
+                if (game.gameActionDefinitions().findById("101388:gain_blood").isPresent()) {
+                    openArchetypeOptionalPrompt(game, "101388:gain_blood",
+                            action.actingPlayerId(), arch.id(), actor.id());
+                } else {
+                    arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                    gainBloodCapped(actor, 1);
+                }
             });
         }
 
@@ -583,9 +752,14 @@ public final class ArchetypeMasterActions {
                 if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                         && actor.optionalBoolean(Attributes.LOCKED, false)
                         && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                    payBlood(actor, 1);
-                    actor.set(Attributes.LOCKED, false);
-                    arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                    if (game.gameActionDefinitions().findById("100310:unlock_choice").isPresent()) {
+                        openArchetypeOptionalPrompt(game, "100310:unlock_choice",
+                                action.actingPlayerId(), arch.id(), actor.id());
+                    } else {
+                        payBlood(actor, 1);
+                        actor.set(Attributes.LOCKED, false);
+                        arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+                    }
                 }
             });
         }
@@ -593,15 +767,18 @@ public final class ArchetypeMasterActions {
         if (action.actionKind() == ActionKind.BLEED) {
             UUID actingPlayerId = action.actingPlayerId();
             UUID preyId = game.view().player(actingPlayerId).optionalId(Attributes.PREY).orElse(null);
-            if (preyId != null && preyId.equals(action.targetPlayerId().orElse(null))) {
+            boolean bledPreySuccessfully = preyId != null
+                    && preyId.equals(action.targetPlayerId().orElse(null))
+                    && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1
+                    && !action.optionalBoolean(Attributes.SPYING_MISSION_DIVERTED, false);
+            if (bledPreySuccessfully) {
                 findUnusedAttachedArchetype(actor, ARCHETYPE_CAPITALIST).ifPresent(arch -> {
                     arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
                     gainBloodCapped(actor, 1);
                 });
-                if (!actor.isContested()
+                if (!actor.isAnyContested()
                         && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && "201754".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
-                        && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1) {
+                        && "201754".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
                     gainBloodCapped(actor, 1);
                 }
             }
@@ -642,20 +819,44 @@ public final class ArchetypeMasterActions {
         Objects.requireNonNull(action, "action is null");
         UUID actingMinionId = action.actingMinionId();
         game.views()
-                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v))
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> ARCHETYPE_CURMUDGEON.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .filter(v -> actingMinionId.equals(v.optionalId(Attributes.CURMUDGEON_TARGET).orElse(null)))
                 .toList()
                 .forEach(arch -> arch.optionalId(Attributes.ATTACHED_TO)
                         .map(game::getView)
-                        .filter(host -> host.isInPlay() && !host.isContested())
+                        .filter(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !host.isAnyContested())
                         .ifPresent(host -> {
-                            arch.set(Attributes.LOCKED, true);
-                            gainBloodCapped(host, 1);
+                            if (game.gameActionDefinitions().findById("100482:lock_choice").isPresent()) {
+                                openArchetypeOptionalPrompt(game, "100482:lock_choice",
+                                        arch.controllerId(), arch.id(), host.id());
+                            } else {
+                                arch.set(Attributes.LOCKED, true);
+                                gainBloodCapped(host, 1);
+                            }
                         }));
 
-        if (blocker == null || !blocker.isInPlay() || blocker.isContested()) {
+        applyRebelBeforeBlock(game, action, blocker);
+    }
+
+    /**
+     * Applies the {@code Rebel} ({@code 101564}) pre-block blood gain immediately when a block
+     * succeeds, before the {@code ACTION_BLOCKED} window opens ({@code [LSJ 20050126]}).
+     * Idempotent via {@link Attributes#ARCHETYPE_USED_THIS_TURN} and a per-action guard flag.
+     *
+     * @param game    the current game instance
+     * @param action  the blocked minion action
+     * @param blocker the blocking minion view, may be {@code null}
+     */
+    public static void applyRebelBeforeBlock(Game game, ActionView action, View blocker) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        if (blocker == null || !blocker.isInPlay() || blocker.isAnyContested()
+                || action.optionalBoolean("rebelArchetypeApplied", false)) {
             return;
         }
         View actor = action.actingMinion();
@@ -665,6 +866,7 @@ public final class ArchetypeMasterActions {
             return;
         }
         findUnusedAttachedArchetype(blocker, ARCHETYPE_REBEL).ifPresent(arch -> {
+            action.set("rebelArchetypeApplied", true);
             arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
             gainBloodCapped(blocker, 1);
         });
@@ -698,16 +900,16 @@ public final class ArchetypeMasterActions {
             });
         }
 
-        applyMonsterAfterCombat(acting, defending);
-        applyMonsterAfterCombat(defending, acting);
+        applyMonsterAfterCombat(game, acting, defending);
+        applyMonsterAfterCombat(game, defending, acting);
         applySociopathAfterCombat(acting, defending);
         applySociopathAfterCombat(defending, acting);
     }
 
-    private static void applyMonsterAfterCombat(View self, View opponent) {
+    private static void applyMonsterAfterCombat(Game game, View self, View opponent) {
         if (self == null
                 || self.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                || self.isContested()
+                || self.isAnyContested()
                 || !self.optionalBoolean(Attributes.LOCKED, false)
                 || self.optionalInteger(Attributes.BLOOD, 0) < 1) {
             return;
@@ -718,16 +920,30 @@ public final class ArchetypeMasterActions {
             return;
         }
         findUnusedAttachedArchetype(self, ARCHETYPE_MONSTER).ifPresent(arch -> {
-            payBlood(self, 1);
-            self.set(Attributes.LOCKED, false);
-            arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+            UUID ctrlId = self.controllerId();
+            if (game.gameActionDefinitions() != null
+                    && game.gameActionDefinitions().findById("101242:unlock").isPresent()) {
+                StandardGameActions.openFollowUpPrompt(
+                        game,
+                        "101242:unlock",
+                        ctrlId,
+                        ctrlId,
+                        null,
+                        java.util.Map.of(
+                                Attributes.TARGET_MINION, self.id().toString(),
+                                Attributes.TARGET_CARD, arch.id().toString()));
+            } else {
+                payBlood(self, 1);
+                self.set(Attributes.LOCKED, false);
+                arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
+            }
         });
     }
 
     private static void applySociopathAfterCombat(View self, View opponent) {
         if (self == null
                 || self.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                || self.isContested()) {
+                || self.isAnyContested()) {
             return;
         }
         Region opponentRegion = opponent == null
@@ -786,9 +1002,10 @@ public final class ArchetypeMasterActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(outcome, "outcome is null");
-        if (outcome == ReferendumOutcome.PASSED) {
+        if (outcome == ReferendumOutcome.PASSED && !referendum.isBloodHunt()) {
             referendum.callingMinion()
-                    .filter(caller -> caller.isInPlay() && !caller.isContested())
+                    .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !caller.isAnyContested())
                     .ifPresent(caller -> findUnusedAttachedArchetype(caller, ARCHETYPE_GURU).ifPresent(arch -> {
                         arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
                         gainBloodCapped(caller, 1);
@@ -798,7 +1015,8 @@ public final class ArchetypeMasterActions {
                 game.views()
                         .filter(v -> minionId.equals(v.id()))
                         .findFirst()
-                        .filter(minion -> minion.isInPlay() && !minion.isContested())
+                        .filter(minion -> minion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !minion.isAnyContested())
                         .ifPresent(minion -> findUnusedAttachedArchetype(minion, ARCHETYPE_TRADITIONALIST)
                                 .ifPresent(arch -> {
                                     arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
@@ -855,6 +1073,7 @@ public final class ArchetypeMasterActions {
         Objects.requireNonNull(activePlayer, "activePlayer is null");
         UUID playerId = activePlayer.id();
         List<View> attempted = game.views()
+                .filter(View::isInPlay)
                 .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> v.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false))
                 .toList();
@@ -863,7 +1082,7 @@ public final class ArchetypeMasterActions {
         }
         View loneMinion = attempted.getFirst();
         if (loneMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                || loneMinion.isContested()
+                || loneMinion.isAnyContested()
                 || !loneMinion.optionalBoolean(Attributes.SUCCEEDED_ACTION_THIS_TURN, false)) {
             return;
         }
@@ -900,36 +1119,40 @@ public final class ArchetypeMasterActions {
             return;
         }
         View actor = action.actingMinion();
-        if (actor.isInPlay() && !actor.isContested()) {
-            findUnusedAttachedArchetype(actor, ARCHETYPE_DABBLER).ifPresent(arch -> {
-                arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
-                if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && actor.optionalBoolean(Attributes.LOCKED, false)
-                        && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
-                    UUID promptId = UUID.randomUUID();
-                    Entity.Builder promptBuilder = Entity.builder()
-                            .id(promptId)
-                            .type(EntityType.GAME_ACTION)
-                            .attribute(Attributes.OWNER, action.actingPlayerId())
-                            .attribute(Attributes.CONTROLLER, action.actingPlayerId())
-                            .attribute(Attributes.GAME_ACTION_ID, DABBLER_CHOICE_ACTION)
-                            .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
-                            .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
-                            .attribute(Attributes.SUBJECT, actor.id());
-                    game.view().optionalId(Attributes.GAME_ACTION)
-                            .ifPresent(parentId -> promptBuilder.attribute(Attributes.PARENT, parentId));
-                    game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
-                            .ifPresent(parentLogId -> promptBuilder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
-                    game.registerEntity(promptBuilder.build());
-                    game.view().set(Attributes.GAME_ACTION, promptId);
-                    GameActionView promptView = game.getView(promptId, GameActionView.class);
-                    promptView.initGameAction();
-                    game.view().recordActionLog(promptView);
-                } else {
-                    gainBloodCapped(actor, 1);
-                }
-            });
+        if (actor.isInPlay() && !actor.isAnyContested()) {
+            findUnusedAttachedArchetype(actor, ARCHETYPE_DABBLER).ifPresent(arch ->
+                    openArchetypeOptionalPrompt(game, DABBLER_CHOICE_ACTION,
+                            action.actingPlayerId(), arch.id(), actor.id()));
         }
+    }
+
+    private static void openArchetypeOptionalPrompt(
+            Game game, String actionId, UUID controllerId, UUID providerId, UUID subjectId) {
+        if (game == null || actionId == null || controllerId == null || subjectId == null) {
+            return;
+        }
+        UUID promptId = UUID.randomUUID();
+        Entity.Builder promptBuilder = Entity.builder()
+                .id(promptId)
+                .type(EntityType.GAME_ACTION)
+                .attribute(Attributes.OWNER, controllerId)
+                .attribute(Attributes.CONTROLLER, controllerId)
+                .attribute(Attributes.GAME_ACTION_ID, actionId)
+                .attribute(Attributes.ACTION_STATE, GameActionState.INITIALIZING)
+                .attribute(Attributes.CURRENT_ARGUMENT_INDEX, 0)
+                .attribute(Attributes.SUBJECT, subjectId);
+        if (providerId != null) {
+            promptBuilder.attribute(Attributes.PROVIDER, providerId);
+        }
+        game.view().optionalId(Attributes.GAME_ACTION)
+                .ifPresent(parentId -> promptBuilder.attribute(Attributes.PARENT, parentId));
+        game.view().optionalId(Attributes.CURRENT_ACTION_LOG_ID)
+                .ifPresent(parentLogId -> promptBuilder.attribute(Attributes.PARENT_LOG_ID, parentLogId));
+        game.registerEntity(promptBuilder.build());
+        game.view().set(Attributes.GAME_ACTION, promptId);
+        GameActionView promptView = game.getView(promptId, GameActionView.class);
+        promptView.initGameAction();
+        game.view().recordActionLog(promptView);
     }
 
     /**
@@ -952,7 +1175,9 @@ public final class ArchetypeMasterActions {
             return;
         }
         game.views()
-                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v))
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> ARCHETYPE_CONNIVER.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .toList()
@@ -967,10 +1192,16 @@ public final class ArchetypeMasterActions {
                     }
                     arch.optionalId(Attributes.ATTACHED_TO)
                             .map(game::getView)
-                            .filter(host -> host.isInPlay() && !host.isContested())
+                            .filter(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !host.isAnyContested())
                             .ifPresent(host -> {
-                                arch.set(Attributes.LOCKED, true);
-                                gainBloodCapped(host, 1);
+                                if (game.gameActionDefinitions().findById("100407:lock_choice").isPresent()) {
+                                    openArchetypeOptionalPrompt(game, "100407:lock_choice",
+                                            controllerId, arch.id(), host.id());
+                                } else {
+                                    arch.set(Attributes.LOCKED, true);
+                                    gainBloodCapped(host, 1);
+                                }
                             });
                 });
     }

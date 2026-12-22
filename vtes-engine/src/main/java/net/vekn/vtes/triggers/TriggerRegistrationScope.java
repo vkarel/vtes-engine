@@ -39,7 +39,9 @@ public enum TriggerRegistrationScope {
             return false;
         }
         return switch (this) {
-            case UNCONTESTED_IN_PLAY -> source.isInPlay() && !source.isContested();
+            case UNCONTESTED_IN_PLAY -> source.isInPlay()
+                    && !source.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(source.game(), source);
             case IN_PLAY_INCLUDING_CONTESTED -> source.isInPlay() || source.isAnyContested();
             case IN_PLAY_OR_UNCONTROLLED -> source.isInPlay()
                     || source.isAnyContested()

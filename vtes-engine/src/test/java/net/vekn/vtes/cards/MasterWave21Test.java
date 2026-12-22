@@ -75,16 +75,17 @@ class MasterWave21Test {
 
     @Test
     void part1All16MasterCards() {
-        // 1. Absolution of the Diabolist (100012): OOT cancels blood hunt referendum
+        // 1. Absolution of the Diabolist (100012): OOT cancels impending blood hunt burn
         CardTestHarness t1 = CardTestHarness.twoPlayer();
         CardView just1 = t1.spawnVampire(t1.alice(), VAMP_JUSTICAR, 6);
         CardView ab1 = t1.spawnHandCard(t1.alice(), "100012");
         t1.enterMinionPhase(t1.alice());
         t1.alice().set(Attributes.MASTER_ACTIONS, 1);
-        StandardGameActions.startBloodHuntReferendum(t1.game(), just1, t1.alice().id());
+        ReferendumView bhRef = StandardGameActions.startBloodHuntReferendum(t1.game(), just1, t1.alice().id());
+        bhRef.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
         t1.playCardAction(t1.alice(), ab1, 0, t1.alice());
-        assertThat(t1.game().view().currentReferendum().flatMap(ReferendumView::outcome))
-                .contains(ReferendumOutcome.FAILED);
+        assertThat(t1.game().view().currentReferendum()).isEmpty();
+        assertThat(just1.region()).isEqualTo(Region.READY);
 
         // 2. Anachronism (100050): attaches to cap > 6 vamp and burns ranged weapon on it
         CardTestHarness t2 = CardTestHarness.twoPlayer();
@@ -113,7 +114,7 @@ class MasterWave21Test {
         t4.playCardAction(t4.alice(), bs4, 0, t4.alice(),
                 Arg.of(Attributes.TARGET_MINION, a4.id()),
                 Arg.of(Attributes.TARGET_MINION_2, p4.id()));
-        assertThat(p4.optionalBoolean(Attributes.CANNOT_BLOCK_VAMPIRES, false)).isTrue();
+        assertThat(net.vekn.vtes.views.ActionView.isBlindSpotForbiddenAgainst(p4, a4.id())).isTrue();
 
         // 5. Brainwash (100245): attaches to prey's uncontrolled minion
         CardTestHarness t5 = CardTestHarness.twoPlayer();
@@ -153,13 +154,14 @@ class MasterWave21Test {
         t9.playCardAction(t9.alice(), cbs9, 0, t9.alice());
         assertThat(cbs9.region()).isEqualTo(Region.IN_PLAY);
 
-        // 10. Danse Macabre (100491): attaches to controlled Sabbat vampire
+        // 10. Danse Macabre (100491): discards on play and marks controlled Sabbat vampire for turn
         CardTestHarness t10 = CardTestHarness.twoPlayer();
         CardView sab10 = t10.spawnVampire(t10.alice(), VAMP_KIASYD, 5);
         CardView dm10 = t10.spawnHandCard(t10.alice(), "100491");
         t10.enterMasterPhase(t10.alice(), 1);
         t10.playCardAction(t10.alice(), dm10, 0, t10.alice(), Arg.of(Attributes.TARGET_MINION, sab10.id()));
-        assertThat(dm10.attachedToId()).contains(sab10.id());
+        assertThat(dm10.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(sab10.optionalBoolean(Attributes.DANSE_MACABRE_UNLOCK, false)).isTrue();
 
         // 11. Demonstration (100522): Ventrue antitribu puts in play
         CardTestHarness t11 = CardTestHarness.twoPlayer();
@@ -185,8 +187,7 @@ class MasterWave21Test {
         t13.alice().set(Attributes.MASTER_ACTIONS, 1);
         StandardGameActions.startBloodHuntReferendum(t13.game(), bh13, t13.alice().id());
         t13.playCardAction(t13.alice(), efh13, 0, t13.alice());
-        assertThat(t13.game().view().currentReferendum().flatMap(ReferendumView::outcome))
-                .contains(ReferendumOutcome.FAILED);
+        assertThat(t13.game().view().currentReferendum()).isEmpty();
 
         // 14. Elysium: Sforzesco Castle (100630): puts unique location in play
         CardTestHarness t14 = CardTestHarness.twoPlayer();
@@ -219,16 +220,17 @@ class MasterWave21Test {
 
     @Test
     void part2All26MasterCards() {
-        // 17. Gangrel Conspiracy (100805): OOT cancels blood hunt
+        // 17. Gangrel Conspiracy (100805): OOT cancels a passed blood hunt on a Gangrel antitribu ([LSJ 20081203-2])
         CardTestHarness t17 = CardTestHarness.twoPlayer();
         CardView ga17 = t17.spawnVampire(t17.alice(), VAMP_GANGREL_ANTI, 5);
         CardView gc17 = t17.spawnHandCard(t17.alice(), "100805");
         t17.enterMinionPhase(t17.alice());
         t17.alice().set(Attributes.MASTER_ACTIONS, 1);
-        StandardGameActions.startBloodHuntReferendum(t17.game(), ga17, t17.alice().id());
+        ReferendumView bhRef17 = StandardGameActions.startBloodHuntReferendum(t17.game(), ga17, t17.alice().id());
+        bhRef17.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
         t17.playCardAction(t17.alice(), gc17, 0, t17.alice());
-        assertThat(t17.game().view().currentReferendum().flatMap(ReferendumView::outcome))
-                .contains(ReferendumOutcome.FAILED);
+        assertThat(t17.game().view().currentReferendum()).isEmpty();
+        assertThat(ga17.region()).isEqualTo(Region.READY);
 
         // 18. Giovanni Discrimination (100830): puts in play
         CardTestHarness t18 = CardTestHarness.twoPlayer();
@@ -303,18 +305,22 @@ class MasterWave21Test {
         t26.playCardAction(t26.alice(), ioy26, 0, t26.alice());
         assertThat(ioy26.region()).isEqualTo(Region.IN_PLAY);
 
-        // 27. Legacy of Caine (101086): attaches to other player's cap > 6 vamp & sets CANNOT_HUNT
+        // 27. Legacy of Caine (101086): attaches to other player's cap > 6 vamp & prohibits standard HUNT via ActionModifier
         CardTestHarness t27 = CardTestHarness.twoPlayer();
         CardView v27 = t27.spawnVampire(t27.bob(), VAMP_VENTRUE_8, 6);
         CardView loc27 = t27.spawnHandCard(t27.alice(), "101086");
         t27.enterMasterPhase(t27.alice(), 1);
         t27.playCardAction(t27.alice(), loc27, 0, t27.alice(), Arg.of(Attributes.TARGET_MINION, v27.id()));
-        assertThat(v27.optionalBoolean(Attributes.CANNOT_HUNT, false)).isTrue();
         assertThat(loc27.attachedToId()).contains(v27.id());
+        t27.enterMinionPhase(t27.bob());
+        assertThat(v27.usableGameActions().stream().anyMatch(d -> StandardGameActions.HUNT.equals(d.id()))).isFalse();
 
-        // 28. Legendary Vampire (101091): attaches to cap >= 7 vamp for +2 bleed & +2 votes
+        // 28. Legendary Vampire (101091): attaches to cap >= 7 vamp who entered ready during last influence phase
         CardTestHarness t28 = CardTestHarness.twoPlayer();
+        t28.game().view().set(Attributes.ROUND, 2);
         CardView v28 = t28.spawnVampire(t28.alice(), VAMP_VENTRUE_8, 6);
+        v28.set(Attributes.INFLUENCE_READY_TURN, 1);
+        v28.set(Attributes.INFLUENCE_READY_PLAYER, t28.alice().id());
         int baseBleed28 = v28.integerValue(Attributes.BLEED_AMOUNT, 1).value();
         int baseVotes28 = v28.integerValue(Attributes.VOTES, 0).value();
         CardView lv28 = t28.spawnHandCard(t28.alice(), "101091");
@@ -337,7 +343,9 @@ class MasterWave21Test {
         CardView mdp30 = t30.spawnHandCard(t30.alice(), "101152");
         t30.enterMasterPhase(t30.alice(), 1);
         t30.playCardAction(t30.alice(), mdp30, 0, t30.alice(), Arg.of(Attributes.TARGET_MINION, ma30.id()));
-        assertThat(ma30.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN)).contains("*");
+        assertThat(mdp30.attachedToId()).contains(ma30.id());
+        t30.enterMinionPhase(t30.bob());
+        assertThat(ma30.usableGameActions().stream().anyMatch(d -> StandardGameActions.BLEED.equals(d.id()))).isFalse();
 
         // 31. Mistrust (101228): moves ready scarce vampire to uncontrolled
         CardTestHarness t31 = CardTestHarness.twoPlayer();
@@ -347,9 +355,12 @@ class MasterWave21Test {
         t31.playCardAction(t31.alice(), mis31, 0, t31.alice(), Arg.of(Attributes.TARGET_MINION, sc31.id()));
         assertThat(sc31.region()).isEqualTo(Region.UNCONTROLLED);
 
-        // 32. New in Town (101278): attaches to cap < 8 vamp for -1 stealth
+        // 32. New in Town (101278): attaches to cap < 8 vamp who became ready since last turn for -1 stealth
         CardTestHarness t32 = CardTestHarness.twoPlayer();
+        t32.game().view().set(Attributes.ROUND, 2);
         CardView v32 = t32.spawnVampire(t32.bob(), VAMP_MALK, 4);
+        v32.set(Attributes.INFLUENCE_READY_TURN, 1);
+        v32.set(Attributes.INFLUENCE_READY_PLAYER, t32.bob().id());
         CardView nit32 = t32.spawnHandCard(t32.alice(), "101278");
         t32.enterMasterPhase(t32.alice(), 1);
         t32.playCardAction(t32.alice(), nit32, 0, t32.alice(), Arg.of(Attributes.TARGET_MINION, v32.id()));
@@ -485,29 +496,40 @@ class MasterWave21Test {
         t48.playCardAction(t48.alice(), taj48, 0, t48.alice());
         assertThat(banu48.booleanValue(Card.BLOOD_CURSED, false).value()).isFalse();
 
-        // 49. Thicker than Blood (101969): moves same-circle Blood Brother from uncontrolled to ready
+        // 49. Thicker than Blood (101969): moves same-circle unique Blood Brother from uncontrolled to ready
         CardTestHarness t49 = CardTestHarness.twoPlayer();
-        t49.spawnVampire(t49.alice(), VAMP_BB_ILSE, 5);
-        CardView barry49 = t49.spawnUncontrolled(t49.alice(), VAMP_BB_BARRY, 2);
+        CardView chicago1 = t49.spawnVampire(t49.alice(), "200170", 5); // Bobby Lemon (Chicago circle)
+        CardView chicago2 = t49.spawnUncontrolled(t49.alice(), "200697", 2); // Jerry (Chicago circle)
         CardView ttb49 = t49.spawnHandCard(t49.alice(), "101969");
         t49.enterMasterPhase(t49.alice(), 1);
-        t49.playCardAction(t49.alice(), ttb49, 0, t49.alice(), Arg.of(Attributes.TARGET_CARD, barry49.id()));
-        assertThat(barry49.region()).isEqualTo(Region.READY);
+        t49.playCardAction(t49.alice(), ttb49, 0, t49.alice(),
+                Arg.of(Attributes.TARGET_MINION, chicago1.id()),
+                Arg.of(Attributes.TARGET_CARD, chicago2.id()));
+        assertThat(chicago2.region()).isEqualTo(Region.READY);
 
-        // 50. Trophy: Diablerie (102029): attaches and sets CANNOT_CALL_BLOOD_HUNT
+        // 50. Trophy: Diablerie (102029): plays unattached, then moves onto Red List killer & grants CANNOT_CALL_BLOOD_HUNT
         CardTestHarness t50 = CardTestHarness.twoPlayer();
         CardView v50 = t50.spawnVampire(t50.alice(), VAMP_MALK, 4);
+        CardView rl50 = t50.spawnVampire(t50.bob(), VAMP_MALK, 4);
+        rl50.set(Card.RED_LIST, true);
         CardView td50 = t50.spawnHandCard(t50.alice(), "102029");
         t50.enterMasterPhase(t50.alice(), 1);
-        t50.playCardAction(t50.alice(), td50, 0, t50.alice(), Arg.of(Attributes.TARGET_MINION, v50.id()));
+        t50.playCardAction(t50.alice(), td50, 0, t50.alice());
+        assertThat(td50.region()).isEqualTo(Region.IN_PLAY);
+        StandardGameActions.openRedListTrophySearchIfApplicable(t50.game(), v50, rl50);
+        t50.provideArg(t50.alice(), Attributes.TARGET_CARD, td50.id());
         assertThat(v50.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()).isTrue();
 
-        // 51. Trophy: Wealth (102039): attaches with 5 counters
+        // 51. Trophy: Wealth (102039): plays unattached, then moves onto Red List killer with 5 counters
         CardTestHarness t51 = CardTestHarness.twoPlayer();
         CardView v51 = t51.spawnVampire(t51.alice(), VAMP_MALK, 4);
+        CardView rl51 = t51.spawnVampire(t51.bob(), VAMP_MALK, 4);
+        rl51.set(Card.RED_LIST, true);
         CardView tw51 = t51.spawnHandCard(t51.alice(), "102039");
         t51.enterMasterPhase(t51.alice(), 1);
-        t51.playCardAction(t51.alice(), tw51, 0, t51.alice(), Arg.of(Attributes.TARGET_MINION, v51.id()));
+        t51.playCardAction(t51.alice(), tw51, 0, t51.alice());
+        StandardGameActions.openRedListTrophySearchIfApplicable(t51.game(), v51, rl51);
+        t51.provideArg(t51.alice(), Attributes.TARGET_CARD, tw51.id());
         assertThat(tw51.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(5);
 
         // 52. Vox Domini (102132): OOT fails active referendum

@@ -184,6 +184,40 @@ public interface CostModifier {
             this(game, card, sourceCardView, actionType, payingMinion, payingPlayer, effectLevel,
                     baseBloodCost, basePoolCost, variableBloodCost, variablePoolCost, 0, 0, null);
         }
+
+        /**
+         * Returns {@code true} if this cost context represents a Political Action (either a
+         * {@code Political Action} library card or a political action provided by a Master,
+         * Location, Equipment, or Vampire such as {@code Black Forest Base} or
+         * {@code Bureaucratic Overload}).
+         *
+         * @return {@code true} for political actions
+         */
+        public boolean isPoliticalAction() {
+            if (actionType != null && actionType != GameActionType.ACTION) {
+                return false;
+            }
+            if (card != null) {
+                String type = card.get(Card.TYPE);
+                if (type != null && type.contains("Political Action")) {
+                    return true;
+                }
+            }
+            if (game != null && gameActionDefinition != null) {
+                boolean defPolitical = game.actionDefinitions().findById(gameActionDefinition.id())
+                        .map(d -> d.actionKind() == net.vekn.vtes.enums.ActionKind.POLITICAL)
+                        .orElse(false);
+                if (defPolitical) {
+                    return true;
+                }
+            }
+            if (game != null && actionType == GameActionType.ACTION) {
+                return game.view().currentAction()
+                        .map(a -> a.actionKind() == net.vekn.vtes.enums.ActionKind.POLITICAL)
+                        .orElse(false);
+            }
+            return false;
+        }
     }
 
     /**
@@ -215,6 +249,18 @@ public interface CostModifier {
          */
         default int availablePoolContribution(CostContext context, int effectiveBloodCost) {
             return 0;
+        }
+
+        /**
+         * Returns a shared counter budget that may be split across both blood and pool costs of the
+         * same card play (e.g. {@code Ravnos Cache} {@code 101552}, {@code [RTR 19960112]}), or
+         * {@code -1} if blood and pool contributions are independent.
+         *
+         * @param context the cost evaluation context
+         * @return non-negative shared blood+pool budget, or {@code -1} when not shared
+         */
+        default int sharedBloodAndPoolContribution(CostContext context) {
+            return -1;
         }
     }
 

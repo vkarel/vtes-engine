@@ -648,6 +648,19 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         if (contestedView == null) {
             return false;
         }
+        // Political Seizure (101416): proxy-contesting a specific targeted location entity.
+        UUID proxyTargetId = contestedView.optionalId(Attributes.PROXY_CONTEST_TARGET).orElse(null);
+        if (proxyTargetId != null) {
+            return hasView(proxyTargetId)
+                    && (getView(proxyTargetId).isInPlay() || getView(proxyTargetId).isAnyContested());
+        }
+        boolean proxyContestedByOther = views()
+                .filter(v -> !v.id().equals(contestedView.id()))
+                .filter(v -> v.isInPlay() || v.isAnyContested())
+                .anyMatch(v -> contestedView.id().equals(v.optionalId(Attributes.PROXY_CONTEST_TARGET).orElse(null)));
+        if (proxyContestedByOther) {
+            return true;
+        }
         String cardId = contestedView.optionalString(Attributes.CARD_ID).orElse(null);
         if (cardId == null) {
             return false;

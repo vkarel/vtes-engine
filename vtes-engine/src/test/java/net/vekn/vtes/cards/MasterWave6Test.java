@@ -199,6 +199,7 @@ class MasterWave6Test {
         CardView tLib = t.attachInPlayCard(t.alice(), aliceVamp, "102033");
         CardView tRev = t.attachInPlayCard(t.alice(), aliceVamp, "102037");
         CardView tNq = t.attachInPlayCard(t.alice(), aliceVamp, "102034");
+        tNq.set(Attributes.COUNTERS, 2);
         CardView tSp = t.attachInPlayCard(t.alice(), aliceVamp, "102038");
         t.game().reconcile();
 
@@ -399,8 +400,10 @@ class MasterWave6Test {
         DisciplineLevel expectedSan = sanBefore != null ? sanBefore.addLevel() : DisciplineLevel.INFERIOR;
         assertThat(bb.enumValue(Disciplines.SANGUINUS, DisciplineLevel.class).value()).isEqualTo(expectedSan);
 
-        // Cadet -> attached to uncontrolled Sabbat vampire, grants Black Hand
+        // Cadet -> attached to uncontrolled Sabbat vampire; grants Black Hand once controlled ([LSJ 20070322])
         t.playMaster(t.alice(), cadet, CardTestHarness.Arg.of(Attributes.TARGET_CARD, uncSab));
+        assertThat(CardRequirements.isBlackHand().test(t.game(), uncSab)).isFalse();
+        uncSab.moveTo(Region.READY);
         assertThat(CardRequirements.isBlackHand().test(t.game(), uncSab)).isTrue();
 
         // Feral Spirit -> Gangrel antitribu becomes Ahrimane, Sabbat, +1 [spi], sterile

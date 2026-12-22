@@ -102,8 +102,9 @@ class MasterWave17Test {
         CardView discardMe = t1.spawnHandCard(t1.alice(), CARD_GOVERN);
         t1.enterMinionPhase(t1.alice());
         t1.playAction(t1.alice(), "100035:search_weapon", t1.alice(), apparatus,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, weapon.id()),
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, discardMe.id()));
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, weapon.id()));
+        // Follow-up discard prompt runs after searched weapon enters hand
+        t1.provideArg(t1.alice(), Attributes.TARGET_CARD, discardMe.id());
         assertThat(isLocked(apparatus)).isTrue();
         assertThat(weapon.region()).isEqualTo(Region.HAND);
         assertThat(discardMe.region()).isEqualTo(Region.ASH_HEAP);
@@ -115,7 +116,7 @@ class MasterWave17Test {
         CardView alvusia = t2.spawnHandCard(t2.alice(), "100041");
         t2.enterMasterPhase(t2.alice(), 1);
         t2.playAction(t2.alice(), "100041", t2.alice(), alvusia);
-        assertThat(alvusia.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
+        assertThat(alvusia.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
         t2.enterMinionPhase(t2.alice());
         t2.declareBleed(t2.alice(), garg);
         int baseStr = garg.integerValue(Attributes.STRENGTH, 1).value();
@@ -123,7 +124,7 @@ class MasterWave17Test {
                 CardTestHarness.Arg.of(Attributes.OPTION, "STRENGTH"),
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, garg.id()));
         assertThat(garg.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(baseStr + 1);
-        assertThat(alvusia.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
+        assertThat(alvusia.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
 
         // 3. Antediluvian Awakening (100073): active player burns 1 pool on unlock phase end
         CardTestHarness t3 = CardTestHarness.twoPlayer();
@@ -147,11 +148,10 @@ class MasterWave17Test {
         t4.playAction(t4.alice(), POL_ANARCHIST_UPRISING, voter, pol);
         resolveUnblocked(t4);
         ReferendumView ref4 = t4.advanceReferendumTo(ReferendumState.POLLING);
-        int forBefore = ref4.optionalInteger(Attributes.VOTES_FOR, 0);
-        t4.playAction(t4.alice(), "100140:votes", t4.alice(), bastille,
-                CardTestHarness.Arg.of(Attributes.VOTE_SIDE, "FOR"));
+        int availBefore = ref4.availableVotesForPlayer(t4.alice());
+        t4.playAction(t4.alice(), "100140:votes", t4.alice(), bastille);
         assertThat(isLocked(bastille)).isTrue();
-        assertThat(ref4.optionalInteger(Attributes.VOTES_FOR, 0)).isEqualTo(forBefore + 1);
+        assertThat(ref4.availableVotesForPlayer(t4.alice())).isEqualTo(availBefore + 1);
 
         // 5. Blessings of the Loa (100186): Samedi cap 4+ gets +1 bleed per torpored vampire prey controls
         CardTestHarness t5 = CardTestHarness.twoPlayer();
@@ -199,7 +199,7 @@ class MasterWave17Test {
         CardView pol8 = t8.spawnHandCard(t8.alice(), POL_ANARCHIST_UPRISING);
         t8.enterMasterPhase(t8.alice(), 1);
         t8.playAction(t8.alice(), "102269", t8.alice(), conclave);
-        assertThat(conclave.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
+        assertThat(conclave.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(4);
         t8.enterMinionPhase(t8.alice());
         t8.playAction(t8.alice(), POL_ANARCHIST_UPRISING, justicar, pol8);
         ActionView act8 = t8.currentAction();
@@ -211,7 +211,7 @@ class MasterWave17Test {
         t8.playAction(t8.alice(), "102269:use", t8.alice(), conclave,
                 CardTestHarness.Arg.of(Attributes.OPTION, "STEALTH"));
         assertThat(act8.stealth()).isEqualTo(stealthBefore + 1);
-        assertThat(conclave.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
+        assertThat(conclave.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(3);
 
         // 9. Carthage Remembered (100302): Brujah prince gets +1 stealth on bleed actions
         CardTestHarness t9 = CardTestHarness.twoPlayer();
@@ -308,37 +308,43 @@ class MasterWave17Test {
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, target15.id()));
         assertThat(t15.currentAction().stealth()).isEqualTo(1);
 
-        // 16. Dis Pater (100548): remove 7 ash heap cards -> Giovanni bleed gets +1 bleed
+        // 16. Dis Pater (100548): remove 7 ash heap cards -> Giovanni bleed gets +1 bleed (BLOCKS_DECLINED)
         CardTestHarness t16 = CardTestHarness.twoPlayer();
         CardView gio = t16.spawnVampire(t16.alice(), VAMP_GIOVANNI, 5);
         CardView dp = t16.spawnHandCard(t16.alice(), "100548");
+        java.util.List<String> ashIds16 = new java.util.ArrayList<>();
         for (int i = 0; i < 7; i++) {
-            t16.spawnAshHeapCard(t16.alice(), CARD_GOVERN);
+            ashIds16.add(t16.spawnAshHeapCard(t16.alice(), CARD_GOVERN).id().toString());
         }
         t16.enterMasterPhase(t16.alice(), 1);
         t16.playAction(t16.alice(), "100548", t16.alice(), dp);
         t16.enterMinionPhase(t16.alice());
         ActionView bleed16 = t16.declareBleed(t16.alice(), gio);
+        t16.passActionImpulseTo(t16.bob());
+        t16.declineBlocks(t16.bob());
         int bleedBefore16 = bleed16.bleedAmount();
         t16.playAction(t16.alice(), "100548:bleed_boost", t16.alice(), dp,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, ""));
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, String.join(",", ashIds16)));
         assertThat(bleed16.bleedAmount()).isEqualTo(bleedBefore16 + 1);
         assertThat(t16.alice().ashHeap()).isEmpty();
 
-        // 17. Drop Point Network (100590): remove 7 ash heap cards -> fetch minion card from library
+        // 17. Drop Point Network (100590): remove 7 ash heap cards -> fetch minion card from library & discard 1
         CardTestHarness t17 = CardTestHarness.twoPlayer();
         t17.spawnVampire(t17.alice(), VAMP_BLACK_HAND, 5);
+        java.util.List<String> ashIds17 = new java.util.ArrayList<>();
         for (int i = 0; i < 7; i++) {
-            t17.spawnAshHeapCard(t17.alice(), CARD_GOVERN);
+            ashIds17.add(t17.spawnAshHeapCard(t17.alice(), CARD_GOVERN).id().toString());
         }
         CardView libAction = t17.spawnLibraryCard(t17.alice(), ACTION_THA);
-        t17.spawnHandCard(t17.alice(), CARD_GOVERN);
+        CardView handDiscard17 = t17.spawnHandCard(t17.alice(), CARD_GOVERN);
         CardView dpn = t17.spawnHandCard(t17.alice(), "100590");
         t17.enterMasterPhase(t17.alice(), 1);
         t17.playAction(t17.alice(), "100590", t17.alice(), dpn,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, ""),
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, String.join(",", ashIds17)),
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, libAction.id()));
+        t17.provideArg(t17.alice(), Attributes.TARGET_CARD, handDiscard17.id().toString());
         assertThat(libAction.region()).isEqualTo(Region.HAND);
+        assertThat(handDiscard17.region()).isEqualTo(Region.ASH_HEAP);
 
         // 18. Foundation Exhibit (100779): non-titled Toreador antitribu you control gets +1 vote
         CardTestHarness t18 = CardTestHarness.twoPlayer();
@@ -355,27 +361,26 @@ class MasterWave17Test {
 
     @Test
     void part2MastersBloodLocationsAurasAndContracts() {
-        // 19. Gird Minions (100831): move pool to vampire blood
+        // 19. Gird Minions (100831): move pool to controlled vampires via allocation
         CardTestHarness t19 = CardTestHarness.twoPlayer();
         CardView vamp19 = t19.spawnVampire(t19.alice(), VAMP_TREMERE, 2);
         CardView gird = t19.spawnHandCard(t19.alice(), "100831");
         int poolBefore19 = t19.alice().pool();
         t19.enterMasterPhase(t19.alice(), 1);
         t19.playAction(t19.alice(), "100831", t19.alice(), gird,
-                CardTestHarness.Arg.of(Attributes.TARGET_MINION, vamp19.id()),
-                CardTestHarness.Arg.of(Attributes.AMOUNT, "3"));
+                CardTestHarness.Arg.of(Attributes.ALLOCATIONS, vamp19.id() + ":3"));
         assertThat(t19.alice().pool()).isEqualTo(poolBefore19 - 3);
         assertThat(vamp19.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
 
-        // 20. Great Symposium (100853): fetch Kiasyd from crypt to uncontrolled + add 3 blood
+        // 20. Great Symposium (100853): fetch Kiasyd from crypt to uncontrolled + distribute 3 blood
         CardTestHarness t20 = CardTestHarness.twoPlayer();
         t20.spawnVampire(t20.alice(), VAMP_KIASYD, 5);
         CardView cryptKiasyd = t20.spawnCryptCard(t20.alice(), VAMP_KIASYD);
         CardView gs = t20.spawnHandCard(t20.alice(), "100853");
         t20.enterMasterPhase(t20.alice(), 1);
         t20.playAction(t20.alice(), "100853", t20.alice(), gs,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, cryptKiasyd.id()),
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, ""));
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, cryptKiasyd.id()));
+        t20.provideArg(t20.alice(), Attributes.ALLOCATIONS, cryptKiasyd.id() + ":3");
         assertThat(cryptKiasyd.region()).isEqualTo(Region.UNCONTROLLED);
         assertThat(cryptKiasyd.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
 
@@ -458,7 +463,7 @@ class MasterWave17Test {
         CardView imotl = t26.spawnHandCard(t26.alice(), "100967");
         t26.enterMasterPhase(t26.alice(), 1);
         t26.playAction(t26.alice(), "100967", t26.alice(), imotl);
-        assertThat(imotl.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
+        assertThat(imotl.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
         t26.enterMinionPhase(t26.alice());
         ActionView bleed26 = t26.declareBleed(t26.alice(), mummy);
         int bleedBefore26 = bleed26.bleedAmount();
@@ -475,8 +480,11 @@ class MasterWave17Test {
         t27.playAction(t27.alice(), "100979", t27.alice(), pact,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, treAnti.id()),
                 CardTestHarness.Arg.of(Attributes.OPTION, Disciplines.POTENCE));
-        assertThat(treAnti.enumValue(Disciplines.POTENCE, DisciplineLevel.class, null).value())
-                .isEqualTo(DisciplineLevel.SUPERIOR);
+        assertThat(net.vekn.vtes.cards.CardRequirements.hasSuperiorDiscipline(Disciplines.POTENCE)
+                .test(t27.game(), treAnti)).isTrue();
+        // [LSJ 19980303]: Plays cards as though having superior, without actually possessing the Discipline.
+        assertThat(treAnti.enumValue(Disciplines.POTENCE, DisciplineLevel.class, DisciplineLevel.NONE).value())
+                .isEqualTo(DisciplineLevel.NONE);
     }
 
     @Test
@@ -487,6 +495,7 @@ class MasterWave17Test {
         int poolBefore28 = t28.alice().pool();
         t28.enterMasterPhase(t28.alice(), 1);
         t28.playAction(t28.alice(), "100993", t28.alice(), inst);
+        t28.provideArg(t28.bob(), Attributes.OPTION, "YES");
         assertThat(t28.alice().pool()).isEqualTo(poolBefore28 + 2);
         assertThat(t28.game().view().edgeHolderId()).contains(t28.bob().id());
 
@@ -535,7 +544,7 @@ class MasterWave17Test {
         CardView pg = t32.spawnHandCard(t32.alice(), "101346");
         t32.enterMasterPhase(t32.alice(), 1);
         t32.playAction(t32.alice(), "101346", t32.alice(), pg);
-        assertThat(pg.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
+        assertThat(pg.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(3);
         t32.enterMinionPhase(t32.alice());
         ActionView bleed32 = t32.declareBleed(t32.alice(), tor32);
         assertThat(bleed32.bleedAmount()).isEqualTo(2);
@@ -666,8 +675,9 @@ class MasterWave17Test {
         int poolBefore40 = t40.alice().pool();
         CardView pds = t40.spawnHandCard(t40.alice(), "102366");
         t40.enterMasterPhase(t40.alice(), 1);
-        t40.playAction(t40.alice(), "102366", t40.alice(), pds,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, ac1.id()));
+        t40.playAction(t40.alice(), "102366", t40.alice(), pds);
+        t40.provideArg(t40.alice(), Attributes.TARGET_CARD, ac1.id());
+        t40.provideArg(t40.bob(), Attributes.TARGET_CARD, bc1.id());
         assertThat(t40.alice().pool()).isEqualTo(poolBefore40 + 1);
         assertThat(ac1.region()).isEqualTo(Region.UNCONTROLLED);
         assertThat(bc1.region()).isEqualTo(Region.UNCONTROLLED);
@@ -740,12 +750,12 @@ class MasterWave17Test {
         CardView disc45 = t45.spawnHandCard(t45.alice(), CARD_GOVERN);
         t45.playAction(t45.alice(), "101849:search", t45.alice(), ssc,
                 CardTestHarness.Arg.of(Attributes.TARGET_MINION, ta45.id()),
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, libTha.id()),
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, disc45.id()));
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, libTha.id()));
         assertThat(isLocked(ssc)).isTrue();
         assertThat(ta45.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
         assertThat(libTha.region()).isEqualTo(Region.HAND);
-        assertThat(disc45.region()).isEqualTo(Region.ASH_HEAP);
+        // Under hand size (2 <= 7), no discard is forced; FRAGMENT_DISCARD_PENDING is flagged for over-limit hands.
+        assertThat(disc45.region()).isEqualTo(Region.HAND);
 
         // 46. St. Patrick's Cathedral, New York (102390): unlock phase lock -> reorder top 3 library
         CardTestHarness t46 = CardTestHarness.twoPlayer();
@@ -761,8 +771,8 @@ class MasterWave17Test {
         CardView libB = t46.spawnLibraryCard(t46.alice(), ACTION_THA);
         CardView libC = t46.spawnLibraryCard(t46.alice(), COMBAT_POT);
         t46.playAction(t46.alice(), "102390:scry", t46.alice(), stp,
-                CardTestHarness.Arg.of(Attributes.OPTION, "KEEP_TOP"),
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, libC.id() + "," + libA.id() + "," + libB.id()));
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD_2, libC.id() + "," + libA.id() + "," + libB.id()),
+                CardTestHarness.Arg.of(Attributes.OPTION, "KEEP_TOP"));
         assertThat(isLocked(stp)).isTrue();
         assertThat(t46.alice().library().getFirst().id()).isEqualTo(libC.id());
 
@@ -827,13 +837,18 @@ class MasterWave17Test {
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, cryptScarce.id()));
         assertThat(cryptScarce.region()).isEqualTo(Region.UNCONTROLLED);
 
-        // 52. Ventrue Directorate Assembly (102108): ready Ventrue get +1 vote
+        // 52. Ventrue Directorate Assembly (102108): ready Ventrue get +1 vote during political actions
         CardTestHarness t52 = CardTestHarness.twoPlayer();
         CardView ven52 = t52.spawnVampire(t52.alice(), VAMP_VENTRUE, 5);
         CardView vda = t52.spawnHandCard(t52.alice(), "102108");
+        CardView pol52 = t52.spawnHandCard(t52.alice(), "101053"); // Kindred Segregation (untitled political action)
         int votesBefore52 = ven52.integerValue(Attributes.VOTES, 0).value();
         t52.enterMasterPhase(t52.alice(), 1);
         t52.playAction(t52.alice(), "102108", t52.alice(), vda);
+        assertThat(ven52.integerValue(Attributes.VOTES, 0).value()).isEqualTo(votesBefore52);
+        t52.enterMinionPhase(t52.alice());
+        t52.playCardAction(t52.alice(), pol52, 0, ven52);
+        t52.passAllActionImpulse();
         assertThat(ven52.integerValue(Attributes.VOTES, 0).value()).isEqualTo(votesBefore52 + 1);
     }
 }

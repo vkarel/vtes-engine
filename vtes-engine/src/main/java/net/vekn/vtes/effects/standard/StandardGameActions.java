@@ -1853,8 +1853,31 @@ public final class StandardGameActions {
                 .usable(StandardGameActions::isUnresolvedPermanentContestDuringUnlock)
                 .mandatory(StandardGameActions::isUnresolvedPermanentContestDuringUnlock)
                 .evaluate((game, actionView) -> actionView.subject().ifPresent(perm -> {
+                    // Political Seizure (101416) [LSJ 19980223]: if the targeted location's
+                    // controller yields, burn Political Seizure and transfer control of the location.
+                    View polSeizure = game.views()
+                            .filter(v -> v.isAnyContested() || v.isInPlay())
+                            .filter(v -> "101416".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && perm.id().equals(v.optionalId(Attributes.PROXY_CONTEST_TARGET).orElse(null)))
+                            .findFirst()
+                            .orElse(null);
+                    if (polSeizure != null) {
+                        PlayerView stealer = game.view().player(polSeizure.controllerId());
+                        polSeizure.set(Attributes.PROXY_CONTEST_TARGET, (UUID) null);
+                        polSeizure.set(Attributes.CONTESTED_IN_PLAY, false);
+                        polSeizure.set(Attributes.PRE_CONTEST_REGION, (String) null);
+                        burnPermanentToAshHeap(game, polSeizure);
+                        perm.set(Attributes.CONTESTED_IN_PLAY, false);
+                        perm.set(Attributes.PRE_CONTEST_REGION, (String) null);
+                        perm.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, (String) null);
+                        if (stealer != null && !stealer.isOusted()) {
+                            transferPermanentControl(game, perm, stealer);
+                        }
+                        return;
+                    }
                     UUID ownerId = perm.ownerId();
                     UUID controllerId = perm.controllerId();
+                    perm.set(Attributes.PROXY_CONTEST_TARGET, (UUID) null);
                     perm.attachedToId()
                             .map(game::getView)
                             .ifPresent(host -> host.detachView(perm));
@@ -2497,42 +2520,7 @@ public final class StandardGameActions {
      * @return a configured {@link GameActionDefinitionBuilder}
      */
     public static GameActionDefinitionBuilder disciplineMaster(String discipline) {
-        Objects.requireNonNull(discipline, "Discipline is null");
-        BiPredicate<Game, View> validTarget = allOf(
-                isReady(), isVampire(), not(hasSuperiorDiscipline(discipline)));
-        return GameActionDefinitionBuilder.create()
-                .master()
-                .assignable(isPlayer())
-                .usable(allOf(
-                        inPhase(Phase.MASTER),
-                        CardRequirements.existsViewMatching(validTarget)))
-                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                        .description("Choose a ready vampire to receive " + discipline)
-                        .entityTypes(EntityType.MINION)
-                        .regions(Region.READY)
-                        .candidates(actionView -> actionView.game().views()
-                                .filter(v -> validTarget.test(actionView.game(), v))
-                                .map(View::id)
-                                .toList())
-                        .build())
-                .evaluate((game, actionView) -> {
-                    View card = actionView.provider()
-                            .filter(v -> v.type() == EntityType.CARD)
-                            .or(() -> actionView.subject().filter(v -> v.type() == EntityType.CARD))
-                            .orElseThrow(() -> TraceContext.of(actionView, "disciplineMaster")
-                                    .noSuchElement("Subject is missing for discipline master action")
-                                    .build());
-                    View targetMinion = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
-                    card.moveTo(Region.IN_PLAY);
-                    if (card.providedAttributeEffects(targetMinion).isEmpty()) {
-                        String sourceName = card.optionalCard().map(Card::name).orElse(null);
-                        disciplineMasterEffects(discipline, sourceName).forEach(card::addAttributeEffect);
-                    }
-                    targetMinion.attachView(card);
-                    if (card.optionalId(Attributes.CONTROLLER).isPresent()) {
-                        card.controller().reconcile();
-                    }
-                });
+        return net.vekn.vtes.cards.library.master.MasterCardHelpers.disciplineMaster(discipline, null);
     }
 
     /**
@@ -3298,251 +3286,71 @@ public final class StandardGameActions {
     public static EntityChoiceArgument blockingMinionTargetArgument(
             boolean ownControlOnly,
             BiPredicate<Game, View> requirement) {
-        Objects.requireNonNull(requirement, "requirement is null");
-        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .description("Choose the blocking minion")
-                .entityTypes(EntityType.MINION, EntityType.CARD)
-                .regions(Region.READY)
-                .candidates(actionView -> {
-                    Game game = actionView.game();
-                    return game.view().currentAction()
-                            .flatMap(ActionView::blockingMinionId)
-                            .filter(game::hasView)
-                            .map(game::getView)
-                            .filter(target -> !ownControlOnly
-                                    || target.optionalId(Attributes.CONTROLLER)
-                                    .map(actionView.controllerId()::equals)
-                                    .orElse(false))
-                            .filter(target -> requirement.test(game, target))
-                            .map(target -> List.of(target.id()))
-                            .orElse(List.of());
-                })
-                .build();
+        return StandardTargetArguments.blockingMinionTargetArgument(ownControlOnly, requirement);
     }
 
     /**
-     * Creates a structured {@link EntityChoiceArgument} selecting a locked ready minion
-     * controlled by the reacting player that can unlock and attempt to block right now and
-     * satisfies {@code minionRequirement}.
-     *
-     * @param minionRequirement additional requirement tested against candidate minions
-     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     * Delegates to {@link StandardTargetArguments#unlockAndBlockTargetArgument}.
      */
     public static EntityChoiceArgument unlockAndBlockTargetArgument(BiPredicate<Game, View> minionRequirement) {
-        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
-        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .description("Choose a locked minion to unlock and attempt to block")
-                .entityTypes(EntityType.MINION, EntityType.CARD)
-                .regions(Region.READY)
-                .candidates(actionView -> {
-                    Game game = actionView.game();
-                    UUID ctrlId = actionView.controllerId();
-                    return game.views()
-                            .filter(v -> v.optionalId(Attributes.CONTROLLER).map(ctrlId::equals).orElse(false)
-                                    && canMinionAttemptUnlockBlock(game, v)
-                                    && minionRequirement.test(game, v))
-                            .map(View::id)
-                            .toList();
-                })
-                .build();
+        return StandardTargetArguments.unlockAndBlockTargetArgument(minionRequirement);
     }
 
     /**
-     * Returns an argument validator requiring a non-blank UUID matching the
-     * currently
-     * declared blocking minion on the active {@link ActionView}, optionally
-     * restricted
-     * to minions controlled by the reacting player.
-     *
-     * @param ownControlOnly {@code true} to require the blocking minion to be
-     *                       controlled by
-     *                       the reacting player
-     * @return action-aware blocking minion target validation predicate
+     * Delegates to {@link StandardTargetArguments#blockingMinionTargetValidator}.
      */
     public static BiPredicate<GameActionView, String> blockingMinionTargetValidator(boolean ownControlOnly) {
         return blockingMinionTargetValidator(ownControlOnly, (game, target) -> true);
     }
 
     /**
-     * Returns an argument validator requiring a non-blank UUID matching the
-     * currently
-     * declared blocking minion on the active {@link ActionView}, optionally
-     * restricted
-     * to minions controlled by the reacting player and satisfying
-     * {@code requirement}.
-     *
-     * @param ownControlOnly {@code true} to require the blocking minion to be
-     *                       controlled by
-     *                       the reacting player
-     * @param requirement    additional requirement predicate tested against the
-     *                       blocking
-     *                       minion, must not be null
-     * @return action-aware blocking minion target validation predicate
+     * Delegates to {@link StandardTargetArguments#blockingMinionTargetValidator}.
      */
     public static BiPredicate<GameActionView, String> blockingMinionTargetValidator(
             boolean ownControlOnly,
             BiPredicate<Game, View> requirement) {
-        Objects.requireNonNull(requirement, "requirement is null");
-        return (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                return false;
-            }
-            try {
-                UUID targetId = UUID.fromString(valueStr.trim());
-                Game game = actionView.game();
-                Optional<UUID> activeBlockerId = game.view().currentAction()
-                        .flatMap(ActionView::blockingMinionId);
-                if (!Optional.of(targetId).equals(activeBlockerId)) {
-                    return false;
-                }
-                View target = game.getView(targetId);
-                if (ownControlOnly && !target.optionalId(Attributes.CONTROLLER)
-                        .map(actionView.controllerId()::equals)
-                        .orElse(false)) {
-                    return false;
-                }
-                return requirement.test(game, target);
-            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
-                return false;
-            }
-        };
+        return StandardTargetArguments.blockingMinionTargetValidator(ownControlOnly, requirement);
     }
 
     /**
-     * Tests whether {@code candidate} is a locked, ready minion eligible to unlock
-     * and
-     * attempt a normal (or passive cross-table) block against the active
-     * {@link ActionView} right now.
-     *
-     * @param game      the game instance
-     * @param candidate the locked candidate blocking minion view
-     * @return {@code true} if {@code candidate} may unlock and attempt to block
+     * Delegates to {@link ActionModifierReactionHelpers#canMinionAttemptUnlockBlock}.
      */
     public static boolean canMinionAttemptUnlockBlock(Game game, View candidate) {
         return ActionModifierReactionHelpers.canMinionAttemptUnlockBlock(game, candidate);
     }
 
     /**
-     * Returns an argument validator requiring a non-blank UUID referencing a locked
-     * minion
-     * controlled by the reacting player that can unlock and attempt to block right
-     * now and
-     * satisfies {@code minionRequirement}.
-     *
-     * @param minionRequirement additional requirement tested against the target
-     *                          minion,
-     *                          must not be null
-     * @return action-aware unlock-and-block target validation predicate
+     * Delegates to {@link StandardTargetArguments#unlockAndBlockTargetValidator}.
      */
     public static BiPredicate<GameActionView, String> unlockAndBlockTargetValidator(
             BiPredicate<Game, View> minionRequirement) {
-        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
-        return (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                return false;
-            }
-            try {
-                UUID targetId = UUID.fromString(valueStr.trim());
-                Game game = actionView.game();
-                View target = game.getView(targetId);
-                return target.optionalId(Attributes.CONTROLLER)
-                        .map(actionView.controllerId()::equals)
-                        .orElse(false)
-                        && canMinionAttemptUnlockBlock(game, target)
-                        && minionRequirement.test(game, target);
-            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
-                return false;
-            }
-        };
+        return StandardTargetArguments.unlockAndBlockTargetValidator(minionRequirement);
     }
 
     /**
-     * Creates a structured {@link EntityChoiceArgument} selecting a minion matching
-     * {@code minionRequirement} in the specified {@code regions} (defaulting to
-     * {@link Region#READY} when omitted).
-     *
-     * @param minionRequirement requirement predicate tested against candidate minions, must not be null
-     * @param regions           candidate regions (defaults to {@link Region#READY} when empty)
-     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     * Delegates to {@link StandardTargetArguments#minionTargetArgument}.
      */
     public static EntityChoiceArgument minionTargetArgument(
             BiPredicate<Game, View> minionRequirement,
             Region... regions) {
-        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
-        Region[] effectiveRegions = (regions == null || regions.length == 0)
-                ? new Region[]{Region.READY}
-                : regions;
-        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .entityTypes(EntityType.MINION, EntityType.CARD)
-                .regions(effectiveRegions)
-                .candidates(actionView -> {
-                    Game game = actionView.game();
-                    return game.views()
-                            .filter(v -> isMinion().test(game, v) && minionRequirement.test(game, v))
-                            .map(View::id)
-                            .toList();
-                })
-                .build();
+        return StandardTargetArguments.minionTargetArgument(minionRequirement, regions);
     }
 
     /**
-     * Creates a structured {@link EntityChoiceArgument} selecting a ready minion controlled by a
-     * Methuselah other than the acting player and satisfying {@code minionRequirement}.
-     *
-     * @param minionRequirement requirement predicate tested against candidate minions, must not be null
-     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     * Delegates to {@link StandardTargetArguments#otherControllerMinionTargetArgument}.
      */
     public static EntityChoiceArgument otherControllerMinionTargetArgument(
             BiPredicate<Game, View> minionRequirement) {
-        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
-        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .description("Choose a ready minion controlled by another Methuselah")
-                .entityTypes(EntityType.MINION, EntityType.CARD)
-                .regions(Region.READY)
-                .candidates(actionView -> {
-                    Game game = actionView.game();
-                    UUID ctrlId = actionView.controllerId();
-                    return game.views()
-                            .filter(v -> isMinion().test(game, v)
-                                    && minionRequirement.test(game, v)
-                                    && !ctrlId.equals(v.controllerId()))
-                            .map(View::id)
-                            .toList();
-                })
-                .build();
+        return StandardTargetArguments.otherControllerMinionTargetArgument(minionRequirement);
     }
 
     /**
-     * Creates a structured {@link EntityChoiceArgument} selecting a vampire controlled by the
-     * action controller in the specified {@code regions} (defaulting to {@link Region#READY} and
-     * {@link Region#TORPOR} when omitted) and satisfying {@code vampireRequirement}.
-     *
-     * @param vampireRequirement requirement predicate tested against candidate vampires, must not be null
-     * @param regions            candidate regions (defaults to {@link Region#READY}, {@link Region#TORPOR})
-     * @return configured {@link EntityChoiceArgument} for {@link Attributes#TARGET_MINION}
+     * Delegates to {@link StandardTargetArguments#controlledVampireTargetArgument}.
      */
     public static EntityChoiceArgument controlledVampireTargetArgument(
             BiPredicate<Game, View> vampireRequirement,
             Region... regions) {
-        Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
-        Region[] effectiveRegions = (regions == null || regions.length == 0)
-                ? new Region[]{Region.READY, Region.TORPOR}
-                : regions;
-        return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .description("Choose a vampire you control")
-                .entityTypes(EntityType.MINION, EntityType.CARD)
-                .regions(effectiveRegions)
-                .candidates(actionView -> {
-                    Game game = actionView.game();
-                    UUID ctrlId = actionView.controllerId();
-                    return game.views()
-                            .filter(v -> v.optionalId(Attributes.CONTROLLER).map(ctrlId::equals).orElse(false)
-                                    && isVampire().test(game, v)
-                                    && vampireRequirement.test(game, v))
-                            .map(View::id)
-                            .toList();
-                })
-                .build();
+        return StandardTargetArguments.controlledVampireTargetArgument(vampireRequirement, regions);
     }
 
     /**
@@ -3619,80 +3427,22 @@ public final class StandardGameActions {
      */
     public static BiPredicate<GameActionView, String> minionTargetValidator(
             BiPredicate<Game, View> minionRequirement) {
-        Objects.requireNonNull(minionRequirement, "minionRequirement is null");
-        return (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                return false;
-            }
-            try {
-                UUID targetId = UUID.fromString(valueStr.trim());
-                View target = actionView.game().getView(targetId);
-                return isMinion().test(actionView.game(), target)
-                        && minionRequirement.test(actionView.game(), target);
-            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
-                return false;
-            }
-        };
+        return StandardTargetArguments.minionTargetValidator(minionRequirement);
     }
 
     /**
-     * Returns an argument validator requiring a non-blank UUID referencing a
-     * vampire controlled by
-     * the acting player that also satisfies {@code vampireRequirement}.
-     *
-     * @param vampireRequirement additional requirement tested against the vampire
-     *                           target, must not be null
-     * @return action-aware controlled vampire target validation predicate
+     * Delegates to {@link StandardTargetArguments#controlledVampireTargetValidator}.
      */
     public static BiPredicate<GameActionView, String> controlledVampireTargetValidator(
             BiPredicate<Game, View> vampireRequirement) {
-        Objects.requireNonNull(vampireRequirement, "vampireRequirement is null");
-        return (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                return false;
-            }
-            try {
-                UUID targetId = UUID.fromString(valueStr.trim());
-                View target = actionView.game().getView(targetId);
-                UUID controllerId = actionView.controllerId();
-                return target.optionalId(Attributes.CONTROLLER).map(controllerId::equals).orElse(false)
-                        && isVampire().test(actionView.game(), target)
-                        && vampireRequirement.test(actionView.game(), target);
-            } catch (IllegalArgumentException | EngineNoSuchElementException e) {
-                return false;
-            }
-        };
+        return StandardTargetArguments.controlledVampireTargetValidator(vampireRequirement);
     }
 
     /**
-     * Returns an argument validator requiring a strictly positive integer amount no
-     * greater than
-     * the current blood counters on the {@link Attributes#TARGET_MINION} gathered
-     * earlier in
-     * {@code actionView} (for cards like Minion Tap).
-     *
-     * @return action-aware Minion Tap amount validation predicate
+     * Delegates to {@link StandardTargetArguments#minionTapAmountValidator}.
      */
     public static BiPredicate<GameActionView, String> minionTapAmountValidator() {
-        return (actionView, valueStr) -> {
-            if (actionView == null || valueStr == null || valueStr.isBlank()) {
-                return false;
-            }
-            Optional<Integer> amount = Conversions.optionalInteger(valueStr);
-            if (amount.isEmpty() || amount.get() <= 0) {
-                return false;
-            }
-            Optional<UUID> targetId = actionView.optionalId(Attributes.TARGET_MINION);
-            if (targetId.isEmpty()) {
-                return false;
-            }
-            try {
-                View target = actionView.game().getView(targetId.get());
-                return amount.get() <= target.optionalInteger(Attributes.BLOOD, 0);
-            } catch (EngineNoSuchElementException e) {
-                return false;
-            }
-        };
+        return StandardTargetArguments.minionTapAmountValidator();
     }
 
     /**
@@ -5305,6 +5055,28 @@ public final class StandardGameActions {
             BiPredicate<Game, View> actingFilter,
             java.util.function.ToIntBiFunction<Game, ActionView> dynamicStealth) {
         return MasterLocationActions.stealLocationAction(actionId, name, actingFilter, dynamicStealth);
+    }
+
+    /**
+     * Delegates to {@link MasterLocationActions#stealLocationAction(String, String, BiPredicate, java.util.function.ToIntBiFunction, String[], Sect[])}.
+     *
+     * @param actionId       unique provided game action ID
+     * @param name           human-readable action name
+     * @param actingFilter   predicate matching eligible acting minions
+     * @param dynamicStealth optional dynamic stealth function, may be null
+     * @param requiredClans  optional required clans on {@link ActionDefinition}, may be null/empty
+     * @param requiredSects  optional required sects on {@link ActionDefinition}, may be null/empty
+     * @return configured {@link GameActionDefinitionBuilder}
+     */
+    public static GameActionDefinitionBuilder stealLocationAction(
+            String actionId,
+            String name,
+            BiPredicate<Game, View> actingFilter,
+            java.util.function.ToIntBiFunction<Game, ActionView> dynamicStealth,
+            String[] requiredClans,
+            Sect[] requiredSects) {
+        return MasterLocationActions.stealLocationAction(
+                actionId, name, actingFilter, dynamicStealth, requiredClans, requiredSects);
     }
 
     /**

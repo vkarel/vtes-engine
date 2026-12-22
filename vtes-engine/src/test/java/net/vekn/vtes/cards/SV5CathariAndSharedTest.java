@@ -188,7 +188,7 @@ class SV5CathariAndSharedTest {
         CardView anson = t.spawnVampire(t.bob(), ANSON, 8);
         CardView wsn = t.spawnHandCard(t.alice(), "102142");
         CardView bobInv = t.spawnInPlayCard(t.bob(), PROTRACTED_INVESTMENT);
-        bobInv.set(Attributes.COUNTERS, 3);
+        bobInv.set(Attributes.BLOOD, 3);
 
         t.enterMasterPhase(t.alice(), 1);
         t.playMaster(t.alice(), wsn);
@@ -225,7 +225,7 @@ class SV5CathariAndSharedTest {
         assertThat(t.game().view().currentAction().orElseThrow().effectiveTargetPlayerId())
                 .contains(t.bob().id());
         t.resolveCurrentActionUnblocked();
-        assertThat(bobInv.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
+        assertThat(bobInv.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
         assertThat(t.alice().pool()).isEqualTo(alicePoolBefore + 1);
     }
 }

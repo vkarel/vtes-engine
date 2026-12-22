@@ -211,7 +211,12 @@ class NewBlood3CRavnosTest {
         }
 
         t.enterMasterPhase(t.alice(), 1);
-        t.playMaster(t.alice(), cache, Arg.of(Attributes.TARGET_CARD, magnum));
+        t.playMaster(t.alice(), cache);
+        // Resolution follow-up prompt ("102351:load") selects non-unique equipment after cancel window
+        assertThat(t.game().view().currentGameAction()).isPresent();
+        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
+                .isEqualTo("102351:load");
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, magnum);
         assertThat(cache.region()).isEqualTo(Region.IN_PLAY);
         assertThat(magnum.region()).isEqualTo(Region.REMOVED);
         assertThat(cache.attachedViews()).anyMatch(v -> v.id().equals(magnum.id()));

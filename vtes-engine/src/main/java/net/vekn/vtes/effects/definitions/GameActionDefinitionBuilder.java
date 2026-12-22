@@ -1555,6 +1555,31 @@ public class GameActionDefinitionBuilder {
                         && subject.isUsedThisTurn("100907:restricted")) {
                     return false;
                 }
+                if (actionType != GameActionType.USE && actionCardId.isPresent() && game.hasView(game.id())) {
+                    String bannedCards = game.view().optionalString(Attributes.DARK_INFLUENCES_BANNED_CARDS).orElse("");
+                    if (!bannedCards.isBlank()) {
+                        String cid = actionCardId.get();
+                        for (String token : bannedCards.split(",")) {
+                            if (cid.equals(token.trim())) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+                if ((actionType == GameActionType.MODIFIER || actionType == GameActionType.REACTION)
+                        && game.hasView(game.id())
+                        && game.view().currentAction()
+                        .map(a -> a.optionalBoolean(Attributes.WOULD_BE_SUCCESSFUL_PHASE_ENTERED, false))
+                        .orElse(false)) {
+                    // [LSJ 20050422]: Once an "about to be / would be successful" effect (e.g., Dis Pater)
+                    // has been played, earlier-window modifiers/reactions (e.g., Deflection, Conditioning)
+                    // cannot be played afterwards.
+                    boolean allowedLate = resolvedEffectDef != null
+                            && (resolvedEffectDef.isUsablePostAction() || resolvedEffectDef.wakesSubject());
+                    if (!allowedLate) {
+                        return false;
+                    }
+                }
                 if (actionType == GameActionType.ACTION
                         && resolvedActionDef != null
                         && resolvedActionDef.actionKind() == ActionKind.POLITICAL
@@ -2253,7 +2278,8 @@ public class GameActionDefinitionBuilder {
             } else if (actionType == GameActionType.REACTION && !isReflex) {
                 cancelBase = cancelBase.and((game, subject) -> subject == null
                         || !isReactionCardPlay(game, cardId, actionType, false)
-                        || !TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS));
+                        || (!TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS)
+                        && !ActionView.isBlindSpotForbiddenAgainstCurrentActor(game, subject)));
                 if (cardId != null && !cardId.isBlank()) {
                     cancelBase = cancelBase.and((game, subject) -> !isReactionCardPlay(game, cardId, actionType, false)
                             || game.view().currentAction().isEmpty()
@@ -2271,7 +2297,14 @@ public class GameActionDefinitionBuilder {
                     (game, subject) -> CardRequirements.hasPriority().test(game, subject)
                             || (game != null && subject != null
                             && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
-                            && (game.view().currentCombat()
+                            && game.view().currentWindow() != GameWindow.PAY_COST
+                            && (((game.view().currentWindow() == GameWindow.UNLOCK_PHASE
+                            || game.view().currentWindow() == GameWindow.INFLUENCE_PHASE)
+                            && game.view().currentGameAction().isEmpty())
+                            || (game.view().currentWindow() == GameWindow.MINION_PHASE_ACTION
+                            && game.view().currentGameAction().isEmpty()
+                            && game.view().optionalId(Attributes.XTC_HUNT_WINDOW_VAMP).isPresent())
+                            || game.view().currentCombat()
                             .flatMap(net.vekn.vtes.views.CombatView::impulsePlayerId)
                             .map(subject.id()::equals).orElse(false)
                             || game.view().currentAction()
@@ -2280,9 +2313,18 @@ public class GameActionDefinitionBuilder {
                             || game.view().currentReferendum()
                             .flatMap(ReferendumView::impulsePlayerId)
                             .map(subject.id()::equals).orElse(false))),
-                    CardRequirements.hasMasterAction(),
+                    (game, subject) -> CardRequirements.hasMasterAction().test(game, subject)
+                            || (outOfTurnAllowOwnTurn
+                            && game != null
+                            && game.view().phase() != Phase.MASTER
+                            && CardRequirements.isActivePlayer().test(game, subject)
+                            && subject instanceof net.vekn.vtes.views.PlayerView p
+                            && !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false)),
                     (game, subject) -> !(subject instanceof net.vekn.vtes.views.PlayerView p)
-                            || (outOfTurnAllowOwnTurn && CardRequirements.isActivePlayer().test(game, subject))
+                            || (outOfTurnAllowOwnTurn
+                            && CardRequirements.isActivePlayer().test(game, subject)
+                            && game != null
+                            && game.view().phase() == Phase.MASTER)
                             || !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
                     : CardRequirements.allOf(
                     CardRequirements.inPhase(Phase.MASTER),
@@ -2590,6 +2632,7 @@ public class GameActionDefinitionBuilder {
                 base = base.and((game, subject) -> subject == null
                         || !isReactionCardPlay(game, cardId, actionType, isReflex)
                         || (!TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS)
+                        && !ActionView.isBlindSpotForbiddenAgainstCurrentActor(game, subject)
                         && !net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
                         .forbidsPolarisCoachReaction(game, subject)));
                 if (!wakesSubject && !postBlock && !usableByLockedMinion) {
@@ -2648,7 +2691,7 @@ public class GameActionDefinitionBuilder {
                                     return !isCombatPlayer || ctrl.equals(c.impulsePlayerId().get());
                                 }).orElse(false)
                                 : CardRequirements.hasCombatImpulse());
-                if (!nonCombatant && cardId != null && !cardId.isBlank()) {
+                if (!nonCombatant && !isInPlayProvided && cardId != null && !cardId.isBlank()) {
                     String finalCardId = cardId;
                     base = base.and((game, subject) -> {
                         if (game == null || subject == null) {

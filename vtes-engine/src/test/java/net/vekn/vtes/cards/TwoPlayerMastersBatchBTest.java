@@ -506,8 +506,12 @@ class TwoPlayerMastersBatchBTest {
         f.game().registerEntity(zombie2);
         f.game().reconcile();
 
-        // Burn zombie1 -> Cursed Abattoir gains 1 counter
+        // Burn zombie1 -> Cursed Abattoir opens optional counter prompt ("you can add 1 counter")
         f.game().queue().push(Events.changeMinionRegion(zombie1.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
+        drain(f.game());
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .argumentName(Attributes.OPTION).value("ADD").build());
         drain(f.game());
         assertThat(abattoir.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
 

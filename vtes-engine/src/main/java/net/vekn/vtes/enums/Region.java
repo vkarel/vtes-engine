@@ -68,5 +68,11 @@ public enum Region {
      * Temporary region for cards with an open game action currently being played
      * (removed from hand, not yet in play or in the ash heap).
      */
-    AS_IS_PLAYED
+    AS_IS_PLAYED,
+
+    /**
+     * Face-down research area containing cards set aside for research-area effects
+     * (e.g., {@code Development} {@code 100535}).
+     */
+    RESEARCH
 }

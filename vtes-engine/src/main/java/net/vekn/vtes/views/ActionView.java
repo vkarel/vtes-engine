@@ -503,11 +503,19 @@ public class ActionView extends View {
         return action.optionalId(Attributes.SOURCE_CARD)
                 .flatMap(id -> findView(game, id))
                 .filter(View::isInPlay)
-                .flatMap(v -> v.attachedToId()
-                        .flatMap(hid -> findView(game, hid))
-                        .filter(CardView.class::isInstance)
-                        .flatMap(h -> h.optionalId(Attributes.CONTROLLER))
-                        .or(() -> v.optionalId(Attributes.CONTROLLER)));
+                .flatMap(v -> {
+                    boolean isMasterCard = v.optionalCard()
+                            .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)))
+                            .orElse(false);
+                    if (isMasterCard) {
+                        return v.optionalId(Attributes.CONTROLLER);
+                    }
+                    return v.attachedToId()
+                            .flatMap(hid -> findView(game, hid))
+                            .filter(CardView.class::isInstance)
+                            .flatMap(h -> h.optionalId(Attributes.CONTROLLER))
+                            .or(() -> v.optionalId(Attributes.CONTROLLER));
+                });
     }
 
     private static List<UUID> computeBlockingOrder(
@@ -1387,7 +1395,19 @@ public class ActionView extends View {
                 ? actor.optionalInteger(Attributes.STEALTH_ON_PUT_VAMPIRE_IN_PLAY, 0)
                 : 0;
         int modifierStealth = ActionModifier.stealthDelta(game(), this, actor);
-        return inherentStealth + actionStealth + minionStealth + turnStealth + putVampStealth + modifierStealth;
+        // Strained Vitae Supply (101879) [PIB 20120204]: vampires do not get the normal +1 stealth
+        // on the default hunt action provided by the rulebook.
+        int strainedPenalty = 0;
+        if (StandardGameActions.HUNT.equals(definition().id())
+                && CardRequirements.isVampire().test(game(), actor)
+                && game().views().anyMatch(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && "101879".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            strainedPenalty = -1;
+        }
+        return inherentStealth + actionStealth + minionStealth + turnStealth + putVampStealth
+                + modifierStealth + strainedPenalty;
     }
 
     /**
@@ -1410,7 +1430,8 @@ public class ActionView extends View {
         int actionIntercept = integerValue(Attributes.INTERCEPT, 0).value();
         int actorModifierIntercept = ActionModifier.actorInterceptDelta(game(), this, actorView, blockerView);
         int blockerModifierIntercept = ActionModifier.blockerInterceptDelta(game(), this, actorView, blockerView)
-                + trackersMarkInterceptBonus(actorView, blockerView);
+                + trackersMarkInterceptBonus(actorView, blockerView)
+                + warningSirensInterceptBonus(blockerView);
         int dinPenalty = optionalBoolean(Attributes.DIN_OF_THE_DAMNED_ACTIVE, false)
                 ? dinOfTheDamnedSuppressedIntercept(blockerView)
                 : 0;
@@ -1424,7 +1445,8 @@ public class ActionView extends View {
             View partnerView = partnerOpt.get();
             int pBase = partnerView.integerValue(Attributes.INTERCEPT, 0).value();
             int pMod = ActionModifier.blockerInterceptDelta(game(), this, actorView, partnerView)
-                    + trackersMarkInterceptBonus(actorView, partnerView);
+                    + trackersMarkInterceptBonus(actorView, partnerView)
+                    + warningSirensInterceptBonus(partnerView);
             int pDin = optionalBoolean(Attributes.DIN_OF_THE_DAMNED_ACTIVE, false)
                     ? dinOfTheDamnedSuppressedIntercept(partnerView)
                     : 0;
@@ -1433,6 +1455,24 @@ public class ActionView extends View {
         int total = blockerIntercept + actionIntercept + actorModifierIntercept + blockerModifierIntercept
                 - dinPenalty + partnerIntercept;
         return ActionModifier.clampBlockerIntercept(game(), this, blockerView, total);
+    }
+
+    private int warningSirensInterceptBonus(View blockerView) {
+        if (blockerView == null) {
+            return 0;
+        }
+        String raw = optionalString(Attributes.WARNING_SIRENS_INTERCEPT).orElse("");
+        if (raw.isBlank()) {
+            return 0;
+        }
+        String needle = blockerView.id().toString();
+        int count = 0;
+        for (String token : raw.split(",")) {
+            if (needle.equals(token.trim())) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private int trackersMarkInterceptBonus(View actorView, View blockerView) {
@@ -1563,7 +1603,12 @@ public class ActionView extends View {
                 ? net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
                 .excludedOtherEquipmentBleedBonus(game(), this, actor)
                 : 0;
-        return Math.max(0, baseBleed + deltaBleed + dynamicEffectBleed + modifierBleed - cameraPhoneDeduction);
+        int rawBleed = Math.max(0,
+                baseBleed + deltaBleed + dynamicEffectBleed + modifierBleed - cameraPhoneDeduction);
+        if (optionalBoolean(Attributes.CONTINGENCY_PLANNING_BLEED_CAP, false)) {
+            return Math.min(1, rawBleed);
+        }
+        return rawBleed;
     }
 
     /**
@@ -1738,6 +1783,9 @@ public class ActionView extends View {
         }
         if (Boolean.parseBoolean(candidateMinion.get(Attributes.CANNOT_BLOCK_VAMPIRES))
                 && CardRequirements.isVampire().test(game(), actor)) {
+            return true;
+        }
+        if (isBlindSpotForbiddenAgainst(candidateMinion, actor.id())) {
             return true;
         }
         if (net.vekn.vtes.cards.library.LibraryCardSupport.oathCountersFrom(candidateMinion, actor.id()) >= 2) {
@@ -2359,23 +2407,7 @@ public class ActionView extends View {
                 .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
                 .orElse(actingPlayerId());
         View actor = actingMinion();
-        boolean hasTerrifyingVisage = actor.attachedViews().stream()
-                .anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
-                        && "102343".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
-        if (hasTerrifyingVisage) {
-            findPlayerView(game(), blockingPlayerId)
-                    .filter(bp -> !bp.isOusted())
-                    .ifPresent(bp -> {
-                        net.vekn.vtes.effects.standard.StandardGameActions.payPool(game(), bp, 1);
-                        game().view().recordActionStatusLog(
-                                blockingPlayerId,
-                                actor.id(),
-                                "102343:blocked",
-                                "Terrifying Visage",
-                                "blocking Methuselah burned 1 pool");
-                    });
-        }
+        applyTerrifyingVisageIfBlocked(blockingPlayerId);
         // Dónal O'Connor (200364): [RTR 19960530] burn 1 blood from blocking vampire immediately
         // when the block succeeds, before ACTION_BLOCKED reactions can spend that blood.
         if (!actor.isContested()
@@ -2391,6 +2423,25 @@ public class ActionView extends View {
                         }
                     });
         }
+        // Millicent Smith, Puritan Vampire Hunter (101210): if the acting vampire is blocked,
+        // burn both Millicent Smith and the acting vampire immediately before any reaction cards
+        // or action modifiers (ACTION_BLOCKED) can be played.
+        if (applyMillicentSmithIfBlocked(game(), this)) {
+            set("millicentBurned", true);
+            enterResolving(ActionOutcome.BLOCKED);
+            context.leave();
+            return;
+        }
+        // Powerbase: Zürich (101445): if blocked, burn the Edge immediately before ACTION_BLOCKED
+        // reactions (e.g. Change of Target / Crypt's Sons).
+        if (optionalBoolean(Attributes.POWERBASE_ZURICH_ACTION, false)
+                && game().view().edgeHolderId().map(actingPlayerId()::equals).orElse(false)) {
+            game().view().set(Attributes.EDGE_HOLDER, (UUID) null);
+        }
+        // Rebel (101564): gain 1 blood before block resolution (before ACTION_BLOCKED window opens).
+        blockingMinion().ifPresent(blockerView ->
+                net.vekn.vtes.effects.standard.ArchetypeMasterActions.applyRebelBeforeBlock(
+                        game(), this, blockerView));
         List<UUID> order = impulseOrder();
         if (order.size() <= 1 || blockingPlayerId.equals(actingPlayerId())) {
             enterResolving(ActionOutcome.BLOCKED);
@@ -2603,6 +2654,7 @@ public class ActionView extends View {
         if (intercept() >= stealth()) {
             UUID blockerId = blockingMinionId().orElse(null);
             UUID blockerPlayerId = currentBlockingPlayerId().orElse(actingPlayerId());
+            applyTerrifyingVisageIfBlocked(blockerPlayerId);
             game().view().recordActionStatusLog(
                     blockerPlayerId,
                     blockerId,
@@ -3144,6 +3196,19 @@ public class ActionView extends View {
         enterResolving(ActionOutcome.SUCCESSFUL);
     }
 
+    /**
+     * Resumes a successful political action after its pre-referendum cost payment window
+     * completes ({@code [LSJ 20080201]}).
+     */
+    public void resumeAfterPoliticalActionCostPayment() {
+        set("resumeEnterResolvingAfterPayCost", (String) null);
+        if (optionalBoolean(Attributes.COST_FIZZLED, false)) {
+            finishReferendum(ActionOutcome.SUCCESSFUL);
+        } else {
+            enterResolving(ActionOutcome.SUCCESSFUL);
+        }
+    }
+
     void enterResolving(ActionOutcome outcome) {
         Objects.requireNonNull(outcome, "ActionOutcome is null");
         if (outcome == ActionOutcome.BLOCKED) {
@@ -3157,6 +3222,26 @@ public class ActionView extends View {
                 && actionKind() == ActionKind.POLITICAL
                 && state() != ActionState.REFERENDUM
                 && !optionalBoolean(Attributes.POST_ACTION_DONE, false)) {
+            // [LSJ 20080201]: Pay political action costs when the action succeeds, BEFORE
+            // Yawp Court locks and before the referendum begins.
+            if (!optionalBoolean(Attributes.COST_PAID, false)
+                    && !optionalBoolean(Attributes.COST_FIZZLED, false)) {
+                net.vekn.vtes.effects.CardCostCalculator.PaymentStatus status =
+                        net.vekn.vtes.effects.CardCostCalculator.openOrAutoPayForAction(game(), this);
+                if (status == net.vekn.vtes.effects.CardCostCalculator.PaymentStatus.AWAITING_PAYMENT) {
+                    set(Attributes.ACTION_OUTCOME, ActionOutcome.SUCCESSFUL);
+                    set("resumeEnterResolvingAfterPayCost", true);
+                    return;
+                }
+                if (status == net.vekn.vtes.effects.CardCostCalculator.PaymentStatus.FIZZLED) {
+                    finishReferendum(ActionOutcome.SUCCESSFUL);
+                    return;
+                }
+            }
+            if (optionalBoolean(Attributes.COST_FIZZLED, false)) {
+                finishReferendum(ActionOutcome.SUCCESSFUL);
+                return;
+            }
             if (!optionalBoolean(Attributes.YAWP_COURT_CHECKED, false)
                     && net.vekn.vtes.effects.standard.StandardGameActions.openYawpCourtIfApplicable(game(), this)) {
                 return;
@@ -3165,6 +3250,236 @@ public class ActionView extends View {
             return;
         }
         finishReferendum(outcome);
+    }
+
+    /**
+     * Returns whether {@code minion} is prohibited by {@code Blind Spot} ({@code 100188}) from
+     * blocking or playing reaction cards against {@code actingVampireId} this turn.
+     *
+     * @param minion          the affected prey minion view
+     * @param actingVampireId the currently acting vampire entity UUID
+     * @return {@code true} if Blind Spot forbids blocking / reactions against that actor
+     */
+    public static boolean isBlindSpotForbiddenAgainst(View minion, UUID actingVampireId) {
+        if (minion == null || actingVampireId == null) {
+            return false;
+        }
+        String raw = minion.optionalString(Attributes.BLIND_SPOT_VAMPIRES).orElse("");
+        if (raw.isBlank()) {
+            return false;
+        }
+        String needle = actingVampireId.toString();
+        for (String token : raw.split(",")) {
+            if (needle.equals(token.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns whether {@code minion} is currently prohibited by {@code Blind Spot} ({@code 100188})
+     * from playing reaction cards against the active action's acting vampire.
+     *
+     * @param game   the active game
+     * @param minion the candidate reacting minion
+     * @return {@code true} if Blind Spot forbids reaction cards right now
+     */
+    public static boolean isBlindSpotForbiddenAgainstCurrentActor(Game game, View minion) {
+        if (game == null || minion == null) {
+            return false;
+        }
+        return game.view().currentAction()
+                .map(ActionView::actingMinionId)
+                .map(actorId -> isBlindSpotForbiddenAgainst(minion, actorId))
+                .orElse(false);
+    }
+
+    /**
+     * Fails the active block attempt if {@code minionId} is the current blocking minion and has
+     * become locked without being woken during this action (e.g., {@code The Louvre, Paris}
+     * {@code 101127} per {@code [LSJ 20010702]} / {@code [RTR 19941006]}).
+     *
+     * @param minionId locked minion UUID
+     */
+    public void failCurrentBlockIfLocked(UUID minionId) {
+        if (minionId == null || state() != ActionState.BLOCK_ATTEMPT) {
+            return;
+        }
+        if (blockingMinionId().filter(minionId::equals).isEmpty()) {
+            return;
+        }
+        boolean wokenForAction = attachedEffects().stream().anyMatch(e -> e.definition().wakesSubject()
+                && e.subjectId().map(minionId::equals).orElse(false));
+        if (!wokenForAction) {
+            returnFromFailedBlock(minionId);
+        }
+    }
+
+    /**
+     * Adds an action-scoped strength delta for {@code minionId} persisted on this {@link ActionView}
+     * so it survives even if the granting permanent burns on its last counter
+     * (e.g., {@code In Memory of the Two Lands} {@code 100967}).
+     *
+     * @param minionId beneficiary minion UUID
+     * @param delta    strength delta to add
+     */
+    public void addActionStrengthBonus(UUID minionId, int delta) {
+        if (minionId == null || delta == 0) {
+            return;
+        }
+        Map<String, Integer> map = parseUuidIntMap(optionalString(Attributes.ACTION_STRENGTH_BONUSES).orElse(""));
+        String key = minionId.toString();
+        map.put(key, map.getOrDefault(key, 0) + delta);
+        String encoded = map.entrySet().stream()
+                .filter(e -> e.getValue() != 0)
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .collect(java.util.stream.Collectors.joining(","));
+        set(Attributes.ACTION_STRENGTH_BONUSES, encoded.isEmpty() ? null : encoded);
+    }
+
+    /**
+     * Returns the accumulated action-scoped strength bonus on this {@link ActionView} for
+     * {@code minionId}.
+     *
+     * @param minionId minion UUID
+     * @return action-scoped strength bonus (0 if none)
+     */
+    public int actionStrengthBonus(UUID minionId) {
+        if (minionId == null) {
+            return 0;
+        }
+        return parseUuidIntMap(optionalString(Attributes.ACTION_STRENGTH_BONUSES).orElse(""))
+                .getOrDefault(minionId.toString(), 0);
+    }
+
+    /**
+     * Applies {@code Terrifying Visage} ({@code 102343}) immediately when the acting vampire is
+     * blocked ({@code [ANK 20220116]}), firing idempotently across both {@code declareBlocked}
+     * and full-pass {@code BLOCK_ATTEMPT -> BLOCKED} resolution.
+     *
+     * @param blockingPlayerId UUID of the blocking minion's controller
+     */
+    private void applyTerrifyingVisageIfBlocked(UUID blockingPlayerId) {
+        if (optionalBoolean("terrifyingVisageApplied", false) || blockingPlayerId == null) {
+            return;
+        }
+        View actor = actingMinion();
+        boolean hasTerrifyingVisage = actor.attachedViews().stream()
+                .anyMatch(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && "102343".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (hasTerrifyingVisage) {
+            set("terrifyingVisageApplied", true);
+            findPlayerView(game(), blockingPlayerId)
+                    .filter(bp -> !bp.isOusted())
+                    .ifPresent(bp -> {
+                        net.vekn.vtes.effects.standard.StandardGameActions.payPool(game(), bp, 1);
+                        game().view().recordActionStatusLog(
+                                blockingPlayerId,
+                                actor.id(),
+                                "102343:blocked",
+                                "Terrifying Visage",
+                                "blocking Methuselah burned 1 pool");
+                    });
+        }
+    }
+
+    /**
+     * Resets {@link Attributes#CONSECUTIVE_PASSES} to {@code 0} when this action is currently in
+     * {@link ActionState#BLOCK_ATTEMPT} so a player-level {@code .use()} stealth or intercept
+     * change reopens impulse around the table.
+     */
+    public void resetBlockAttemptPasses() {
+        if (state() == ActionState.BLOCK_ATTEMPT) {
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+        }
+    }
+
+    private static Map<String, Integer> parseUuidIntMap(String raw) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        if (raw == null || raw.isBlank()) {
+            return result;
+        }
+        for (String entry : raw.split(",")) {
+            int eq = entry.indexOf('=');
+            if (eq > 0 && eq < entry.length() - 1) {
+                try {
+                    result.put(entry.substring(0, eq).trim(), Integer.parseInt(entry.substring(eq + 1).trim()));
+                } catch (NumberFormatException ignored) {
+                    // ignore malformed entry
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Applies {@code Millicent Smith, Puritan Vampire Hunter} ({@code 101210}) immediately when a
+     * vampire controlled by Millicent's controller is blocked: burns Millicent and the acting
+     * vampire before any {@code ACTION_BLOCKED} card/effect can be used, ending without combat.
+     *
+     * @param game   active game
+     * @param action blocked action view
+     * @return {@code true} if Millicent Smith burned the acting vampire
+     */
+    public static boolean applyMillicentSmithIfBlocked(Game game, ActionView action) {
+        if (game == null || action == null) {
+            return false;
+        }
+        View acting = findView(game, action.actingMinionId()).orElse(null);
+        if (acting == null || !acting.isInPlay() || acting.isAnyContested()
+                || !CardRequirements.isVampire().test(game, acting)) {
+            return false;
+        }
+        UUID actorCtrlId = acting.controllerId();
+        View millicent = game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                        && actorCtrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && "101210".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst()
+                .orElse(null);
+        if (millicent == null) {
+            return false;
+        }
+        StandardGameActions.burnPermanentToAshHeap(game, millicent);
+        game.queue().pushFirst(net.vekn.vtes.events.Events.changeMinionRegion(
+                acting.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
+        return true;
+    }
+
+    /**
+     * Applies {@code Aching Beauty} ({@code 100018}) pool burn immediately when a Toreador with
+     * {@code Aching Beauty} is blocked, before block resolution and before {@code ACTION_BLOCKED}
+     * effects ({@code [ANK 20220116]}, {@code [LSJ 19980225]}).
+     *
+     * @param game    active game
+     * @param action  blocked action view
+     * @param blocker blocking minion view
+     */
+    public static void applyAchingBeautyIfBlocked(Game game, ActionView action, View blocker) {
+        if (game == null || action == null || blocker == null) {
+            return;
+        }
+        View acting = findView(game, action.actingMinionId()).orElse(null);
+        if (acting == null || !CardRequirements.vampireOfClan("Toreador").test(game, acting)) {
+            return;
+        }
+        long copies = acting.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "100018".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+        if (copies > 0) {
+            PlayerView blockerCtrl = game.view().player(blocker.controllerId());
+            if (blockerCtrl != null && !blockerCtrl.isOusted()) {
+                net.vekn.vtes.effects.standard.StandardGameActions.payPool(game, blockerCtrl, (int) copies);
+            }
+        }
     }
 
     /**
@@ -3333,6 +3648,32 @@ public class ActionView extends View {
         try {
             if (net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersTtoZ
                     .hasPlayableZaireRiverFerryAnnouncement(game(), this, playerId)) {
+                return true;
+            }
+            // Yoruba Shrine (102201) [ANK 20190425]: in-play location usable "as the directed action is announced".
+            net.vekn.vtes.effects.definitions.GameActionDefinition yorubaFail = game().gameActionDefinitions()
+                    .findById("102201:fail_action").orElse(null);
+            if (yorubaFail != null && game().views()
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                            && !v.optionalBoolean(Attributes.LOCKED, false)
+                            && "102201".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .anyMatch(shrine -> yorubaFail.isUsable(game(), shrine, player))) {
+                return true;
+            }
+            // Warsaw Station (102149): in-play location usable "as a Nosferatu announces an undirected action".
+            net.vekn.vtes.effects.definitions.GameActionDefinition warsawUnlock = game().gameActionDefinitions()
+                    .findById("102149:unlock_nosferatu").orElse(null);
+            if (warsawUnlock != null && game().views()
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                            && !v.optionalBoolean(Attributes.LOCKED, false)
+                            && "102149".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .anyMatch(station -> warsawUnlock.isUsable(game(), station, player))) {
                 return true;
             }
             return player.hand().stream()

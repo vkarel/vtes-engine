@@ -760,6 +760,66 @@ public final class LibraryCardSupport {
     }
 
     /**
+     * Checks whether {@code newHost} can legally receive {@code card} (equipment or retainer),
+     * enforcing movement prohibitions (e.g., {@code Vial of Zapathasura's Vitae}), equipment/retainer
+     * prohibition flags, ranged weapon prohibitions, and Vehicle uniqueness ({@code [LSJ 19980831]}).
+     *
+     * @param game    the active game
+     * @param card    the equipment or retainer view
+     * @param newHost the destination minion view
+     * @return {@code true} if {@code newHost} can legally hold {@code card}
+     */
+    public static boolean canReceiveEquipmentOrRetainer(Game game, View card, View newHost) {
+        return canReceiveEquipmentOrRetainer(game, card, newHost, Set.of());
+    }
+
+    /**
+     * Checks whether {@code newHost} can legally receive {@code card}, ignoring any cards in
+     * {@code leavingHostIds} that are simultaneously being moved away from {@code newHost}
+     * (e.g., simultaneous Vehicle swaps via {@code Heidelberg Castle, Germany}).
+     *
+     * @param game           the active game
+     * @param card           the equipment or retainer view
+     * @param newHost        the destination minion view
+     * @param leavingHostIds card IDs simultaneously leaving {@code newHost}
+     * @return {@code true} if {@code newHost} can legally hold {@code card}
+     */
+    public static boolean canReceiveEquipmentOrRetainer(
+            Game game, View card, View newHost, Set<UUID> leavingHostIds) {
+        if (card == null || newHost == null) {
+            return false;
+        }
+        // Vial of Zapathasura's Vitae (102391): "This card cannot be moved or stolen to another minion."
+        if ("102391".equals(card.optionalString(Attributes.CARD_ID).orElse(null))
+                && card.optionalId(Attributes.ATTACHED_TO).filter(prev -> !prev.equals(newHost.id())).isPresent()) {
+            return false;
+        }
+        boolean isEquip = card.optionalCard()
+                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false);
+        boolean isLocation = card.optionalCard().map(Card::isLocation).orElse(false);
+        boolean isVehicle = card.optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE)))
+                .orElse(false);
+        boolean forbiddenByAnachronism = isEquip
+                && newHost.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
+                && card.optionalCard()
+                        .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                        .orElse(false);
+        boolean forbidden = newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                || forbiddenByAnachronism
+                || (isEquip && !isLocation
+                && (newHost.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                || "102326".equals(newHost.optionalString(Attributes.CARD_ID).orElse(null))))
+                || (isVehicle && newHost.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !att.id().equals(card.id())
+                && (leavingHostIds == null || !leavingHostIds.contains(att.id()))
+                && att.optionalCard().map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE))).orElse(false)));
+        return !forbidden;
+    }
+
+    /**
      * Transfers an in-play equipment or retainer to {@code newHost}. When {@code burnIfForbidden}
      * is {@code true} (for forced combat transfers such as {@code Wooden Stake} per
      * {@code [LSJ 19980831]}), burns {@code card} to the Ash Heap if {@code newHost} cannot hold
@@ -779,22 +839,7 @@ public final class LibraryCardSupport {
                 && card.optionalId(Attributes.ATTACHED_TO).filter(prev -> !prev.equals(newHost.id())).isPresent()) {
             return;
         }
-        boolean isEquip = card.optionalCard()
-                .map(c -> EQUIPMENT_TYPE.equalsIgnoreCase(c.get(Card.TYPE)))
-                .orElse(false);
-        boolean isLocation = card.optionalCard().map(Card::isLocation).orElse(false);
-        boolean isVehicle = card.optionalCard()
-                .map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE)))
-                .orElse(false);
-        boolean forbidden = newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
-                || (isEquip && !isLocation
-                && (newHost.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                || "102326".equals(newHost.optionalString(Attributes.CARD_ID).orElse(null))))
-                || (isVehicle && newHost.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                && !att.isAnyContested()
-                && !att.id().equals(card.id())
-                && att.optionalCard().map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE))).orElse(false)));
-        if (forbidden) {
+        if (!canReceiveEquipmentOrRetainer(game, card, newHost, Set.of())) {
             if (burnIfForbidden) {
                 // [LSJ 19980831]: Forced equipment transfer to a minion that cannot have it burns the equipment.
                 StandardGameActions.burnPermanentToAshHeap(game, card);

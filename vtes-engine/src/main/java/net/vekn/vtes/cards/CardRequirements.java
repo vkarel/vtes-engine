@@ -110,7 +110,12 @@ public final class CardRequirements {
             return true;
         }
         String immuneRaw = target.get(Attributes.UNTARGETABLE_BY_DIRECTED_DISCIPLINES);
-        if (immuneRaw == null || immuneRaw.isBlank()) {
+        // True Faith (102040): attached host is immune to directed actions requiring [dom] or [pre].
+        boolean hasTrueFaith = target.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(actionView.game(), att)
+                && "102040".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if ((immuneRaw == null || immuneRaw.isBlank()) && !hasTrueFaith) {
             return false;
         }
         if (def.type() != net.vekn.vtes.enums.GameActionType.ACTION) {
@@ -130,10 +135,18 @@ public final class CardRequirements {
             return false;
         }
         Set<String> immuneCodes = new HashSet<>();
-        for (String token : immuneRaw.split("[,\\s]+")) {
-            if (!token.isBlank()) {
-                immuneCodes.add(token.trim().toLowerCase(java.util.Locale.ROOT));
+        if (immuneRaw != null && !immuneRaw.isBlank()) {
+            for (String token : immuneRaw.split("[,\\s]+")) {
+                if (!token.isBlank()) {
+                    immuneCodes.add(token.trim().toLowerCase(java.util.Locale.ROOT));
+                }
             }
+        }
+        if (hasTrueFaith) {
+            immuneCodes.add("dom");
+            immuneCodes.add("pre");
+            immuneCodes.add(Disciplines.DOMINATE.toLowerCase(java.util.Locale.ROOT));
+            immuneCodes.add(Disciplines.PRESENCE.toLowerCase(java.util.Locale.ROOT));
         }
         for (String req : requiredDiscs) {
             if (req != null && immuneCodes.contains(req.trim().toLowerCase(java.util.Locale.ROOT))) {
@@ -338,6 +351,8 @@ public final class CardRequirements {
         return ctx != null && subject.id().equals(ctx.allyId()) ? ctx : null;
     }
 
+    private static final ThreadLocal<Boolean> IN_TREATY_OF_LAIBACH_EVAL = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     /**
      * Computes the effective {@link DisciplineLevel} of {@code subject} for {@code key}.
      *
@@ -357,6 +372,34 @@ public final class CardRequirements {
         }
         if (subject.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)) {
             return DisciplineLevel.NONE;
+        }
+        // Treaty of Laibach (102018) [LSJ 20080205]: Ministry have [tha] equal to [ser] and
+        // Tremere have [ser] equal to [tha] (both raising and lowering!).
+        if (!Boolean.TRUE.equals(IN_TREATY_OF_LAIBACH_EVAL.get())
+                && (Disciplines.BLOOD_SORCERY.equals(key) || Disciplines.SERPENTIS.equals(key))
+                && subject.game() != null
+                && subject.game().hasView(subject.game().id())) {
+            Game g = subject.game();
+            boolean treatyActive = g.views().anyMatch(v -> v.isInPlay()
+                    && !v.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(g, v)
+                    && "102018".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (treatyActive && isVampire().test(g, subject)) {
+                String mappedKey = null;
+                if (Disciplines.BLOOD_SORCERY.equals(key) && hasClan("Ministry").test(g, subject)) {
+                    mappedKey = Disciplines.SERPENTIS;
+                } else if (Disciplines.SERPENTIS.equals(key) && hasClan("Tremere").test(g, subject)) {
+                    mappedKey = Disciplines.BLOOD_SORCERY;
+                }
+                if (mappedKey != null) {
+                    IN_TREATY_OF_LAIBACH_EVAL.set(Boolean.TRUE);
+                    try {
+                        return effectiveDisciplineLevel(subject, mappedKey);
+                    } finally {
+                        IN_TREATY_OF_LAIBACH_EVAL.set(Boolean.FALSE);
+                    }
+                }
+            }
         }
         DisciplineLevel base = subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value();
         if (base == DisciplineLevel.INFERIOR
@@ -886,6 +929,7 @@ public final class CardRequirements {
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
                 && !isDisciplineUsageForbidden(game, subject, key)
                 && (effectiveDisciplineLevel(subject, key) != DisciplineLevel.NONE
+                || canPlayCardsAsSuperiorDiscipline(game, subject, key)
                 || canPlayCardsAsBasicDiscipline(subject)
                 || canPlayBasicNecromancyViaPhagian(game, subject, key)
                 || net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
@@ -923,9 +967,61 @@ public final class CardRequirements {
         BiPredicate<Game, View> pred = (game, subject) -> subject != null
                 && !isDisciplineUsageForbidden(game, subject, key)
                 && (effectiveDisciplineLevel(subject, key) == DisciplineLevel.SUPERIOR
+                || canPlayCardsAsSuperiorDiscipline(game, subject, key)
+                || isHavenAffinityBlockingCombat(game, subject, key)
+                || isTremereConvocationCombatTha(game, subject, key)
                 || isPetaniquaAdvWerewolfRecruit(subject)
                 || isWinterlichChangelingRecruit(game, subject));
         return new DisciplineTaggedPredicate(pred, java.util.List.of(formatDisciplineCode(discipline, true)));
+    }
+
+    private static boolean isTremereConvocationCombatTha(Game game, View subject, String disciplineKey) {
+        if (game == null || subject == null || !Disciplines.BLOOD_SORCERY.equals(disciplineKey)
+                || !game.hasView(game.id())) {
+            return false;
+        }
+        ActiveCardPlay acp = ACTIVE_CARD_PLAY.get();
+        if (acp != null && acp.actionType() != null
+                && acp.actionType() != net.vekn.vtes.enums.GameActionType.COMBAT) {
+            return false;
+        }
+        if (acp == null && game.view().currentCombat().isEmpty()) {
+            return false;
+        }
+        if (effectiveDisciplineLevel(subject, Disciplines.BLOOD_SORCERY) != DisciplineLevel.INFERIOR) {
+            return false;
+        }
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                && "102020".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    private static boolean isHavenAffinityBlockingCombat(Game game, View subject, String disciplineKey) {
+        if (game == null || subject == null || disciplineKey == null || !game.hasView(game.id())) {
+            return false;
+        }
+        ActiveCardPlay acp = ACTIVE_CARD_PLAY.get();
+        if (acp != null && acp.actionType() != null
+                && acp.actionType() != net.vekn.vtes.enums.GameActionType.COMBAT) {
+            return false;
+        }
+        if (effectiveDisciplineLevel(subject, disciplineKey) == null) {
+            return false;
+        }
+        if (!hasClan("Tzimisce").test(game, subject)) {
+            return false;
+        }
+        CombatView combat = game.view().currentCombat().orElse(null);
+        if (combat == null
+                || !combat.optionalBoolean(Attributes.COMBAT_FROM_BLOCK, false)
+                || !subject.id().equals(combat.defendingMinionId())) {
+            return false;
+        }
+        return subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                && "100895".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     /**
@@ -1070,7 +1166,10 @@ public final class CardRequirements {
                 return false;
             }
             for (String key : keys) {
-                if (meetsDisciplineLevel(effectiveDisciplineLevel(subject, key), superiorOnly)
+                if ((meetsDisciplineLevel(effectiveDisciplineLevel(subject, key), superiorOnly)
+                        || canPlayCardsAsSuperiorDiscipline(game, subject, key)
+                        || (superiorOnly && isHavenAffinityBlockingCombat(game, subject, key))
+                        || (superiorOnly && isTremereConvocationCombatTha(game, subject, key)))
                         && (game == null || !isDisciplineUsageForbidden(game, subject, key))) {
                     return true;
                 }
@@ -1090,18 +1189,94 @@ public final class CardRequirements {
                 return false;
             }
             int missing = 0;
+            boolean inceptorUsed = false;
             for (String key : keys) {
-                if (!meetsDisciplineLevel(effectiveDisciplineLevel(subject, key),
-                        superiorOnly)) {
-                    missing++;
+                boolean hasActual = meetsDisciplineLevel(effectiveDisciplineLevel(subject, key), superiorOnly)
+                        || (superiorOnly && isHavenAffinityBlockingCombat(game, subject, key))
+                        || (superiorOnly && isTremereConvocationCombatTha(game, subject, key))
+                        || canPlayViaInfernalPact(game, subject, key);
+                if (!hasActual) {
+                    if (!inceptorUsed && canPlayViaInceptor(game, subject, key)) {
+                        inceptorUsed = true;
+                    } else {
+                        missing++;
+                    }
                 }
             }
             if (missing == 0) {
                 return true;
             }
-            return !superiorOnly && missing == 1 && canPlayCardsAsBasicDiscipline(subject);
+            // [LSJ 20020218]: Inceptor does not stack with Infernal Familiar / Ian Forestal.
+            return !superiorOnly && !inceptorUsed && missing == 1 && canPlayCardsAsBasicDiscipline(subject);
         };
         return taggedCodes.isEmpty() ? pred : new DisciplineTaggedPredicate(pred, taggedCodes);
+    }
+
+    private static boolean canPlayCardsAsSuperiorDiscipline(Game game, View subject, String disciplineKey) {
+        return canPlayViaInfernalPact(game, subject, disciplineKey)
+                || canPlayViaInceptor(game, subject, disciplineKey);
+    }
+
+    private static boolean canPlayViaInfernalPact(Game game, View subject, String disciplineKey) {
+        if (subject == null || disciplineKey == null || subject.isAnyContested()) {
+            return false;
+        }
+        return subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att))
+                && "100979".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                && disciplineKey.equalsIgnoreCase(
+                att.optionalString(Attributes.INFERNAL_PACT_DISCIPLINE)
+                        .or(() -> att.optionalString(Attributes.OPTION))
+                        .orElse("")));
+    }
+
+    private static boolean canPlayViaInceptor(Game game, View subject, String disciplineKey) {
+        if (subject == null || disciplineKey == null || subject.isAnyContested()) {
+            return false;
+        }
+        ActiveCardPlay acp = ACTIVE_CARD_PLAY.get();
+        if (acp == null || acp.card() == null || acp.card().isCrypt()) {
+            return false;
+        }
+        String playedCardId = acp.card().id();
+        if (playedCardId == null || playedCardId.isBlank()) {
+            return false;
+        }
+        return subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att))
+                && "100969".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                && csvContainsIgnoreCase(att.optionalString(Attributes.INCEPTOR_CARDS).orElse(null), playedCardId));
+    }
+
+    /**
+     * Computes a vampire's effective capacity when targeted or evaluated by an opponent's card,
+     * including stacking {@code +2} capacity per active uncontested {@code Orun} ({@code 101331})
+     * attached to a Laibon vampire ({@code [LSJ 20051110]} / {@code [LSJ 20051204]} / {@code [ANK 20221208]}).
+     *
+     * @param game               current game instance
+     * @param vampire            target vampire view
+     * @param actingControllerId controller UUID of the card/effect inspecting capacity
+     * @return effective capacity (base capacity + Orun bonus when inspected by an opponent)
+     */
+    public static int effectiveCapacityForCardController(Game game, View vampire, UUID actingControllerId) {
+        if (vampire == null) {
+            return 0;
+        }
+        int base = vampire.integerValue(Attributes.CAPACITY, 0).value();
+        if (game == null || actingControllerId == null
+                || Objects.equals(actingControllerId, vampire.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !hasSect(Sect.LAIBON).test(game, vampire)) {
+            return base;
+        }
+        int oruns = (int) vampire.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "101331".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+        return base + (2 * oruns);
     }
 
     private static boolean canPlayCardsAsBasicDiscipline(View subject) {
@@ -1359,13 +1534,33 @@ public final class CardRequirements {
                     || isVictorGerard(game, subject))) {
                 return true;
             }
-            if (matchesPlayAsAnyClanAndSect(subject, ACTIVE_CARD_PLAY.get())
+            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            if ((activePlay != null && cardDeclaresSect(activePlay.card(), sect)
+                    && matchesPlayAsAnyClanAndSect(subject, activePlay))
                     || isPetaniquaAdvWerewolfRecruit(subject)
                     || isWinterlichChangelingRecruit(game, subject)) {
                 return true;
             }
             return subject.enumValue(Attributes.SECT, Sect.class).value() == sect;
         };
+    }
+
+    private static boolean cardDeclaresSect(Card card, Sect sect) {
+        if (card == null || sect == null) {
+            return false;
+        }
+        String raw = card.get(Card.SECT);
+        if (raw == null || raw.isBlank()) {
+            // Many sect-restricted library cards (e.g. Hand Intervention 100881) enforce sect
+            // in their usable() predicate without duplicating Card.SECT metadata.
+            return true;
+        }
+        for (String token : raw.split("[/,]")) {
+            if (sect.name().equalsIgnoreCase(token.trim())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -1397,7 +1592,9 @@ public final class CardRequirements {
                     || isVictorGerard(game, subject))) {
                 return true;
             }
-            if (matchesPlayAsAnyClanAndSect(subject, ACTIVE_CARD_PLAY.get())
+            ActiveCardPlay activePlay = ACTIVE_CARD_PLAY.get();
+            if ((activePlay != null && allowed.stream().anyMatch(s -> cardDeclaresSect(activePlay.card(), s))
+                    && matchesPlayAsAnyClanAndSect(subject, activePlay))
                     || isWinterlichChangelingRecruit(game, subject)) {
                 return true;
             }
@@ -1524,7 +1721,9 @@ public final class CardRequirements {
         Objects.requireNonNull(titles, "titles is null");
         java.util.List<Title> allowed = Arrays.asList(titles);
         return (game, subject) -> {
-            if (subject == null || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            if (subject == null
+                    || subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                    || hasTwoNoConfidence(subject)) {
                 return false;
             }
             if (allowed.contains(Title.INNER_CIRCLE) && isMergedAlAshradAdv(subject)) {
@@ -1538,13 +1737,15 @@ public final class CardRequirements {
     /**
      * Requires the subject to actually hold any uncontested political title (ignoring
      * card-play requirement aliases such as {@link Attributes#MEETS_ALL_SECT_AND_TITLE_REQUIREMENTS}
-     * and {@code vidalMeetsAnyTitle}, while including real merged titles).
+     * and {@code vidalMeetsAnyTitle}, while including real merged titles and respecting
+     * {@code No Confidence} {@code [LSJ 20080602]}).
      *
      * @return actual-titled requirement predicate
      */
     public static BiPredicate<Game, View> hasAnyActualTitle() {
         return (game, subject) -> subject != null
                 && !subject.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                && !hasTwoNoConfidence(subject)
                 && (isMergedKemintiriAdv(subject)
                 || isMergedAlAshradAdv(subject)
                 || subject.enumValue(Attributes.TITLE, Title.class).value() != null);
@@ -1749,7 +1950,17 @@ public final class CardRequirements {
      * @return non-Blood-Cursed requirement predicate
      */
     public static BiPredicate<Game, View> isNotBloodCursed() {
-        return (game, subject) -> subject != null && !subject.booleanValue(Card.BLOOD_CURSED, false).value();
+        return (game, subject) -> {
+            if (subject == null) {
+                return false;
+            }
+            if (game != null && game.hasView(game.id())
+                    && game.view().optionalBoolean(Attributes.TAJDID_ACTIVE, false)
+                    && hasClan("Banu Haqim").test(game, subject)) {
+                return true;
+            }
+            return !subject.booleanValue(Card.BLOOD_CURSED, false).value();
+        };
     }
 
     /**
@@ -3949,6 +4160,28 @@ public final class CardRequirements {
     }
 
     /**
+     * Requires {@code subject} to have an attached {@code "Path"} Master card in play.
+     *
+     * @return path-attached requirement predicate
+     */
+    public static BiPredicate<Game, View> hasPath() {
+        return (game, subject) -> subject != null
+                && subject.attachedViews().stream()
+                .anyMatch(v -> v.isInPlay()
+                        && v.optionalCard().map(c -> c.hasSubtype("Path")).orElse(false));
+    }
+
+    /**
+     * Requires {@code subject} not to currently have an attached {@code "Path"} Master card
+     * (VTES rule: a vampire can have only one Path card).
+     *
+     * @return no-path-attached requirement predicate
+     */
+    public static BiPredicate<Game, View> hasNoPath() {
+        return not(hasPath());
+    }
+
+    /**
      * Requires {@code subject} to be a vampire possessing at least inferior proficiency
      * in {@code discipline}, preserving discipline-tag metadata for {@link #extractDisciplines}.
      *
@@ -4066,7 +4299,7 @@ public final class CardRequirements {
      * @return player requirement predicate checking control of a ready clan minion
      */
     public static BiPredicate<Game, View> controlsReadyClan(String clan) {
-        return controlsMinionMatching(allOf(isReady(), hasClan(clan)));
+        return controlsMinionMatching(allOf(isReady(), isVampire(), hasClan(clan)));
     }
 
     /**
@@ -4117,7 +4350,7 @@ public final class CardRequirements {
     public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerInPlay() {
         return (game, provider, subject) -> provider != null
                 && provider.isInPlay()
-                && !provider.isContested();
+                && !provider.isAnyContested();
     }
 
     /**
@@ -4128,7 +4361,7 @@ public final class CardRequirements {
     public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerUnlocked() {
         return (game, provider, subject) -> provider != null
                 && provider.isInPlay()
-                && !provider.isContested()
+                && !provider.isAnyContested()
                 && !provider.optionalBoolean(Attributes.LOCKED, false);
     }
 
@@ -4140,12 +4373,36 @@ public final class CardRequirements {
      */
     public static net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.ProviderPredicate providerControlledBySubject() {
         return (game, provider, subject) -> {
-            if (provider == null || subject == null || !provider.isInPlay() || provider.isContested()) {
+            if (provider == null || subject == null || !provider.isInPlay() || provider.isAnyContested()
+                    || (game != null && net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider))) {
                 return false;
             }
             UUID subjectPlayerId = resolvePlayerId(subject);
             return subjectPlayerId != null
                     && subjectPlayerId.equals(provider.optionalId(Attributes.CONTROLLER).orElse(null));
+        };
+    }
+
+    /**
+     * Requires the acting Methuselah (or subject's controller) NOT to currently control any in-play
+     * or contested copy of {@code cardId} (e.g. {@code Visit from the Capuchin} {@code [PIB 20121031]}).
+     *
+     * @param cardId KRCG card ID to disallow duplicates of
+     * @return predicate returning {@code true} when no copy is currently controlled
+     */
+    public static BiPredicate<Game, View> doesNotControlCardId(String cardId) {
+        Objects.requireNonNull(cardId, "cardId is null");
+        return (game, subject) -> {
+            if (game == null || subject == null) {
+                return false;
+            }
+            UUID playerId = resolvePlayerId(subject);
+            if (playerId == null) {
+                return false;
+            }
+            return game.views().noneMatch(v -> (v.isInPlay() || v.isAnyContested())
+                    && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
         };
     }
 
@@ -4170,7 +4427,8 @@ public final class CardRequirements {
         return (game, provider, subject) -> provider != null
                 && subject != null
                 && provider.isInPlay()
-                && !provider.isContested()
+                && !provider.isAnyContested()
+                && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider))
                 && subject.id().equals(provider.optionalId(Attributes.ATTACHED_TO).orElse(null));
     }
 
@@ -4439,6 +4697,7 @@ public final class CardRequirements {
         }
         return target.attachedViews().stream().anyMatch(att -> att.isInPlay()
                 && !att.isAnyContested()
+                && (att.game() == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(att.game(), att))
                 && (hasCardFlag(att, Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS)
                 || (hasCardFlag(att, Attributes.HOST_IMMUNE_TO_OTHER_PLAYER_ACTIONS_WHEN_READY)
                 && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)));

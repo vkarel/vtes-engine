@@ -729,6 +729,7 @@ class CryptShard18AuditRegressionTest {
         // Toy (201385): actionDefinitionProhibitionReason + Toy Chest Test (102002) excludes Toy
         CardTestHarness toyT = CardTestHarness.twoPlayer();
         CardView toy = toyT.spawnVampire(toyT.bob(), "201385", 2);
+        toy.set(Attributes.ENTERED_PLAY_TURN, toyT.game().view().turnNumber());
         CardView sabCap5 = toyT.spawnVampire(toyT.alice(), "201351", 6);
         CardView tctCard = toyT.spawnHandCard(toyT.alice(), CARD_TOY_CHEST_TEST);
         assertThat(ActionModifier.actionDefinitionProhibitionReason(
@@ -739,6 +740,7 @@ class CryptShard18AuditRegressionTest {
         assertThat(tctDef.isUsable(toyT.game(), tctCard, toyT.alice()))
                 .isFalse(); // only Toy is cap < 4 -> not usable!
         CardView otherSab2 = toyT.spawnVampire(toyT.bob(), VAMP_SABBAT_CAP2, 2);
+        otherSab2.set(Attributes.ENTERED_PLAY_TURN, toyT.game().view().turnNumber());
         toyT.game().reconcile();
         assertThat(tctDef.isUsable(toyT.game(), tctCard, toyT.alice()))
                 .isTrue();

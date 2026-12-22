@@ -145,6 +145,11 @@ public class CombatView extends View {
             combat.setRange(CombatRange.LONG);
             combat.set(Attributes.RANGE_SET_THIS_ROUND, true);
         }
+        if (action.optionalBoolean(Attributes.STORM_SEWERS_CLOSE, false)) {
+            combat.set(Attributes.STORM_SEWERS_CLOSE, true);
+            combat.setRange(CombatRange.CLOSE);
+            combat.set(Attributes.RANGE_SET_THIS_ROUND, true);
+        }
         if (fromBlock && action.optionalBoolean(Attributes.SQUIRREL_BALANCE_LONG_RANGE, false)
                 && !combat.optionalBoolean(Attributes.RANGE_SET_THIS_ROUND, false)) {
             combat.setRange(CombatRange.LONG);
@@ -573,6 +578,9 @@ public class CombatView extends View {
                 .requireNonNull(step, "CombatStep is null");
         set(Attributes.COMBAT_STEP, step);
         game().view().setWindow(step.window());
+        if (step == CombatStep.BEFORE_STRIKES || step == CombatStep.CHOOSE_STRIKES) {
+            CombatStateSupport.spreadVampiricDiseaseIfClose(this);
+        }
     }
 
     /**
@@ -1465,6 +1473,7 @@ public class CombatView extends View {
                         delta = Integer.parseInt(applied);
                     }
                 }
+                delta += effectView.optionalInteger(Attributes.STRIKE_STRENGTH_BONUS, 0);
             }
         }
         if (baseOverride != null) {
@@ -1473,6 +1482,7 @@ public class CombatView extends View {
         UUID opponentId = isActingMinion(minionId) ? defendingMinionId() : actingMinionId();
         View opponent = opponentId != null ? findViewById(opponentId).orElse(null) : null;
         delta += CombatModifier.strengthDelta(game(), this, minion, opponent);
+        delta += game().view().currentAction().map(a -> a.actionStrengthBonus(minionId)).orElse(0);
         delta -= CombatStateSupport.actionStrengthPenalty(this, minionId);
         return Math.max(0, baseStrength + delta);
     }
@@ -2402,15 +2412,15 @@ public class CombatView extends View {
                 "Player does not hold combat impulse");
 
         if (awaitingPreStrikeResolution) {
-            if (consecutivePasses() == 0) {
-                Optional<UUID> nextHolder = findPlayablePreStrikeUseHolder(playerId)
-                        .or(() -> findPlayableRotschreckHolder().filter(id -> !id.equals(playerId)));
-                if (nextHolder.isPresent()) {
-                    set(Attributes.CONSECUTIVE_PASSES, 1);
-                    setImpulsePlayer(nextHolder.get());
-                    context.leave();
-                    return;
-                }
+            Optional<UUID> nextHolder = (consecutivePasses() == 0
+                    ? findPlayablePreStrikeUseHolder(playerId)
+                    : Optional.<UUID>empty())
+                    .or(() -> findNextPlayableRotschreckHolder(playerId));
+            if (nextHolder.isPresent()) {
+                set(Attributes.CONSECUTIVE_PASSES, consecutivePasses() + 1);
+                setImpulsePlayer(nextHolder.get());
+                context.leave();
+                return;
             }
             resolveStrikes();
             context.leave();
@@ -2482,6 +2492,15 @@ public class CombatView extends View {
         }
         if (prevStep != CombatStep.END_OF_ROUND && prevStep != CombatStep.PRESS && prevStep != CombatStep.END_OF_COMBAT) {
             parentAction().ifPresent(a -> a.set(Attributes.ACTION_COMBAT_ENDED_BEFORE_PRESS, true));
+        }
+        // Yawp Court (102199) [RTR 19970630]: 2 preventable environmental damage to the Sabbat
+        // vampire at the end of combat if the acting vampire is still ready.
+        if (CombatStateSupport.enqueueYawpCourtDamageIfApplicable(this) && hasUnpreventedDamage()) {
+            set(Attributes.RETURN_COMBAT_STEP, CombatStep.END_OF_COMBAT);
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            setImpulsePlayer(actingPlayerId());
+            setStep(CombatStep.DAMAGE_RESOLUTION);
+            return;
         }
         set(Attributes.CONSECUTIVE_PASSES, 0);
         setImpulsePlayer(actingPlayerId());
@@ -2586,6 +2605,13 @@ public class CombatView extends View {
             }
         }
         View striker = game().getView(strikerId);
+        if (candidate.kind() != StrikeKind.NONE
+                && net.vekn.vtes.cards.CardRequirements.isInfernal().test(game(), striker)) {
+            UUID oppId = isCombatant(strikerId) ? opposingMinionId(strikerId) : null;
+            if (oppId != null && hasAttachedInPlayCard(oppId, "102040")) {
+                return Optional.of("Infernal minions cannot strike a minion with True Faith");
+            }
+        }
         if (candidate.kind() == StrikeKind.COMBAT_ENDS) {
             UUID oppId = isCombatant(strikerId) ? opposingMinionId(strikerId) : null;
             if (oppId != null && hasAttachedInPlayCard(oppId, "100568")) {
@@ -3835,6 +3861,11 @@ public class CombatView extends View {
         markDirty();
         if (returnStep == CombatStep.RESOLVE_STRIKES) {
             resumeNormalStrikesAfterFirstStrike();
+        } else if (returnStep == CombatStep.END_OF_COMBAT) {
+            set(Attributes.CONSECUTIVE_PASSES, 0);
+            setImpulsePlayer(actingPlayerId());
+            setStep(CombatStep.END_OF_COMBAT);
+            recordCombatLog("COMBAT_END", null, "Combat ended");
         } else if (returnStep == CombatStep.GAIN_ADDITIONAL_STRIKE && hasResolvedEndCombatAfterStrike()) {
             endCombatViaEndOfRound();
         } else if (!isCombatantReadyAndStaying(actingMinionId())
@@ -4236,7 +4267,8 @@ public class CombatView extends View {
                 && net.vekn.vtes.cards.CardRequirements.hasClan("Brujah").test(game(), minion)) {
             game().views()
                     .filter(v -> v.isInPlay()
-                            && !v.isContested()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
                             && "100260".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .forEach(debate -> grants.add(new GrantSource<>(debate, BRUJAH_DEBATE_MANEUVER)));
         }
@@ -4474,16 +4506,46 @@ public class CombatView extends View {
     }
 
     Optional<UUID> findPlayableRotschreckHolder() {
+        return findNextPlayableRotschreckHolder(null);
+    }
+
+    Optional<UUID> findNextPlayableRotschreckHolder(UUID afterPlayerId) {
         boolean actingEligible = isRotschreckTargetEligible(actingMinionId());
         boolean defendingEligible = isRotschreckTargetEligible(defendingMinionId());
         if (!actingEligible && !defendingEligible) {
             return Optional.empty();
         }
         UUID activePlayerId = game().view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
-        for (PlayerView player : game().view().players()) {
-            if (player.isOusted()
-                    || player.id().equals(activePlayerId)
-                    || player.masterActions() <= 0) {
+        List<PlayerView> ring = new java.util.ArrayList<>();
+        if (activePlayerId != null && game().hasView(activePlayerId)) {
+            PlayerView cur = game().view().player(activePlayerId);
+            java.util.Set<UUID> visited = new java.util.HashSet<>();
+            while (cur != null && visited.add(cur.id())) {
+                if (!cur.isOusted() && !cur.id().equals(activePlayerId)) {
+                    ring.add(cur);
+                }
+                cur = cur.prey();
+            }
+        } else {
+            for (PlayerView player : game().view().players()) {
+                if (!player.isOusted() && !player.id().equals(activePlayerId)) {
+                    ring.add(player);
+                }
+            }
+        }
+        int startIdx = 0;
+        if (afterPlayerId != null) {
+            for (int i = 0; i < ring.size(); i++) {
+                if (ring.get(i).id().equals(afterPlayerId)) {
+                    startIdx = i + 1;
+                    break;
+                }
+            }
+        }
+        for (int i = startIdx; i < ring.size(); i++) {
+            PlayerView player = ring.get(i);
+            if (player.masterActions() <= 0
+                    || player.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false)) {
                 continue;
             }
             boolean hasRotschreck = player.hand().stream()
@@ -5608,7 +5670,9 @@ public class CombatView extends View {
             }
             View contracted = game.getView(contractedMinionId);
             for (View att : contracted.attachedViews()) {
-                if (!att.isInPlay() || att.isContested()) {
+                if (!att.isInPlay()
+                        || att.isAnyContested()
+                        || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)) {
                     continue;
                 }
                 UUID hunterId = att.optionalId(Attributes.PRIORITY_CONTRACT_HUNTER)
@@ -5616,6 +5680,16 @@ public class CombatView extends View {
                             String cid = att.optionalString(Attributes.CARD_ID).orElse(null);
                             if ("100420".equals(cid) || "100546".equals(cid) || "100880".equals(cid)) {
                                 return att.optionalId(Attributes.OPTION);
+                            }
+                            if ("100884".equals(cid) && game.hasView(hunterCandidateId)) {
+                                View hunter = game.getView(hunterCandidateId);
+                                boolean eligible = net.vekn.vtes.cards.CardRequirements.isVampire().test(game, hunter)
+                                        && net.vekn.vtes.cards.CardRequirements.hasClan("Banu Haqim").test(game, hunter)
+                                        && (net.vekn.vtes.cards.CardRequirements.hasSect(Sect.INDEPENDENT).test(game, hunter)
+                                        || net.vekn.vtes.cards.CardRequirements.hasSect(Sect.ANARCH).test(game, hunter));
+                                if (eligible) {
+                                    return Optional.of(hunterCandidateId);
+                                }
                             }
                             return Optional.empty();
                         })

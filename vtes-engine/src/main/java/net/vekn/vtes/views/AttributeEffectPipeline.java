@@ -266,7 +266,9 @@ final class AttributeEffectPipeline {
         try {
             Value<String> result = current;
             List<View> providers = game.views()
-                    .filter(v -> v.isInPlay() && !v.isContested())
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v))
                     .toList();
             for (View provider : providers) {
                 Card providerCard = provider.optionalCard().orElse(null);

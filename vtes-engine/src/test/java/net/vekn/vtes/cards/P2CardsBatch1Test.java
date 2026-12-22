@@ -267,8 +267,10 @@ class P2CardsBatch1Test {
 
         assertThat(host.blood()).isEqualTo(2);
         assertThat(t.alice().pool()).isEqualTo(22);
-        assertThat(bd1.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(bd2.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(bd1.isUsedThisTurn()).isTrue();
+        assertThat(bd2.isUsedThisTurn()).isTrue();
+        assertThat(bd1.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(bd2.optionalBoolean(Attributes.LOCKED, false)).isFalse();
     }
 
     @Test
@@ -289,7 +291,8 @@ class P2CardsBatch1Test {
         assertThat(toreadorUnc.blood()).isEqualTo(2);
         assertThat(library.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(museum.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(montreal.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        // Powerbase: Montreal (101439) does not lock when placing blood during influence phase
+        assertThat(montreal.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
         CardView hq = t.spawnInPlayCard(t.alice(), "102109");
         MinionView caller = addVampire(t, t.alice(), 5, 5, Map.of(), "Ventrue", Region.READY);
@@ -315,7 +318,10 @@ class P2CardsBatch1Test {
 
         t.declareBleed(t.alice(), toreador);
         t.passActionImpulse(t.alice())
-                .declareBlock(t.bob(), bobBlocker);
+                .declareBlock(t.bob(), bobBlocker)
+                .passActionImpulse(t.bob())
+                .declareBlocked(t.alice())
+                .passActionImpulse(t.bob());
         assertThat(t.bob().pool()).isEqualTo(19);
 
         CardView bow = t.attachInPlayCard(t.alice(), toreador, "101014");

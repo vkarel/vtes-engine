@@ -113,7 +113,8 @@ public final class StandardTriggers {
 
     private static void attemptNormalUnlock(View v) {
         if (v.booleanValue(Card.INFERNAL, false).value()
-                || v.integerValue(Attributes.DOES_NOT_UNLOCK, 0).value() > 0) {
+                || v.integerValue(Attributes.DOES_NOT_UNLOCK, 0).value() > 0
+                || v.booleanValue(Attributes.SKIP_NORMAL_UNLOCK, false).value()) {
             return;
         }
         if (v.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)) {
@@ -127,6 +128,24 @@ public final class StandardTriggers {
         if (stuns > 0) {
             v.set(Attributes.STUN_COUNTERS, (String) null);
         } else {
+            // Whispers of the Nictuku (102176): every Nosferatu burns 1 additional blood to unlock
+            // during its controller's unlock phase (stays locked if unable to pay).
+            Game g = v.game();
+            if (g != null && CardRequirements.isVampire().test(g, v)
+                    && CardRequirements.hasClan("Nosferatu").test(g, v)) {
+                int whispersTax = (int) g.views()
+                        .filter(w -> w.isInPlay()
+                                && !w.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(g, w)
+                                && "102176".equals(w.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .count();
+                if (whispersTax > 0) {
+                    if (v.optionalInteger(Attributes.BLOOD, 0) < whispersTax) {
+                        return;
+                    }
+                    StandardGameActions.payBlood(v, whispersTax);
+                }
+            }
             v.set(Attributes.LOCKED, false);
             v.set("unlockedNormallyThisTurn", true);
         }
@@ -135,14 +154,8 @@ public final class StandardTriggers {
     private static void clearTurnStartFlags(Game game, PlayerView player) {
         MarkerLifetimes.expireForPlayer(game, MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER, player.id());
         MarkerLifetimes.expireAll(game, MarkerLifetime.UNLOCK_PHASE_BEGIN_GLOBAL);
-        MarkerLifetimes.expireForPlayer(game, MarkerLifetime.MASTER_PHASE_END, player.id());
         TimedMinionRestrictions.expireForTurnEnd(game);
         TimedMinionRestrictions.expireForPlayerUnlock(game, player.id());
-        int bonusMasters = player.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
-        if (bonusMasters > 0) {
-            player.set(Attributes.MASTER_ACTIONS, player.masterActions() + bonusMasters);
-            player.set(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, (String) null);
-        }
     }
 
     private static void resolveUncontestedPermanentsAndTitles(Game game, PlayerView player) {
@@ -152,6 +165,13 @@ public final class StandardTriggers {
                 .toList()
                 .forEach(v -> {
                     if (!game.hasOtherPermanentContender(v)) {
+                        // Political Seizure (101416): if target left play without yielding, burn self cleanly.
+                        if ("101416".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                && v.optionalId(Attributes.PROXY_CONTEST_TARGET).isPresent()) {
+                            v.set(Attributes.PROXY_CONTEST_TARGET, (java.util.UUID) null);
+                            StandardGameActions.burnPermanentToAshHeap(game, v);
+                            return;
+                        }
                         if (v.isContested()) {
                             Region restoreRegion = v.optionalEnum(Attributes.PRE_CONTEST_REGION, Region.class, null);
                             if (restoreRegion == null || restoreRegion == Region.CONTESTED) {
@@ -162,6 +182,13 @@ public final class StandardTriggers {
                             v.moveTo(restoreRegion);
                             player.reconcile();
                             v.syncProvidedGameActions();
+                            // High Museum of Art, Atlanta (100926): gain 4 pool when regaining uncontested control.
+                            if (restoreRegion == Region.IN_PLAY
+                                    && "100926".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && !player.isOusted()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)) {
+                                player.set(Attributes.POOL, player.pool() + 4);
+                            }
                         }
                         if (v.isContestedInPlay()) {
                             v.set(Attributes.CONTESTED_IN_PLAY, false);
@@ -339,6 +366,7 @@ public final class StandardTriggers {
         return TriggerDefinitionBuilder.create(DISCARD_PHASE_BEGIN_ACTIONS)
                 .name("Gain Discard Phase Action")
                 .onPhaseBegin(Phase.DISCARD)
+                .priority(TriggerPriority.STANDARD)
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.subject(game)

@@ -76,6 +76,14 @@ public final class MinionActionResolvers {
         if (newController.id().equals(previousControllerId)) {
             return;
         }
+        if (permanent.optionalBoolean(Attributes.DIAMOND_THUNDERBOLT_PREVENTED_CONTROL_CHANGE, false)) {
+            permanent.set(Attributes.DIAMOND_THUNDERBOLT_PREVENTED_CONTROL_CHANGE, (String) null);
+            return;
+        }
+        boolean isHighMuseumTransfer = permanent.isInPlay()
+                && !permanent.isAnyContested()
+                && "100926".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, permanent);
         PlayerView previousController = previousControllerId != null
                 ? game.view().player(previousControllerId)
                 : null;
@@ -83,6 +91,13 @@ public final class MinionActionResolvers {
             previousController.detachView(permanent);
         }
         permanent.set(Attributes.CONTROLLER, newController.id());
+        // Storage Annex (101877) [LSJ 20001031] [PIB 20121220]: transfer controller of REMOVED stored cards.
+        if ("101877".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))) {
+            game.views()
+                    .filter(v -> permanent.id().equals(v.optionalId(Attributes.ATTACHED_TO).orElse(null))
+                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED)
+                    .forEach(stored -> stored.set(Attributes.CONTROLLER, newController.id()));
+        }
         Region currentRegion = permanent.optionalEnum(Attributes.REGION, Region.class, null);
         boolean isMinionCard = isMinion().test(game, permanent);
         if (!isMinionCard || (currentRegion != Region.READY && currentRegion != Region.TORPOR)) {
@@ -90,10 +105,56 @@ public final class MinionActionResolvers {
         }
         newController.attachView(permanent);
         game.checkContest(permanent);
+        permanent.syncProvidedGameActions();
+        if (isHighMuseumTransfer) {
+            // High Museum of Art, Atlanta (100926): previous controller burns 4 pool, new controller gains 4 pool.
+            if (previousController != null && !previousController.isOusted()) {
+                StandardGameActions.payPool(game, previousController, 4);
+                net.vekn.vtes.events.GameEventHandler.enqueueCheckGameState(game);
+            }
+            if (!newController.isOusted() && permanent.isInPlay() && !permanent.isAnyContested()) {
+                newController.set(Attributes.POOL, newController.pool() + 4);
+            }
+        }
         if (previousController != null) {
             previousController.reconcile();
         }
         newController.reconcile();
+        // The Rack (101536): when its controller changes, the new controller chooses a ready vampire they control.
+        if ("101536".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
+                && permanent.isInPlay()
+                && !permanent.isAnyContested()
+                && !newController.isOusted()) {
+            permanent.set(Attributes.TARGET_MINION, (UUID) null);
+            permanent.clearUsedThisTurn();
+            List<UUID> readyVamps = game.views()
+                    .filter(v -> newController.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> isReady().and(isVampire()).test(game, v))
+                    .map(View::id)
+                    .toList();
+            if (!readyVamps.isEmpty()) {
+                if (game.gameActionDefinitions().findById("101536:choose_target").isPresent()) {
+                    StandardGameActions.openFollowUpPrompt(
+                            game, "101536:choose_target", newController.id(), permanent.id(), null);
+                } else {
+                    permanent.set(Attributes.TARGET_MINION, readyVamps.getFirst());
+                }
+            }
+        }
+        // Tomb of Rameses III (101987): when its controller changes, new controller chooses an uncontrolled vampire.
+        if ("101987".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null))
+                && permanent.isInPlay()
+                && !permanent.isAnyContested()
+                && !newController.isOusted()) {
+            permanent.set(Attributes.TOMB_RAMESES_TARGET, (UUID) null);
+            if (game.gameActionDefinitions().findById("101987:choose_target").isPresent()
+                    && game.views().anyMatch(v -> newController.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                            && isVampire().test(game, v))) {
+                StandardGameActions.openFollowUpPrompt(
+                        game, "101987:choose_target", newController.id(), permanent.id(), null);
+            }
+        }
     }
 
     /**
@@ -702,6 +763,9 @@ public final class MinionActionResolvers {
      * @param game   the current game instance, may be {@code null}
      * @param action the ongoing Vast Wealth equip action, must not be {@code null}
      */
+    private static final java.util.Set<String> VAST_WEALTH_SINGLE_PER_MINION_IDS = java.util.Set.of(
+            "100024", "100060", "100741", "100743", "101049", "101073", "101081");
+
     public static void resolveVastWealthEquip(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
@@ -718,22 +782,90 @@ public final class MinionActionResolvers {
         }
         if (foundEquipment != null) {
             Card card = foundEquipment.card();
-            int bloodCost = parseCardStat(card, Card.BLOOD_COST, 0);
-            int poolCost = parseCardStat(card, Card.POOL_COST, 0);
-            boolean canPayBlood = bloodCost <= 0 || actor.optionalInteger(Attributes.BLOOD, 0) >= bloodCost;
-            boolean canPayPool = poolCost <= 0 || player.pool() >= poolCost;
-            if (canPayBlood && canPayPool) {
-                if (bloodCost > 0) {
-                    payBlood(actor, bloodCost);
+            boolean isLocationEquip = card.isLocation();
+            boolean isVehicleCard = Boolean.parseBoolean(card.get(Card.VEHICLE));
+            boolean alreadyHasVehicle = isVehicleCard && actor.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && att.optionalCard()
+                            .map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE)))
+                            .orElse(false));
+            boolean forbiddenByAnachronism = actor.booleanValue(
+                    Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
+                    && StandardCardFollowUpActions.isRangedWeaponOtherThanIvoryBow(card);
+            boolean minionForbidsEquip = actor.booleanValue(
+                    Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                    || (!isLocationEquip && (actor.booleanValue(
+                    Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                    || "102326".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))));
+            boolean duplicateSinglePerMinion = VAST_WEALTH_SINGLE_PER_MINION_IDS.contains(card.id())
+                    && !CardRequirements.notHasAttachedCard(card.id()).test(game, actor);
+            List<GameActionDefinition> equipDefs = card.gameActions(game)
+                    .filter(def -> def.type() == GameActionType.ACTION
+                            && game.actionDefinitions().findById(def.id())
+                                    .map(ad -> ad.actionKind() == ActionKind.EQUIP)
+                                    .orElse(false))
+                    .toList();
+            boolean meetsRequirements = equipDefs.isEmpty()
+                    || equipDefs.stream().anyMatch(def -> def.isAssignable(game, actor));
+            boolean legallyEquippable = !alreadyHasVehicle
+                    && !forbiddenByAnachronism
+                    && !minionForbidsEquip
+                    && !duplicateSinglePerMinion
+                    && meetsRequirements;
+            if (!legallyEquippable) {
+                // [TOM 19950407]: Equipment that cannot legally be placed on the minion is burned without cost.
+                foundEquipment.moveTo(Region.ASH_HEAP);
+            } else {
+                int printedBlood = parseCardStat(card, Card.BLOOD_COST, 0);
+                int printedPool = parseCardStat(card, Card.POOL_COST, 0);
+                int printedConviction = parseCardStat(card, Card.CONVICTION_COST, 0);
+                net.vekn.vtes.effects.CardCostCalculator.EffectiveCost effective =
+                        net.vekn.vtes.effects.CardCostCalculator.effectiveCost(
+                                new net.vekn.vtes.effects.CostModifier.CostContext(
+                                        game,
+                                        card,
+                                        foundEquipment,
+                                        GameActionType.ACTION,
+                                        actor,
+                                        player,
+                                        null,
+                                        printedBlood,
+                                        printedPool,
+                                        0,
+                                        0,
+                                        printedConviction,
+                                        0,
+                                        equipDefs.isEmpty() ? null : equipDefs.getFirst()));
+                boolean canPayBlood = effective.bloodCost() <= 0
+                        || actor.optionalInteger(Attributes.BLOOD, 0) >= effective.bloodCost();
+                boolean canPayPool = effective.poolCost() <= 0 || player.pool() >= effective.poolCost();
+                boolean canPayConviction = effective.convictionCost() <= 0
+                        || actor.optionalInteger(Attributes.CONVICTION, 0) >= effective.convictionCost();
+                if (canPayBlood && canPayPool && canPayConviction) {
+                    // [RTR 19941109] [RTR 20010711]: Paying for the equipment found is mandatory;
+                    // if paying pool ousts the Methuselah, they are ousted.
+                    if (effective.bloodCost() > 0) {
+                        payBlood(actor, effective.bloodCost());
+                    }
+                    if (effective.poolCost() > 0) {
+                        payPool(game, player, effective.poolCost());
+                        net.vekn.vtes.events.GameEventHandler.enqueueCheckGameState(game);
+                    }
+                    if (effective.convictionCost() > 0) {
+                        payConviction(actor, effective.convictionCost());
+                    }
+                    foundEquipment.moveTo(Region.IN_PLAY);
+                    actor.attachView(foundEquipment);
+                    StandardCardFollowUpActions.applyPreContestEquipEffects(game, player, foundEquipment);
+                    game.checkContest(foundEquipment);
+                } else {
+                    // Unaffordable equipment is burned without paying any cost.
+                    foundEquipment.moveTo(Region.ASH_HEAP);
                 }
-                if (poolCost > 0) {
-                    payPool(game, player, poolCost);
-                }
-                foundEquipment.moveTo(Region.IN_PLAY);
-                actor.attachView(foundEquipment);
-                game.checkContest(foundEquipment);
             }
         }
+        player.reconcile();
         List<CardView> remaining = new ArrayList<>(player.library());
         java.util.Collections.shuffle(remaining);
         for (int i = 0; i < remaining.size(); i++) {

@@ -472,9 +472,9 @@ class CryptShard17AuditRegressionTest {
         CardView saschaAdv = t.spawnVampire(t.alice(), "201245", 8);
         saschaAdv.set(Attributes.MERGED, true);
         assertThat(saschaAdv.enumValue(Attributes.TITLE, Title.class).value()).isEqualTo(Title.CARDINAL);
-        // Changing sect away from Sabbat removes merged Cardinal
+        // Changing sect away from Sabbat suppresses Sabbat titles (both merged Cardinal and printed Archbishop, [LSJ 20060904])
         saschaAdv.set(Attributes.SECT, Sect.CAMARILLA);
-        assertThat(saschaAdv.enumValue(Attributes.TITLE, Title.class).value()).isEqualTo(Title.ARCHBISHOP);
+        assertThat(saschaAdv.enumValue(Attributes.TITLE, Title.class).value()).isNull();
 
         // 8. Sébastien Goulet (201257) merged on ADV (201258): discount still works on merged 201258
         CardView sebAdv = t.spawnVampire(t.alice(), "201258", 8);

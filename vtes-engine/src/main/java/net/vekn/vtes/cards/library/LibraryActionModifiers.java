@@ -98,6 +98,9 @@ public final class LibraryActionModifiers {
                 if (!Objects.equals(ctrlId, source.controllerId())) {
                     return 0;
                 }
+                if (!action.isDirected()) {
+                    return 0;
+                }
                 boolean directedAtOwnSabbat = action.targetMinion()
                         .filter(t -> ctrlId.equals(t.controllerId()))
                         .filter(t -> CardRequirements.isVampire().test(game, t))
@@ -139,7 +142,7 @@ public final class LibraryActionModifiers {
                     Game game, ActionView action, View source, View actor, View blocker) {
                 return action.actionKind() == ActionKind.BLEED
                         && isAttachedTo(source, blocker)
-                        && Optional.ofNullable(blocker.controllerId()).equals(action.targetPlayerId())
+                        && Optional.ofNullable(blocker.controllerId()).equals(action.effectiveTargetPlayerId())
                         ? 1
                         : 0;
             }
@@ -254,7 +257,8 @@ public final class LibraryActionModifiers {
         return new ActionModifier() {
             @Override
             public int huntDelta(Game game, ActionView action, View source, View actingMinion) {
-                return CardRequirements.hasSect(Sect.SABBAT).test(game, actingMinion)
+                return CardRequirements.isVampire().test(game, actingMinion)
+                        && CardRequirements.hasSect(Sect.SABBAT).test(game, actingMinion)
                         && Objects.equals(actingMinion.controllerId(), source.controllerId())
                         ? 1
                         : 0;

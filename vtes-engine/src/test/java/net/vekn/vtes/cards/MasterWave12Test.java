@@ -111,10 +111,11 @@ class MasterWave12Test {
         t3.playAction(t3.bob(), "100082:unlock_burn", t3.bob(), ac);
         assertThat(t3.bob().pool()).isEqualTo(bobPoolBefore - 1);
 
-        // 4. Blessed Resilience (100181): move FOR+NEC vampire from ash heap to ready with 0 blood
+        // 4. Blessed Resilience (100181): move FOR+NEC vampire burned from play to ready with 0 blood
         CardTestHarness t4 = CardTestHarness.twoPlayer();
         CardView deadVamp = t4.spawnVampire(t4.alice(), VAMP_FOR_NEC, 3);
-        deadVamp.moveTo(Region.ASH_HEAP);
+        deadVamp.burn(Region.ASH_HEAP);
+        t4.game().handleAllEvents();
         t4.game().reconcile();
         CardView br = t4.spawnHandCard(t4.alice(), "100181");
         t4.enterMasterPhase(t4.alice(), 1);
@@ -470,7 +471,8 @@ class MasterWave12Test {
         t9.enterUnlockPhase(t9.alice());
         t9.playAction(t9.alice(), "101434:add_blood", t9.alice(), pchi);
         assertThat(pchi.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
-        pchi.set(Attributes.LOCKED, false);
+        t9.game().view().nextTurn();
+        t9.enterUnlockPhase(t9.alice());
         int poolBefore9 = t9.alice().pool();
         t9.playAction(t9.alice(), "101434:collect_pool", t9.alice(), pchi);
         assertThat(t9.alice().pool()).isEqualTo(poolBefore9 + 1);
@@ -626,8 +628,9 @@ class MasterWave12Test {
         t1.enterMinionPhase(t1.alice());
         t1.playAction(t1.alice(), CARD_CHAIR_OF_HADES, gio1, chair,
                 CardTestHarness.Arg.of(Attributes.TARGET_CARD, targetAlly1.id()));
-        t1.advanceActionTo(ActionState.POST_ACTION);
-        t1.playAction(t1.alice(), "102001:gain_pool", gio1, tol);
+        t1.resolveCurrentActionUnblocked();
+        // Tower of London (102001): optional prompt opens after any successful [nec] action
+        t1.provideArg(t1.alice(), Attributes.OPTION, "LOCK");
         assertThat(t1.alice().pool()).isEqualTo(poolBefore1 + 1);
         assertThat(tol.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 

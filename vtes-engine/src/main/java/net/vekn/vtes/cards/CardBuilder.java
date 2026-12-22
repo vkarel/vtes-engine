@@ -730,6 +730,45 @@ public final class CardBuilder {
     }
 
     /**
+     * Adds the ongoing attribute effects for a non-Discipline Master card that grants a skill level
+     * (such as {@code Maleficia} {@code 101149} or {@code Striga} — explicitly marked
+     * {@code "(not a Discipline)"}), without setting {@link Card#DISCIPLINE_MASTER} or
+     * {@link net.vekn.vtes.views.Attributes#DISCIPLINE_CARD}.
+     *
+     * @param skill the 3-letter skill code (e.g., {@code "mal"}), must not be null
+     * @return this builder
+     */
+    public CardBuilder nonDisciplineSkillMasterEffects(String skill) {
+        Objects.requireNonNull(skill, "skill is null");
+        for (AttributeEffect effect : StandardGameActions.disciplineMasterEffects(skill, attributes.get(Card.NAME))) {
+            attributeEffect(effect);
+        }
+        return this;
+    }
+
+    /**
+     * Marks this card as playable only once per game (recorded on play and cancellation per
+     * {@code [ANK 20190104]}).
+     *
+     * @return this builder
+     */
+    public CardBuilder oncePerGame() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.ONCE_PER_GAME, "true");
+        return this;
+    }
+
+    /**
+     * Marks this card as playable only once per turn (recorded on play and cancellation per
+     * {@code [ANK 20190104]}).
+     *
+     * @return this builder
+     */
+    public CardBuilder oncePerTurn() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.ONCE_PER_TURN, "true");
+        return this;
+    }
+
+    /**
      * Sets whether this card is unique.
      *
      * @param unique uniqueness status
@@ -756,6 +795,87 @@ public final class CardBuilder {
      */
     public CardBuilder nonUnique() {
         return unique(false);
+    }
+
+    /**
+     * Declares that this permanent uses counters stored in {@code counterAttribute} (e.g.,
+     * {@link net.vekn.vtes.views.Attributes#COUNTERS}, {@link net.vekn.vtes.views.Attributes#BLOOD},
+     * or {@link net.vekn.vtes.views.Attributes#POOL}) so counter-adding effects such as
+     * {@code Church of the Order of St. Blaise} ({@code 100347}) can target it even when at {@code 0}.
+     *
+     * @param counterAttribute the serialized counter attribute name, must not be null or blank
+     * @return this builder
+     */
+    public CardBuilder usesCounters(String counterAttribute) {
+        Objects.requireNonNull(counterAttribute, "counterAttribute is null");
+        this.attributes.put(net.vekn.vtes.views.Attributes.CARD_COUNTER_ATTRIBUTE, counterAttribute);
+        return this;
+    }
+
+    /**
+     * Declares that this permanent uses generic counters stored in
+     * {@link net.vekn.vtes.views.Attributes#COUNTERS}.
+     *
+     * @return this builder
+     */
+    public CardBuilder usesCounters() {
+        return usesCounters(net.vekn.vtes.views.Attributes.COUNTERS);
+    }
+
+    /**
+     * Marks this permanent as surviving with {@code 0} generic counters (not auto-burned by
+     * {@code GameEventHandler.handleCheckGameState()}, e.g. {@code Powerbase: Madrid} {@code 101437}
+     * and {@code Powerbase: Rome} {@code 101441}).
+     *
+     * @return this builder
+     */
+    public CardBuilder survivesZeroCounters() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.SURVIVES_ZERO_COUNTERS, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this permanent (using blood counters in {@link net.vekn.vtes.views.Attributes#BLOOD})
+     * as automatically burned when its blood counter count reaches {@code 0} (e.g.
+     * {@code Powerbase: Barranquilla} {@code 101431}, {@code Powerbase: Mexico City} {@code 101438},
+     * {@code Powerbase: New York} {@code 101440}, {@code Protracted Investment} {@code 101502}).
+     *
+     * @return this builder
+     */
+    public CardBuilder burnsAtZeroBlood() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.BURNS_AT_ZERO_BLOOD, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this Master card with the {@code "Path"} subtype (enforcing the VTES rule that a
+     * vampire can have only one Path card attached).
+     *
+     * @return this builder
+     */
+    public CardBuilder pathSubtype() {
+        return subtype("Path");
+    }
+
+    /**
+     * Marks this Master card as counting as a Master: Discipline card only while in play
+     * (e.g., {@code Spontaneous Power} {@code 101855}).
+     *
+     * @return this builder
+     */
+    public CardBuilder inPlayDisciplineCard() {
+        this.attributes.put(net.vekn.vtes.views.Attributes.IN_PLAY_DISCIPLINE_CARD, Boolean.TRUE.toString());
+        return this;
+    }
+
+    /**
+     * Marks this Master card with the {@code "Hunter-list"} subtype (e.g., {@code Unity}
+     * {@code 102074}).
+     *
+     * @return this builder
+     */
+    public CardBuilder hunterList() {
+        return subtype("Hunter-list");
     }
 
     /**
@@ -1430,6 +1550,7 @@ public final class CardBuilder {
      */
     public CardBuilder disciplineMaster() {
         attributes.put(Card.DISCIPLINE_MASTER, Boolean.TRUE.toString());
+        attributes.put(net.vekn.vtes.views.Attributes.DISCIPLINE_CARD, Boolean.TRUE.toString());
         return this;
     }
 
@@ -1441,6 +1562,7 @@ public final class CardBuilder {
      */
     public CardBuilder disciplineMaster(String discipline) {
         attributes.put(Card.DISCIPLINE_MASTER, Boolean.TRUE.toString());
+        attributes.put(net.vekn.vtes.views.Attributes.DISCIPLINE_CARD, Boolean.TRUE.toString());
         if (discipline != null && !discipline.isBlank()) {
             attributes.put(Card.DISCIPLINE_GRANTED, discipline.trim());
         }
@@ -1653,6 +1775,20 @@ public final class CardBuilder {
                 addUnique(resolvedProvidedActions, def.id());
             } else {
                 addUnique(resolvedGameActions, def.id());
+            }
+        }
+        for (ReferendumDefinition refDef : resolvedReferendumDefs) {
+            String termsId = refDef.termsGameActionId();
+            if (!usedDefinitionIds.contains(termsId)) {
+                GameActionDefinition termsDef = GameActionDefinitionBuilder.create(termsId)
+                        .name((cardName != null ? cardName : refDef.id()) + " (Terms)")
+                        .type(net.vekn.vtes.enums.GameActionType.REFERENDUM)
+                        .arguments(refDef.terms())
+                        .evaluate((game, termsAction) -> net.vekn.vtes.views.ReferendumView.createFrom(
+                                game, termsAction, refDef))
+                        .build();
+                usedDefinitionIds.add(termsId);
+                resolvedDefinitions.add(termsDef);
             }
         }
         List<String> resolvedTriggerIds = new ArrayList<>(triggerIds);

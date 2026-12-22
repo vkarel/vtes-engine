@@ -271,6 +271,18 @@ public interface ActionEffectDefinition {
     }
 
     /**
+     * Returns {@code true} if this effect changes the target of an active bleed action (e.g.,
+     * {@code Deflection}, {@code Redirection}, {@code Telepathic Misdirection},
+     * {@code My Enemy's Enemy}, {@code Murmur of the False Will}), used by
+     * {@code Contingency Planning} ({@code 100419}).
+     *
+     * @return {@code true} if this effect redirects a bleed
+     */
+    default boolean changesBleedTarget() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if this effect modifies {@link Attributes#STEALTH} or
      * {@link Attributes#INTERCEPT}.
      *
@@ -443,6 +455,7 @@ public interface ActionEffectDefinition {
         private boolean grantsPositiveIntercept;
         private ActionEffectConsumer onAttachEffect;
         private ActionContextCondition skipsBlockerLockPredicate;
+        private boolean changesBleedTarget;
 
         private Builder() {
         }
@@ -1000,6 +1013,17 @@ public interface ActionEffectDefinition {
         }
 
         /**
+         * Marks this effect as changing the target of a bleed action (for
+         * {@code Contingency Planning} {@code 100419}).
+         *
+         * @return this builder
+         */
+        public Builder changesBleedTarget() {
+            this.changesBleedTarget = true;
+            return this;
+        }
+
+        /**
          * Configures a predicate determining whether this attached effect prevents the blocking
          * minion from locking as normal when the block succeeds.
          *
@@ -1053,6 +1077,7 @@ public interface ActionEffectDefinition {
             final boolean positiveIntercept = this.grantsPositiveIntercept;
             final ActionEffectConsumer attachConsumer = this.onAttachEffect;
             final ActionContextCondition skipLockPred = this.skipsBlockerLockPredicate;
+            final boolean redirectsBleed = this.changesBleedTarget;
 
             return new ActionEffectDefinition() {
                 @Override
@@ -1191,6 +1216,11 @@ public interface ActionEffectDefinition {
                 @Override
                 public boolean isUsableInStandaloneReferendum() {
                     return standaloneRef;
+                }
+
+                @Override
+                public boolean changesBleedTarget() {
+                    return redirectsBleed;
                 }
 
                 @Override

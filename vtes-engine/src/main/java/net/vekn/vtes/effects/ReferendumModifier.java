@@ -188,7 +188,8 @@ public interface ReferendumModifier {
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!source.isInPlay() || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
                 continue;
             }
             for (ReferendumModifier mod : modifiersOf(source)) {
@@ -213,11 +214,12 @@ public interface ReferendumModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
-        if (minion.isContested()) {
+        if (minion.isAnyContested()) {
             return false;
         }
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!source.isInPlay() || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
                 continue;
             }
             for (ReferendumModifier mod : modifiersOf(source)) {
@@ -242,12 +244,13 @@ public interface ReferendumModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
-        if (minion.isContested()) {
+        if (minion.isAnyContested()) {
             return 0;
         }
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!source.isInPlay() || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
                 continue;
             }
             for (ReferendumModifier mod : modifiersOf(source)) {
@@ -270,12 +273,13 @@ public interface ReferendumModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
-        if (minion.isContested()) {
+        if (minion.isAnyContested()) {
             return 0;
         }
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!source.isInPlay() || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
                 continue;
             }
             for (ReferendumModifier mod : modifiersOf(source)) {
@@ -301,12 +305,13 @@ public interface ReferendumModifier {
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
         Objects.requireNonNull(side, "side is null");
-        if (minion.isContested()) {
+        if (minion.isAnyContested()) {
             return 0;
         }
         int total = 0;
         for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isContested()) {
+            if (!source.isInPlay() || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
                 continue;
             }
             for (ReferendumModifier mod : modifiersOf(source)) {

@@ -3426,4 +3426,767 @@ public interface Attributes {
      * one Master card from hand during the current turn's Master phase ({@code Winchester Mansion} {@code 102184}).
      */
     String MASTER_PLAYED_FROM_HAND_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("masterPlayedFromHandThisTurn");
+
+    /**
+     * Boolean flag stamped on a vampire entity when burned from in-play ({@code READY}, {@code TORPOR},
+     * or {@code INCAPACITATED}) to the Ash Heap ({@code Blessed Resilience} {@code 100181}, {@code [ANK 20210813]}).
+     */
+    String BURNED_FROM_PLAY = "burnedFromPlay";
+
+    /**
+     * Boolean flag on an attached card indicating it stays in {@link net.vekn.vtes.enums.Region#IN_PLAY}
+     * even if its host minion moves to {@link net.vekn.vtes.enums.Region#UNCONTROLLED}
+     * (e.g., {@code Brainwash} {@code 100245}, {@code [LSJ 20010211]}).
+     */
+    String REMAINS_IN_PLAY_WHEN_HOST_UNCONTROLLED = "remainsInPlayWhenHostUncontrolled";
+
+    /**
+     * Boolean attribute indicating a vampire cannot have or use ranged weapons except {@code Ivory Bow}
+     * ({@code Anachronism} {@code 100050}, {@code [LSJ 20060825]}).
+     */
+    String CANNOT_HAVE_OR_USE_RANGED_WEAPONS = "cannotHaveOrUseRangedWeapons";
+
+    /**
+     * Comma-separated UUIDs of vampires (turn-scoped) against whom this minion cannot block or play
+     * reaction cards this turn ({@code Blind Spot} {@code 100188}).
+     */
+    String BLIND_SPOT_VAMPIRES = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("blindSpotVampires");
+
+    /**
+     * Methuselah UUID who temporarily stole a minion (used to clear {@link #TEMPORARY_CONTROL_RETURN_TO}
+     * if control is lost before end of turn per {@code [ANK 20210313]}).
+     */
+    String TEMPORARY_CONTROL_STEALER = "temporaryControlStealer";
+
+    /**
+     * Integer snapshot of controlled ready-region minion count for {@code Alvusia} ({@code 100041})
+     * so influence-phase counter gains never overwrite {@link #INDEX}.
+     */
+    String ALVUSIA_PREV_MINION_COUNT = "alvusiaPrevMinionCount";
+
+    /**
+     * Boolean turn-scoped flag on a {@link PlayerView} tracking whether an {@code Ashur Tablets}
+     * ({@code 100106}) has already been played this turn (limit 1 per turn).
+     */
+    String ASHUR_TABLETS_PLAYED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("ashurTabletsPlayedThisTurn");
+
+    /**
+     * Chosen Blood Brother circle identifier stored on {@code Achilles' Heel} ({@code 100017}).
+     */
+    String ACHILLES_HEEL_CIRCLE = "achillesHeelCircle";
+
+    /**
+     * Named target Methuselah UUID on {@code Betrayer} ({@code 100156}).
+     */
+    String BETRAYER_TARGET_PLAYER = "betrayerTargetPlayer";
+
+    /**
+     * Secretly chosen uncontrolled vampire entity UUID on {@code Betrayer} ({@code 100156}).
+     */
+    String BETRAYER_SECRET_VAMP = "betrayerSecretVamp";
+
+    /**
+     * Integer counter count on {@code Bounty} ({@code 100242}).
+     */
+    String BOUNTY_COUNTERS = "bountyCounters";
+
+    /**
+     * Integer counter count on {@code Brothers Grimm} ({@code 100258}).
+     */
+    String BROTHERS_GRIMM_COUNTERS = "brothersGrimmCounters";
+
+    /**
+     * Boolean flag on a {@link CombatView} marking combat affected by
+     * {@code Bar Último Trago, Campina Grande} ({@code 102371}).
+     */
+    String BAR_ULTIMO_TRAGO_COMBAT = "barUltimoTragoCombat";
+
+    /**
+     * Boolean flag on a {@code The British Museum, London} ({@code 102236}) entity tracking its
+     * once-per-turn non-electronic/non-vehicle/non-weapon equip unlock.
+     */
+    String BRITISH_MUSEUM_USED_THIS_TURN = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("britishMuseumUsedThisTurn");
+
+    /**
+     * Combatant UUID on a {@link CombatView} marked by {@code Battle Frenzy} ({@code 100141}).
+     */
+    String BATTLE_FRENZY_TARGET = "battleFrenzyTarget";
+
+    /**
+     * Boolean turn-scoped marker on a Salubri antitribu vampire indicating it burned a ready
+     * vampire or sent a vampire to torpor in combat or as a {@code (D)} action this turn and may
+     * unlock after the minion phase via {@code Code of Samiel} ({@code 100372}).
+     */
+    String CODE_OF_SAMIEL_UNLOCK_ELIGIBLE = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("codeOfSamielUnlockEligible");
+
+    /**
+     * Boolean action-scoped flag set by {@code Contingency Planning} ({@code 100419}) capping
+     * resolved bleed pool loss to at most {@code 1}.
+     */
+    String CONTINGENCY_PLANNING_BLEED_CAP = MarkerLifetime.ACTION_END.key("contingencyPlanningBleedCap");
+
+    /**
+     * Boolean turn-scoped marker on a Sabbat vampire chosen by {@code Danse Macabre} ({@code 100491})
+     * granting a once-this-turn post-successful-action burn-1-blood-to-unlock opportunity.
+     */
+    String DANSE_MACABRE_UNLOCK = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("danseMacabreUnlock");
+
+    /**
+     * Comma-separated card definition IDs on {@link GameView} prohibited from being played again
+     * this turn by {@code Dark Influences} ({@code 100493}).
+     */
+    String DARK_INFLUENCES_BANNED_CARDS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("darkInfluencesBannedCards");
+
+    /**
+     * Boolean action-scoped flag indicating a "when the action is/would be successful" effect
+     * (such as {@code Dis Pater} {@code 100548}) has been played, locking out earlier-window
+     * modifiers/reactions per {@code [LSJ 20050422]}.
+     */
+    String WOULD_BE_SUCCESSFUL_PHASE_ENTERED = MarkerLifetime.ACTION_END.key("wouldBeSuccessfulPhaseEntered");
+
+    /**
+     * Comma-separated {@code <vampireId>:<penalty>} vote penalties recorded by
+     * {@code Camarilla Conclave} ({@code 102269}) on an {@link ActionView} or {@link ReferendumView}
+     * so burning the 4th counter does not erase the penalty.
+     */
+    String CAMARILLA_CONCLAVE_PENALTIES = "camarillaConclavePenalties";
+
+    /**
+     * Transient minion UUID on {@link GameView} awaiting an optional {@code The Diamond Thunderbolt}
+     * ({@code 100543}) interrupt before control change or combat entry.
+     */
+    String DIAMOND_THUNDERBOLT_PENDING_MINION = "diamondThunderboltPendingMinion";
+
+    /**
+     * Transient trigger kind ({@code "CONTROL_CHANGE"} or {@code "COMBAT"}) on {@link GameView}
+     * paired with {@link #DIAMOND_THUNDERBOLT_PENDING_MINION}.
+     */
+    String DIAMOND_THUNDERBOLT_PENDING_KIND = "diamondThunderboltPendingKind";
+
+    /**
+     * Transient boolean flag on a vampire indicating a pending control change was prevented by
+     * {@code The Diamond Thunderbolt} ({@code 100543}).
+     */
+    String DIAMOND_THUNDERBOLT_PREVENTED_CONTROL_CHANGE = "diamondThunderboltPreventedControlChange";
+
+    /**
+     * Static {@link net.vekn.vtes.cards.Card} metadata attribute naming the counter attribute
+     * (e.g., {@code "counters"}, {@code "blood"}, {@code "pool"}) used by a location permanent
+     * so {@code Church of the Order of St. Blaise} ({@code 100347}) can target it even at {@code 0}
+     * ({@code [PIB 20110712-1]}).
+     */
+    String CARD_COUNTER_ATTRIBUTE = "cardCounterAttribute";
+
+    /**
+     * Transient Rock-Paper-Scissors choice ({@code ROCK}, {@code PAPER}, {@code SCISSORS}) stored on
+     * {@code Cracking the Wall} ({@code 100438}) follow-up prompts.
+     */
+    String CRACKING_THE_WALL_HOST_CHOICE = "crackingTheWallHostChoice";
+
+    /**
+     * Boolean flag on {@code Curse of Nitocris} ({@code 100483}) marking a pending Edge-gain
+     * control transfer prompt ({@code [LSJ 19971006]}).
+     */
+    String CURSE_OF_NITOCRIS_PENDING_TRANSFER = "curseOfNitocrisPendingTransfer";
+
+    /**
+     * Boolean attribute indicating a vampire cannot cast votes or ballots (e.g.,
+     * {@code Detection} {@code 100533}).
+     */
+    String CANNOT_CAST_VOTES_OR_BALLOTS = "cannotCastVotesOrBallots";
+
+    /**
+     * Boolean marker on a card stored face-down under {@code The Erciyes Fragments}
+     * ({@code 100656}) in {@link net.vekn.vtes.enums.Region#REMOVED}.
+     */
+    String ERCIYES_STORED_CARD = "erciyesStoredCard";
+
+    /**
+     * Boolean marker on a Ghoul ally/retainer card stored on {@code Fleshforge Chamber}
+     * ({@code 102354}) in {@link net.vekn.vtes.enums.Region#REMOVED}.
+     */
+    String FLESHFORGE_STORED_CARD = "fleshforgeStoredCard";
+
+    /**
+     * High-bidder Methuselah UUID stored on an in-play {@code Extremis Boon} ({@code 100676}).
+     */
+    String EXTREMIS_BOON_HIGH_BIDDER = "extremisBoonHighBidder";
+
+    /**
+     * Transient current high bid amount stored on {@code Extremis Boon} ({@code 100676}) during bidding.
+     */
+    String EXTREMIS_BOON_CURRENT_BID = "extremisBoonCurrentBid";
+
+    /**
+     * Transient target Methuselah UUID awaiting {@code Extremis Boon} ({@code 100676}) intervention.
+     */
+    String EXTREMIS_BOON_TARGET = "extremisBoonTarget";
+
+    /**
+     * Comma-separated UUIDs of Methuselahs who passed during {@code Extremis Boon} ({@code 100676}) bidding.
+     */
+    String EXTREMIS_BOON_BID_PASSERS = "extremisBoonBidPassers";
+
+    /**
+     * Turn-scoped integer stealth bonus on a Malkavian granted by {@code Forest of Shadows}
+     * ({@code 100766}, {@code [TOM 19960109]}).
+     */
+    String FOREST_OF_SHADOWS_TURN_STEALTH = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("forestOfShadowsTurnStealth");
+
+    /**
+     * Integer turn-counter stamp on {@link PlayerView} recording the player's own-turn index when
+     * {@code Hanging Fermata} ({@code 100883}) was last played (cannot play two own turns in a row).
+     */
+    String HANGING_FERMATA_LAST_TURN = "hangingFermataLastTurn";
+
+    /**
+     * Boolean turn-scoped flag on {@link GameView} protecting {@code Choir} ({@code 100345}) from
+     * burning during the current influence phase ({@code Hanging Fermata} {@code 100883}).
+     */
+    String HANGING_FERMATA_PROTECTED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("hangingFermataProtected");
+
+    /**
+     * Transient target vampire UUID on {@link GameView} during {@code Hostile Takeover} ({@code 100939}) auction.
+     */
+    String HOSTILE_TAKEOVER_TARGET = "hostileTakeoverTarget";
+
+    /**
+     * Transient current high bid amount on {@link GameView} during {@code Hostile Takeover} ({@code 100939}) auction.
+     */
+    String HOSTILE_TAKEOVER_HIGH_BID = "hostileTakeoverHighBid";
+
+    /**
+     * Transient current high-bidder player UUID on {@link GameView} during {@code Hostile Takeover} ({@code 100939}) auction.
+     */
+    String HOSTILE_TAKEOVER_HIGH_BIDDER = "hostileTakeoverHighBidder";
+
+    /**
+     * Comma-separated UUIDs of Methuselahs who passed during {@code Hostile Takeover} ({@code 100939}) auction.
+     */
+    String HOSTILE_TAKEOVER_PASSERS = "hostileTakeoverPassers";
+
+    /**
+     * Comma-separated UUIDs of Anarch minions already counted by an in-play {@code Hackerspace}
+     * ({@code 100876}, {@code [ANK 20210410]}).
+     */
+    String HACKERSPACE_SEEN_ANARCHS = "hackerspaceSeenAnarchs";
+
+    /**
+     * Boolean attribute marking a vampire as Bahari (e.g., {@code Infamous Insurgent} {@code 100975},
+     * {@code Lilith's Blessing} {@code 101108}).
+     */
+    String BAHARI = "bahari";
+
+    /**
+     * Boolean attribute marking a card or vampire as a member of the Mithraic Mysteries
+     * ({@code The Mithraeum, London} {@code 102240}, {@code Mithraic Cultist} {@code 102241}).
+     */
+    String MITHRAIC_MYSTERIES = "mithraicMysteries";
+
+    /**
+     * Boolean attribute marking a card as Operation Antigen
+     * ({@code Mobile HQ, Operation Antigen} {@code 102242}).
+     */
+    String OPERATION_ANTIGEN = "operationAntigen";
+
+    /**
+     * Comma-separated card definition IDs imprinted on {@code Inceptor} ({@code 100969}).
+     */
+    String INCEPTOR_CARDS = "inceptorCards";
+
+    /**
+     * Full discipline key chosen for {@code Infernal Pact} ({@code 100979}, {@code [LSJ 19980303]}).
+     */
+    String INFERNAL_PACT_DISCIPLINE = "infernalPactDiscipline";
+
+    /**
+     * Action-scoped serialized {@code minionUuid=delta,...} map of strength bonuses that survive
+     * source permanent burning (e.g., {@code In Memory of the Two Lands} {@code 100967}).
+     */
+    String ACTION_STRENGTH_BONUSES = MarkerLifetime.ACTION_END.key("actionStrengthBonuses");
+
+    /**
+     * Strike-scoped integer strength bonus stored on a {@link CombatEffectView}
+     * (e.g., {@code Island of Yiaros} {@code 101013}).
+     */
+    String STRIKE_STRENGTH_BONUS = "strikeStrengthBonus";
+
+    /**
+     * Temporary control return player UUID scheduled for the start of the stealer's next unlock
+     * phase ({@code Malkavian Dementia} {@code 101150}, {@code [ANK 20200629-2]}).
+     */
+    String UNLOCK_RETURN_TO = "unlockReturnTo";
+
+    /**
+     * Stealer player UUID whose next unlock phase triggers {@link #UNLOCK_RETURN_TO}
+     * ({@code Malkavian Dementia} {@code 101150}).
+     */
+    String UNLOCK_RETURN_ON_CONTROLLER = "unlockReturnOnController";
+
+    /**
+     * Integer global turn counter recorded when a vampire moved from uncontrolled to ready during
+     * an influence phase ({@code New in Town} {@code 101278}, {@code Legendary Vampire} {@code 101091}).
+     */
+    String INFLUENCE_READY_TURN = "influenceReadyTurn";
+
+    /**
+     * Active Methuselah UUID whose influence phase moved this vampire to ready
+     * ({@code New in Town} {@code 101278}, {@code Legendary Vampire} {@code 101091}).
+     */
+    String INFLUENCE_READY_PLAYER = "influenceReadyPlayer";
+
+    /**
+     * Persisted pool cost actually paid when recruiting an ally (used by {@code Khobar Towers, Al-Khubar}
+     * {@code 101048} for X-cost allies per {@code [ANK 20170716]}).
+     */
+    String RECRUITED_POOL_COST = "recruitedPoolCost";
+
+    /**
+     * Persisted blood cost actually paid when recruiting an ally (used by {@code Khobar Towers, Al-Khubar}
+     * {@code 101048} for X-cost allies per {@code [ANK 20170716]}).
+     */
+    String RECRUITED_BLOOD_COST = "recruitedBloodCost";
+
+    /**
+     * Game-scoped override UUID of the next Methuselah to take a turn after a {@code Last Stand}
+     * ({@code 101074}, {@code [LSJ 20090731]}) oust ends the current turn.
+     */
+    String LAST_STAND_NEXT_PLAYER = "lastStandNextPlayer";
+
+    /**
+     * Fixed integer pool-burn value {@code X} snapshotted when {@code Leadership Vacuum}
+     * ({@code 101078}) enters play (decoupled from counter count per {@code [ANK 20221024]}).
+     */
+    String LEADERSHIP_VACUUM_FIXED_X = "leadershipVacuumFixedX";
+
+    /**
+     * Transient UUID of a ready titled vampire burned/sent to torpor eligible for {@code Leadership Vacuum}
+     * ({@code 101078}).
+     */
+    String LEADERSHIP_VACUUM_TARGET = "leadershipVacuumTarget";
+
+    /**
+     * Transient vote count snapshotted for {@link #LEADERSHIP_VACUUM_TARGET} ({@code Leadership Vacuum}
+     * {@code 101078}, {@code [ANK 20211009]}).
+     */
+    String LEADERSHIP_VACUUM_VOTES = "leadershipVacuumVotes";
+
+    /**
+     * Transient UUID of an ally about to be burned in combat eligible for {@code Left for Dead}
+     * ({@code 101084}).
+     */
+    String LEFT_FOR_DEAD_COMBAT_BURN_PENDING = "leftForDeadCombatBurnPending";
+
+    /**
+     * Boolean flag on a minion preventing it from unlocking as normal during its controller's unlock
+     * phase ({@code Kindred Society Games} {@code 101054}, {@code Left for Dead} {@code 101084},
+     * {@code Obsession} {@code 101311}, {@code Masquerade Endangered} {@code 101183}).
+     */
+    String SKIP_NORMAL_UNLOCK = "skipNormalUnlock";
+
+    /**
+     * Boolean flag on {@link GameView} or a card indicating transfers cannot move counters to or from
+     * uncontrolled minions ({@code King's Rising} {@code 101059}).
+     */
+    String NO_UNCONTROLLED_TRANSFERS = "noUncontrolledTransfers";
+
+    /**
+     * UUID of a {@code The Line} ({@code 101110}) card locked to discount a played card, unlocked if
+     * that card is canceled as played ({@code [ANK 20230620]}).
+     */
+    String THE_LINE_LOCKED_ID = "theLineLockedId";
+
+    /**
+     * Transient player UUID of a Methuselah whose pending oust may be prevented by {@code Life Boon}
+     * ({@code 101103}).
+     */
+    String LIFE_BOON_PENDING_OUST = "lifeBoonPendingOust";
+
+    /**
+     * Debtor Methuselah UUID tracked on an in-play {@code Life Boon} ({@code 101103}) or
+     * {@code Major Boon} ({@code 101145}).
+     */
+    String BOON_DEBTOR = "boonDebtor";
+
+    /**
+     * Creditor Methuselah UUID tracked on an in-play {@code Life Boon} ({@code 101103}) or
+     * {@code Major Boon} ({@code 101145}).
+     */
+    String BOON_CREDITOR = "boonCreditor";
+
+    /**
+     * Integer count of half-victory-points (each unit = {@code 0.5 VP}) on a {@link PlayerView}
+     * for {@code Life Boon} ({@code 101103}, {@code [RTR 19991206]}).
+     */
+    String HALF_VICTORY_POINTS = "halfVictoryPoints";
+
+    /**
+     * Transient UUID of a vampire going to torpor after combat eligible for {@code Minor Boon}
+     * ({@code 101219}, {@code [RTR 19950509-2]}).
+     */
+    String MINOR_BOON_TORPOR_PENDING = "minorBoonTorporPending";
+
+    /**
+     * Transient UUID of a vampire who just gained blood from a successful hunt eligible for
+     * {@code Masquerade Endangered} ({@code 101183}, {@code [LSJ 20050720-2]}).
+     */
+    String MASQUERADE_ENDANGERED_PENDING = "masqueradeEndangeredPending";
+
+    /**
+     * Integer blood gained recorded alongside {@link #MASQUERADE_ENDANGERED_PENDING}.
+     */
+    String MASQUERADE_ENDANGERED_AMOUNT = "masqueradeEndangeredAmount";
+
+    /**
+     * Boolean attribute on {@code Card} marking a once-per-game card recorded automatically on play
+     * and cancellation ({@code [ANK 20190104]}).
+     */
+    String ONCE_PER_GAME = "oncePerGame";
+
+    /**
+     * Boolean attribute on {@code Card} marking a once-per-turn card recorded automatically on play
+     * and cancellation ({@code [ANK 20190104]}).
+     */
+    String ONCE_PER_TURN = "oncePerTurn";
+
+    /**
+     * Turn-scoped comma-separated card IDs of once-per-turn Master cards already played this turn
+     * (including canceled copies per {@code [ANK 20190104]}).
+     */
+    String PLAYED_ONCE_PER_TURN_CARDS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("playedOncePerTurnCards");
+
+    /**
+     * Action-scoped flag marking a minion action announced out of turn via {@code Madness Network}
+     * ({@code 101139}).
+     */
+    String MADNESS_NETWORK_ACTING_OUT_OF_TURN = MarkerLifetime.ACTION_END.key("madnessNetworkActingOutOfTurn");
+
+    /**
+     * Transient serialized state for {@code Malkavian Game} ({@code 101153}), {@code Malkavian Prank}
+     * ({@code 101155}), and {@code Malkavian Time Auction} ({@code 101158}).
+     */
+    String MALKAVIAN_SUBGAME_STATE = "malkavianSubgameState";
+
+    /**
+     * Integer count of torture counters placed on a vampire by {@code The Path of Lilith}
+     * ({@code 101363}).
+     */
+    String TORTURE_COUNTERS = "tortureCounters";
+
+    /**
+     * Integer pool penalty paid for Scarce when influencing a vampire into the ready region during
+     * the current influence phase ({@code The Path of Tears} {@code 101369}).
+     */
+    String INFLUENCE_SCARCE_PAID = "influenceScarcePaid";
+
+    /**
+     * Transient UUID of the vampire most recently moved from uncontrolled to ready during the
+     * current influence phase ({@code The Path of Tears} {@code 101369}, {@code Proxy Kissed}
+     * {@code 101504}).
+     */
+    String LAST_INFLUENCE_READY_VAMP = "lastInfluenceReadyVamp";
+
+    /**
+     * UUID of the opponent location entity proxy-contested by {@code Political Seizure}
+     * ({@code 101416}, {@code [LSJ 19980223]}).
+     */
+    String PROXY_CONTEST_TARGET = "proxyContestTarget";
+
+    /**
+     * Boolean card-definition metadata flag indicating an in-play permanent with
+     * {@link #COUNTERS} {@code <= 0} must NOT be auto-burned by state check (e.g.
+     * {@code Powerbase: Madrid} {@code 101437}, {@code Powerbase: Rome} {@code 101441}).
+     */
+    String SURVIVES_ZERO_COUNTERS = "survivesZeroCounters";
+
+    /**
+     * Boolean card-definition metadata flag indicating an in-play permanent storing blood counters
+     * in {@link #BLOOD} is burned when its blood reaches {@code 0} (e.g. {@code Powerbase: Barranquilla}
+     * {@code 101431}, {@code Powerbase: Mexico City} {@code 101438}, {@code Powerbase: New York}
+     * {@code 101440}, {@code Protracted Investment} {@code 101502}).
+     */
+    String BURNS_AT_ZERO_BLOOD = "burnsAtZeroBlood";
+
+    /**
+     * Integer master-phase action penalty applied at the start of a Methuselah's next master phase
+     * (e.g. {@code Proxy Kissed} {@code 101504} played during own influence phase, {@code [PIB 20150524]}).
+     */
+    String NEXT_TURN_MASTER_ACTION_PENALTY = "nextTurnMasterActionPenalty";
+
+    /**
+     * Player-scoped comma-separated minion UUIDs that successfully bled this Methuselah for more
+     * than 1 pool since their last turn ({@code Retribution} {@code 101619}, {@code [LSJ 20020429]}).
+     */
+    String RECENT_BLEED_GT1_MINIONS = "recentBleedGt1Minions";
+
+    /**
+     * Player-scoped comma-separated vampire UUIDs that committed diablerie since this Methuselah's
+     * last turn ({@code Rogue} {@code 101647}, {@code [LSJ 20020429]}).
+     */
+    String RECENT_DIABLERIE_VAMPIRES = "recentDiablerieVampires";
+
+    /**
+     * Boolean flag marking a vampire card stored face-down on {@code Père Lachaise, France}
+     * ({@code 101385}, {@code [LSJ 20040812]}).
+     */
+    String PERE_LACHAISE_STORED = "pereLachaiseStored";
+
+    /**
+     * Transient UUID of a vampire whose blood hunt referendum just passed and may be replaced by
+     * {@code Redline} ({@code 101580}).
+     */
+    String REDLINE_PENDING_VAMP = "redlinePendingVamp";
+
+    /**
+     * UUID of a {@code Powerbase: Tshwane} ({@code 101443}) location locked to pay 1 pool of a card
+     * cost, unlocked if that card is canceled as played ({@code [LSJ 20090705]}).
+     */
+    String TSHWANE_LOCKED_ID = "tshwaneLockedId";
+
+    /**
+     * Game-action UUID of the card play for which {@code Ravnos Cache} ({@code 101552}) was locked,
+     * allowing its remaining counters to split across both blood and pool costs of that same
+     * dual-cost equipment ({@code [RTR 19960112]}).
+     */
+    String RAVNOS_CACHE_LOCKED_FOR_GA = "ravnosCacheLockedForGa";
+
+    /**
+     * Action-scoped boolean flag marking a {@code Powerbase: Zürich} ({@code 101445}) action whose
+     * Edge burn triggers immediately if blocked before any reaction cards.
+     */
+    String POWERBASE_ZURICH_ACTION = MarkerLifetime.ACTION_END.key("powerbaseZurichAction");
+
+    /**
+     * Turn-scoped serialized per-player state for {@code Porto de Santos} ({@code 102366})
+     * sequential clockwise crypt selection prompts.
+     */
+    String PORTO_DE_SANTOS_QUEUE = "portoDeSantosQueue";
+
+    /**
+     * Boolean flag on a {@code Pentex™ Loves You!} ({@code 101383}) action grant storing the
+     * chosen Sabbat vampire UUID authorized to burn 1 blood for {@code +1} bleed once this action.
+     */
+    String PENTEX_LOVES_YOU_TARGET = MarkerLifetime.ACTION_END.key("pentexLovesYouTarget");
+
+    /**
+     * Boolean flag marking that the {@code Pentex™ Loves You!} ({@code 101383}) {@code +1} bleed
+     * option has already been used during the current action.
+     */
+    String PENTEX_LOVES_YOU_USED = MarkerLifetime.ACTION_END.key("pentexLovesYouUsed");
+
+    /**
+     * Game-level boolean flag indicating {@code Tajdid} ({@code 101927}) has resolved, lifting
+     * the Blood Curse diablerie prohibition for all Banu Haqim (including those entering play later).
+     */
+    String TAJDID_ACTIVE = "tajdidActive";
+
+    /**
+     * Player-scoped comma-separated minion UUIDs that successfully bled this Methuselah since
+     * their last turn ({@code The Treatment} {@code 102017}, {@code [LSJ 20020429]}).
+     */
+    String RECENT_BLEEDERS = "recentBleeders";
+
+    /**
+     * Turn number on which a minion entered play (used by {@code Toy Chest Test} {@code 102002},
+     * {@code [LSJ 20020429]}).
+     */
+    String ENTERED_PLAY_TURN = "enteredPlayTurn";
+
+    /**
+     * Monotonic 1-based game turn counter stored on {@code GameView} and incremented on each
+     * {@code nextTurn()} transition.
+     */
+    String TURN_NUMBER = "turnNumber";
+
+    /**
+     * Player-scoped turn number of the end of that Methuselah's most recent completed turn (used
+     * by {@code Toy Chest Test} {@code 102002} to test "put into play since your last turn").
+     */
+    String LAST_TURN_NUMBER = "lastTurnNumber";
+
+    /**
+     * Boolean flag on a permanent/vampire recording that it has ever been contested while in play
+     * ({@code Toy Chest Test} {@code 102002}).
+     */
+    String EVER_CONTESTED = "everContested";
+
+    /**
+     * Turn number of the controller's influence phase in which a vampire moved from uncontrolled
+     * to ready ({@code Static Virtue} {@code 101862}).
+     */
+    String MOVED_TO_READY_INFLUENCE_TURN = "movedToReadyInfluenceTurn";
+
+    /**
+     * Player-scoped turn number of that Methuselah's most recent completed influence phase
+     * ({@code Static Virtue} {@code 101862}).
+     */
+    String LAST_INFLUENCE_TURN = "lastInfluenceTurn";
+
+    /**
+     * Action-scoped boolean flag set by {@code Storm Sewers} ({@code 101878}) so resulting combat
+     * skips Determine Range and starts at close range ({@code [PIB 20120214]}).
+     */
+    String STORM_SEWERS_CLOSE = MarkerLifetime.ACTION_END.key("stormSewersClose");
+
+    /**
+     * Action-scoped boolean flag set by {@code Two Wrongs} ({@code 102052}) so the next card that
+     * would change the target of the bleed is automatically canceled as played ({@code [ANK 20260216]}).
+     */
+    String TWO_WRONGS_CANCEL_REDIRECT = MarkerLifetime.ACTION_END.key("twoWrongsCancelRedirect");
+
+    /**
+     * Action-scoped UUID of the vampire unlocked/blocking via {@code Special Report} ({@code 101841}).
+     */
+    String SPECIAL_REPORT_MINION = MarkerLifetime.ACTION_END.key("specialReportMinion");
+
+    /**
+     * Action-scoped boolean flag marking that {@code Special Report}'s once-this-action 1-pool for
+     * {@code +1} intercept grant has been used.
+     */
+    String SPECIAL_REPORT_INTERCEPT_USED = MarkerLifetime.ACTION_END.key("specialReportInterceptUsed");
+
+    /**
+     * Game-level integer bonus for {@code Sunset Strip, Hollywood} ({@code 101904}) granting
+     * {@code +1} stealth on hunts until the activating player's next unlock phase.
+     */
+    String SUNSET_STRIP_HUNT_STEALTH = "sunsetStripHuntStealth";
+
+    /**
+     * Game-level UUID of the player whose next unlock phase clears {@link #SUNSET_STRIP_HUNT_STEALTH}.
+     */
+    String SUNSET_STRIP_HUNT_OWNER = "sunsetStripHuntOwner";
+
+    /**
+     * Optional UUID of the uncontrolled vampire tracked by {@code Tomb of Rameses III} ({@code 101987}).
+     */
+    String TOMB_RAMESES_TARGET = "tombRamesesTarget";
+
+    /**
+     * Boolean flag on {@code Trophy: Chosen} ({@code 102027}) recording whether the host vampire
+     * was already Black Hand when Chosen moved to it (granting Seraph).
+     */
+    String TROPHY_CHOSEN_WAS_BLACK_HAND = "trophyChosenWasBlackHand";
+
+    /**
+     * Chosen clan name persisted on {@code Trophy: Clan Respect} ({@code 102028}).
+     */
+    String TROPHY_CLAN_RESPECT = "trophyClanRespect";
+
+    /**
+     * Chosen discipline key persisted on {@code Trophy: Discipline} ({@code 102030}).
+     */
+    String TROPHY_DISCIPLINE = "trophyDiscipline";
+
+    /**
+     * Boolean flag marking a Master: Discipline card animated into a 1-cap clanless Sabbat vampire
+     * by {@code Shock Troops} ({@code 101768}, {@code [LSJ 20071001-1]}).
+     */
+    String SHOCK_TROOPS_VAMPIRE = "shockTroopsVampire";
+
+    /**
+     * Turn number on which a {@code Shock Troops} vampire was created (must hunt on that turn).
+     */
+    String SHOCK_TROOPS_MUST_HUNT_TURN = "shockTroopsMustHuntTurn";
+
+    /**
+     * Boolean flag marking {@code Trophy: Progeny} ({@code 102035}) while converted into a 2-cap
+     * non-unique vampire ({@code [LSJ 20020115]}, {@code [RTR 19990712]}, {@code [LSJ 20041201-2]}).
+     */
+    String PROGENY_VAMPIRE = "progenyVampire";
+
+    /**
+     * Boolean card-definition metadata marking a card (e.g., {@code Spontaneous Power} {@code 101855})
+     * that counts as a Master: Discipline card only while in play (not in library/hand/ash heap).
+     */
+    String IN_PLAY_DISCIPLINE_CARD = "inPlayDisciplineCard";
+
+    /**
+     * Player-scoped integer unpaid pool debt from {@code Temptation of Greater Power} ({@code 101955}),
+     * paid during the player's discard phase.
+     */
+    String TEMPTATION_DEBT = "temptationDebt";
+
+    /**
+     * Serialized bidding/trade workflow state for {@code Temptation of Greater Power} ({@code 101955})
+     * and {@code Succubus Club} ({@code 101893}).
+     */
+    String TEMPTATION_BID_STATE = "temptationBidState";
+
+    /**
+     * Transient UUID payload {@code "diableristId:victimId"} for {@code Subdued by the Blood}
+     * ({@code 101890}) pre-Blood-Hunt out-of-turn window.
+     */
+    String SUBDUED_BY_BLOOD_PENDING = "subduedByBloodPending";
+
+    /**
+     * UUID of a {@code The Shard, London} ({@code 102244}) or {@code Sunset Strip, Hollywood}
+     * ({@code 101904}) location pre-locked for a card play, unlocked if that card is canceled.
+     */
+    String PRELOCKED_COST_LOCATION_ID = "prelockedCostLocationId";
+
+    /**
+     * Integer disease counter count (max {@code 1}) placed on a vampire by
+     * {@code Vampiric Disease} ({@code 102088}).
+     */
+    String DISEASE_COUNTERS = "diseaseCounters";
+
+    /**
+     * Integer poison counter count accumulated on {@code Vicissitude Poisoning} ({@code 102117}).
+     */
+    String POISON_COUNTERS = "poisonCounters";
+
+    /**
+     * UUID of the Methuselah who placed {@code Vast Wealth} ({@code 102092}) so stolen minions
+     * cannot use it ({@code [RTR 19951017]}).
+     */
+    String VAST_WEALTH_PLACER = "vastWealthPlacer";
+
+    /**
+     * Player-scoped boolean flag recording that this Methuselah has already played
+     * {@code Vox Domini} ({@code 102132}) this game (persisted even on cancel per {@code [ANK 20190104]}).
+     */
+    String VOX_DOMINI_PLAYED = "voxDominiPlayed";
+
+    /**
+     * Action-scoped boolean flag set when the acting minion leaves {@link net.vekn.vtes.enums.Region#READY}
+     * during an action so mid-action rescues (e.g. {@code Warsaw Station}) cannot continue the action
+     * or referendum ({@code [LSJ 20090325-1]}, {@code [ANK 20220218]}).
+     */
+    String ACTOR_LEFT_READY_DURING_ACTION = MarkerLifetime.ACTION_END.key("actorLeftReadyDuringAction");
+
+    /**
+     * Combat-round-scoped integer storing the combat round number in which {@code Warning Sirens}
+     * ({@code 102147}) granted this combatant an optional {@code Strike: dodge}.
+     */
+    String WARNING_SIRENS_DODGE_ROUND = "warningSirensDodgeRound";
+
+    /**
+     * Action-scoped UUID of the directed-action target granted {@code +1} intercept by
+     * {@code Warning Sirens} ({@code 102147}).
+     */
+    String WARNING_SIRENS_INTERCEPT = MarkerLifetime.ACTION_END.key("warningSirensIntercept");
+
+    /**
+     * Transient UUID of the vampire that most recently gained blood from hunting, enabling
+     * {@code XTC-Laced Blood} ({@code 102198}, {@code [LSJ 20050720-2]}).
+     */
+    String XTC_HUNT_WINDOW_VAMP = "xtcHuntWindowVamp";
+
+    /**
+     * Boolean attached-card marker indicating the host vampire must hunt during its controller's
+     * minion phase even at full capacity ({@code XTC-Laced Blood} {@code 102198}).
+     */
+    String MANDATORY_HUNT_ATTACHED = "mandatoryHuntAttached";
+
+    /**
+     * Optional UUID of the opponent's location chosen by {@code Zoning Board} ({@code 102211})
+     * until the end of the controller's minion phase.
+     */
+    String ZONING_BOARD_TARGET = "zoningBoardTarget";
+
+    /**
+     * Turn-scoped marker recording that a Ravnos vampire has already performed the
+     * {@code Week of Nightmares} ({@code 102166}) special hunt this turn.
+     */
+    String WEEK_OF_NIGHTMARES_HUNT_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("weekOfNightmaresHuntUsed");
 }

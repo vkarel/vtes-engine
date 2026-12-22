@@ -809,7 +809,9 @@ public interface CombatModifier {
                 }
             }
         }
-        CombatView activeCombat = game.view().currentCombat().orElse(null);
+        CombatView activeCombat = game.hasView(game.id())
+                ? game.view().currentCombat().orElse(null)
+                : null;
         if (activeCombat != null
                 && permanent.isInPlay()
                 && permanent.optionalCard()

@@ -397,18 +397,7 @@ class LocationMastersBatch3Test {
         assertThat(cardA.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         assertThat(cardB.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.REMOVED);
         assertThat(cardB.attachedToId()).contains(annex.id());
-        assertThat(annex.isUsedThisTurn()).isTrue();
-
-        // Cannot exchange a second time in the same master phase
-        assertThat(f.alice().usableGameActions()).extracting(d -> d.id())
-                .doesNotContain(StandardGameActions.STORAGE_ANNEX_EXCHANGE);
-
-        // Next unlock phase clears the per-turn flag so exchange is usable again in the next master phase
-        f.game().view().setPhase(Phase.UNLOCK);
-        drain(f.game());
-        f.game().view().setPhase(Phase.MASTER);
-        drain(f.game());
-        f.game().view().setWindow(GameWindow.MASTER_PHASE);
+        // Storage Annex has no once-per-turn cap and does not lock per KRCG text
         assertThat(annex.isUsedThisTurn()).isFalse();
         assertThat(f.alice().usableGameActions()).extracting(d -> d.id())
                 .contains(StandardGameActions.STORAGE_ANNEX_EXCHANGE);

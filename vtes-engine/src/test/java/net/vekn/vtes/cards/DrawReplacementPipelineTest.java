@@ -154,7 +154,10 @@ class DrawReplacementPipelineTest {
         }
         t.game().reconcile();
 
-        // 1. Hand-size replacement -> mandatory Capuchin runs immediately (burns counter 2 -> 1), no prompt!
+        // 1. Card-play replacement -> mandatory Capuchin runs immediately (burns counter 2 -> 1), no prompt!
+        CardView playedOther = t.spawnAshHeapCard(t.alice(), ENHANCED_SENSES);
+        t.alice().enqueueDrawContext(net.vekn.vtes.effects.DrawContext.cardPlayReplacement(
+                playedOther.id(), ENHANCED_SENSES, null, null));
         GameEventHandler.enqueueDrawToHandSize(t.game(), t.alice().id());
         t.game().handleAllEvents();
         assertThat(t.game().view().currentGameAction()).isEmpty();

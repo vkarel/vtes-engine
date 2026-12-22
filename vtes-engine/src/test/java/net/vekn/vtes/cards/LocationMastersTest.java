@@ -511,6 +511,14 @@ class LocationMastersTest {
                 .playerId(f.alice().id())
                 .build());
         drain(f.game());
+        // The Rack (101536) [RTR 19951110]: new controller chooses a ready vampire on control change
+        f.game().input().receive(f.bobExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id())
+                .playerId(f.bob().id())
+                .argumentName(Attributes.TARGET_MINION)
+                .value(f.bobVamp().id().toString())
+                .build());
+        drain(f.game());
 
         assertThat(rack.controllerId()).isEqualTo(f.bob().id());
         assertThat(rack.optionalId(Attributes.TARGET_MINION)).contains(f.bobVamp().id());

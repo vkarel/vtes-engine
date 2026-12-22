@@ -124,23 +124,50 @@ public class GameActionView extends View {
         if (!definedDisciplines.isEmpty() && optionalString(Attributes.EFFECT_DISCIPLINES).isEmpty()) {
             setEffectDisciplines(definedDisciplines);
         }
+        boolean isCardPlayType = actionType() == GameActionType.ACTION
+                || actionType() == GameActionType.MODIFIER
+                || actionType() == GameActionType.REACTION
+                || actionType() == GameActionType.COMBAT
+                || actionType() == GameActionType.MASTER
+                || actionType() == GameActionType.EVENT;
         provider()
                 .filter(p -> p.type() == EntityType.CARD
-                        && p.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                        && isPlayableAsFromHandRegion(p, isCardPlayType))
                 .or(() -> subject()
                         .filter(s -> s.type() == EntityType.CARD
-                                && s.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND))
+                                && isPlayableAsFromHandRegion(s, isCardPlayType)))
                 .ifPresent(card -> {
+                    boolean fromHand = card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND;
+                    boolean fromErciyesOrFleshforge = card.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
+                            || card.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false);
+                    if (fromErciyesOrFleshforge) {
+                        card.attachedToId()
+                                .filter(game()::hasView)
+                                .map(game()::getView)
+                                .ifPresent(host -> {
+                                    host.detachView(card);
+                                    host.reconcile();
+                                });
+                        card.set(Attributes.ERCIYES_STORED_CARD, (String) null);
+                        card.set(Attributes.FLESHFORGE_STORED_CARD, (String) null);
+                    }
                     card.moveTo(Region.AS_IS_PLAYED);
                     set(Attributes.PLAYED_FROM_HAND_CARD, card.id());
+                    if (!fromHand) {
+                        set("playedAsIfFromHand", true);
+                    }
                     if (actionType() == GameActionType.MASTER && controller() instanceof PlayerView player) {
-                        player.set(Attributes.MASTER_ACTIONS, player.masterActions() - 1);
-                        set(Attributes.MASTER_ACTION_SPENT, true);
+                        boolean outOfMasterPhase = !player.id().equals(game().view().activePlayerId())
+                                || game().view().phase() != net.vekn.vtes.enums.Phase.MASTER;
+                        if (player.masterActions() > 0 || !outOfMasterPhase) {
+                            player.set(Attributes.MASTER_ACTIONS, player.masterActions() - 1);
+                            set(Attributes.MASTER_ACTION_SPENT, true);
+                        }
                         if (game().view().phase() == net.vekn.vtes.enums.Phase.MASTER
                                 && player.id().equals(game().view().activePlayerId())) {
                             game().view().set(Attributes.MASTER_PLAYED_FROM_HAND_THIS_TURN, true);
                         }
-                        if (!player.id().equals(game().view().activePlayerId())) {
+                        if (outOfMasterPhase) {
                             player.set(Attributes.OUT_OF_TURN_MASTER_USED, true);
                             set(Attributes.OUT_OF_TURN_MASTER_FLAGGED, true);
                             // Synesios (201331): "As you play an out-of-turn master card, you may burn 1 pool..."
@@ -156,7 +183,7 @@ public class GameActionView extends View {
                                     });
                         }
                     }
-                    if (controller() instanceof PlayerView player) {
+                    if (fromHand && controller() instanceof PlayerView player) {
                         String cardDefId = card.optionalString(Attributes.CARD_ID).orElse(null);
                         UUID playingMinionId = subject()
                                 .filter(s -> s.type() == EntityType.MINION || s.type() == EntityType.CARD)
@@ -260,10 +287,42 @@ public class GameActionView extends View {
                         card.controller().reconcile();
                     }
                 });
+        // Deduct 1 master phase action for in-play provided master actions (e.g. Protracted
+        // Investment, Père Lachaise, Regarhagan's Hold) that were not played from hand.
+        if (actionType() == GameActionType.MASTER
+                && !optionalBoolean(Attributes.MASTER_ACTION_SPENT, false)
+                && controller() instanceof PlayerView player) {
+            boolean outOfMasterPhase = !player.id().equals(game().view().activePlayerId())
+                    || game().view().phase() != net.vekn.vtes.enums.Phase.MASTER;
+            if (player.masterActions() > 0 || !outOfMasterPhase) {
+                player.set(Attributes.MASTER_ACTIONS, Math.max(0, player.masterActions() - 1));
+                set(Attributes.MASTER_ACTION_SPENT, true);
+            }
+        }
         set(Attributes.CURRENT_ARGUMENT_INDEX, 0);
         setState(GameActionState.GATHERING_ARGUMENTS);
         advanceStateMachine();
         context.leave();
+    }
+
+    private static boolean isPlayableAsFromHandRegion(View card, boolean isCardPlayType) {
+        Region reg = card.optionalEnum(Attributes.REGION, Region.class, null);
+        if (reg == Region.HAND) {
+            return true;
+        }
+        if (!isCardPlayType) {
+            return false;
+        }
+        if (reg == Region.ASH_HEAP) {
+            return true;
+        }
+        return reg == Region.REMOVED
+                && (card.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)
+                || card.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
+                || card.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false)
+                || card.optionalBoolean(
+                net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB.BLESSING_OF_THE_BEAST_STORED_FLAG,
+                false));
     }
 
     /**
@@ -506,7 +565,8 @@ public class GameActionView extends View {
                     && (providerId().isEmpty() || providerId().equals(subjectId()));
             boolean inPlayEffectAbility = (actionType() == GameActionType.REACTION
                     || actionType() == GameActionType.MODIFIER
-                    || actionType() == GameActionType.COMBAT)
+                    || actionType() == GameActionType.COMBAT
+                    || actionType() == GameActionType.MASTER)
                     && optionalId(Attributes.PLAYED_FROM_HAND_CARD).isEmpty()
                     && provider().map(View::isInPlay).orElse(false);
             if (actionType() == GameActionType.USE

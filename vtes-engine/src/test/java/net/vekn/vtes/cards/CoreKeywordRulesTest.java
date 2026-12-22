@@ -127,13 +127,14 @@ class CoreKeywordRulesTest {
         assertThat(t.usableActions(bobSudden, t.bob())).isEmpty();
         t.passCancelWindow();
 
-        // When Bob enters his own Unlock phase, his Trifle bonus (+1) is applied to MASTER_ACTIONS (1 -> 2)
+        // [LSJ 20070309-2]: Trifle bonus (+1) is NOT applied during Unlock phase; it is credited at the start of Bob's next Master phase.
         t.enterUnlockPhase(t.bob());
+        assertThat(t.bob().masterActions()).isEqualTo(1);
+        t.enterPhase(t.bob(), Phase.MASTER);
         assertThat(t.bob().masterActions()).isEqualTo(2);
         assertThat(t.bob().optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0)).isEqualTo(0);
 
         // After Bob's Master phase ends, OUT_OF_TURN_MASTER_USED resets
-        t.enterMasterPhase(t.bob(), 1);
         t.chooseAction(t.bob(), StandardGameActions.END_PHASE, t.bob());
         assertThat(t.bob().optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false)).isFalse();
     }

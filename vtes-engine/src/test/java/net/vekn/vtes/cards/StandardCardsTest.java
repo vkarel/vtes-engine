@@ -249,11 +249,15 @@ class StandardCardsTest {
         assertThat(achingBeauty.isUsable(game, bob)).isFalse();
         assertThat(absolution.isUsable(game, alice)).isFalse();
 
-        // Out-of-turn master: usable for non-active player holding priority and master action during active blood hunt
+        // Out-of-turn master: usable for non-active player holding priority, a ready Justicar/IC,
+        // and a master action when a vampire is about to be burned by a blood hunt
         gameView.setActivePlayer(bob.id());
         ReferendumView tempBloodHunt = StandardGameActions.startBloodHuntReferendum(game, fx.princeMinion, bob.id());
         assertThat(absolution.isUsable(game, alice)).isFalse();
         gameView.setPriorityPlayer(alice.id());
+        // Not usable until a blood hunt burn is pending
+        assertThat(absolution.isUsable(game, alice)).isFalse();
+        tempBloodHunt.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
         assertThat(absolution.isUsable(game, alice)).isTrue();
         alice.set(Attributes.MASTER_ACTIONS, 0);
         assertThat(absolution.isUsable(game, alice)).isFalse();
@@ -429,7 +433,7 @@ class StandardCardsTest {
                 .map(Card::id)
                 .toList();
         assertThat(contractIds).containsExactlyInAnyOrder(
-                "100355", "100420", "100546", "100880", "100884", "101487");
+                "100355", "100420", "100546", "100880", "100884", "101487", "101749");
 
         assertThat(standardCards.all().stream().filter(c -> c.hasSubtype("Chicago")).map(Card::id).toList())
                 .containsExactlyInAnyOrder("200170", "200697", "200814", "201359", "201378");

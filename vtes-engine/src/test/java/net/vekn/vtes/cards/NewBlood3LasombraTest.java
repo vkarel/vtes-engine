@@ -145,6 +145,8 @@ class NewBlood3LasombraTest {
         t.advanceCombatTo(CombatStep.END_OF_ROUND);
         t.finishCombat();
         assertThat(bobVamp.region()).isEqualTo(Region.TORPOR);
+        // Dead Pool's counter addition is optional ("you can add 1 counter") -> accept ADD
+        t.provideArg(t.alice(), Attributes.OPTION, "ADD");
         assertThat(deadPool.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
 
         // Add a second counter to test both bleed and referendum vote spending
@@ -169,10 +171,12 @@ class NewBlood3LasombraTest {
         ReferendumView ref = t.advanceReferendumTo(ReferendumState.POLLING);
         assertThat(ref.state()).isEqualTo(ReferendumState.POLLING);
         assertThat(isUsable(t, "102299:votes", lisette, deadPool)).isTrue();
-        t.playAction(t.alice(), "102299:votes", lisette, deadPool,
-                Arg.of(Attributes.VOTE_SIDE, VoteSide.FOR.name()));
+        int votesBefore = ref.totalVotesForMinion(lisette);
+        t.playAction(t.alice(), "102299:votes", lisette, deadPool);
         assertThat(deadPool.optionalInteger(Attributes.COUNTERS, 0)).isZero();
-        assertThat(ref.castVotesFor()).isEqualTo(2);
+        assertThat(ref.totalVotesForMinion(lisette)).isEqualTo(votesBefore + 2);
+        ref.castVotes(t.alice().id(), lisette.id(), VoteSide.FOR, votesBefore + 2, false);
+        assertThat(ref.castVotesFor()).isEqualTo(votesBefore + 2);
     }
 
     @Test
@@ -228,10 +232,10 @@ class NewBlood3LasombraTest {
         t.playAction(t.alice(), "102303", lisette, portcullis1);
         t.resolveCurrentActionUnblocked();
         t.advanceReferendumTo(ReferendumState.POLLING);
-        // Cast 2 FOR votes via Dead Pool so referendum passes
-        t.playAction(t.alice(), "102299:votes", lisette, deadPool,
-                Arg.of(Attributes.VOTE_SIDE, VoteSide.FOR.name()));
-        t.resolveReferendum(null, null, VoteSide.FOR, 0);
+        // Grant +2 minion votes via Dead Pool, then cast Lisette's FOR votes so referendum passes
+        t.playAction(t.alice(), "102299:votes", lisette, deadPool);
+        ReferendumView portcullisRef = t.game().view().currentReferendum().orElseThrow();
+        t.resolveReferendum(t.alice(), lisette, VoteSide.FOR, portcullisRef.totalVotesForMinion(lisette));
         assertThat(portcullis1.region()).isEqualTo(Region.IN_PLAY);
 
         // Max 1 Raising the Portcullis per Methuselah

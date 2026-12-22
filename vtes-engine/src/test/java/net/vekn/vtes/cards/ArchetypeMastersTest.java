@@ -351,6 +351,11 @@ class ArchetypeMastersTest {
         f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
         drain(f.game());
+        // Perfectionist (101388) [ANK 20210309-3]: optional prompt before POST_ACTION
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .argumentName(Attributes.OPTION).value("GAIN").build());
+        drain(f.game());
 
         assertThat(f.aliceVamp().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
 
@@ -404,6 +409,11 @@ class ArchetypeMastersTest {
         drain(f.game());
         f.game().input().receive(f.bobExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.bob().id()).build());
+        drain(f.game());
+        // [ANK 20210309-3]: Cavalier opens optional unlock choice prompt; accept UNLOCK
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .argumentName(Attributes.OPTION).value("UNLOCK").build());
         drain(f.game());
 
         // Paid 1 for action + 1 for Cavalier -> 1 blood left and unlocked
@@ -532,6 +542,13 @@ class ArchetypeMastersTest {
             drain(f.game());
         }
 
+        // Monster is optional ([ANK 20210309-3]): Bob chooses to burn 1 blood to unlock.
+        f.game().input().receive(f.bobExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.bob().id())
+                .argumentName(Attributes.OPTION)
+                .argumentValue(new ArgumentValue.OptionsValue(List.of("UNLOCK"))).build());
+        drain(f.game());
+
         // Alice went to TORPOR -> Monster burns 1 blood from Bob (3 - 1 dmg - 1 Monster = 1) and unlocks Bob!
         assertThat(f.aliceVamp().region()).isEqualTo(Region.TORPOR);
         assertThat(f.bobVamp().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
@@ -632,9 +649,13 @@ class ArchetypeMastersTest {
         f.bob().set(Attributes.POOL, 28);
         assertThat(f.aliceVamp().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
 
-        // On Carol's turn, Bob (Alice's prey) losing pool locks Conniver and gives +1 blood
+        // On Carol's turn, Bob (Alice's prey) losing pool opens Conniver's optional lock choice
         f.game().view().set(Attributes.ACTIVE_PLAYER, carol.id());
         f.bob().set(Attributes.POOL, 27);
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .argumentName(Attributes.OPTION).value("LOCK").build());
+        drain(f.game());
         assertThat(f.aliceVamp().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
         assertThat(conniverCard.optionalBoolean(Attributes.LOCKED, false)).isTrue();
     }
@@ -745,6 +766,11 @@ class ArchetypeMastersTest {
         drain(f.game());
         f.game().input().receive(f.aliceExtId(), PassActionImpulse.builder()
                 .gameId(f.game().id()).playerId(f.alice().id()).build());
+        drain(f.game());
+        // [ANK 20210309-3]: Curmudgeon opens optional lock choice prompt; accept LOCK
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .argumentName(Attributes.OPTION).value("LOCK").build());
         drain(f.game());
 
         // Curmudgeon locked and gave Alice's vampire +1 blood (2 -> 3)

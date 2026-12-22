@@ -941,10 +941,11 @@ public final class ActionModifierReactionHelpers {
     public static GameActionArgument readyVampireTargetArgument(String argumentName) {
         return EntityChoiceArgument.builder(argumentName)
                 .description("Choose a ready vampire")
-                .entityTypes(EntityType.CARD)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
                 .candidates(actionView -> actionView.game().views()
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested()
+                                && !v.isAnyContested()
                                 && isVampire().test(actionView.game(), v))
                         .map(View::id)
                         .toList())
@@ -1011,9 +1012,36 @@ public final class ActionModifierReactionHelpers {
      * @param permanent the in-play permanent card view to burn
      */
     public static void burnPermanentToAshHeap(Game game, View permanent) {
+        boolean wasInPlay = permanent.isInPlay();
+        boolean wasReadyMinion = permanent.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !permanent.isAnyContested()
+                && isMinion().test(game, permanent);
+        UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
+        UUID ctrlId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        // Dispatch MINION_LEAVE_READY before recursively burning attached cards so attached
+        // UNCONTESTED_IN_PLAY triggers (e.g. Priority Contract 101487 on an ally) still fire.
+        if (wasReadyMinion) {
+            net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
+                    game, net.vekn.vtes.triggers.TriggerContext.minionLeaveReady(
+                            permanent.id(), Region.ASH_HEAP, ctrlId));
+        }
+        // Dispatch CARD_LEAVE_PLAY before moving to ASH_HEAP (matching handleBurnCard) so
+        // in-play self-triggers (e.g. Path of Lilith, Regarhagan's Hold, Père Lachaise) fire.
+        if (wasInPlay) {
+            net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
+                    game, net.vekn.vtes.triggers.TriggerContext.of(
+                            net.vekn.vtes.triggers.TriggerType.CARD_LEAVE_PLAY, permanent.id()));
+        }
+        UUID pendingPromptSubjectId = game.view().currentGameAction()
+                .flatMap(GameActionView::subjectId)
+                .orElse(null);
         // [LSJ 20021128]: Burning an in-play permanent also recursively burns cards attached to it
-        // (e.g., Elder Michaelis's Hold's chosen action modifier, Magazine -> stored ammo).
+        // (e.g., Elder Michaelis's Hold's chosen action modifier, Magazine -> stored ammo),
+        // skipping any attached card currently awaiting an async leave-ready prompt (Priority Contract).
         for (View attached : List.copyOf(permanent.attachedViews())) {
+            if (attached.id().equals(pendingPromptSubjectId)) {
+                continue;
+            }
             if (attached.type() == EntityType.CARD) {
                 burnPermanentToAshHeap(game, attached);
             } else {
@@ -1022,8 +1050,6 @@ public final class ActionModifierReactionHelpers {
         }
         net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersTtoZ
                 .onVialOfZapathasuraBurned(game, permanent);
-        UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
-        UUID ctrlId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
         UUID attachedToId = permanent.optionalId(Attributes.ATTACHED_TO).orElse(null);
         if (attachedToId != null) {
             game.views()
@@ -1034,7 +1060,18 @@ public final class ActionModifierReactionHelpers {
                         parent.reconcile();
                     });
         }
+        boolean wasUncontestedHighMuseum = wasInPlay
+                && !permanent.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, permanent)
+                && "100926".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null));
         permanent.moveTo(Region.ASH_HEAP);
+        if (wasUncontestedHighMuseum && ctrlId != null && game.hasView(ctrlId)) {
+            PlayerView ctrl = game.view().player(ctrlId);
+            if (ctrl != null && !ctrl.isOusted()) {
+                StandardGameActions.payPool(game, ctrl, 4);
+                net.vekn.vtes.events.GameEventHandler.enqueueCheckGameState(game);
+            }
+        }
         if (attachedToId != null && permanent.optionalId(
                 net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT.SAN_NICOLAS_LAST_BEARER).isPresent()) {
             net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT

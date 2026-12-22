@@ -324,6 +324,7 @@ class V5BanuHaqimTest {
         int poolBefore = t.alice().pool();
         t.pushAndHandle(Events.changeMinionRegion(
                 preyMinion.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
+        t.provideArg(t.alice(), Attributes.OPTION, "BURN");
         assertThat(contract.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(t.alice().pool()).isEqualTo(poolBefore + 3);
     }
@@ -338,6 +339,7 @@ class V5BanuHaqimTest {
 
         int poolBefore = t.alice().pool();
         t.pushAndHandle(Events.playerOusted(t.bob().id()));
+        t.provideArg(t.alice(), Attributes.OPTION, "BURN");
 
         // +6 pool for ousting prey + 3 pool from burning Priority Contract = +9
         assertThat(contract.region()).isEqualTo(Region.ASH_HEAP);

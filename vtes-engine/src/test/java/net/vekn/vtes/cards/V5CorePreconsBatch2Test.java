@@ -191,13 +191,15 @@ class V5CorePreconsBatch2Test {
         provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_MINION, bobV1.id() + "," + bobV2.id());
         assertThat(bobV1.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(bobV2.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(troublemaker.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        // Per KRCG text, Anarch Troublemaker does not lock when used; it simply passes control to prey
+        assertThat(troublemaker.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(troublemaker.controllerId()).isEqualTo(t.bob().id());
 
-        // Locked Anarch Troublemaker cannot be used by its new controller until unlocked
-        t.game().view().setActivePlayer(t.bob().id());
+        // Previous controller can no longer use it; new controller can use it during their unlock phase
         var tmLockDef = t.game().gameActionDefinitions().byId("100058:lock_vampires");
-        assertThat(tmLockDef.isUsable(t.game(), troublemaker, t.bob())).isFalse();
+        assertThat(tmLockDef.isUsable(t.game(), troublemaker, t.alice())).isFalse();
+        t.game().view().setActivePlayer(t.bob().id());
+        assertThat(tmLockDef.isUsable(t.game(), troublemaker, t.bob())).isTrue();
         t.game().view().setActivePlayer(t.alice().id());
 
         t.game().view().setPhase(Phase.MASTER);
@@ -453,6 +455,8 @@ class V5CorePreconsBatch2Test {
 
         dummy1.moveTo(Region.ASH_HEAP);
         t.alice().reconcile();
+        t.alice().enqueueDrawContext(net.vekn.vtes.effects.DrawContext.cardPlayReplacement(
+                dummy1.id(), "100001", null, null));
         t.game().queue().push(net.vekn.vtes.events.Events.drawToHandsize(t.alice().id()));
         t.game().handleAllEvents();
         assertThat(cap.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(3);

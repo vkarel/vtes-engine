@@ -229,7 +229,38 @@ public class GameView extends View {
                         .filter(v -> v.optionalBoolean(Attributes.MATTHEW_MASTER_DISCOUNT_READY, false))
                         .forEach(v -> v.set(Attributes.MATTHEW_MASTER_DISCOUNT_READY, (String) null));
             }
+            if (previous == Phase.MINION) {
+                activeId.ifPresent(actId -> game().views()
+                        .filter(v -> v.optionalId(Attributes.ZONING_BOARD_TARGET).isPresent()
+                                && actId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .forEach(v -> v.set(Attributes.ZONING_BOARD_TARGET, (UUID) null)));
+            }
             if (previous == Phase.INFLUENCE) {
+                activeId.filter(game()::hasView).map(this::player).ifPresent(actPlayer -> {
+                    actPlayer.set(Attributes.LAST_INFLUENCE_TURN, turnNumber());
+                    // Tomb of Rameses III (101987): at end of influence phase, check if blood + counters >= capacity
+                    game().views()
+                            .filter(v -> v.isInPlay()
+                                    && !v.isAnyContested()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                                    && actPlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && "101987".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .toList()
+                            .forEach(tomb -> tomb.optionalId(Attributes.TOMB_RAMESES_TARGET)
+                                    .filter(game()::hasView)
+                                    .map(game()::getView)
+                                    .filter(vamp -> vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
+                                    .ifPresent(vamp -> {
+                                        int cap = vamp.optionalInteger(Attributes.CAPACITY, 0);
+                                        int total = vamp.optionalInteger(Attributes.BLOOD, 0)
+                                                + tomb.optionalInteger(Attributes.COUNTERS, 0);
+                                        if (cap > 0 && total >= cap
+                                                && game().gameActionDefinitions().findById("101987:ready_choice").isPresent()) {
+                                            StandardGameActions.openFollowUpPrompt(
+                                                    game(), "101987:ready_choice", actPlayer.id(), tomb.id(), null);
+                                        }
+                                    }));
+                });
                 game().views()
                         .filter(v -> v.optionalBoolean(Attributes.QUFUR_RETURN_ACTIVE, false)
                                 || v.optionalBoolean(Attributes.PAULO_BLOOD_READY, false)
@@ -280,6 +311,16 @@ public class GameView extends View {
                                 .orElse(false));
                 if (hasTwoBaseMasters) {
                     active.set(Attributes.MASTER_ACTIONS, active.masterActions() + 1);
+                }
+                int bonusMasters = active.optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
+                if (bonusMasters > 0) {
+                    active.set(Attributes.MASTER_ACTIONS, active.masterActions() + bonusMasters);
+                    active.set(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, (String) null);
+                }
+                int penaltyMasters = active.optionalInteger(Attributes.NEXT_TURN_MASTER_ACTION_PENALTY, 0);
+                if (penaltyMasters > 0) {
+                    active.set(Attributes.MASTER_ACTIONS, Math.max(0, active.masterActions() - penaltyMasters));
+                    active.set(Attributes.NEXT_TURN_MASTER_ACTION_PENALTY, (String) null);
                 }
             }
             if (phase == Phase.INFLUENCE && previous != Phase.INFLUENCE) {
@@ -409,8 +450,20 @@ public class GameView extends View {
         Phase outgoingPhase = phase();
         fireTriggers(TriggerContext.phaseEnd(outgoingPhase, outgoing.id()));
         set(Attributes.LOUP_PLAYED_THIS_TURN, (String) null);
+        set(Attributes.LAST_INFLUENCE_READY_VAMP, (UUID) null);
+        set(Attributes.INFLUENCE_SCARCE_PAID, (String) null);
+        outgoing.set(Attributes.LAST_TURN_NUMBER, turnNumber());
+        outgoing.set(Attributes.RECENT_BLEEDERS, (String) null);
+        outgoing.set(Attributes.RECENT_BLEED_GT1_MINIONS, (String) null);
+        outgoing.set(Attributes.RECENT_DIABLERIE_VAMPIRES, (String) null);
         outgoing.set(Attributes.POWERBASE_LA_DISCARD_USES, (String) null);
         outgoing.set(Attributes.POWERBASE_LA_UNLOCK_PENDING, (String) null);
+        int temptationDebt = outgoing.optionalInteger(Attributes.TEMPTATION_DEBT, 0);
+        if (outgoingPhase == Phase.DISCARD && temptationDebt > 0 && !outgoing.isOusted()) {
+            StandardGameActions.payPool(game(), outgoing, 1);
+            int remainingDebt = temptationDebt - 1;
+            outgoing.set(Attributes.TEMPTATION_DEBT, remainingDebt > 0 ? Integer.toString(remainingDebt) : null);
+        }
         net.vekn.vtes.effects.standard.StandardGameActions.burnAllInPlayLoups(game());
         StandardGameActions.returnTemporaryControlMinions(game());
         TimedMinionRestrictions.expireForTurnEnd(game());
@@ -424,9 +477,18 @@ public class GameView extends View {
                 }
             }
         }
-        UUID incomingId = outgoing.preyId();
+        UUID lastStandNext = optionalId(Attributes.LAST_STAND_NEXT_PLAYER).orElse(null);
+        set(Attributes.LAST_STAND_NEXT_PLAYER, (UUID) null);
+        UUID incomingId = (lastStandNext != null && game().hasView(lastStandNext)
+                && !player(lastStandNext).isOusted())
+                ? lastStandNext
+                : outgoing.preyId();
         set(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1) + 1);
         set(Attributes.ACTIVE_PLAYER, incomingId);
+        if (Optional.of(incomingId).equals(optionalId(Attributes.SUNSET_STRIP_HUNT_OWNER))) {
+            set(Attributes.SUNSET_STRIP_HUNT_STEALTH, (String) null);
+            set(Attributes.SUNSET_STRIP_HUNT_OWNER, (UUID) null);
+        }
         set(Attributes.PHASE, Phase.UNLOCK);
         set(Attributes.GAME_WINDOW, baseWindowForPhase(Phase.UNLOCK));
         PlayerView incoming = player(incomingId);
@@ -436,10 +498,117 @@ public class GameView extends View {
                 && incoming.hand().size() < incoming.effectiveHandSize()) {
             game().queue().push(Events.drawToHandsize(incoming.id()));
         }
+        // Malkavian Dementia (101150) [ANK 20200629-2] [LSJ 20010119]: Return temporarily stolen
+        // minions at the start of the stealer's next unlock phase before unlocking/contests.
+        returnUnlockTemporaryControlMinions(incomingId);
         fireTriggers(TriggerContext.phaseBegin(Phase.UNLOCK, incomingId));
         net.vekn.vtes.effects.standard.StandardGameActions.burnShadowCloaksForPlayer(game(), incomingId);
         net.vekn.vtes.effects.standard.StandardGameActions.clearShadowSentinelForPlayer(game(), incomingId);
         TimedMinionRestrictions.expireForPlayerUnlock(game(), incomingId);
+    }
+
+    private void returnUnlockTemporaryControlMinions(UUID incomingPlayerId) {
+        if (incomingPlayerId == null) {
+            return;
+        }
+        List<View> returning = game().views()
+                .filter(v -> incomingPlayerId.equals(v.optionalId(Attributes.UNLOCK_RETURN_ON_CONTROLLER).orElse(null)))
+                .toList();
+        for (View minion : returning) {
+            UUID origCtrlId = minion.optionalId(Attributes.UNLOCK_RETURN_TO).orElse(null);
+            minion.set(Attributes.UNLOCK_RETURN_TO, (UUID) null);
+            minion.set(Attributes.UNLOCK_RETURN_ON_CONTROLLER, (UUID) null);
+            if (!minion.isInPlay() && !minion.isAnyContested()) {
+                continue;
+            }
+            if (origCtrlId == null || !game().hasView(origCtrlId) || player(origCtrlId).isOusted()) {
+                // [ANK 20181110]: Original controller ousted -> remove from game.
+                minion.burn(Region.REMOVED);
+            } else if (!origCtrlId.equals(minion.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                StandardGameActions.transferPermanentControl(game(), minion, player(origCtrlId));
+            }
+        }
+    }
+
+    /**
+     * Returns the monotonic 1-based game turn counter ({@link Attributes#ROUND}).
+     *
+     * @return current 1-based turn number
+     */
+    public int turnNumber() {
+        return optionalInteger(Attributes.ROUND, 1);
+    }
+
+    /**
+     * Records that {@code minionId} successfully bled {@code victim} since {@code victim}'s last
+     * turn ({@code The Treatment} {@code 102017}, {@code [LSJ 20020429]}).
+     *
+     * @param victim   bled Methuselah view
+     * @param minionId acting minion UUID
+     */
+    public static void recordRecentBleeder(PlayerView victim, UUID minionId) {
+        if (victim == null || minionId == null) {
+            return;
+        }
+        String raw = victim.optionalString(Attributes.RECENT_BLEEDERS).orElse("");
+        String idStr = minionId.toString();
+        for (String token : raw.split(",")) {
+            if (idStr.equals(token.trim())) {
+                return;
+            }
+        }
+        victim.set(Attributes.RECENT_BLEEDERS, raw.isBlank() ? idStr : raw + "," + idStr);
+    }
+
+    /**
+     * Records that {@code minionId} successfully bled {@code victim} for more than {@code 1} pool
+     * since {@code victim}'s last turn ({@code Retribution} {@code 101619}, {@code [LSJ 20020429]}).
+     *
+     * @param victim   bled Methuselah view
+     * @param minionId acting minion UUID
+     */
+    public static void recordRecentBleedGt1(PlayerView victim, UUID minionId) {
+        if (victim == null || minionId == null || victim.isOusted()) {
+            return;
+        }
+        appendUniqueUuidCsv(victim, Attributes.RECENT_BLEED_GT1_MINIONS, minionId);
+    }
+
+    /**
+     * Records that {@code vampireId} committed diablerie since each active Methuselah's last turn
+     * ({@code Rogue} {@code 101647}, {@code [LSJ 20020429]}).
+     *
+     * @param game      active game
+     * @param vampireId diablerizing vampire UUID
+     */
+    public static void recordRecentDiablerie(Game game, UUID vampireId) {
+        if (game == null || vampireId == null) {
+            return;
+        }
+        List<PlayerView> all = game.view().players();
+        if (all == null) {
+            return;
+        }
+        for (PlayerView pv : all) {
+            if (!pv.isOusted()) {
+                appendUniqueUuidCsv(pv, Attributes.RECENT_DIABLERIE_VAMPIRES, vampireId);
+            }
+        }
+    }
+
+    private static void appendUniqueUuidCsv(View target, String attribute, UUID id) {
+        String token = id.toString();
+        String existing = target.optionalString(attribute).orElse("");
+        if (existing.isBlank()) {
+            target.set(attribute, token);
+            return;
+        }
+        for (String part : existing.split(",")) {
+            if (token.equals(part.trim())) {
+                return;
+            }
+        }
+        target.set(attribute, existing + "," + token);
     }
 
     /**
@@ -1461,6 +1630,40 @@ public class GameView extends View {
         if (previousHolder != null && !previousHolder.equals(playerId)) {
             notifyEdgeLost(previousHolder);
         }
+        if (!playerId.equals(previousHolder)) {
+            notifyEdgeGained(playerId);
+        }
+    }
+
+    private void notifyEdgeGained(UUID newHolderId) {
+        if (newHolderId == null || game() == null) {
+            return;
+        }
+        // Curse of Nitocris (100483) [LSJ 19971006]: "Whenever a Methuselah gets the Edge
+        // (who does not already have it), you may move this card to any Methuselah."
+        game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && "100483".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList()
+                .forEach(curse -> {
+                    curse.set(Attributes.CURSE_OF_NITOCRIS_PENDING_TRANSFER, true);
+                    if (currentGameAction().isEmpty()
+                            && currentWindow() != GameWindow.CANCEL_WINDOW
+                            && game().gameActionDefinitions().findById("100483:edge_transfer").isPresent()) {
+                        UUID ctrlId = curse.controllerId();
+                        if (ctrlId != null && !player(ctrlId).isOusted()) {
+                            newGameAction(net.vekn.vtes.messages.ChooseGameAction.builder()
+                                    .gameId(game().id())
+                                    .playerId(ctrlId)
+                                    .actionId("100483:edge_transfer")
+                                    .providerId(curse.id())
+                                    .subjectId(ctrlId)
+                                    .build());
+                        }
+                    }
+                });
     }
 
     /**
@@ -1679,6 +1882,9 @@ public class GameView extends View {
                 .requireNonNull(action, "GameActionView is null");
         if (currentWindow() == GameWindow.CANCEL_WINDOW && action.parent() != null) {
             priorityPlayerId().ifPresent(id -> action.parent().set(Attributes.PRIORITY_PLAYER, id));
+            if (interceptCancelCardWithDarkInfluences(action)) {
+                return;
+            }
         }
         set(Attributes.GAME_ACTION, action.id());
         set(Attributes.PREVIOUS_GAME_WINDOW, currentWindow());
@@ -1757,6 +1963,56 @@ public class GameView extends View {
             action.setState(GameActionState.READY);
         }
         game().queue().pushFirst(Events.gameActionFinalize(action.id()));
+    }
+
+    /**
+     * Implements the in-play replacement clause of {@code Dark Influences} ({@code 100493}):
+     * "The next time a card is played that would cancel another Methuselah's minion card as it is
+     * played, that canceling card is canceled instead (cost is not paid) and this card is burned."
+     */
+    private boolean interceptCancelCardWithDarkInfluences(GameActionView cancelAction) {
+        GameActionView parent = cancelAction.parent();
+        if (parent == null || game() == null) {
+            return false;
+        }
+        // Wakes played during CANCEL_WINDOW are REACTION cards that do not cancel the parent card.
+        if (cancelAction.actionType() == GameActionType.REACTION) {
+            String cid = cancelAction.definition().cardId().orElse("");
+            // Known reaction cards that actually cancel a minion card as played (e.g., Elder Intervention 100622)
+            boolean isCancelingReaction = "100622".equals(cid);
+            if (!isCancelingReaction) {
+                return false;
+            }
+        }
+        if (cancelAction.optionalId(Attributes.PLAYED_FROM_HAND_CARD).isEmpty()) {
+            return false;
+        }
+        if (cancelAction.controllerId().equals(parent.controllerId())) {
+            return false;
+        }
+        GameActionType parentType = parent.actionType();
+        if (parentType == GameActionType.MASTER || parentType == GameActionType.EVENT || parentType == GameActionType.USE) {
+            return false;
+        }
+        if (parent.optionalId(Attributes.PLAYED_FROM_HAND_CARD).isEmpty()) {
+            return false;
+        }
+        View darkInfluences = game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && "100493".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst()
+                .orElse(null);
+        if (darkInfluences == null) {
+            return false;
+        }
+        net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(game(), darkInfluences);
+        cancelAction.set(Attributes.COST_STILL_PAID, false);
+        cancelAction.setState(GameActionState.CANCELLED);
+        set(Attributes.GAME_ACTION, cancelAction.id());
+        game().queue().pushFirst(Events.gameActionFinalize(cancelAction.id()));
+        return true;
     }
 
     /**
@@ -2031,6 +2287,15 @@ public class GameView extends View {
         UUID oustedPlayerId = player.id();
         UUID predatorId = player.predatorId();
         UUID preyId = player.preyId();
+        // Gambit Accepted (100799) [RTR 20040501]: when ousted, predator gains +1 additional VP per copy.
+        int gambitOustBonus = (int) game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && oustedPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && "100799".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+        victoryPoints += gambitOustBonus;
 
         PlayerView predator = player(predatorId);
 
@@ -2093,9 +2358,57 @@ public class GameView extends View {
 
         // Award victory points and +6 pool to predator, plus any in-play predator oust pool bonuses
         predator.set(Attributes.POOL, predator.pool() + 6);
-        predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + victoryPoints);
+        int remainingPredatorVps = victoryPoints;
+        // Life Boon (101103) [RTR 19951017] [RTR 19991206] [RTR 20000501]:
+        // Next VP(s) predator gains from ousting another Methuselah go to creditor(s) instead.
+        if (!predatorId.equals(oustedPlayerId) && remainingPredatorVps > 0) {
+            List<View> activeLifeBoons = game().views()
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                            && "101103".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && predatorId.equals(v.optionalId(Attributes.BOON_DEBTOR).orElse(null)))
+                    .toList();
+            boolean lastTwoPlayers = predatorId.equals(preyId);
+            for (View lifeBoon : activeLifeBoons) {
+                if (remainingPredatorVps <= 0) {
+                    break;
+                }
+                UUID creditorId = lifeBoon.optionalId(Attributes.BOON_CREDITOR).orElse(null);
+                if (creditorId != null && !creditorId.equals(oustedPlayerId)
+                        && game().hasView(creditorId) && !player(creditorId).isOusted()) {
+                    PlayerView creditor = player(creditorId);
+                    if (lastTwoPlayers && creditorId.equals(oustedPlayerId)) {
+                        continue;
+                    }
+                    creditor.set(Attributes.VICTORY_POINTS, creditor.victoryPoints() + 1);
+                    remainingPredatorVps--;
+                    StandardGameActions.burnPermanentToAshHeap(game(), lifeBoon);
+                } else if (lastTwoPlayers && creditorId != null && creditorId.equals(oustedPlayerId)) {
+                    // [RTR 19991206]: Simultaneous oust / last-two special half-VP case if applicable
+                    player.set(Attributes.HALF_VICTORY_POINTS, player.halfVictoryPoints() + 1);
+                    predator.set(Attributes.HALF_VICTORY_POINTS, predator.halfVictoryPoints() + 1);
+                    remainingPredatorVps--;
+                    StandardGameActions.burnPermanentToAshHeap(game(), lifeBoon);
+                }
+            }
+        }
+        if (remainingPredatorVps > 0) {
+            predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + remainingPredatorVps);
+        }
         if (victoryPoints > 0) {
             currentAction().ifPresent(act -> act.recordVpGained(predatorId));
+        }
+        // Last Stand (101074) [LSJ 20090731]: When any Methuselah is ousted while > 1 remain,
+        // the current turn ends (after current action/post-action) and the ousted player's predator takes next turn.
+        if (!predatorId.equals(preyId)) {
+            boolean hasLastStand = game().views().anyMatch(v -> v.isInPlay()
+                    && !v.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                    && "101074".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (hasLastStand) {
+                set(Attributes.LAST_STAND_NEXT_PLAYER, predatorId);
+            }
         }
         game().views()
                 .filter(v -> v.isInPlay()
@@ -2117,6 +2430,17 @@ public class GameView extends View {
 
         // If only one non-ousted player remains, resolve the game
         if (predatorId.equals(preyId)) {
+            // Gambit Accepted (100799): surviving controller gains +1 VP per copy when game ends.
+            int gambitSurviveBonus = (int) game().views()
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                            && predatorId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && "100799".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+            if (gambitSurviveBonus > 0) {
+                predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + gambitSurviveBonus);
+            }
             set(Attributes.WINNER, predator.id());
             setWindow(GameWindow.GAME_OVER);
             set(Attributes.PRIORITY_PLAYER, (UUID) null);

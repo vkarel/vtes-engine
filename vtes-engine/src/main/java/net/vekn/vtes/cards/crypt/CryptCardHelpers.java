@@ -1797,6 +1797,10 @@ public final class CryptCardHelpers {
         UUID prevCtrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
         minion.set(Attributes.CONTROLLER, newController.id());
         for (View attached : List.copyOf(minion.attachedViews())) {
+            // [RTR 19951017]: Vast Wealth (102092) retains its controller when host minion changes control.
+            if ("102092".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                continue;
+            }
             if (attached.isInPlay()
                     && prevCtrlId != null
                     && prevCtrlId.equals(attached.optionalId(Attributes.CONTROLLER).orElse(null))) {

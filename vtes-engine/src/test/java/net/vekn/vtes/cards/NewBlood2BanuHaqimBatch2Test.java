@@ -128,6 +128,8 @@ class NewBlood2BanuHaqimBatch2Test {
         t.game().queue().push(Events.changeMinionRegion(
                 atiena.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
         t.game().handleAllEvents();
+        // Priority Contract (101487): optional "You may burn this card to gain 3 pool" prompt
+        t.provideArg(t.alice(), Attributes.OPTION, "BURN");
 
         // Priority Contract burned & gave +3 pool; The Black Throne is armed and still unlocked (optional)
         assertThat(contract.region()).isEqualTo(Region.ASH_HEAP);

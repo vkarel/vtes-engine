@@ -468,11 +468,12 @@ public final class ActionCardHelpers {
                 .trigger(TriggerDefinitionBuilder.create()
                         .id(id + ":influence_burn")
                         .name("Choir: Burn in Influence Phase")
-                        .onPhaseBegin(Phase.INFLUENCE)
+                        .onPhaseEnd(Phase.INFLUENCE)
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay() && !src.isContested())
+                                .filter(src -> src.isInPlay() && !src.isAnyContested())
                                 .filter(src -> Objects.equals(context.subjectId(), src.controllerId()))
+                                .filter(src -> !game.view().optionalBoolean(Attributes.HANGING_FERMATA_PROTECTED, false))
                                 .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))));
     }
 

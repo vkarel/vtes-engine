@@ -200,7 +200,20 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .orElse(false)) {
             return;
         }
+        boolean wasLocked = Attributes.LOCKED.equals(attribute) && !value
+                && optionalBoolean(Attributes.LOCKED, false);
         set(attribute, String.valueOf(value));
+        // Vampiric Disease (102088) [ANK 20170227] [ANK 20180702] [ANK 20221210-2]:
+        // Whenever a locked vampire with a disease counter unlocks, burn 1 blood or burn the disease counter.
+        if (wasLocked && game() != null && isInPlay()
+                && optionalInteger(Attributes.DISEASE_COUNTERS, 0) > 0
+                && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), this)) {
+            if (optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                net.vekn.vtes.effects.standard.StandardGameActions.payBlood(this, 1);
+            } else {
+                set(Attributes.DISEASE_COUNTERS, (String) null);
+            }
+        }
     }
 
     /**
@@ -376,10 +389,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if ((currentRegion == Region.HAND || currentRegion == Region.AS_IS_PLAYED)
                 && region == Region.IN_PLAY
                 && game() != null
+                && game().hasView(game().id())
                 && optionalCard()
                 .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
                 .orElse(false)) {
-            if (optionalCard().map(c -> c.isElectronic() || c.isVehicle()).orElse(false)) {
+            if (optionalCard().map(c -> c.isElectronic() || c.isVehicle()
+                    || net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB
+                            .isBritishMuseumEligibleEquipment(c)).orElse(false)) {
                 game().view().currentAction()
                         .ifPresent(act -> set(Attributes.EQUIPPED_FROM_HAND_ACTION_ID, act.id()));
             }
@@ -494,6 +510,28 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     .filter(v -> "200722".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                     .forEach(joseph -> joseph.set(Attributes.LOCKED, false));
         }
+        if (region == Region.CRYPT && optionalBoolean(Attributes.PROGENY_VAMPIRE, false)) {
+            // Trophy: Progeny (102035) [LSJ 20041201-2]: if moved to crypt, burn to ash heap instead.
+            region = Region.ASH_HEAP;
+        }
+        if ((region == Region.ASH_HEAP || region == Region.LIBRARY) && game() != null) {
+            UUID ownerId = optionalId(Attributes.OWNER).orElse(null);
+            UUID ctrlId = optionalId(Attributes.CONTROLLER).orElse(null);
+            if (ownerId != null && !ownerId.equals(ctrlId)) {
+                set(Attributes.CONTROLLER, ownerId);
+            }
+        }
+        if (region == Region.ASH_HEAP || region == Region.REMOVED) {
+            if (optionalBoolean(Attributes.PROGENY_VAMPIRE, false)) {
+                set(Attributes.PROGENY_VAMPIRE, (String) null);
+                set(Attributes.BECAME_VAMPIRE, (String) null);
+            }
+            if (optionalBoolean(Attributes.SHOCK_TROOPS_VAMPIRE, false)) {
+                set(Attributes.SHOCK_TROOPS_VAMPIRE, (String) null);
+                set(Attributes.SHOCK_TROOPS_MUST_HUNT_TURN, (String) null);
+                set(Attributes.BECAME_VAMPIRE, (String) null);
+            }
+        }
         if (region == Region.ASH_HEAP && currentRegion != Region.ASH_HEAP && game() != null) {
             UUID ownerId = optionalId(Attributes.OWNER)
                     .or(() -> optionalId(Attributes.CONTROLLER))
@@ -524,6 +562,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     .filter(v -> Optional.of(id()).equals(v.optionalId(Attributes.ATTACHED_TO)))
                     .toList();
             for (View attached : attachedToMove) {
+                if (attached.optionalBoolean(Attributes.REMAINS_IN_PLAY_WHEN_HOST_UNCONTROLLED, false)
+                        || "100245".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    continue;
+                }
                 if (attached.optionalBoolean(Attributes.LOCKED, false)) {
                     attached.set(Attributes.LOCKED, false);
                 }
@@ -543,6 +585,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
         boolean wasInPlay = currentRegion == Region.READY || currentRegion == Region.TORPOR
                 || currentRegion == Region.INCAPACITATED || currentRegion == Region.IN_PLAY;
+        if (!wasInPlay && isInPlay() && currentRegion != Region.CONTESTED
+                && game() != null && game().hasView(game().id())) {
+            set(Attributes.ENTERED_PLAY_TURN, game().view().turnNumber());
+        }
         if (wasInPlay && !isInPlay() && region != Region.CONTESTED && game() != null) {
             List<View> storedRemoved = game().views()
                     .filter(v -> Optional.of(id()).equals(v.optionalId(Attributes.ATTACHED_TO))
@@ -550,7 +596,14 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     .toList();
             for (View stored : storedRemoved) {
                 detachView(stored);
+                UUID storedOwnerId = stored.optionalId(Attributes.OWNER).orElse(null);
+                if (storedOwnerId != null) {
+                    stored.set(Attributes.CONTROLLER, storedOwnerId);
+                }
                 stored.moveTo(Region.ASH_HEAP);
+                if (storedOwnerId != null && game().hasView(storedOwnerId)) {
+                    game().view().player(storedOwnerId).reconcile();
+                }
             }
         }
         context.fine("Moved to region " + region);
@@ -612,9 +665,25 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             set(Attributes.CONTESTED_TITLE, false);
         }
+        set(Attributes.EVER_CONTESTED, true);
+        boolean wasHighMuseumInPlay = currentRegion == Region.IN_PLAY
+                && !isAnyContested()
+                && !"ENTERING".equals(optionalString(Attributes.OPTION).orElse(null))
+                && "100926".equals(optionalString(Attributes.CARD_ID).orElse(null))
+                && game() != null && game().hasView(game().id())
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), this);
+        UUID prevCtrlId = wasHighMuseumInPlay ? optionalId(Attributes.CONTROLLER).orElse(null) : null;
         moveTo(Region.CONTESTED);
         if (optionalEnum(Attributes.REGION, Region.class, null) == Region.CONTESTED) {
             set(Attributes.CONTESTED, true);
+        }
+        if (wasHighMuseumInPlay && prevCtrlId != null && game().hasView(prevCtrlId)) {
+            // High Museum of Art, Atlanta (100926): burn 4 pool when it becomes contested.
+            PlayerView prevCtrl = game().view().player(prevCtrlId);
+            if (prevCtrl != null && !prevCtrl.isOusted()) {
+                net.vekn.vtes.effects.standard.StandardGameActions.payPool(game(), prevCtrl, 4);
+                net.vekn.vtes.events.GameEventHandler.enqueueCheckGameState(game());
+            }
         }
         context.fine("Marked as contested");
         context.leave();
@@ -629,6 +698,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
             set(Attributes.CONTESTED_TITLE, false);
         }
+        set(Attributes.EVER_CONTESTED, true);
         set(Attributes.CONTESTED_IN_PLAY, true);
         context.fine("Marked as contested in play");
         context.leave();
@@ -679,7 +749,15 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             context.leave();
             return;
         }
+        UUID pendingPromptSubjectId = game().hasView(game().id())
+                ? game().view().currentGameAction().flatMap(GameActionView::subjectId).orElse(null)
+                : null;
         for (View attached : List.copyOf(attachedViews())) {
+            if (attached.id().equals(pendingPromptSubjectId)) {
+                // Attached card opened a leave-ready/leave-play prompt (e.g. Priority Contract 101487);
+                // keep it in play until the prompt resolves (decline will burn it if host left play).
+                continue;
+            }
             if (net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT
                     .shouldSkipAttachedBurnForSoulGem(game(), this, attached, targetRegion)) {
                 continue;
@@ -931,7 +1009,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 && "101703".equals(view.optionalString(Attributes.CARD_ID).orElse(null))) {
             view.set(Attributes.SEAL_OF_VEDDARTHA_COUNTERS, 0);
         }
-        if (game() != null && game().view() != null) {
+        if (game() != null && game().hasView(game().id())) {
             int nextSeq = game().view().optionalInteger(Attributes.NEXT_ATTACH_SEQUENCE, 0) + 1;
             game().view().set(Attributes.NEXT_ATTACH_SEQUENCE, nextSeq);
             view.set(Attributes.ATTACHED_SEQUENCE, nextSeq);
@@ -950,6 +1028,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                             }
                             if (view.optionalCard().map(Card::isVehicle).orElse(false)) {
                                 act.set(Attributes.VULTURE_VEHICLE_EQUIP_FROM_HAND, true);
+                            }
+                            if (view.optionalCard()
+                                    .map(net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB::isBritishMuseumEligibleEquipment)
+                                    .orElse(false)) {
+                                act.set(net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB.BRITISH_MUSEUM_EQUIP_FROM_HAND,
+                                        true);
                             }
                         });
             });
@@ -1150,10 +1234,18 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      */
     public Value<Integer> integerValue(String attribute, int defaultValue) {
         Value<Integer> evaluated = attributeEffectPipeline.evaluateInteger(attribute, defaultValue);
-        if (Attributes.STRENGTH.equals(attribute)
-                && optionalBoolean(Attributes.DEMDEMEH_CONVERTED_ALLY, false)
-                && optionalInteger(Attributes.LIFE, 0) >= 3) {
-            return evaluated.alter(evaluated.value() + 1, "Demdemeh animal ally (+1 strength at 3+ life)");
+        if (Attributes.STRENGTH.equals(attribute)) {
+            int alvusiaBonus = game() != null && game().hasView(game().id())
+                    ? net.vekn.vtes.cards.library.master.MasterShard1StubHelpersA
+                            .alvusiaBurnedActionStrengthBonus(game(), this)
+                    : 0;
+            if (alvusiaBonus > 0) {
+                evaluated = evaluated.alter(evaluated.value() + alvusiaBonus, "+" + alvusiaBonus + " strength from Alvusia");
+            }
+            if (optionalBoolean(Attributes.DEMDEMEH_CONVERTED_ALLY, false)
+                    && optionalInteger(Attributes.LIFE, 0) >= 3) {
+                return evaluated.alter(evaluated.value() + 1, "Demdemeh animal ally (+1 strength at 3+ life)");
+            }
         }
         return evaluated;
     }
@@ -1195,11 +1287,18 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 && evaluated.value() instanceof net.vekn.vtes.enums.Title title
                 && title.sect() != net.vekn.vtes.enums.Sect.INDEPENDENT
                 && (type() == EntityType.MINION || optionalCard().map(Card::isVampire).orElse(false))) {
+            // [LSJ 20060904]: A vampire whose sect was changed to one inappropriate for their title
+            // loses the title's benefits while retaining TITLE/CITY until their sect is appropriate again.
             boolean hasAttachedSectOverride = attachedViews().stream()
                     .anyMatch(att -> att.providedAttributeEffects(this).stream()
                             .anyMatch(eff -> Attributes.SECT.equals(eff.attribute())
                                     && eff.appliesTo(Attributes.SECT, att, this)));
-            if (hasAttachedSectOverride) {
+            String rawEntitySect = getEntity().get(Attributes.SECT);
+            String printedSect = optionalCard().map(c -> c.get(Card.SECT)).orElse(null);
+            boolean sectChangedFromPrinted = rawEntitySect != null && !rawEntitySect.isBlank()
+                    && (printedSect == null || printedSect.isBlank()
+                    || !rawEntitySect.equalsIgnoreCase(printedSect));
+            if (hasAttachedSectOverride || sectChangedFromPrinted) {
                 net.vekn.vtes.enums.Sect effectiveSect = attributeEffectPipeline
                         .evaluateEnum(Attributes.SECT, net.vekn.vtes.enums.Sect.class, null)
                         .value();

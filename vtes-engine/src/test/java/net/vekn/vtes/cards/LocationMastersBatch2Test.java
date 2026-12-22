@@ -427,16 +427,21 @@ class LocationMastersBatch2Test {
         f.game().view().setPhase(Phase.MINION);
         drain(f.game());
 
-        // Alice controls KRCG, Bob blocks Alice -> Bob can use KRCG_INTERCEPT_OTHER (burns 1 of Alice's pool)
+        // Alice controls KRCG, Bob blocks Alice (stealth 1 > intercept 0) -> when Alice holds
+        // action impulse per [ANK 20200607], Alice can use KRCG_INTERCEPT_OTHER (+1 intercept for 1 pool).
         startBleedAndBlock(f, f.aliceVamp(), f.bobVamp());
+        f.game().view().currentAction().orElseThrow().set(Attributes.IMPULSE_PLAYER, f.alice().id());
+        f.game().reconcile();
         assertThat(f.bobVamp().usableGameActions()).extracting(d -> d.id())
-                .contains(StandardGameActions.KRCG_INTERCEPT_OTHER)
+                .doesNotContain(StandardGameActions.KRCG_INTERCEPT_OTHER)
                 .doesNotContain(StandardGameActions.KRCG_INTERCEPT);
+        assertThat(f.alice().usableGameActions()).extracting(d -> d.id())
+                .contains(StandardGameActions.KRCG_INTERCEPT_OTHER);
 
-        f.game().input().receive(f.bobExtId(), ChooseGameAction.builder()
-                .gameId(f.game().id()).playerId(f.bob().id())
+        f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
                 .actionId(StandardGameActions.KRCG_INTERCEPT_OTHER)
-                .subjectId(f.bobVamp().id()).providerId(krcg.id()).build());
+                .subjectId(f.alice().id()).providerId(krcg.id()).build());
         drain(f.game());
         passAllCancel(f.game());
         drain(f.game());

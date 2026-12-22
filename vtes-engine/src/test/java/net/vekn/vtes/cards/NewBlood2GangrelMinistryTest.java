@@ -293,11 +293,10 @@ class NewBlood2GangrelMinistryTest {
 
         int poolBefore = t.alice().pool();
         assertThat(isUsable(t, "100722:votes", t.alice(), ferraille)).isTrue();
-        t.playAction(t.alice(), "100722:votes", t.alice(), ferraille,
-                Arg.of(Attributes.VOTE_SIDE, VoteSide.FOR.name()));
+        t.playAction(t.alice(), "100722:votes", t.alice(), ferraille);
 
         assertThat(t.alice().pool()).isEqualTo(poolBefore - 1);
-        assertThat(ref.castVotesFor()).isEqualTo(3);
+        assertThat(ref.availableVotesForPlayer(t.alice())).isEqualTo(3);
         // Once per turn: cannot be used again this turn
         assertThat(isUsable(t, "100722:votes", t.alice(), ferraille)).isFalse();
     }

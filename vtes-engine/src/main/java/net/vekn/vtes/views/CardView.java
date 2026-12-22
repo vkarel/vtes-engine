@@ -160,7 +160,8 @@ public class CardView extends View {
                 .orElse(false);
         boolean weekOfNightmaresInPlay = isRavnosVampire
                 && game().views().anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
                         && "102166".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
         if (!weekOfNightmaresInPlay) {
             return vialEffects;

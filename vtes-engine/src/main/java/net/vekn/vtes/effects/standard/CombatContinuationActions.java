@@ -656,7 +656,8 @@ public final class CombatContinuationActions {
                 .usable((game, provider, subject) -> {
                     if (provider == null
                             || !provider.isInPlay()
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                             || !(subject instanceof PlayerView player)
                             || !isControlledBy(provider, player.id())) {
                         return false;
@@ -691,7 +692,8 @@ public final class CombatContinuationActions {
                     View provider = providerOpt.get();
                     PlayerView player = actionView.controller().as(PlayerView.class);
                     if (!provider.isInPlay()
-                            || provider.isContested()
+                            || provider.isAnyContested()
+                            || provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                             || !isControlledBy(provider, player.id())
                             || provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
                         return;
@@ -707,11 +709,16 @@ public final class CombatContinuationActions {
                             continue;
                         }
                         UUID targetId = UUID.fromString(part.trim());
-                        if (!fed.add(targetId)) {
+                        if (!game.hasView(targetId)) {
                             continue;
                         }
                         View target = game.getView(targetId);
-                        if (target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
+                        if (!isReady().test(game, target)
+                                || target.isAnyContested()
+                                || !player.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                || !hasSect(Sect.ANARCH).test(game, target)
+                                || target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0
+                                || !fed.add(targetId)) {
                             continue;
                         }
                         target.set(Attributes.HUNTING_GROUND_BLOOD_GAINED, 1);
@@ -1007,28 +1014,37 @@ public final class CombatContinuationActions {
             return false;
         }
         java.util.function.Predicate<View> isControlledSalubri = v -> v != null
+                && !v.isAnyContested()
                 && controllerId.equals(v.controllerId())
                 && isVampire().test(game, v)
                 && hasClan("Salubri").test(game, v);
+        CombatView combat = game.view().currentCombat().orElse(null);
         // 1. Explicit minion target argument
         UUID targetId = currentGa.optionalId(Attributes.TARGET_MINION).orElse(null);
         if (targetId != null) {
-            View target = game.getView(targetId);
-            if (isControlledSalubri.test(target)) {
-                return true;
+            if (!game.hasView(targetId)) {
+                return false;
             }
+            View target = game.getView(targetId);
+            return isControlledSalubri.test(target)
+                    && (combat == null || !combat.isFrenzyCancelForbidden(target.id()));
         }
-        // 2. Subject minion itself is a controlled Salubri
-        if (currentGa.subject().filter(isControlledSalubri).isPresent()) {
-            return true;
-        }
-        // 3. Frenzy card played in combat against a controlled Salubri
-        CombatView combat = game.view().currentCombat().orElse(null);
+        // 2. Frenzy card played in combat against a controlled Salubri
         UUID subjectId = currentGa.subjectId().orElse(null);
         if (combat != null && subjectId != null && combat.isCombatant(subjectId)) {
             UUID oppId = combat.opposingMinionId(subjectId);
-            return isControlledSalubri.test(game.getView(oppId));
+            if (oppId != null && game.hasView(oppId)) {
+                View opp = game.getView(oppId);
+                if (isControlledSalubri.test(opp) && !combat.isFrenzyCancelForbidden(opp.id())) {
+                    return true;
+                }
+            }
+            return false;
         }
-        return false;
+        // 3. Subject minion itself is a controlled Salubri (non-combat self-targeted frenzy)
+        return currentGa.subject()
+                .filter(isControlledSalubri)
+                .filter(s -> combat == null || !combat.isFrenzyCancelForbidden(s.id()))
+                .isPresent();
     }
 }

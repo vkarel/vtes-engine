@@ -695,7 +695,18 @@ public final class ClientStateSerializer {
             case HAND -> plainAttrs = projectPlainAttributes(view, profile.handAttributes());
             case ASH_HEAP -> plainAttrs = projectPlainAttributes(view, profile.ashHeapAttributes());
             case REMOVED -> {
-                if (view.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false) && !isSelf) {
+                if ((view.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)
+                        || view.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
+                        || view.optionalBoolean(
+                        net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB.BLESSING_OF_THE_BEAST_STORED_FLAG,
+                        false))
+                        && !isSelf) {
+                    cardId = null;
+                }
+                plainAttrs = projectPlainAttributes(view, profile.removedAttributes());
+            }
+            case RESEARCH -> {
+                if (!isSelf) {
                     cardId = null;
                 }
                 plainAttrs = projectPlainAttributes(view, profile.removedAttributes());
@@ -1495,6 +1506,25 @@ public final class ClientStateSerializer {
                         .forEach(def -> actions.add(toChooseAction(game, minion, def, attached.id())));
             }
         }
+        // Stored play-as-if-from-hand cards on controller's permanents (e.g., Fleshforge Chamber, Erciyes Fragments)
+        UUID minionCtrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (minionCtrlId != null) {
+            game.views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED)
+                    .filter(v -> v.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false)
+                            || v.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false))
+                    .filter(v -> v.attachedTo()
+                            .filter(host -> host.isInPlay()
+                                    && !host.isAnyContested()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, host)
+                                    && minionCtrlId.equals(host.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .isPresent())
+                    .forEach(stored -> stored.optionalCard().ifPresent(card -> card.gameActions(game)
+                            .filter(def -> isActionAllowedNow(def, hasOngoingAction))
+                            .filter(def -> !minionMandatoryOnly || def.isMandatory(game, stored, minion))
+                            .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, stored, minion))
+                            .forEach(def -> actions.add(toChooseAction(game, minion, def, stored.id())))));
+        }
         return List.copyOf(actions);
     }
 
@@ -1593,7 +1623,7 @@ public final class ClientStateSerializer {
             case HAND -> (viewerPlayerId != null && viewerPlayerId.equals(controllerId))
                     || isHandOpenInCombat(game, controllerId)
                     || isHandPrivatelyRevealedToViewer(game, controllerId, viewerPlayerId);
-            case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED ->
+            case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, RESEARCH, READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED ->
                     true;
         };
     }

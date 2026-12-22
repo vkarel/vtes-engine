@@ -161,7 +161,12 @@ class ModifierReactionWave25Test {
         t.resolveCurrentActionUnblocked();
         assertThat(t.alice().optionalInteger(Attributes.HAND_SIZE, 7)).isEqualTo(handSizeBefore);
 
-        // Unholy Radiance (102073): locked Laibon with 3+ Orun gains +4 votes during referendum
+        // Conditioning bled for 3 (> 2), so Orun burned 1 copy (3 -> 2). Re-attach a 3rd Orun for Unholy Radiance.
+        CardView orunReplacement = t.spawnInPlayCard(t.alice(), "101331");
+        laibon.attachView(orunReplacement);
+        t.game().reconcile();
+
+        // Unholy Radiance (102073): locked Laibon with 3+ Orun gains +4 votes during referendum (+1 from 3 Orun = 5)
         laibon.set(Attributes.LOCKED, false);
         CardView krc = t.spawnHandCard(t.alice(), "101056");
         CardView unholy = t.spawnHandCard(t.alice(), "102073");
@@ -171,7 +176,7 @@ class ModifierReactionWave25Test {
                 .provideArg(t.alice(), Attributes.ALLOCATIONS, t.alice().id() + "=2," + t.bob().id() + "=2");
         ReferendumView ref = t.advanceReferendumTo(ReferendumState.POLLING);
         t.playAction(t.alice(), "102073:mod", laibon, unholy);
-        assertThat(ref.totalVotesForMinion(laibon)).isEqualTo(4);
+        assertThat(ref.totalVotesForMinion(laibon)).isEqualTo(5);
     }
 
     @Test
@@ -256,6 +261,8 @@ class ModifierReactionWave25Test {
         t.finishCombat();
 
         assertThat(contracted.region()).isEqualTo(Region.TORPOR);
+        // Priority Contract (101487): optional burn-for-3-pool prompt opened when target left ready
+        t.provideArg(t.alice(), Attributes.OPTION, "DECLINE");
         t.playAction(t.alice(), "101503", banu, provision);
         assertThat(banu.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(7);
         assertThat(provision.region()).isEqualTo(Region.ASH_HEAP);

@@ -279,8 +279,20 @@ public final class CardCostCalculator {
         if (context.sourceCardView() != null && isInPlayRegion(context.sourceCardView())) {
             return false;
         }
-        if (context.card().get(Disciplines.DOMINATE) == null
-                && context.card().get(Disciplines.PRESENCE) == null) {
+        boolean usesDomOrPre;
+        List<String> usedDiscs = context.gameActionDefinition() != null
+                ? context.gameActionDefinition().requiredDisciplines()
+                : List.of();
+        if (!usedDiscs.isEmpty()) {
+            usesDomOrPre = usedDiscs.stream().anyMatch(d -> "dom".equalsIgnoreCase(d)
+                    || "pre".equalsIgnoreCase(d)
+                    || Disciplines.DOMINATE.equalsIgnoreCase(d)
+                    || Disciplines.PRESENCE.equalsIgnoreCase(d));
+        } else {
+            usesDomOrPre = context.card().get(Disciplines.DOMINATE) != null
+                    || context.card().get(Disciplines.PRESENCE) != null;
+        }
+        if (!usesDomOrPre) {
             return false;
         }
         UUID hostId = libertasView.attachedToId().orElse(null);
@@ -288,7 +300,8 @@ public final class CardCostCalculator {
             return false;
         }
         View host = game.views().filter(v -> hostId.equals(v.id())).findFirst().orElse(null);
-        if (host == null || !CardRequirements.hasSect(Sect.ANARCH).test(game, host)) {
+        if (host == null || !host.isInPlay() || host.isAnyContested()
+                || !CardRequirements.hasSect(Sect.ANARCH).test(game, host)) {
             return false;
         }
         boolean acting = game.view().currentAction()
@@ -322,31 +335,45 @@ public final class CardCostCalculator {
                 ? context.payingPlayer().pool()
                 : 0;
 
+        int sharedBloodAndPool = 0;
         Game game = context.game();
         if (game != null) {
             for (View view : game.views().toList()) {
-                if (!isInPlayRegion(view)) {
+                if (!isInPlayRegion(view)
+                        || view.isAnyContested()
+                        || CombatModifier.isPermanentSuppressed(game, view)) {
                     continue;
                 }
                 Optional<Card> cardOpt = view.optionalCard();
                 if (cardOpt.isPresent()) {
                     for (AlternateCostSource source : cardOpt.get().alternateCostSources()) {
-                        availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
-                        availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
+                        int shared = source.sharedBloodAndPoolContribution(context);
+                        if (shared >= 0) {
+                            sharedBloodAndPool += shared;
+                        } else {
+                            availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
+                            availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
+                        }
                     }
                 }
                 Optional<Card> mergedOpt = view.optionalMergedCard();
                 if (mergedOpt.isPresent()) {
                     for (AlternateCostSource source : mergedOpt.get().alternateCostSources()) {
-                        availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
-                        availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
+                        int shared = source.sharedBloodAndPoolContribution(context);
+                        if (shared >= 0) {
+                            sharedBloodAndPool += shared;
+                        } else {
+                            availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
+                            availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
+                        }
                     }
                 }
             }
         }
         int availableConviction = StandardGameActions.convictionCount(context.payingMinion());
-        return availableBlood >= effective.bloodCost()
-                && availablePool >= effective.poolCost()
+        int bloodShortfall = Math.max(0, effective.bloodCost() - availableBlood);
+        int poolShortfall = Math.max(0, effective.poolCost() - availablePool);
+        return (bloodShortfall + poolShortfall) <= sharedBloodAndPool
                 && availableConviction >= effective.convictionCost();
     }
 
@@ -437,8 +464,15 @@ public final class CardCostCalculator {
         String effectLevel = targetActionView.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
 
         boolean fromInPlayPermanent = sourceCardView != null && isInPlayRegion(sourceCardView);
-        int secureHavenSurcharge = (!fromInPlayPermanent && targetActionView.definition().type() == GameActionType.MASTER)
-                ? computeSecureHavenMasterSurcharge(game, targetActionView)
+        String masterCardId = card != null ? card.id() : null;
+        boolean isMinionTap = "101217".equals(masterCardId);
+        boolean isVillein = "102121".equals(masterCardId);
+        int targetSurcharge = (!fromInPlayPermanent && targetActionView.definition().type() == GameActionType.MASTER)
+                ? computeTargetMasterSurcharge(game, targetActionView, isVillein)
+                : 0;
+        // Villein (102121): "Cards named Minion Tap cost you +1 pool to play" (player-wide per active Villein).
+        int minionTapVilleinSurcharge = (!fromInPlayPermanent && isMinionTap && payingPlayer != null)
+                ? countControlledActiveVilleins(game, payingPlayer.id())
                 : 0;
         CostContext context = new CostContext(
                 game,
@@ -452,7 +486,8 @@ public final class CardCostCalculator {
                         + targetActionView.definition().bloodCostDelta(),
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
                 targetActionView.definition().variableBloodCost(game, targetActionView),
-                targetActionView.definition().variablePoolCost(game, targetActionView) + secureHavenSurcharge,
+                targetActionView.definition().variablePoolCost(game, targetActionView)
+                        + targetSurcharge + minionTapVilleinSurcharge,
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.CONVICTION_COST),
                 0,
                 targetActionView.definition());
@@ -509,7 +544,30 @@ public final class CardCostCalculator {
         return canPayEffectiveCost(ctx);
     }
 
-    private static int computeSecureHavenMasterSurcharge(Game game, GameActionView masterAction) {
+    /**
+     * Counts all active, uncontested, non-suppressed {@code Villein} ({@code 102121}) cards
+     * controlled by {@code playerId} (each adding {@code +1} pool to any {@code Minion Tap} played
+     * by that Methuselah).
+     *
+     * @param game     active game
+     * @param playerId Methuselah UUID
+     * @return count of active controlled Villein cards
+     */
+    public static int countControlledActiveVilleins(Game game, UUID playerId) {
+        if (game == null || playerId == null) {
+            return 0;
+        }
+        return (int) game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, v)
+                        && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && "102121".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+    }
+
+    private static int computeTargetMasterSurcharge(
+            Game game, GameActionView masterAction, boolean includeAttachedVillein) {
         Set<UUID> checkedMinions = new java.util.HashSet<>();
         int surcharge = 0;
         for (String attr : List.of(
@@ -535,15 +593,24 @@ public final class CardCostCalculator {
                 if (!checkedMinions.add(targetId)) {
                     continue;
                 }
-                boolean hasSecureHaven = game.views()
-                        .filter(v -> targetId.equals(v.id()))
-                        .findFirst()
-                        .map(target -> target.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                                && !att.isContested()
-                                && "101711".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
-                        .orElse(false);
+                View target = game.hasView(targetId) ? game.getView(targetId) : null;
+                if (target == null) {
+                    continue;
+                }
+                boolean hasSecureHaven = target.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "101711".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
                 if (hasSecureHaven) {
                     surcharge++;
+                }
+                if (includeAttachedVillein) {
+                    long villeinCount = target.attachedViews().stream().filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, att)
+                            && "102121".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .count();
+                    surcharge += (int) villeinCount;
                 }
             }
         }
@@ -568,6 +635,9 @@ public final class CardCostCalculator {
         String effectLevel = targetAction.optionalString(Attributes.EFFECT_LEVEL).orElse(null);
 
         boolean fromInPlayPermanent = sourceCardView != null && isInPlayRegion(sourceCardView);
+        net.vekn.vtes.effects.definitions.GameActionDefinition gaDef = game.gameActionDefinitions()
+                .findById(targetAction.definition().id())
+                .orElse(null);
         CostContext context = new CostContext(
                 game,
                 card,
@@ -581,7 +651,8 @@ public final class CardCostCalculator {
                 targetAction.definition().variableBloodCost(game, targetAction),
                 targetAction.definition().variablePoolCost(game, targetAction),
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.CONVICTION_COST),
-                0);
+                0,
+                gaDef);
 
         return openOrAutoPay(game, context, null, targetAction);
     }

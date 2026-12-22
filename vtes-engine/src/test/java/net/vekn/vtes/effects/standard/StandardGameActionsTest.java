@@ -1361,6 +1361,7 @@ class StandardGameActionsTest {
         PlayerView player = game.getView(playerEntity.id(), PlayerView.class);
         player.set(Attributes.MASTER_ACTIONS, 1);
         MinionView vampire = game.getView(vampireEntity.id(), MinionView.class);
+        vampire.set(Card.INFERNAL, true);
         CardView maleficia1 = game.getView(maleficia1Entity.id(), CardView.class);
         CardView striga = game.getView(strigaEntity.id(), CardView.class);
 
@@ -2939,12 +2940,12 @@ class StandardGameActionsTest {
         GameActionDefinition agentDef = t.game().gameActionDefinitions().byId("100025");
         GameActionDefinition spontaneousDef = t.game().gameActionDefinitions().byId("101855");
 
-        // None are usable while only torpor / uncontrolled vampires exist
-        assertThat(auspexDef.isUsable(t.game(), auspex, t.alice())).isFalse();
-        assertThat(agentDef.isUsable(t.game(), agentOfPower, t.alice())).isFalse();
-        assertThat(spontaneousDef.isUsable(t.game(), spontaneousPower, t.alice())).isFalse();
+        // Auspex, Agent of Power, and Spontaneous Power all say "Put this card on a vampire" (ready or torpor).
+        assertThat(auspexDef.isUsable(t.game(), auspex, t.alice())).isTrue();
+        assertThat(agentDef.isUsable(t.game(), agentOfPower, t.alice())).isTrue();
+        assertThat(spontaneousDef.isUsable(t.game(), spontaneousPower, t.alice())).isTrue();
 
-        // Spawn a ready vampire without superior Auspex -> all 3 become usable and only offer the ready vampire
+        // Spawn a ready vampire without superior Auspex -> all 3 become usable; Auspex offers READY + TORPOR (not UNCONTROLLED)
         CardView readyVamp = t.spawnVampire(t.alice(), "200003", 4);
         t.game().reconcile();
 
@@ -2957,10 +2958,8 @@ class StandardGameActionsTest {
                 (net.vekn.vtes.client.ArgumentPromptSpec.EntityChoiceSpec)
                         t.game().view().currentGameAction().orElseThrow()
                                 .argumentPromptSpec().orElseThrow();
-        assertThat(auspexSpec.regions()).containsExactly(Region.READY);
-        assertThat(auspexSpec.candidateIds()).containsExactly(readyVamp.id());
-        assertThatThrownBy(() -> t.provideArg(t.alice(), Attributes.TARGET_MINION, torporVamp))
-                .isInstanceOf(EngineInvalidArgumentException.class);
+        assertThat(auspexSpec.regions()).containsExactlyInAnyOrder(Region.READY, Region.TORPOR);
+        assertThat(auspexSpec.candidateIds()).containsExactlyInAnyOrder(torporVamp.id(), readyVamp.id());
         assertThatThrownBy(() -> t.provideArg(t.alice(), Attributes.TARGET_MINION, uncontrolledVamp))
                 .isInstanceOf(EngineInvalidArgumentException.class);
         t.provideArg(t.alice(), Attributes.TARGET_MINION, readyVamp).passCancelWindow();

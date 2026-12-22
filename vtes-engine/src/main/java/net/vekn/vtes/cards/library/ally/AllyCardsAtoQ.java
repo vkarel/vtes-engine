@@ -122,6 +122,7 @@ public final class AllyCardsAtoQ {
         add(cards, CardBuilder.create("100033")
                 .name("Akhenaten, The Sun Pharaoh")
                 .type("Ally")
+                .subtype("Mummy")
                 .life(3)
                 .strength(3)
                 .bleed(1)
@@ -149,6 +150,7 @@ public final class AllyCardsAtoQ {
         add(cards, CardBuilder.create("100042")
                 .name("Amam the Devourer")
                 .type("Ally")
+                .subtype("Mummy")
                 .life(3)
                 .strength(2)
                 .bleed(0)
@@ -1195,6 +1197,7 @@ public final class AllyCardsAtoQ {
         add(cards, CardBuilder.create("101047")
                 .name("Kherebutu")
                 .type("Ally")
+                .subtype("Mummy")
                 .life(3)
                 .strength(3)
                 .bleed(2)
@@ -1269,6 +1272,7 @@ public final class AllyCardsAtoQ {
         add(cards, CardBuilder.create("102239")
                 .name("Michael Harris, the Incinerator")
                 .type("Ally")
+                .subtype("Operation Antigen")
                 .life(3)
                 .strength(1)
                 .bleed(1)
@@ -1364,6 +1368,7 @@ public final class AllyCardsAtoQ {
         add(cards, CardBuilder.create("101273")
                 .name("Nephren-Ka")
                 .type("Ally")
+                .subtype("Mummy")
                 .life(5)
                 .strength(2)
                 .bleed(0)
@@ -1779,6 +1784,7 @@ public final class AllyCardsAtoQ {
     private static CardBuilder ectuOperative(String id) {
         return AllyCardHelpers.allyBase(id, "ECTU Operative", "Mortal", 3, 1, 0, false, null, 0, 2,
                         isMinion(), readyWithPool(2))
+                .subtype("Operation Antigen")
                 .combatEffect(AllyCardHelpers.allyCombatKit(id, 1, DamageType.NORMAL, true, null))
                 .gameAction(burnTorporVampireAction(id + ":burn_torpor", "ECTU Operative: Burn Torpor Vampire", 0));
     }

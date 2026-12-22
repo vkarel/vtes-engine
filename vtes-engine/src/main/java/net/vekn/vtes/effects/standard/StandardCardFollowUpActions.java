@@ -338,6 +338,7 @@ public final class StandardCardFollowUpActions {
         UUID ctrlId = player.id();
         return game.views()
                 .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> !v.isAnyContested())
                 .filter(v -> isVampire().and(isReadyAndUnlocked()).and(hasSect(Sect.ANARCH)).test(game, v))
                 .filter(anarch -> !piperEligibleHandCards(game, player, anarch).isEmpty())
                 .map(View::id)
@@ -351,13 +352,15 @@ public final class StandardCardFollowUpActions {
      *
      * @param game   the current game instance
      * @param player the Methuselah playing {@code Piper}
-     * @param anarch the chosen ready unlocked Anarch vampire
+     * @param anarch the chosen ready unlocked Anarch vampire, may be {@code null}
      * @return eligible hand card UUIDs
      */
     public static List<UUID> piperEligibleHandCards(Game game, PlayerView player, View anarch) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(player, "player is null");
-        Objects.requireNonNull(anarch, "anarch is null");
+        if (anarch == null || anarch.isAnyContested()) {
+            return List.of();
+        }
         boolean forbidRetainer = Boolean.parseBoolean(anarch.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS));
         List<UUID> eligible = new ArrayList<>();
         for (View handCard : player.hand()) {
@@ -372,9 +375,11 @@ public final class StandardCardFollowUpActions {
             }
             int printedBlood = CardCostCalculator.parsePrintedCost(staticCard, Card.BLOOD_COST);
             int printedPool = CardCostCalculator.parsePrintedCost(staticCard, Card.POOL_COST);
+            // [LSJ 20090115-1] [ANK 20170309]: Piper is NOT an action; pass GameActionType.MASTER
+            // so action-only discounts (Charisma, Erichtho) do not apply while non-action discounts do.
             CardCostCalculator.EffectiveCost eff = CardCostCalculator.effectiveCost(
                     new net.vekn.vtes.effects.CostModifier.CostContext(
-                            game, staticCard, handCard, GameActionType.ACTION, anarch, player, null,
+                            game, staticCard, handCard, GameActionType.MASTER, anarch, player, null,
                             printedBlood, printedPool, 0, 0));
             if (anarch.optionalInteger(Attributes.BLOOD, 0) < eff.bloodCost()
                     || player.pool() < eff.poolCost()) {
@@ -394,7 +399,8 @@ public final class StandardCardFollowUpActions {
     /**
      * Resolves {@code Piper} ({@code 101401}): locks the chosen ready unlocked Anarch and
      * has that Anarch immediately recruit or employ the chosen Ally or Retainer from hand
-     * (paying printed costs directly, not as an action).
+     * (paying printed costs directly, not as an action, per {@code [LSJ 20090115-1]} and
+     * {@code [ANK 20170309]}).
      *
      * @param game       the current game instance
      * @param actionView the committed {@code Piper} master game action view
@@ -403,24 +409,42 @@ public final class StandardCardFollowUpActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(actionView, "actionView is null");
         PlayerView player = actionView.controller().as(PlayerView.class);
-        View anarch = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
-        View card = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
-        Card staticCard = card.optionalCard().orElse(null);
-        if (staticCard == null) {
+        UUID anarchId = actionView.optionalId(Attributes.TARGET_MINION).orElse(null);
+        UUID cardId = actionView.optionalId(Attributes.TARGET_CARD).orElse(null);
+        if (anarchId == null || cardId == null || !game.hasView(anarchId) || !game.hasView(cardId)) {
             return;
         }
-        anarch.set(Attributes.LOCKED, true);
+        View anarch = game.getView(anarchId);
+        View card = game.getView(cardId);
+        Card staticCard = card.optionalCard().orElse(null);
+        if (staticCard == null
+                || card.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND
+                || !player.id().equals(anarch.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !isVampire().and(isReadyAndUnlocked()).and(hasSect(Sect.ANARCH)).test(game, anarch)) {
+            return;
+        }
         int printedBlood = CardCostCalculator.parsePrintedCost(staticCard, Card.BLOOD_COST);
         int printedPool = CardCostCalculator.parsePrintedCost(staticCard, Card.POOL_COST);
         CardCostCalculator.EffectiveCost eff = CardCostCalculator.effectiveCost(
                 new net.vekn.vtes.effects.CostModifier.CostContext(
-                        game, staticCard, card, GameActionType.ACTION, anarch, player, null,
+                        game, staticCard, card, GameActionType.MASTER, anarch, player, null,
                         printedBlood, printedPool, 0, 0));
+        if (anarch.optionalInteger(Attributes.BLOOD, 0) < eff.bloodCost()
+                || player.pool() < eff.poolCost()) {
+            return;
+        }
+        anarch.set(Attributes.LOCKED, true);
         if (eff.bloodCost() > 0) {
             payBlood(anarch, eff.bloodCost());
         }
         if (eff.poolCost() > 0) {
             payPool(game, player, eff.poolCost());
+        }
+        String chosenLevel = actionView.optionalString(Attributes.EFFECT_LEVEL)
+                .filter(s -> !s.isBlank())
+                .orElseGet(() -> resolvePiperDisciplineLevel(game, staticCard, anarch));
+        if (chosenLevel != null) {
+            card.set(Attributes.EFFECT_LEVEL, chosenLevel);
         }
         if (staticCard.isAlly()) {
             int life = parseCardStat(staticCard, Card.LIFE, 1);
@@ -429,8 +453,11 @@ public final class StandardCardFollowUpActions {
             int stealth = parseCardStat(staticCard, Card.STEALTH, 0);
             int intercept = parseCardStat(staticCard, Card.INTERCEPT, 0);
             card.set(Attributes.LIFE, life);
+            card.set(Attributes.STARTING_LIFE, life);
             card.set(Attributes.STRENGTH, strength);
             card.set(Attributes.BLEED_AMOUNT, bleed);
+            card.set(Attributes.RECRUITED_POOL_COST, eff.poolCost());
+            card.set(Attributes.RECRUITED_BLOOD_COST, eff.bloodCost());
             if (stealth != 0) {
                 card.set(Attributes.STEALTH, stealth);
             }
@@ -440,6 +467,7 @@ public final class StandardCardFollowUpActions {
             card.set(Attributes.INDEX, player.uncontrolled().size());
             card.moveTo(Region.UNCONTROLLED);
             game.checkContest(card);
+            card.syncProvidedGameActions();
             player.reconcile();
             game.view().appendActionLogDetail(
                     actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
@@ -451,15 +479,34 @@ public final class StandardCardFollowUpActions {
             int life = parseCardStat(staticCard, Card.LIFE, 1);
             if (life > 0) {
                 card.set(Attributes.LIFE, life);
+                card.set(Attributes.STARTING_LIFE, life);
             }
             card.moveTo(Region.IN_PLAY);
             anarch.attachView(card);
             game.checkContest(card);
+            card.syncProvidedGameActions();
             player.reconcile();
             game.view().appendActionLogDetail(
                     actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
                     "employed " + staticCard.name() + (life > 0 ? " (" + life + " life)" : ""));
         }
+    }
+
+    private static String resolvePiperDisciplineLevel(Game game, Card staticCard, View anarch) {
+        if (staticCard == null || anarch == null) {
+            return null;
+        }
+        List<GameActionDefinition> actionDefs = staticCard.gameActions(game)
+                .filter(d -> d.type() == GameActionType.ACTION && d.isAssignable(game, anarch))
+                .toList();
+        boolean hasSup = actionDefs.stream()
+                .anyMatch(d -> d.requiredDisciplines().stream()
+                        .anyMatch(code -> hasSuperiorDiscipline(code).test(game, anarch)));
+        if (hasSup) {
+            return DisciplineLevel.SUPERIOR.name();
+        }
+        boolean hasInf = actionDefs.stream().anyMatch(d -> !d.requiredDisciplines().isEmpty());
+        return hasInf ? DisciplineLevel.INFERIOR.name() : null;
     }
 
     /**
@@ -679,15 +726,20 @@ public final class StandardCardFollowUpActions {
             return;
         }
         boolean requiresHecataOrObl = false;
+        List<String> usedDiscs = action.effectDisciplines();
+        if (!usedDiscs.isEmpty()) {
+            requiresHecataOrObl = usedDiscs.stream()
+                    .anyMatch(d -> "obl".equalsIgnoreCase(d) || Disciplines.OBLIVION.equalsIgnoreCase(d));
+        }
         Card sourceCard = action.optionalCardId()
                 .map(id -> game.cards().byId(id))
                 .orElse(null);
-        if (sourceCard != null) {
+        if (!requiresHecataOrObl && sourceCard != null) {
             String clan = sourceCard.get(Card.CLAN);
             if (clan != null && clan.toLowerCase(java.util.Locale.ROOT).contains("hecata")) {
                 requiresHecataOrObl = true;
             }
-            if (sourceCard.get(Disciplines.OBLIVION) != null) {
+            if (usedDiscs.isEmpty() && sourceCard.get(Disciplines.OBLIVION) != null) {
                 requiresHecataOrObl = true;
             }
         }
@@ -708,13 +760,15 @@ public final class StandardCardFollowUpActions {
         }
         game.views()
                 .filter(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
                         && !v.optionalBoolean(Attributes.LOCKED, false)
                         && "102298".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .findFirst()
                 .ifPresent(crypt -> {
                     UUID ctrlId = crypt.controllerId();
                     boolean hasHecata = game.views().anyMatch(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && !v.isAnyContested()
                             && isVampire().test(game, v)
                             && hasClan("Hecata").test(game, v)
                             && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, v));
@@ -745,6 +799,7 @@ public final class StandardCardFollowUpActions {
                             UUID ctrlId = av.controllerId();
                             return av.game().views()
                                     .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> !v.isAnyContested())
                                     .filter(v -> isVampire().test(av.game(), v))
                                     .filter(v -> hasClan("Hecata").test(av.game(), v))
                                     .filter(v -> CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(av.game(), v))
@@ -755,8 +810,16 @@ public final class StandardCardFollowUpActions {
                 .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
+                        .filter(target -> av.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && !target.isAnyContested()
+                                && isVampire().test(game, target)
+                                && hasClan("Hecata").test(game, target)
+                                && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, target))
                         .ifPresent(target -> av.subject().ifPresent(crypt -> {
-                            if (crypt.isInPlay() && !crypt.optionalBoolean(Attributes.LOCKED, false)) {
+                            if (crypt.isInPlay()
+                                    && !crypt.isAnyContested()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, crypt)
+                                    && !crypt.optionalBoolean(Attributes.LOCKED, false)) {
                                 crypt.set(Attributes.LOCKED, true);
                                 gainBloodCapped(target, 1);
                                 String name = target.optionalCard().map(Card::name).orElse("Hecata");
@@ -779,10 +842,15 @@ public final class StandardCardFollowUpActions {
     public static boolean openYawpCourtIfApplicable(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
+        View actingMinion = action.actingMinion();
+        if (!isVampire().test(game, actingMinion)) {
+            return false;
+        }
         UUID actingMinionId = action.actingMinionId();
         View yawp = game.views()
                 .filter(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
                         && !v.optionalBoolean(Attributes.LOCKED, false)
                         && "102199".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                 .filter(v -> {
@@ -850,7 +918,12 @@ public final class StandardCardFollowUpActions {
                             .orElse(null);
                     View yawp = av.subject().orElse(null);
                     if (sabbat != null && yawp != null
-                            && yawp.isInPlay() && !yawp.optionalBoolean(Attributes.LOCKED, false)
+                            && yawp.isInPlay()
+                            && !yawp.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, yawp)
+                            && !yawp.optionalBoolean(Attributes.LOCKED, false)
+                            && isVampire().test(game, sabbat)
+                            && hasSect(Sect.SABBAT).test(game, sabbat)
                             && isReadyAndUnlocked().test(game, sabbat)) {
                         yawp.set(Attributes.LOCKED, true);
                         sabbat.set(Attributes.LOCKED, true);
@@ -898,7 +971,8 @@ public final class StandardCardFollowUpActions {
         }
         View privPos = game.views()
                 .filter(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
                         && !v.optionalBoolean(Attributes.LOCKED, false)
                         && "102334".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && callingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
@@ -934,12 +1008,15 @@ public final class StandardCardFollowUpActions {
                     View privPos = av.subject().orElse(null);
                     PlayerView player = game.view().player(av.controllerId());
                     if (privPos != null && !player.isOusted()
-                            && privPos.isInPlay() && !privPos.isContested()
+                            && privPos.isInPlay() && !privPos.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, privPos)
+                            && av.controllerId().equals(privPos.optionalId(Attributes.CONTROLLER).orElse(null))
                             && !privPos.optionalBoolean(Attributes.LOCKED, false)) {
                         PlayerView prey = player.prey();
                         if (prey != null && !prey.isOusted()) {
                             privPos.set(Attributes.LOCKED, true);
                             payPool(game, prey, 1);
+                            net.vekn.vtes.events.GameEventHandler.enqueueCheckGameState(game);
                             game.view().appendActionLogDetail(
                                     av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
                                     "locked Privileged Position; prey burned 1 pool");
@@ -1060,9 +1137,12 @@ public final class StandardCardFollowUpActions {
     public static void resolveCaveOfApplesAction(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+            return;
+        }
         View target = action.targetMinion().orElse(null);
         PlayerView actingPlayer = action.actingPlayer();
-        if (target == null) {
+        if (target == null || !target.isInPlay() || target.isAnyContested()) {
             return;
         }
         MinionActionResolvers.addCorruptionCounter(target, actingPlayer.id(), 1);
@@ -1113,21 +1193,26 @@ public final class StandardCardFollowUpActions {
                                 new ArgumentPromptSpec.OptionItem("PASS", "Keep corruption counters")))
                         .build())
                 .evaluate((game, av) -> {
-                    if (!"STEAL".equals(av.optionalString(Attributes.OPTION).orElse("PASS"))) {
-                        return;
+                    if ("STEAL".equals(av.optionalString(Attributes.OPTION).orElse("PASS"))) {
+                        View target = av.subject().orElse(null);
+                        PlayerView player = game.view().player(av.controllerId());
+                        if (target != null && target.isInPlay() && !player.isOusted()) {
+                            int count = corruptionCounters(target, player.id());
+                            int threshold = isVampire().test(game, target)
+                                    ? target.integerValue(Attributes.CAPACITY, 0).value()
+                                    : allyPrintedCost(target);
+                            if (count >= threshold && burnCorruptionCounters(target, player.id(), count)) {
+                                transferPermanentControl(game, target, player);
+                            }
+                        }
                     }
-                    View target = av.subject().orElse(null);
-                    PlayerView player = game.view().player(av.controllerId());
-                    if (target == null || player.isOusted()) {
-                        return;
-                    }
-                    int count = corruptionCounters(target, player.id());
-                    int threshold = isVampire().test(game, target)
-                            ? target.integerValue(Attributes.CAPACITY, 0).value()
-                            : allyPrintedCost(target);
-                    if (count >= threshold && burnCorruptionCounters(target, player.id(), count)) {
-                        transferPermanentControl(game, target, player);
-                    }
+                    av.optionalId(Attributes.ACTION)
+                            .filter(game::hasView)
+                            .map(id -> game.getView(id, ActionView.class))
+                            .ifPresent(act -> {
+                                act.set(Attributes.FOLLOWUP_DONE, true);
+                                game.queue().push(Events.resolveAction(act.id()));
+                            });
                 })
                 .build();
     }
@@ -1518,8 +1603,12 @@ public final class StandardCardFollowUpActions {
                         && !att.isAnyContested()
                         && !att.id().equals(card.id())
                         && att.optionalCard().map(c -> Boolean.parseBoolean(c.get(Card.VEHICLE))).orElse(false));
+        boolean forbiddenByAnachronism = isEquipmentCard
+                && actingMinion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
+                && card.optionalCard().map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow).orElse(false);
         if (actingMinion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 || alreadyHasVehicle
+                || forbiddenByAnachronism
                 || (isEquipmentCard && !isLocationEquip
                 && (actingMinion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
                 || "102326".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))))) {
@@ -1586,6 +1675,31 @@ public final class StandardCardFollowUpActions {
     }
 
     /**
+     * Returns {@code true} if {@code card} is an Equipment weapon that is a ranged weapon or
+     * provides a ranged (long-range) strike (including hybrid weapons such as {@code Kerrie}
+     * {@code 101039} per {@code [LSJ 20060825]}), excluding {@code Ivory Bow} ({@code 101014}).
+     *
+     * @param card candidate card definition, may be null
+     * @return {@code true} if forbidden by {@code Anachronism} ({@code 100050})
+     */
+    public static boolean isRangedWeaponOtherThanIvoryBow(Card card) {
+        if (card == null || !"Equipment".equalsIgnoreCase(card.get(Card.TYPE))) {
+            return false;
+        }
+        if ("101014".equals(card.id())) {
+            return false;
+        }
+        if ("101039".equals(card.id())) {
+            // [LSJ 20060825]: Hybrid melee/ranged weapon (Kerrie) counts as a ranged weapon.
+            return true;
+        }
+        return card.weaponDefinition()
+                .map(wd -> wd.weaponType() == net.vekn.vtes.effects.combat.WeaponDefinition.WeaponType.RANGED
+                        || wd.strike().allowedRanges().contains(net.vekn.vtes.enums.CombatRange.LONG))
+                .orElse(false);
+    }
+
+    /**
      * Returns a provider usability predicate restricting an in-hand card's action
      * to the
      * {@link Region#HAND} region so recruitment or play-from-hand actions never
@@ -1605,6 +1719,12 @@ public final class StandardCardFollowUpActions {
                         && ("Equipment".equals(cardType) || "Retainer".equals(cardType))) {
                     return false;
                 }
+                if (subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
+                        && provider.optionalCard()
+                                .map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                                .orElse(false)) {
+                    return false;
+                }
                 if (subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
                         && "Equipment".equals(cardType)
                         && !provider.optionalCard().map(Card::isLocation).orElse(false)) {
@@ -1614,9 +1734,19 @@ public final class StandardCardFollowUpActions {
                         && "102326".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
                     return false;
                 }
-                if (("Ally".equals(cardType) || "Retainer".equals(cardType))
+                boolean isAllyOrRetainerCard = cardType != null
+                        && (cardType.contains("Ally") || cardType.contains("Retainer"));
+                boolean isRecruitOrEmployAction = provider.optionalCard()
+                        .map(c -> c.definedGameActions().stream()
+                                .anyMatch(ga -> game.actionDefinitions().findById(ga.id())
+                                        .map(ad -> ad.actionKind() == ActionKind.RECRUIT
+                                                || ad.actionKind() == ActionKind.EMPLOY)
+                                        .orElse(false)))
+                        .orElse(false);
+                if ((isAllyOrRetainerCard || isRecruitOrEmployAction)
                         && subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                        && !att.isContested()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
                         && "100526".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
                     return false;
                 }
@@ -1667,17 +1797,41 @@ public final class StandardCardFollowUpActions {
             if (net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
                     .isPlayableFromLightIntensifyingGoggles(game, provider, subject)
                     || net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersKtoR
-                    .isPlayableFromMokoleBlood(game, provider, subject)) {
+                    .isPlayableFromMokoleBlood(game, provider, subject)
+                    || net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB
+                    .isPlayableFromBlessingOfTheBeast(game, provider, subject)) {
                 return true;
             }
+            // The Erciyes Fragments (100656): controller may play the face-down library card as if from hand.
+            if (provider.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
+                    && subject != null
+                    && game != null) {
+                UUID subjectPlayerId = subject instanceof PlayerView
+                        ? subject.id()
+                        : subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                if (subjectPlayerId != null && provider.attachedToId()
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .filter(frag -> frag.isInPlay()
+                                && !frag.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, frag)
+                                && "100656".equals(frag.optionalString(Attributes.CARD_ID).orElse(null))
+                                && subjectPlayerId.equals(frag.controllerId()))
+                        .isPresent()) {
+                    return true;
+                }
+            }
             if (region != Region.REMOVED || subject == null || game == null
+                    || !isVampire().test(game, subject)
                     || !hasClan("Tzimisce").test(game, subject)) {
                 return false;
             }
             return provider.attachedToId()
+                    .filter(game::hasView)
                     .map(game::getView)
                     .filter(chamber -> chamber.isInPlay()
-                            && !chamber.isContested()
+                            && !chamber.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, chamber)
                             && CARD_FLESHFORGE_CHAMBER.equals(chamber.optionalString(Attributes.CARD_ID).orElse(null))
                             && chamber.controllerId().equals(subject.controllerId()))
                     .isPresent();
@@ -1861,6 +2015,12 @@ public final class StandardCardFollowUpActions {
         card.set(Attributes.LIFE, life);
         card.set(Attributes.STRENGTH, strength);
         card.set(Attributes.BLEED_AMOUNT, bleed);
+        if (poolCost > 0) {
+            card.set(Attributes.RECRUITED_POOL_COST, poolCost);
+        }
+        if (bloodCost > 0) {
+            card.set(Attributes.RECRUITED_BLOOD_COST, bloodCost);
+        }
         if (stealth != 0) {
             card.set(Attributes.STEALTH, stealth);
         }
@@ -2442,6 +2602,15 @@ public final class StandardCardFollowUpActions {
      */
     public static ActionEffectConsumer redirectBleedOnAttach(boolean lockReactingMinion) {
         return (game, action, effectView) -> {
+            if (action.optionalBoolean(Attributes.TWO_WRONGS_CANCEL_REDIRECT, false)) {
+                // Two Wrongs (102052) [ANK 20260216]: cancel the next bleed-redirect card as played
+                // (costs already paid; suppress redirect and any other effects on that card).
+                action.set(Attributes.TWO_WRONGS_CANCEL_REDIRECT, (String) null);
+                action.detachView(effectView);
+                effectView.moveTo(Region.REMOVED);
+                game.view().appendCurrentActionLogDetail("Two Wrongs canceled bleed redirect");
+                return;
+            }
             if (lockReactingMinion) {
                 effectView.subject().ifPresent(subject -> subject.set(Attributes.LOCKED, true));
             }
@@ -2458,6 +2627,13 @@ public final class StandardCardFollowUpActions {
      */
     public static ActionEffectConsumer redirectBleedToPredatorsPredatorOnAttach() {
         return (game, action, effectView) -> {
+            if (action.optionalBoolean(Attributes.TWO_WRONGS_CANCEL_REDIRECT, false)) {
+                action.set(Attributes.TWO_WRONGS_CANCEL_REDIRECT, (String) null);
+                action.detachView(effectView);
+                effectView.moveTo(Region.REMOVED);
+                game.view().appendCurrentActionLogDetail("Two Wrongs canceled bleed redirect");
+                return;
+            }
             effectView.subject().ifPresent(subject -> subject.set(Attributes.LOCKED, true));
             UUID reactingPlayerId = effectView.subject()
                     .flatMap(subject -> subject.optionalId(Attributes.CONTROLLER))

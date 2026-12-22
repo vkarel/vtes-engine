@@ -330,7 +330,10 @@ class P1CardsTest {
         t.playCardAction(t.alice(), chantry, 0, t.alice());
         assertThat(chantry.isInPlay()).isTrue();
 
-        t.playAction(t.alice(), "100329:use", t.alice(), chantry, Arg.of(Attributes.TARGET_MINION, torporTremere));
+        t.playAction(t.alice(), "100329:use", t.alice(), chantry,
+                Arg.of(Attributes.TARGET_MINION, torporTremere),
+                Arg.of(Attributes.OPTION, "POOL"),
+                Arg.of(Attributes.TARGET_MINION_2, ""));
         assertThat(chantry.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(t.alice().pool()).isEqualTo(19);
         assertThat(torporTremere.region()).isEqualTo(Region.READY);

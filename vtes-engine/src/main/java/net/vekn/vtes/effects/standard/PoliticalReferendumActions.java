@@ -766,7 +766,13 @@ public final class PoliticalReferendumActions {
                 .toList();
         for (View minion : temporaryMinions) {
             UUID returnToId = minion.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).orElse(null);
+            UUID stealerId = minion.optionalId(Attributes.TEMPORARY_CONTROL_STEALER).orElse(null);
             minion.set(Attributes.TEMPORARY_CONTROL_RETURN_TO, (UUID) null);
+            minion.set(Attributes.TEMPORARY_CONTROL_STEALER, (UUID) null);
+            // [ANK 20210313]: If the stealer lost control before end of turn, do not return it.
+            if (stealerId != null && !stealerId.equals(minion.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                continue;
+            }
             PlayerView returnPlayer = returnToId != null ? game.view().player(returnToId) : null;
             PlayerView currentCtrl = game.view().player(minion.controllerId());
             if (returnPlayer == null || returnPlayer.isOusted()) {

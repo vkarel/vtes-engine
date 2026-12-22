@@ -624,11 +624,61 @@ public class ReferendumView extends View {
                 .filter(a -> a.optionalBoolean("thoseWhoEndureJudgeVotes", false)
                         && minion.id().equals(a.actingMinionId()))
                 .isPresent() ? 2 : 0;
+        int camarillaConclavePenalty = camarillaConclavePenaltyForMinion(minion.id());
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
                         + versaillesBonus + modifierVoteBonus
-                        + unexpectedCoalitionBonus + auraBonus + thoseWhoEndureBonus - nonPathPenalty);
+                        + unexpectedCoalitionBonus + auraBonus + thoseWhoEndureBonus
+                        - nonPathPenalty - camarillaConclavePenalty);
+    }
+
+    /**
+     * Records a {@code Camarilla Conclave} ({@code 102269}) {@code -1 vote} penalty against
+     * {@code minionId} on the given {@link ActionView} or {@link ReferendumView} so burning the
+     * card's final counter does not erase the penalty.
+     *
+     * @param scope    target {@link ActionView} or {@link ReferendumView}, may be {@code null}
+     * @param minionId penalized vampire UUID, may be {@code null}
+     * @param penalty  positive vote penalty to add
+     */
+    public static void addCamarillaConclavePenalty(View scope, UUID minionId, int penalty) {
+        if (scope == null || minionId == null || penalty <= 0) {
+            return;
+        }
+        String existing = scope.optionalString(Attributes.CAMARILLA_CONCLAVE_PENALTIES).orElse("");
+        String entry = minionId + ":" + penalty;
+        scope.set(Attributes.CAMARILLA_CONCLAVE_PENALTIES, existing.isBlank() ? entry : existing + "," + entry);
+    }
+
+    private int camarillaConclavePenaltyForMinion(UUID minionId) {
+        if (minionId == null) {
+            return 0;
+        }
+        int total = sumUuidPenaltyCsv(optionalString(Attributes.CAMARILLA_CONCLAVE_PENALTIES).orElse(""), minionId);
+        total += action()
+                .map(a -> sumUuidPenaltyCsv(a.optionalString(Attributes.CAMARILLA_CONCLAVE_PENALTIES).orElse(""), minionId))
+                .orElse(0);
+        return total;
+    }
+
+    private static int sumUuidPenaltyCsv(String raw, UUID minionId) {
+        if (raw == null || raw.isBlank() || minionId == null) {
+            return 0;
+        }
+        String prefix = minionId + ":";
+        int sum = 0;
+        for (String token : raw.split(",")) {
+            String trimmed = token.trim();
+            if (trimmed.startsWith(prefix)) {
+                try {
+                    sum += Integer.parseInt(trimmed.substring(prefix.length()).trim());
+                } catch (NumberFormatException ignored) {
+                    // Ignore malformed entries
+                }
+            }
+        }
+        return sum;
     }
 
     /**
@@ -772,6 +822,9 @@ public class ReferendumView extends View {
 
     private boolean requiresBloodToVoteAgainst(View minion, VoteSide side) {
         if (minion == null || side != VoteSide.AGAINST || game() == null) {
+            return false;
+        }
+        if (minion.booleanValue(Attributes.CANNOT_CAST_VOTES_OR_BALLOTS, false).value()) {
             return false;
         }
         if (optionalBoolean(Attributes.CORRUPTED_CANNOT_VOTE, false)
@@ -1023,17 +1076,15 @@ public class ReferendumView extends View {
         if (minion == null || game() == null) {
             return false;
         }
+        if (minion.booleanValue(Attributes.CANNOT_CAST_VOTES_OR_BALLOTS, false).value()) {
+            return false;
+        }
         if (optionalBoolean(Attributes.CORRUPTED_CANNOT_VOTE, false)
                 && net.vekn.vtes.effects.standard.StandardGameActions.totalCorruptionCounters(minion) > 0) {
             return false;
         }
         if (!CardRequirements.isVampire().test(game(), minion)) {
             return true;
-        }
-        if (minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                && !att.isContested()
-                && "100976".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
-            return false;
         }
         if (net.vekn.vtes.effects.ReferendumModifier.isMinionForbiddenFromVoting(game(), this, minion)) {
             return false;

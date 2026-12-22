@@ -46,46 +46,56 @@ public final class LibraryMasterHelpers {
         if (game == null || controllerId == null) {
             return List.of();
         }
-        List<View> readyBrujah = game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                .filter(v -> !v.isContested())
+        // [LSJ 20010508]: Brujah Debate considers all in-play controlled Brujah (ready or in torpor).
+        List<View> brujah = game.views()
+                .filter(v -> {
+                    Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                    return r == Region.READY || r == Region.TORPOR;
+                })
+                .filter(v -> !v.isAnyContested())
                 .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(v -> isVampire().test(game, v) && hasClan("Brujah").test(game, v))
                 .toList();
-        int maxCap = readyBrujah.stream()
+        int maxCap = brujah.stream()
                 .mapToInt(v -> v.integerValue(Attributes.CAPACITY, 0).value())
                 .max()
                 .orElse(Integer.MIN_VALUE);
-        return readyBrujah.stream()
+        return brujah.stream()
                 .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() == maxCap)
                 .map(View::id)
                 .toList();
     }
 
     public static void armBlackThroneForContract(Game game, View contract) {
-        if (game == null || contract == null || !contract.isInPlay() || contract.isContested()) {
+        if (game == null || contract == null || !contract.isInPlay() || contract.isAnyContested()) {
             return;
         }
-        UUID hunterId = contract.optionalId(Attributes.PRIORITY_CONTRACT_HUNTER).orElse(null);
-        if (hunterId == null) {
+        boolean isContract = contract.optionalCard()
+                .map(c -> c.hasSubtype("Contract") || "101483".equals(c.id()))
+                .orElse(false);
+        if (!isContract) {
+            return;
+        }
+        UUID hunterId = contract.optionalId(Attributes.PRIORITY_CONTRACT_HUNTER)
+                .or(() -> contract.optionalId(Attributes.OPTION))
+                .orElse(null);
+        if (hunterId == null || !game.hasView(hunterId)) {
             return;
         }
         View hunter = game.getView(hunterId);
+        if (!hunter.isInPlay() || hunter.isAnyContested()) {
+            return;
+        }
         if (isVampire().test(game, hunter) && hasClan("Banu Haqim").test(game, hunter)) {
             UUID hunterCtrlId = hunter.controllerId();
             game.views()
                     .filter(v -> v.isInPlay()
-                            && !v.isContested()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
                             && !v.optionalBoolean(Attributes.LOCKED, false)
-                            && "100172".equals(v.optionalString(
-                                    Attributes.CARD_ID)
-                            .orElse(null))
-                            && hunterCtrlId.equals(v.optionalId(
-                                    Attributes.CONTROLLER)
-                            .orElse(null)))
-                    .forEach(throne -> throne.set(
-                            Attributes.BLACK_THRONE_CONTRACT_TRIGGERED,
-                            true));
+                            && "100172".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && hunterCtrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .forEach(throne -> throne.set(Attributes.BLACK_THRONE_CONTRACT_TRIGGERED, true));
         }
     }
 
@@ -93,7 +103,7 @@ public final class LibraryMasterHelpers {
         return view != null
                 && controllerId != null
                 && view.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !view.isContested()
+                && !view.isAnyContested()
                 && controllerId.equals(view.optionalId(Attributes.CONTROLLER).orElse(null))
                 && isVampire().test(game, view)
                 && hasClan("Banu Haqim").test(game, view);
@@ -104,6 +114,13 @@ public final class LibraryMasterHelpers {
         java.util.Objects.requireNonNull(game, "game is null");
         java.util.Objects.requireNonNull(ref, "ref is null");
         java.util.Objects.requireNonNull(controllerId, "controllerId is null");
+        for (String directAttr : java.util.List.of(Attributes.TARGET_MINION, Attributes.TARGET_CARD)) {
+            UUID directId = ref.optionalId(directAttr).orElse(null);
+            if (directId != null && game.hasView(directId)
+                    && isControlledReadyBanuHaqim(game, game.getView(directId), controllerId)) {
+                return true;
+            }
+        }
         for (String argName : ref.argumentNames()) {
             String raw = ref.argument(argName).orElse("");
             if (raw.isBlank()) {

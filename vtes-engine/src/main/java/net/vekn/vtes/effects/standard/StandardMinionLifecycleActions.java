@@ -315,10 +315,15 @@ public final class StandardMinionLifecycleActions {
                     String discardedDefId = discardedView.optionalString(Attributes.CARD_ID).orElse(null);
                     int pblaUses = player.optionalInteger(Attributes.POWERBASE_LA_DISCARD_USES, 0);
                     if (pblaUses > 0) {
-                        player.set(Attributes.POWERBASE_LA_DISCARD_USES, pblaUses - 1);
-                        if (isAnarchCard(discardedView)) {
-                            player.set(Attributes.POWERBASE_LA_UNLOCK_PENDING,
-                                    player.optionalInteger(Attributes.POWERBASE_LA_UNLOCK_PENDING, 0) + 1);
+                        boolean anarchCard = isAnarchCard(discardedView);
+                        // Prefer spending Powerbase: LA discard uses on Anarch cards when the
+                        // player still has normal discard actions remaining for non-Anarch cards.
+                        if (anarchCard || player.discardActions() < pblaUses) {
+                            player.set(Attributes.POWERBASE_LA_DISCARD_USES, pblaUses - 1);
+                            if (anarchCard) {
+                                player.set(Attributes.POWERBASE_LA_UNLOCK_PENDING,
+                                        player.optionalInteger(Attributes.POWERBASE_LA_UNLOCK_PENDING, 0) + 1);
+                            }
                         }
                     }
                     player.discardCard(cardId);
@@ -384,6 +389,27 @@ public final class StandardMinionLifecycleActions {
      *
      * @return the {@link GameActionDefinition} for influence to
      */
+    private static boolean hasActiveBrainwash(Game game, View uncontrolledVampire) {
+        if (game == null || uncontrolledVampire == null) {
+            return false;
+        }
+        return uncontrolledVampire.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "100245".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    private static boolean hasActiveKingsRising(Game game) {
+        if (game == null) {
+            return false;
+        }
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                && "101059".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
     public static GameActionDefinition influenceTo() {
         return GameActionDefinitionBuilder.create(INFLUENCE_TO)
                 .name("Influence To")
@@ -402,6 +428,8 @@ public final class StandardMinionLifecycleActions {
                         inPhase(Phase.INFLUENCE),
                         isActivePlayer(),
                         inRegion(Region.UNCONTROLLED),
+                        (game, subject) -> !hasActiveBrainwash(game, subject)
+                                && !hasActiveKingsRising(game),
                         canPayPool(1),
                         hasTransfers(1)))
                 .evaluate((game, actionView) -> {
@@ -412,6 +440,16 @@ public final class StandardMinionLifecycleActions {
                     player.set(Attributes.TRANSFERS, player.transfers() - transfersCost);
                     payPool(game, player, amount);
                     card.set(Attributes.BLOOD, card.optionalInteger(Attributes.BLOOD, 0) + amount);
+                    // Tomb of Rameses III (101987): mirror blood transferred onto tracked uncontrolled vampire.
+                    game.views()
+                            .filter(v -> v.isInPlay()
+                                    && !v.isAnyContested()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                                    && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && "101987".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && card.id().equals(v.optionalId(Attributes.TOMB_RAMESES_TARGET).orElse(null)))
+                            .forEach(tomb -> tomb.set(
+                                    Attributes.COUNTERS, tomb.optionalInteger(Attributes.COUNTERS, 0) + amount));
                 })
                 .build();
     }
@@ -444,6 +482,8 @@ public final class StandardMinionLifecycleActions {
                         inPhase(Phase.INFLUENCE),
                         isActivePlayer(),
                         inRegion(Region.UNCONTROLLED),
+                        (game, subject) -> !hasActiveBrainwash(game, subject)
+                                && !hasActiveKingsRising(game),
                         canPayBlood(1),
                         hasTransfers(2)))
                 .evaluate((game, actionView) -> {
@@ -539,6 +579,19 @@ public final class StandardMinionLifecycleActions {
                         payPool(game, player, scarceCost);
                     }
                     card.moveTo(Region.READY);
+                    card.set(Attributes.INFLUENCE_READY_TURN, game.view().optionalInteger(Attributes.ROUND, 1));
+                    card.set(Attributes.MOVED_TO_READY_INFLUENCE_TURN, game.view().turnNumber());
+                    card.set(Attributes.INFLUENCE_READY_PLAYER, player.id());
+                    game.view().set(Attributes.LAST_INFLUENCE_READY_VAMP, card.id());
+                    game.view().set(Attributes.INFLUENCE_SCARCE_PAID, Math.max(0, scarceCost));
+                    // Tomb of Rameses III (101987): burn if tracked vampire leaves uncontrolled region.
+                    game.views()
+                            .filter(v -> v.isInPlay()
+                                    && !v.isAnyContested()
+                                    && "101987".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && card.id().equals(v.optionalId(Attributes.TOMB_RAMESES_TARGET).orElse(null)))
+                            .toList()
+                            .forEach(tomb -> StandardGameActions.burnPermanentToAshHeap(game, tomb));
                     // Cap blood immediately upon entering play to effective capacity (e.g., Tariq [ANK 20190522])
                     int effectiveCap = card.integerValue(Attributes.CAPACITY, 0).value();
                     if (effectiveCap > 0 && card.optionalInteger(Attributes.BLOOD, 0) > effectiveCap) {
@@ -644,10 +697,12 @@ public final class StandardMinionLifecycleActions {
         if (controllerId == null) {
             return false;
         }
+        // Transcendent Laibon (102009) [LSJ 20110611-2]: target-based Burn Option checks ALL ready minions table-wide.
+        boolean tableWideBurnOption = "102009".equals(card.id());
         List<View> minions = game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isContested()
-                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && !v.isAnyContested()
+                        && (tableWideBurnOption || controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                         && isMinion().test(game, v))
                 .toList();
         boolean sawMinionAction = false;
@@ -1065,7 +1120,7 @@ public final class StandardMinionLifecycleActions {
         if (controller.isOusted()) {
             return false;
         }
-        boolean hasTrophy = game.views().anyMatch(v -> isEligibleRedListTrophyCard(v, ctrlId));
+        boolean hasTrophy = game.views().anyMatch(v -> isEligibleRedListTrophyCard(game, v, ctrlId, killer));
         if (!hasTrophy) {
             return false;
         }
@@ -1087,19 +1142,56 @@ public final class StandardMinionLifecycleActions {
         return true;
     }
 
-    private static boolean isEligibleRedListTrophyCard(View v, UUID controllerId) {
-        if (v == null || controllerId == null || !controllerId.equals(v.optionalId(Attributes.OWNER).orElse(null))) {
+    private static boolean isEligibleRedListTrophyCard(Game game, View v, UUID controllerId, View killer) {
+        if (v == null || controllerId == null) {
+            return false;
+        }
+        boolean isTrophy = v.optionalCard().map(Card::isTrophy).orElse(false)
+                || v.booleanValue(Card.TROPHY, false).value();
+        if (!isTrophy || v.optionalBoolean(Attributes.PROGENY_VAMPIRE, false)) {
             return false;
         }
         Region region = v.optionalEnum(Attributes.REGION, Region.class, null);
-        return (region == Region.LIBRARY || region == Region.ASH_HEAP || region == Region.HAND)
-                && (v.optionalCard().map(Card::isTrophy).orElse(false)
-                || v.booleanValue(Card.TROPHY, false).value());
+        boolean eligibleZone;
+        if (region == Region.LIBRARY || region == Region.ASH_HEAP || region == Region.HAND) {
+            eligibleZone = controllerId.equals(v.optionalId(Attributes.OWNER).orElse(null));
+        } else if (region == Region.IN_PLAY && !v.isAnyContested()) {
+            // Any unattached Trophy currently in play (even another Methuselah's) may be moved.
+            eligibleZone = v.attachedTo()
+                    .map(host -> host.type() == EntityType.PLAYER)
+                    .orElse(true);
+        } else {
+            eligibleZone = false;
+        }
+        if (!eligibleZone) {
+            return false;
+        }
+        // Per-vampire Trophy limits: Trophy: Library (102033) max 2, Trophy: Revered (102037) max 1.
+        if (killer != null) {
+            String trophyCardId = v.optionalString(Attributes.CARD_ID).orElse(null);
+            if ("102033".equals(trophyCardId)) {
+                long existing = killer.attachedViews().stream()
+                        .filter(att -> att.isInPlay()
+                                && "102033".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .count();
+                if (existing >= 2) {
+                    return false;
+                }
+            } else if ("102037".equals(trophyCardId)) {
+                boolean hasOne = killer.attachedViews().stream()
+                        .anyMatch(att -> att.isInPlay()
+                                && "102037".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                if (hasOne) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     /**
      * Creates the internal follow-up {@link GameActionDefinition} for searching
-     * library, ash heap, or hand for a Master {@code Trophy} card after burning a
+     * library, ash heap, hand, or unattached in-play Trophies after burning a
      * Red List minion (accepting a Trophy card UUID or {@code "none"}/{@code "skip"}).
      *
      * @return the Red List Trophy search {@link GameActionDefinition}
@@ -1112,48 +1204,151 @@ public final class StandardMinionLifecycleActions {
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .entityTypes(EntityType.CARD)
-                        .regions(Region.HAND, Region.LIBRARY, Region.ASH_HEAP)
+                        .regions(Region.HAND, Region.LIBRARY, Region.ASH_HEAP, Region.IN_PLAY)
                         .selections(0, 1)
                         .candidates(actionView -> {
+                            Game g = actionView.game();
                             UUID ctrlId = actionView.controllerId();
-                            return actionView.game().views()
-                                    .filter(v -> isEligibleRedListTrophyCard(v, ctrlId))
+                            View killer = actionView.optionalId(Attributes.RED_LIST_TROPHY_TARGET)
+                                    .filter(g::hasView).map(g::getView).orElse(null);
+                            return g.views()
+                                    .filter(v -> isEligibleRedListTrophyCard(g, v, ctrlId, killer))
                                     .map(View::id)
                                     .toList();
                         })
                         .build()
-                        .withDescription("Choose a Trophy card from your hand, library, or ash heap (or leave empty to decline)"))
+                        .withDescription("Choose a Trophy card from your hand, library, ash heap, or unattached in play (or leave empty to decline)"))
                 .evaluate((game, actionView) -> {
-                    String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("").trim();
-                    if (raw.isEmpty() || "none".equalsIgnoreCase(raw) || "skip".equalsIgnoreCase(raw)) {
-                        return;
-                    }
-                    UUID cardId = UUID.fromString(raw);
+                    UUID deferredBloodHuntVictimId = actionView.optionalId("deferredBloodHuntVictimId").orElse(null);
                     UUID killerId = actionView.optionalId(Attributes.RED_LIST_TROPHY_TARGET).orElse(null);
-                    View trophy = game.getView(cardId);
-                    View killer = killerId == null ? null : game.getView(killerId);
-                    if (killer == null || !killer.isInPlay()) {
-                        return;
+                    View killer = killerId != null && game.hasView(killerId) ? game.getView(killerId) : null;
+                    String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("").trim();
+                    if (!raw.isEmpty() && !"none".equalsIgnoreCase(raw) && !"skip".equalsIgnoreCase(raw)) {
+                        UUID cardId = UUID.fromString(raw);
+                        if (game.hasView(cardId) && killer != null && killer.isInPlay()) {
+                            View trophy = game.getView(cardId);
+                            PlayerView player = actionView.controller().as(PlayerView.class);
+                            Region sourceRegion = trophy.optionalEnum(Attributes.REGION, Region.class, null);
+                            UUID prevCtrlId = trophy.optionalId(Attributes.CONTROLLER).orElse(null);
+                            trophy.attachedTo().ifPresent(prevHost -> prevHost.detachView(trophy));
+                            trophy.set(Attributes.CONTROLLER, player.id());
+                            boolean handledByReplacement = applyTrophyMovedToVampireHooks(
+                                    game, trophy, killer, player, sourceRegion);
+                            if (!handledByReplacement) {
+                                trophy.moveTo(Region.IN_PLAY);
+                                killer.attachView(trophy);
+                                trophy.syncProvidedGameActions();
+                                killer.reconcile();
+                            }
+                            player.reconcile();
+                            if (prevCtrlId != null && !prevCtrlId.equals(player.id()) && game.hasView(prevCtrlId)) {
+                                game.view().player(prevCtrlId).reconcile();
+                            }
+                            if (sourceRegion == Region.LIBRARY) {
+                                shuffleLibrary(player);
+                            } else if (sourceRegion == Region.HAND) {
+                                GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                            }
+                            String trophyName = trophy.optionalCard().map(Card::name).orElse("Trophy");
+                            String killerName = killer.optionalCard().map(Card::name).orElse("Vampire");
+                            game.view().appendActionLogDetail(
+                                    actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                    "Attached Trophy " + trophyName + " to " + killerName);
+                        }
                     }
-                    PlayerView player = actionView.controller().as(PlayerView.class);
-                    Region sourceRegion = trophy.optionalEnum(Attributes.REGION, Region.class, null);
-                    trophy.set(Attributes.CONTROLLER, player.id());
-                    trophy.moveTo(Region.IN_PLAY);
-                    killer.attachView(trophy);
-                    killer.reconcile();
-                    player.reconcile();
-                    if (sourceRegion == Region.LIBRARY) {
-                        shuffleLibrary(player);
-                    } else if (sourceRegion == Region.HAND) {
-                        GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                    // [LSJ 20050222]: Launch deferred Blood Hunt referendum after Trophy retrieval
+                    // so Trophy: Diablerie protects the diablerist, then burn Trophy: Diablerie
+                    // at the end of the diablerie action.
+                    if (deferredBloodHuntVictimId != null
+                            && killer != null
+                            && killer.isInPlay()
+                            && game.hasView(deferredBloodHuntVictimId)) {
+                        startBloodHuntReferendum(game, killer, killer.controllerId(),
+                                game.getView(deferredBloodHuntVictimId));
+                        killer.attachedViews().stream()
+                                .filter(att -> att.isInPlay()
+                                        && !att.isAnyContested()
+                                        && "102029".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .toList()
+                                .forEach(att -> StandardGameActions.burnPermanentToAshHeap(game, att));
                     }
-                    String trophyName = trophy.optionalCard().map(Card::name).orElse("Trophy");
-                    String killerName = killer.optionalCard().map(Card::name).orElse("Vampire");
-                    game.view().appendActionLogDetail(
-                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
-                            "Attached Trophy " + trophyName + " to " + killerName);
                 })
                 .build();
+    }
+
+    /**
+     * Dispatches Trophy-specific enter-play/move-to-vampire hooks when a Trophy card is placed on a
+     * vampire via Red List burning. Returns {@code true} when the Trophy replaced its own attachment
+     * (e.g. {@code Trophy: Progeny} becoming a ready vampire).
+     */
+    private static boolean applyTrophyMovedToVampireHooks(
+            Game game, View trophy, View killer, PlayerView player, Region sourceRegion) {
+        String cardId = trophy.optionalString(Attributes.CARD_ID).orElse(null);
+        if ("102034".equals(cardId)) {
+            // Trophy: No Questions: enters/moves to vampire with 2 counters.
+            trophy.set(Attributes.COUNTERS, 2);
+        } else if ("102039".equals(cardId)) {
+            // Trophy: Wealth: put 5 counters on this card when placed on a vampire.
+            trophy.set(Attributes.COUNTERS, 5);
+        } else if ("102027".equals(cardId)) {
+            // Trophy: Chosen: record whether killer was already Black Hand, open optional keep/burn prompt.
+            trophy.set(Attributes.TROPHY_CHOSEN_WAS_BLACK_HAND,
+                    CardRequirements.isBlackHand().test(game, killer));
+            trophy.moveTo(Region.IN_PLAY);
+            killer.attachView(trophy);
+            trophy.syncProvidedGameActions();
+            killer.reconcile();
+            if (game.gameActionDefinitions().findById("102027:choose_effect").isPresent()) {
+                StandardGameActions.openFollowUpPrompt(game, "102027:choose_effect", player.id(), trophy.id(), null);
+            }
+            return true;
+        } else if ("102028".equals(cardId) && sourceRegion != Region.IN_PLAY) {
+            // Trophy: Clan Respect entering play via Red List search: prompt clan choice.
+            trophy.moveTo(Region.IN_PLAY);
+            killer.attachView(trophy);
+            trophy.syncProvidedGameActions();
+            killer.reconcile();
+            if (game.gameActionDefinitions().findById("102028:choose_clan").isPresent()) {
+                StandardGameActions.openFollowUpPrompt(game, "102028:choose_clan", player.id(), trophy.id(), null);
+            }
+            return true;
+        } else if ("102030".equals(cardId) && sourceRegion != Region.IN_PLAY) {
+            // Trophy: Discipline entering play via Red List search: prompt discipline choice.
+            trophy.moveTo(Region.IN_PLAY);
+            killer.attachView(trophy);
+            trophy.syncProvidedGameActions();
+            killer.reconcile();
+            if (game.gameActionDefinitions().findById("102030:choose_discipline").isPresent()) {
+                StandardGameActions.openFollowUpPrompt(game, "102030:choose_discipline", player.id(), trophy.id(), null);
+            }
+            return true;
+        } else if ("102035".equals(cardId)) {
+            // Trophy: Progeny: if killer is not sterile, becomes a 2-cap non-unique vampire of same clan & sect.
+            if (!CardRequirements.isSterile().test(game, killer)) {
+                trophy.set(Attributes.BECAME_VAMPIRE, true);
+                trophy.set(Attributes.PROGENY_VAMPIRE, true);
+                trophy.set(Attributes.CAPACITY, 2);
+                trophy.set(Attributes.BLOOD, 2);
+                String killerClan = killer.optionalString(Card.CLAN)
+                        .or(() -> killer.optionalCard().map(c -> c.get(Card.CLAN)))
+                        .orElse(null);
+                if (killerClan != null && !killerClan.isBlank()) {
+                    trophy.set(Card.CLAN, killerClan);
+                }
+                Sect killerSect = killer.enumValue(Attributes.SECT, Sect.class, Sect.INDEPENDENT).value();
+                if (killerSect != null) {
+                    trophy.set(Attributes.SECT, killerSect);
+                }
+                trophy.moveTo(Region.READY);
+                trophy.syncProvidedGameActions();
+                if (game.gameActionDefinitions().findById("102035:choose_discipline_card").isPresent()) {
+                    StandardGameActions.openFollowUpPrompt(
+                            game, "102035:choose_discipline_card", player.id(), trophy.id(), null);
+                }
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String normalizedVampireBaseName(View vampire) {
@@ -1401,16 +1596,20 @@ public final class StandardMinionLifecycleActions {
         return EntityChoiceArgument.builder(argName)
                 .description("Choose an unlocked unmerged vampire you control")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY, Region.TORPOR)
                 .candidates(actionView -> {
                     Game game = actionView.game();
                     UUID ctrlId = actionView.controllerId();
                     return game.views()
-                            .filter(v -> v.isInPlay()
-                                    && !v.isContested()
-                                    && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && isVampire().test(game, v)
-                                    && !v.optionalBoolean(Attributes.LOCKED, false)
-                                    && !v.optionalBoolean(Attributes.MERGED, false))
+                            .filter(v -> {
+                                Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                                return (r == Region.READY || r == Region.TORPOR)
+                                        && !v.isAnyContested()
+                                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && isVampire().test(game, v)
+                                        && !v.optionalBoolean(Attributes.LOCKED, false)
+                                        && !v.optionalBoolean(Attributes.MERGED, false);
+                            })
                             .map(View::id)
                             .toList();
                 })
@@ -1431,8 +1630,17 @@ public final class StandardMinionLifecycleActions {
         Objects.requireNonNull(actionView, "actionView is null");
         PlayerView player = actionView.controller().as(PlayerView.class);
         UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
+        if (!game.hasView(targetId)) {
+            return;
+        }
         View target = game.getView(targetId);
-        if (!target.isInPlay()) {
+        Region region = target.optionalEnum(Attributes.REGION, Region.class, null);
+        if ((region != Region.READY && region != Region.TORPOR)
+                || target.isAnyContested()
+                || !player.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !isVampire().test(game, target)
+                || target.optionalBoolean(Attributes.LOCKED, false)
+                || target.optionalBoolean(Attributes.MERGED, false)) {
             return;
         }
         target.set(Attributes.LOCKED, true);
@@ -1614,11 +1822,16 @@ public final class StandardMinionLifecycleActions {
             return;
         }
         View actor = action.actingMinion();
-        int amount = action.huntAmount();
+        int amount = actor.optionalInteger(Attributes.DISEASE_COUNTERS, 0) > 0
+                ? 0
+                : action.huntAmount();
         if (amount > 0) {
             actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
             String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
             game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
+            if (CardRequirements.isVampire().test(game, actor)) {
+                game.view().set(Attributes.XTC_HUNT_WINDOW_VAMP, actor.id());
+            }
             game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
                     actor.id(), action.id(), amount));
         }
@@ -1687,7 +1900,10 @@ public final class StandardMinionLifecycleActions {
             return false;
         }
         return minion.attachedViews().stream()
-                .anyMatch(v -> v.isInPlay() && !v.isContested()
+                .anyMatch(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && (minion.game() == null
+                        || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(minion.game(), v))
                         && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
@@ -1757,6 +1973,9 @@ public final class StandardMinionLifecycleActions {
             if (targetPay > 0) {
                 target.set(Attributes.BLOOD, targetBlood - targetPay);
             }
+            if (cost > 0) {
+                action.set(Attributes.PAID_BLOOD_COST, action.optionalInteger(Attributes.PAID_BLOOD_COST, 0) + cost);
+            }
             completeRescueToReady(game, actor, target);
             return;
         }
@@ -1768,6 +1987,9 @@ public final class StandardMinionLifecycleActions {
             }
             if (targetPay > 0) {
                 target.set(Attributes.BLOOD, targetBlood - targetPay);
+            }
+            if (cost > 0) {
+                action.set(Attributes.PAID_BLOOD_COST, action.optionalInteger(Attributes.PAID_BLOOD_COST, 0) + cost);
             }
             completeRescueToReady(game, actor, target);
             return;
@@ -1810,6 +2032,7 @@ public final class StandardMinionLifecycleActions {
         }
         if (cost > 0) {
             actor.set(Attributes.BLOOD, blood - cost);
+            action.set(Attributes.PAID_BLOOD_COST, action.optionalInteger(Attributes.PAID_BLOOD_COST, 0) + cost);
         }
         moveRescuedVampireToReady(game, actor);
     }
@@ -1970,11 +2193,24 @@ public final class StandardMinionLifecycleActions {
                 && !ctrl.isOusted()
                 && ctrl.hand().stream().anyMatch(
                 c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null)));
+        boolean deferForAbsolution = game.view().players().stream()
+                .filter(p -> !p.isOusted())
+                .filter(p -> p.masterActions() > 0 || !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
+                .anyMatch(p -> p.hand().stream().anyMatch(
+                        c -> "100012".equals(c.optionalString(Attributes.CARD_ID).orElse(null))));
+        boolean deferForRedline = game.view().players().stream()
+                .filter(p -> !p.isOusted() && !p.id().equals(ctrl.id()))
+                .filter(p -> p.masterActions() > 0 && !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
+                .anyMatch(p -> p.hand().stream().anyMatch(
+                        c -> "101580".equals(c.optionalString(Attributes.CARD_ID).orElse(null))));
         if (target.booleanValue(Attributes.BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN, false).value()) {
             game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
                     target.id(), Region.TORPOR,
                     net.vekn.vtes.enums.RegionChangeCause.CARD_EFFECT));
-        } else if (deferForLayLow) {
+        } else if (deferForLayLow || deferForAbsolution || deferForRedline) {
+            if (deferForRedline) {
+                game.view().set(Attributes.REDLINE_PENDING_VAMP, target.id());
+            }
             referendum.set(Attributes.BLOOD_HUNT_BURN_PENDING, true);
         } else {
             target.burn(Region.ASH_HEAP);
@@ -1988,9 +2224,12 @@ public final class StandardMinionLifecycleActions {
      * @return {@code true} if {@code cardView} is a Discipline master card
      */
     public static boolean isDisciplineCard(View cardView) {
-        return cardView != null
-                && cardView.optionalCard()
-                .map(c -> Boolean.parseBoolean(c.get(Attributes.DISCIPLINE_CARD)))
+        if (cardView == null || cardView.optionalBoolean(Attributes.SHOCK_TROOPS_VAMPIRE, false)) {
+            return false;
+        }
+        return cardView.optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.DISCIPLINE_CARD))
+                        || (cardView.isInPlay() && Boolean.parseBoolean(c.get(Attributes.IN_PLAY_DISCIPLINE_CARD))))
                 .orElse(false);
     }
 
@@ -2167,7 +2406,11 @@ public final class StandardMinionLifecycleActions {
                     .orElse(false)
                     && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
                     && !net.vekn.vtes.cards.library.equipment.EquipmentShard2StubHelpersStoT
-                            .isDiablerieTransferForbidden(attached);
+                            .isDiablerieTransferForbidden(attached)
+                    && !(diablerist.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
+                    && attached.optionalCard()
+                            .map(StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                            .orElse(false));
             boolean transfersToSect = attached.optionalCard()
                     .map(c -> c.get(Attributes.TRANSFER_ON_DIABLERIE_SECT))
                     .filter(s -> !s.isBlank())
@@ -2179,8 +2422,13 @@ public final class StandardMinionLifecycleActions {
                 attached.set(Attributes.CONTROLLER, diableristCtrlId);
                 diablerist.attachView(attached);
                 game.checkContest(attached);
+                if (transfersToSect) {
+                    game.checkTitleContest(diablerist);
+                }
+                attached.syncProvidedGameActions();
             }
         }
+        GameView.recordRecentDiablerie(game, diablerist.id());
         UUID victimPrevCtrlId = victim.controllerId();
         int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
         dispatchImmediateTriggers(
@@ -2208,12 +2456,27 @@ public final class StandardMinionLifecycleActions {
         game.view().appendCurrentActionLogDetail(diableristName + " diablerized " + victimName + bloodSuffix);
         diablerist.reconcile();
         game.view().player(diableristCtrlId).reconcile();
+        if (activeAction != null) {
+            activeAction.set("trophyDiablerieTriggered", true);
+        }
         boolean bloodHuntSuppressed = activeAction != null
                 && activeAction.optionalBoolean(Attributes.NO_BLOOD_HUNT, false);
-        if (startBloodHuntNow && !bloodHuntSuppressed && diablerist.isInPlay()) {
-            startBloodHuntReferendum(game, diablerist, diableristCtrlId, victim);
+        int diableristCap = diablerist.integerValue(Attributes.CAPACITY, 0).value();
+        if (victimCapacity > 2 * diableristCap) {
+            game.view().set(Attributes.SUBDUED_BY_BLOOD_PENDING, diablerist.id() + ":" + victim.id());
+        } else {
+            game.view().set(Attributes.SUBDUED_BY_BLOOD_PENDING, (String) null);
         }
-        openRedListTrophySearchIfApplicable(game, diablerist, victim);
+        // [LSJ 20050222]: Open Red List Trophy search BEFORE Blood Hunt referendum so
+        // Trophy: Diablerie can be retrieved to protect the diablerist from that Blood Hunt.
+        boolean openedTrophyPrompt = openRedListTrophySearchIfApplicable(game, diablerist, victim);
+        if (startBloodHuntNow && !bloodHuntSuppressed && diablerist.isInPlay()) {
+            if (openedTrophyPrompt) {
+                game.view().currentGameAction().ifPresent(ga -> ga.set("deferredBloodHuntVictimId", victim.id()));
+            } else {
+                startBloodHuntReferendum(game, diablerist, diableristCtrlId, victim);
+            }
+        }
     }
 
     private static void dispatchImmediateTriggers(Game game, TriggerContext context) {
@@ -2435,16 +2698,28 @@ public final class StandardMinionLifecycleActions {
             burnPermanentToAshHeap(game, targetBleedBonusCard);
             amount += bonus;
         }
+        // Protected Resources (101500) [LSJ 20030211] [TOM 19960413]: passively caps maximum pool
+        // burned from the bleed target to 2 without mutating action.bleedAmount().
+        boolean hasProtectedResources = game.views().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                && target.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && "101500".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        int poolToBurn = hasProtectedResources ? Math.min(2, amount) : amount;
         int targetPoolBefore = target.pool();
-        payPool(game, target, amount);
-        int poolLost = Math.min(targetPoolBefore, amount);
+        payPool(game, target, poolToBurn);
+        int poolLost = Math.min(targetPoolBefore, poolToBurn);
         if (poolLost > 0) {
+            GameView.recordRecentBleeder(target, action.actingMinionId());
             game.view().fireTriggersNow(TriggerContext.bleedResolved(action.id(), action.actingMinionId(), poolLost));
         }
-        action.set(Attributes.RESOLVED_BLEED_AMOUNT, amount);
+        if (poolLost > 1) {
+            GameView.recordRecentBleedGt1(target, action.actingMinionId());
+        }
+        action.set(Attributes.RESOLVED_BLEED_AMOUNT, poolToBurn);
         game.view().appendCurrentActionLogDetail(
                 target.optionalString(Attributes.PLAYER_NAME).orElse("Target")
-                        + " lost " + amount + " pool (bleed)");
+                        + " lost " + poolToBurn + " pool (bleed)");
         PlayerView actor = action.actingPlayer();
         if (!actor.isOusted()) {
             if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
@@ -2453,7 +2728,7 @@ public final class StandardMinionLifecycleActions {
                 game.view().setEdgeHolder(actor.id());
             }
         }
-        return amount;
+        return poolToBurn;
     }
 
     /**

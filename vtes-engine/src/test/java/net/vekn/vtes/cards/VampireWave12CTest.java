@@ -311,13 +311,17 @@ class VampireWave12CTest {
 
         // Synesios (201331): cannot use [cel]; OOT master arms 1-pool bonus master action next turn
         assertThat(CardRequirements.isDisciplineUsageForbidden(t.game(), synesios, Disciplines.CELERITY)).isTrue();
-        t.enterMinionPhase(bob); // Bob's turn -> Alice plays OOT master Life Boon
+        t.enterMinionPhase(bob); // Bob's turn -> Bob at 0 pool so Alice can legally play OOT master Life Boon
+        bob.set(Attributes.POOL, 0);
+        t.game().view().set(Attributes.LIFE_BOON_PENDING_OUST, bob.id());
         alice.set(Attributes.MASTER_ACTIONS, 1);
         t.game().view().set(Attributes.PRIORITY_PLAYER, alice.id());
         CardView lifeBoon = t.spawnHandCard(alice, CARD_OOT_MASTER);
         String lifeBoonActionId = t.game().cards().byId(CARD_OOT_MASTER)
                 .gameActions(t.game()).findFirst().orElseThrow().id();
-        t.playAction(alice, lifeBoonActionId, alice, lifeBoon);
+        t.playAction(alice, lifeBoonActionId, alice, lifeBoon,
+                CardTestHarness.Arg.of(Attributes.TARGET_PLAYER, bob.id()),
+                CardTestHarness.Arg.of(Attributes.AMOUNT, "1"));
         assertThat(synesios.optionalBoolean(CryptCardsShToSz.SYNESIOS_OOT_READY, false)).isTrue();
         int alicePoolBeforeSyn = alice.pool();
         t.playAction(alice, "201331:oot_bonus_master_action", alice, synesios);

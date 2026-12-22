@@ -18,17 +18,46 @@ import java.util.*;
 final class GameActionAssigner {
 
     private static final Set<String> GLOBAL_ATTACHED_PROVIDED_ACTIONS = Set.of(
+            "100017:burn",
+            "100101:burn",
+            "100245:burn",
+            "100299:stealth",
+            "100420:enter_combat",
+            "100546:enter_combat",
+            "100654:yield_title",
+            "100676:steal_pool",
+            "100676:burn",
+            "100880:enter_combat",
+            "100884:enter_combat",
             "100897:enter_combat",
+            "100940:move",
+            "101076:burn",
+            "101091:burn",
+            "101152:burn",
             "101195:bleed",
+            "101308:burn",
+            "101369:burn",
             "101384:burn",
+            "101487:enter_combat",
+            "101587:enter_combat",
+            "101647:enter_combat",
+            "101710:cancel_action",
             "101732:steal",
             "101733:burn",
+            "101749:enter_combat",
+            "101822:unlock_choice",
             "101872:burn",
+            "101933:burn_master",
             "100084:burn_referendum",
             "101191:destroy",
             "102003:enter_combat",
+            "102006:burn_edge",
+            "102006:transfer",
+            "102055:enter_combat",
             "102101:enter_combat",
-            "102102:rush");
+            "102102:rush",
+            "102158:cancel_gehenna",
+            "102198:burn");
 
     private final View owner;
     private final GameActionMap gameActions = GameActionMap.create();

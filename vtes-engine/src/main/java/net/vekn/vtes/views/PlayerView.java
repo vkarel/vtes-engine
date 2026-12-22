@@ -914,6 +914,21 @@ public class PlayerView extends View {
         return uncontrolled != null ? uncontrolled : fetchUncontrolled();
     }
 
+    /**
+     * Returns the list of cards currently in this player's research area ({@link Region#RESEARCH}),
+     * e.g. for {@code Development} ({@code 100535}).
+     *
+     * @return list of research-area card views controlled by this player
+     */
+    public List<CardView> researchArea() {
+        return game().views()
+                .filter(CardView.class::isInstance)
+                .map(CardView.class::cast)
+                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.RESEARCH)
+                .filter(c -> id().equals(c.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .toList();
+    }
+
     @Override
     protected List<String> intrinsicGameActionIds() {
         return List.of(
@@ -1312,6 +1327,41 @@ public class PlayerView extends View {
                 .map(v -> v.as(CardView.class))
                 .sorted(Comparator.comparingInt(CardView::index))
                 .toList();
+    }
+
+    /**
+     * Queries all controlled entities (both {@link EntityType#CARD} and {@link EntityType#MINION})
+     * currently residing in this player's uncontrolled region (e.g., vampires returned to uncontrolled
+     * by {@code Mistrust} or {@code Banishment}).
+     *
+     * @return list of uncontrolled views
+     */
+    public List<View> uncontrolledViews() {
+        return game().views()
+                .filter(v -> id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && (v.type() == EntityType.CARD || v.type() == EntityType.MINION)
+                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                        && v.optionalId(Attributes.ATTACHED_TO).isEmpty())
+                .toList();
+    }
+
+    /**
+     * Returns the count of half-victory-points ({@code 0.5 VP} each) accumulated by this Methuselah
+     * (e.g., from {@code Life Boon} {@code 101103} per {@code [RTR 19991206]}).
+     *
+     * @return non-negative count of half victory points
+     */
+    public int halfVictoryPoints() {
+        return Math.max(0, optionalInteger(Attributes.HALF_VICTORY_POINTS, 0));
+    }
+
+    /**
+     * Returns this Methuselah's total victory points including any {@code 0.5 VP} half-points.
+     *
+     * @return total victory points
+     */
+    public double totalVictoryPoints() {
+        return victoryPoints() + (0.5 * halfVictoryPoints());
     }
 
     /**

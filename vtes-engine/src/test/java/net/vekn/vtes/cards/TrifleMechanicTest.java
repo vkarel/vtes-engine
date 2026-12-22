@@ -347,10 +347,13 @@ class TrifleMechanicTest {
         assertThat(f.aliceVamp().optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(f.game().getView(coven.id()).optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
-        // Enter Discard phase -> The Coven transfers to Alice's predator (Bob)
+        // [LSJ 20100723]: Entering Discard phase keeps control with Alice; ending Discard phase transfers to predator (Bob)
         f.game().queue().push(Events.switchPhase(Phase.DISCARD));
         drain(f.game());
+        assertThat(f.game().getView(coven.id()).controllerId()).isEqualTo(f.alice().id());
 
+        f.game().queue().push(Events.switchPhase(Phase.UNLOCK));
+        drain(f.game());
         assertThat(f.game().getView(coven.id()).controllerId()).isEqualTo(f.bob().id());
     }
 
@@ -534,11 +537,12 @@ class TrifleMechanicTest {
         f.game().view().setWindow(GameWindow.INFLUENCE_PHASE);
         f.alice().set(Attributes.TRANSFERS, 5);
 
-        // 1. Cycle crypt for 1 transfer -> draws cryptCard to UNCONTROLLED and removes unc
+        // 1. Cycle crypt for 1 transfer -> draws cryptCard to UNCONTROLLED and opens mandatory remove prompt
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
                 .actionId(StandardGameActions.WIDER_VIEW_CYCLE_CRYPT)
                 .subjectId(f.alice().id()).providerId(wider.id()).build());
+        drain(f.game());
         f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
                 .argumentName(Attributes.TARGET_CARD).value(unc.id().toString()).build());

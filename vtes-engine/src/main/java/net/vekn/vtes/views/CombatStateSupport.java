@@ -467,6 +467,7 @@ final class CombatStateSupport {
 
     static void applyNextRoundRangeLock(CombatView combat) {
         boolean neutralGuardLong = combat.optionalBoolean(Attributes.NEUTRAL_GUARD_LONG_RANGE, false);
+        boolean stormSewersClose = combat.optionalBoolean(Attributes.STORM_SEWERS_CLOSE, false);
         String lockRange = combat.optionalString(Attributes.NEXT_ROUND_RANGE_LOCK).orElse("");
         boolean skipDetermine = combat.optionalBoolean(Attributes.NEXT_ROUND_SKIP_DETERMINE_RANGE, false);
         combat.set(Attributes.NEXT_ROUND_RANGE_LOCK, (String) null);
@@ -480,6 +481,9 @@ final class CombatStateSupport {
         } else if ("LONG".equalsIgnoreCase(lockRange)) {
             nextRange = CombatRange.LONG;
             setRangeThisRound = skipDetermine;
+        } else if (stormSewersClose) {
+            nextRange = CombatRange.CLOSE;
+            setRangeThisRound = true;
         } else if (neutralGuardLong) {
             nextRange = CombatRange.LONG;
             setRangeThisRound = true;
@@ -1103,6 +1107,15 @@ final class CombatStateSupport {
                             }
                         }
                     }
+                    if (!upgradeToAggravated
+                            && CardRequirements.isInfernal().test(game, target)
+                            && sourceMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                                    && !att.isAnyContested()
+                                    && !CombatModifier.isPermanentSuppressed(game, att)
+                                    && "102040".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        // True Faith (102040): damage inflicted by host on infernal minions is aggravated.
+                        upgradeToAggravated = true;
+                    }
                 }
             }
             if (!upgradeToAggravated
@@ -1243,16 +1256,77 @@ final class CombatStateSupport {
         return List.copyOf(result);
     }
 
+    static void spreadVampiricDiseaseIfClose(CombatView combat) {
+        if (combat == null || combat.range() != CombatRange.CLOSE) {
+            return;
+        }
+        Game game = combat.game();
+        UUID actId = combat.actingMinionId();
+        UUID defId = combat.defendingMinionId();
+        if (actId == null || defId == null || !game.hasView(actId) || !game.hasView(defId)) {
+            return;
+        }
+        View acting = game.getView(actId);
+        View defending = game.getView(defId);
+        if (!acting.isInPlay() || !defending.isInPlay()
+                || !CardRequirements.isVampire().test(game, acting)
+                || !CardRequirements.isVampire().test(game, defending)) {
+            return;
+        }
+        boolean actingDiseased = acting.optionalInteger(Attributes.DISEASE_COUNTERS, 0) > 0;
+        boolean defendingDiseased = defending.optionalInteger(Attributes.DISEASE_COUNTERS, 0) > 0;
+        if (actingDiseased && !defendingDiseased) {
+            defending.set(Attributes.DISEASE_COUNTERS, 1);
+        } else if (defendingDiseased && !actingDiseased) {
+            acting.set(Attributes.DISEASE_COUNTERS, 1);
+        }
+    }
+
+    static boolean enqueueYawpCourtDamageIfApplicable(CombatView combat) {
+        if (combat == null || combat.optionalBoolean("yawpCourtDamageEnqueued", false)) {
+            return false;
+        }
+        UUID defenderId = combat.optionalId(Attributes.YAWP_COURT_DEFENDER).orElse(null);
+        if (defenderId == null) {
+            return false;
+        }
+        combat.set("yawpCourtDamageEnqueued", true);
+        Game game = combat.game();
+        if (!combat.isCombatantReadyAndStaying(combat.actingMinionId()) || !game.hasView(defenderId)) {
+            return false;
+        }
+        View defender = game.getView(defenderId);
+        if (defender.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+            return false;
+        }
+        UUID yawpSourceId = game.views()
+                .filter(v -> v.isInPlay() && "102199".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .map(View::id)
+                .findFirst()
+                .orElse(combat.id());
+        combat.addPendingDamagePacket(DamagePacket.builder()
+                .packetId(combat.nextDamageSequence())
+                .targetMinionId(defenderId)
+                .sourceKind(DamageSourceKind.CARD)
+                .sourceEntityId(yawpSourceId)
+                .sourceCardId("102199")
+                .damageType(DamageType.NORMAL)
+                .initialAmount(2)
+                .unpreventable(false)
+                .build());
+        return true;
+    }
+
     static void finishCombatPostEffects(CombatView combat) {
         Game game = combat.game();
-        combat.optionalId(Attributes.YAWP_COURT_DEFENDER).ifPresent(defenderId -> {
-            if (combat.isCombatantReadyAndStaying(combat.actingMinionId()) && game.hasView(defenderId)) {
-                View defender = game.getView(defenderId);
-                if (defender.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
-                    combat.applyVampireDamageAndMending(defender, 2, 0);
-                }
+        for (UUID combatantId : List.of(combat.actingMinionId(), combat.defendingMinionId())) {
+            if (combatantId != null && game.hasView(combatantId)) {
+                View c = game.getView(combatantId);
+                c.set(Attributes.WARNING_SIRENS_DODGE_ROUND, (String) null);
             }
-        });
+        }
+        // Vicissitude Poisoning (102117): burn any in-play vampire with poison counters > capacity at end of combat.
+        net.vekn.vtes.events.GameEventHandler.checkVicissitudePoisoningBurn(game);
         combat.set(Attributes.CONSECUTIVE_PASSES, 0);
         combat.clearImpulsePlayer();
         boolean queuedCombat = game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).isPresent();
@@ -2103,6 +2177,12 @@ final class CombatStateSupport {
                         if (!weapon.isUsableBy(game, striker)) {
                             return;
                         }
+                        if (striker.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
+                                && attached.optionalCard()
+                                        .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
+                                        .orElse(false)) {
+                            return;
+                        }
                         if (combat.isEquipmentLockedUntilNextRound(attached)) {
                             return;
                         }
@@ -2178,6 +2258,46 @@ final class CombatStateSupport {
             }
         }
 
+        if (striker.optionalInteger(Attributes.WARNING_SIRENS_DODGE_ROUND, -1) == combat.round()) {
+            StrikeCandidate warningDodge = StrikeCandidate.builder(StrikeKind.DODGE)
+                    .strikeDefinitionId("102147:dodge")
+                    .firstStrike(combat.hasEffectFirstStrike(minionId, StrikeKind.DODGE, null, null))
+                    .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                    .build();
+            if (warningDodge.usableAt(currentRange)
+                    && combat.strikeRestrictionReason(minionId, warningDodge).isEmpty()) {
+                candidates.add(warningDodge);
+            }
+        }
+        // Watchtower: The Wolves Feed (102158): Black Hand vampires may strike for 2R damage.
+        if (CardRequirements.isVampire().and(CardRequirements.isBlackHand()).test(game, striker)) {
+            View wolvesWt = game.views()
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, v)
+                            && "102158".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .findFirst()
+                    .orElse(null);
+            if (wolvesWt != null) {
+                String strikeId = net.vekn.vtes.cards.library.master.MasterShard7StubHelpersWtoZ.WATCHTOWER_WOLVES_STRIKE_2R;
+                StrikeDefinition wolvesStrike = game.combatEffectDefinitions() != null
+                        ? game.combatEffectDefinitions().findById(strikeId)
+                        .flatMap(CombatEffectDefinition::strikeDefinition)
+                        .orElse(null)
+                        : null;
+                StrikeCandidate wolvesCandidate = StrikeCandidate.builder(StrikeKind.SPECIAL)
+                        .sourceCardId(wolvesWt.id())
+                        .strikeDefinitionId(strikeId)
+                        .firstStrike(combat.hasEffectFirstStrike(minionId, StrikeKind.SPECIAL, null, wolvesStrike))
+                        .allowedRanges(CombatRange.CLOSE, CombatRange.LONG)
+                        .build();
+                if (wolvesCandidate.usableAt(currentRange)
+                        && combat.strikeRestrictionReason(minionId, wolvesCandidate).isEmpty()) {
+                    candidates.add(wolvesCandidate);
+                }
+            }
+        }
+
         UUID committedSourceId = combat.strikePass() == 0
                 ? combat.committedStrikeSource(minionId).orElse(null)
                 : null;
@@ -2233,6 +2353,18 @@ final class CombatStateSupport {
                 "Minion has already declared a strike in this pass");
         context.require(() -> !continueActionAfterCombat || kind == StrikeKind.COMBAT_ENDS,
                 "continueActionAfterCombat is only valid for COMBAT_ENDS");
+        if (kind != StrikeKind.NONE && CardRequirements.isInfernal().test(game, striker)) {
+            UUID oppId = minionId.equals(combat.actingMinionId())
+                    ? combat.defendingMinionId()
+                    : combat.actingMinionId();
+            View opp = game.hasView(oppId) ? game.getView(oppId) : null;
+            boolean oppHasTrueFaith = opp != null && opp.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                    && !att.isAnyContested()
+                    && !CombatModifier.isPermanentSuppressed(game, att)
+                    && "102040".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            context.require(() -> !oppHasTrueFaith,
+                    "Infernal minions cannot strike a minion with True Faith");
+        }
         if (combat.strikePass() == 0 && kind != StrikeKind.NONE) {
             UUID committedSourceId = combat.committedStrikeSource(minionId).orElse(null);
             if (committedSourceId != null) {
@@ -2345,6 +2477,18 @@ final class CombatStateSupport {
                         .build();
             }
             case SPECIAL -> {
+                if (net.vekn.vtes.cards.library.master.MasterShard7StubHelpersWtoZ.WATCHTOWER_WOLVES_STRIKE_2R
+                        .equals(normalizedDefId)) {
+                    boolean blackHandVamp = CardRequirements.isVampire()
+                            .and(CardRequirements.isBlackHand())
+                            .test(game, striker);
+                    boolean wolvesActive = game.views().anyMatch(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, v)
+                            && "102158".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                    context.require(() -> blackHandVamp && wolvesActive,
+                            "Watchtower: The Wolves Feed 2R strike requires a Black Hand vampire and active Watchtower");
+                }
                 CombatEffectView matchingSpecial = combat.findMatchingStrikeEffect(
                         minionId, sourceCardId, normalizedDefId, StrikeKind.SPECIAL);
                 if (matchingSpecial != null) {
@@ -2960,8 +3104,23 @@ final class CombatStateSupport {
                             vampireId, Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE);
                 }
             } else {
-                int mendable = Math.min((blood + brothersBlood) / costPerPoint, effectiveNormal);
-                int spent = mendable * costPerPoint;
+                // Regenerative Blood (101586): Samedi host burns 1 blood to mend 2 non-aggravated damage.
+                boolean hasRegenerativeBlood = costPerPoint == 1
+                        && vampireView.attachedViews().stream()
+                        .anyMatch(att -> att.isInPlay()
+                                && !att.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(combat.game(), att)
+                                && "101586".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                int mendable;
+                int spent;
+                if (hasRegenerativeBlood) {
+                    int bloodNeeded = (effectiveNormal + 1) / 2;
+                    spent = Math.min(blood + brothersBlood, bloodNeeded);
+                    mendable = Math.min(effectiveNormal, spent * 2);
+                } else {
+                    mendable = Math.min((blood + brothersBlood) / costPerPoint, effectiveNormal);
+                    spent = mendable * costPerPoint;
+                }
                 int fromBrothers = Math.min(brothersBlood, spent);
                 brothersBlood -= fromBrothers;
                 int fromSelf = spent - fromBrothers;

@@ -460,7 +460,12 @@ class StandardCardsMastersAndPermanentsTest {
 
         for (String id : allLocationHuntingGroundIds) {
             Card card = t.cards().byId(id);
-            assertThat(card.isUnique()).as("unique for %s", id).isTrue();
+            if ("101404".equals(id)) {
+                // Poacher's Hunting Ground (101404) is non-unique per KRCG text
+                assertThat(card.isUnique()).as("non-unique for %s", id).isFalse();
+            } else {
+                assertThat(card.isUnique()).as("unique for %s", id).isTrue();
+            }
             assertThat(card.isLocation()).as("location for %s", id).isTrue();
             assertThat(card.isHuntingGround()).as("huntingGround for %s", id).isTrue();
         }

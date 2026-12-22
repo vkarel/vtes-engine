@@ -145,6 +145,17 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns all sects explicitly accepted by a multi-sect action requirement (e.g.,
+     * Independent or Anarch Banu Haqim on {@code Haqim's Law: Judgment} per {@code [LSJ 20080604]}).
+     * Defaults to a singleton set of {@link #requiredSect()} if present.
+     *
+     * @return unmodifiable set of required sects
+     */
+    default Set<Sect> requiredSects() {
+        return requiredSect().map(Set::of).orElse(Set.of());
+    }
+
+    /**
      * Returns {@code true} if this action explicitly requires a titled vampire (per {@code [LSJ 20080604]}).
      *
      * @return {@code true} when a title is required
@@ -392,6 +403,7 @@ public interface ActionDefinition {
         private String requiredClan;
         private Set<String> requiredClans = Set.of();
         private Sect requiredSect;
+        private Set<Sect> requiredSects = Set.of();
         private boolean requiresTitled;
         private Region requiredActorRegion = Region.READY;
         private boolean skipsCombatOnBlock;
@@ -831,6 +843,30 @@ public interface ActionDefinition {
          */
         public Builder requiredSect(Sect sect) {
             this.requiredSect = sect;
+            this.requiredSects = sect != null ? Set.of(sect) : Set.of();
+            return this;
+        }
+
+        /**
+         * Tags this action as explicitly requiring any of the specified sects ({@code [LSJ 20080604]}).
+         *
+         * @param sects required sects (non-empty varargs)
+         * @return this builder
+         */
+        public Builder requiredSects(Sect... sects) {
+            if (sects == null || sects.length == 0) {
+                this.requiredSect = null;
+                this.requiredSects = Set.of();
+            } else {
+                Set<Sect> set = new java.util.LinkedHashSet<>();
+                for (Sect s : sects) {
+                    if (s != null) {
+                        set.add(s);
+                    }
+                }
+                this.requiredSects = Set.copyOf(set);
+                this.requiredSect = set.size() == 1 ? set.iterator().next() : null;
+            }
             return this;
         }
 
@@ -865,6 +901,7 @@ public interface ActionDefinition {
             final String reqClan = this.requiredClan;
             final Set<String> reqClans = this.requiredClans;
             final Sect reqSect = this.requiredSect;
+            final Set<Sect> reqSects = this.requiredSects;
             final boolean reqTitled = this.requiresTitled;
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
@@ -939,6 +976,11 @@ public interface ActionDefinition {
                 @Override
                 public Optional<Sect> requiredSect() {
                     return Optional.ofNullable(reqSect);
+                }
+
+                @Override
+                public Set<Sect> requiredSects() {
+                    return reqSects;
                 }
 
                 @Override

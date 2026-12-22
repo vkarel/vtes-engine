@@ -861,6 +861,7 @@ public final class AllyCardsRtoZ {
         add(cards, CardBuilder.create("102245")
                 .name("Valerie Diaz, Antigen Commander")
                 .type("Ally")
+                .subtype("Operation Antigen")
                 .life(3)
                 .strength(1)
                 .bleed(1)
