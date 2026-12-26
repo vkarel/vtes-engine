@@ -5,18 +5,29 @@ import net.vekn.vtes.cards.CardTypes;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.library.LibraryActionModifiers;
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.NumberRangeArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionTokens;
 import net.vekn.vtes.effects.combat.CombatCarryoverSpec;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
 import net.vekn.vtes.effects.combat.ManeuverGrant;
 import net.vekn.vtes.effects.combat.PressGrant;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.GameEventHandler;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.views.*;
 
 import java.util.*;
@@ -65,39 +76,17 @@ public final class ActionCardsAtoB {
                                             actor.set(Attributes.LOCKED,
                                                     false);
                                             actor.reconcile();
+                                            game.reconcile();
                                         })))
                         .assignable(vampireOfSect(Sect.SABBAT))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
-                                (game, subject) -> subject.attachedViews().stream()
-                                        .noneMatch(v -> v.isInPlay()
-                                                && "100006".equals(v
-                                                .optionalString(Attributes.CARD_ID)
-                                                .orElse(null)))))
+                                notHasAttachedCard("100006")))
                         .usable(StandardGameActions.handProviderUsable())));
 
-        add(cards, CardBuilder.create("100008")
-                .name("Ablative Skin")
-                .type("Action")
-                .disciplines("for")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("for"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("for"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.ablativeSkin("100008"));
 
-        add(cards, CardBuilder.create("100010")
-                .name("Abomination")
-                .type("Action")
-                .capacity(4)
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(isVampire(), isNonSterile()))
-                        .usable(readyWithPool(1))));
+        add(cards, ActionShard1StubHelpers.abomination("100010"));
 
         add(cards, CardBuilder.create("102309")
                 .name("Abuse of Power")
@@ -129,14 +118,7 @@ public final class ActionCardsAtoB {
                         .assignable(allOf(isVampire(), hasPath("Caine")))
                         .usable(isReadyAndUnlocked())));
 
-        add(cards, CardBuilder.create("100028")
-                .name("Ahrimane Protectorate")
-                .type("Action")
-                .clan("Ahrimane")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan(Clan.AHRIMANE))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.ahrimaneProtectorate("100028"));
 
         add(cards, theAilingSpirit("100030"));
 
@@ -154,55 +136,37 @@ public final class ActionCardsAtoB {
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .enterCombat()
-                                .resolveAction(StandardGameActions::resolveEnterCombatAction)
+                                .resolveAction((game, action) -> {
+                                    // [ANK 20210124]: Fizzles if target minion is unlocked on resolution.
+                                    boolean targetLocked = action.targetMinion()
+                                            .map(t -> t.optionalBoolean(Attributes.LOCKED, false))
+                                            .orElse(false);
+                                    if (targetLocked) {
+                                        StandardGameActions.resolveEnterCombatAction(game, action);
+                                    }
+                                })
                                 .combatCarryover(CombatCarryoverSpec.onEnterCombat(
                                         CombatCarryoverSpec.Target.ACTING_MINION,
                                         "100046:maneuver")))
-                        .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady()))
+                        .argument(StandardGameActions.otherControllerMinionTargetArgument(
+                                allOf(isReady(), isLocked())))
                         .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
+                                        && !v.isAnyContested()
+                                        && isReady().test(game, v)
+                                        && isMinion().test(game, v)
+                                        && v.optionalBoolean(Attributes.LOCKED, false)
+                                        && !Objects.equals(subject.controllerId(), v.controllerId()))))));
 
         add(cards, anarchSecession("100057"));
 
-        add(cards, CardBuilder.create("100068")
-                .name("Anima Gathering")
-                .type("Action")
-                .disciplines("aus")
-                .attributeEffect(Attributes.INTERCEPT, 2, Attributes.EFFECT_LEVEL_INFERIOR)
-                .attributeEffect(Attributes.INTERCEPT, 2, Attributes.EFFECT_LEVEL_SUPERIOR)
-                .attributeEffect(Attributes.BLEED_AMOUNT, 1, Attributes.EFFECT_LEVEL_SUPERIOR)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .description("")
-//                        .action(ActionDefinition.builder()
-//                                .baseStealth(1)
-//                                .directed(false)
-//                                .resolveAction((game, action) -> StandardGameActions
-//                                        .resolveAttachCard(
-//                                                game, action, 0, 0, 0,
-//                                                Attributes.EFFECT_LEVEL_INFERIOR)))
-                        .assignable(vampireWith("aus"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-//                        .action(ActionDefinition.builder()
-//                                .baseStealth(1)
-//                                .directed(false)
-//                                .resolveAction((game, action) -> StandardGameActions
-//                                        .resolveAttachCard(
-//                                                game, action, 0, 0, 0,
-//                                                Attributes.EFFECT_LEVEL_SUPERIOR)))
-                        .assignable(vampireWithSuperior("aus"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.animaGathering("100068"));
 
         add(cards, anonymousFreight("100072"));
 
-        add(cards, CardBuilder.create("100075")
-                .name("Antithesis")
-                .type("Action")
-                .disciplines("jud")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(imbuedWith("jud"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.antithesis("100075"));
 
         add(cards, CardBuilder.create("100079")
                 .name("Aranthebes, The Immortal")
@@ -234,10 +198,12 @@ public final class ActionCardsAtoB {
                 .providedGameAction(GameActionDefinitionBuilder.create("100079:stealth")
                         .name("Aranthebes, The Immortal: Lock for -1 Stealth to Predator")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 isPlayer(),
                                 hasActiveAction(),
+                                notInInterruptWindow(),
                                 inActionState(
                                         net.vekn.vtes.enums.ActionState.DECLARED,
                                         net.vekn.vtes.enums.ActionState.AS_THE_ACTION_IS_ANNOUNCED,
@@ -263,6 +229,7 @@ public final class ActionCardsAtoB {
                                     action.optionalInteger(
                                             Attributes.STEALTH, 0)
                                             - 1);
+                            action.resetBlockAttemptPasses();
                             game.view().appendActionLogDetail(
                                     av.optionalId(Attributes.ACTION_LOG_ID)
                                             .orElse(null),
@@ -272,7 +239,8 @@ public final class ActionCardsAtoB {
                         .name("Shuffle Aranthebes, The Immortal into Owner's Library")
                         .action(ActionDefinition.builder("100079:shuffle")
                                 .directed(true)
-                                .resolveAction((game, action) -> action.sourceCard()
+                                .resolveAction((game, action) -> ActionCardHelpers.findActionSource(game, action)
+                                        .filter(View::isInPlay)
                                         .ifPresent(card -> {
                                             card.optionalId(Attributes.ATTACHED_TO)
                                                     .filter(game::hasView)
@@ -298,27 +266,18 @@ public final class ActionCardsAtoB {
                                             game.view().appendCurrentActionLogDetail(
                                                     "shuffled Aranthebes into library");
                                         })))
+                        .evaluate((game, av) -> av.provider().ifPresent(prov ->
+                                game.view().currentAction().ifPresent(act -> {
+                                    act.set(Attributes.TARGET_CARD, prov.id());
+                                    if (prov.controllerId() != null) {
+                                        act.set(Attributes.TARGET_PLAYER, prov.controllerId());
+                                    }
+                                })))
                         .assignable(allOf(isVampire(), hasMinCapacity(5)))
                         .usable(isReadyAndUnlocked())
                         .usable(providerInPlay())));
 
-        add(cards, CardBuilder.create("100088")
-                .name("Armor of Terra")
-                .type("Action")
-                .disciplines("vis tha")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("tha"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("vis"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("vis"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard1StubHelpers.armorOfTerra("100088"));
 
         add(cards, CardBuilder.create("100093")
                 .name("Army of Rats")
@@ -330,7 +289,8 @@ public final class ActionCardsAtoB {
                                 .directed(false)
                                 .resolveAction(StandardGameActions::putPlayedActionCardInPlay))
                         .assignable(vampireWith("ani"))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("100093:unlock_burn")
                         .name("Army of Rats: Prey Burns 1 Pool")
                         .use()
@@ -345,21 +305,23 @@ public final class ActionCardsAtoB {
                                         .currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && !provider.isUsedThisTurn()
                                 && subject instanceof PlayerView ctrl
                                 && !ctrl.isOusted()
+                                && !ctrl.isUsedThisTurn("100093:pool_burned")
                                 && ctrl.id().equals(provider.controllerId())
                                 && ctrl.prey() != null
                                 && !ctrl.prey().isOusted())
                         .evaluate((game, actionView) -> actionView.provider()
                                 .ifPresent(card -> {
                                     card.markUsedThisTurn();
-                                    PlayerView prey = actionView.controller()
-                                            .as(PlayerView.class).prey();
+                                    PlayerView ctrl = actionView.controller().as(PlayerView.class);
+                                    ctrl.markUsedThisTurn("100093:pool_burned");
+                                    PlayerView prey = ctrl.prey();
                                     if (prey != null && !prey.isOusted()) {
-                                        StandardGameActions.payPool(game, prey,
-                                                1);
+                                        StandardGameActions.payPool(game, prey, 1);
                                     }
                                     game.reconcile();
                                 })))
@@ -371,41 +333,11 @@ public final class ActionCardsAtoB {
                 "100099", "Art Scam", "Toreador antitribu",
                 vampireOfClan(Clan.TOREADOR_ANTITRIBU), 2));
 
-        add(cards, CardBuilder.create("100100")
-                .name("Art's Traumatic Essence")
-                .type("Action")
-                .disciplines("mel aus")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("aus"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("mel"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("mel"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.artsTraumaticEssence("100100"));
 
-        add(cards, CardBuilder.create("100109")
-                .name("Atonement")
-                .type("Action")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(isVampire(), hasMaxCapacity(5)))
-                        .usable(readyWithBlood(2))));
+        add(cards, ActionShard1StubHelpers.atonement("100109"));
 
-        add(cards, CardBuilder.create("100110")
-                .name("Augur")
-                .type("Action")
-                .disciplines("viz")
-                .convictionCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(imbuedWith("viz"))
-                        .usable(allOf(isReadyAndUnlocked(), canPayConviction(1)))));
+        add(cards, ActionShard1StubHelpers.augur("100110"));
 
         add(cards, CardBuilder.create("102310")
                 .name("Augury of Doom")
@@ -428,11 +360,13 @@ public final class ActionCardsAtoB {
                                         .countControlledInPlayCopies(
                                                 game,
                                                 subject.controllerId(),
-                                                "102310") == 0)))
+                                                "102310") == 0))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("102310:prey_unlock_burn")
                         .name("Augury of Doom: Burn Pool per Torpor Vampire")
                         .use()
                         .mandatory()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 isPlayer(),
@@ -443,7 +377,8 @@ public final class ActionCardsAtoB {
                                         .currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> {
                             if (provider == null || !provider.isInPlay()
-                                    || provider.isContested()
+                                    || provider.isAnyContested()
+                                    || CombatModifier.isPermanentSuppressed(game, provider)
                                     || provider.isUsedThisTurn()
                                     || !(subject instanceof PlayerView activePlayer)
                                     || activePlayer.isOusted()) {
@@ -488,87 +423,21 @@ public final class ActionCardsAtoB {
                                     game.reconcile();
                                 }))));
 
-        add(cards, CardBuilder.create("100128")
-                .name("Baltimore Purge")
-                .type("Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isVampire())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.baltimorePurge("100128"));
 
-        add(cards, CardBuilder.create("100129")
-                .name("Bamba")
-                .type("Action")
-                .capacity(1)
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(
-                                vampireOfSect(Sect.LAIBON),
-                                isNonSterile(),
-                                hasMinCapacity(4)))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard1StubHelpers.bamba("100129"));
 
-        add(cards, CardBuilder.create("100134")
-                .name("Barrenness")
-                .type("Action")
-                .disciplines("mal")
-                .burnOption()
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("mal"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("mal"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.barrenness("100134"));
 
-        add(cards, CardBuilder.create("100142")
-                .name("Bauble")
-                .type("Action")
-                .disciplines("vic")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("vic"))
-                        .usable(readyWithBlood(2)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("vic"))
-                        .usable(readyWithBlood(2))));
+        add(cards, ActionShard1StubHelpers.bauble("100142"));
 
-        add(cards, CardBuilder.create("100147")
-                .name("The Becoming")
-                .type("Action")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action(ActionDefinition.builder().putsVampireInPlay())
-                        .assignable(allOf(isVampire(), isNonSterile()))
-                        .usable(readyWithBlood(2))));
+        add(cards, ActionShard1StubHelpers.theBecoming("100147"));
 
         add(cards, belongingGrantsProtection("100150"));
 
-        add(cards, CardBuilder.create("100155")
-                .name("Bestow Vigor")
-                .type("Action")
-                .disciplines("for")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("for"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("for"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard1StubHelpers.bestowVigor("100155"));
 
-        add(cards, CardBuilder.create("100159")
-                .name("Big Game")
-                .type("Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.bigGame("100159"));
 
         add(cards, CardBuilder.create("100162")
                 .name("Biothaumaturgic Experiment")
@@ -613,16 +482,15 @@ public final class ActionCardsAtoB {
                                 .directed(false)
                                 .resolveAction(StandardGameActions::resolveBiothaumaturgicExperimentSuperior))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                                .entityTypes(EntityType.MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
                                         .filter(v -> v.optionalEnum(
                                                 Attributes.REGION,
                                                 Region.class,
                                                 null) == Region.READY
-                                                && isMinion().test(av
-                                                        .game(),
-                                                v)
+                                                && !v.isAnyContested()
+                                                && isMinion().test(av.game(), v)
                                                 && av.controllerId()
                                                 .equals(v.controllerId()))
                                         .map(View::id)
@@ -632,14 +500,7 @@ public final class ActionCardsAtoB {
                         .usable(readyWithPool(1))
                         .usable(StandardGameActions.handProviderUsable())));
 
-        add(cards, CardBuilder.create("100167")
-                .name("Black Hand Emissary")
-                .type("Action")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(isVampire(), isSeraph()))
-                        .usable(readyWithPool(1))));
+        add(cards, ActionShard1StubHelpers.blackHandEmissary("100167"));
 
         add(cards, blackHandRitual("100168"));
 
@@ -654,65 +515,17 @@ public final class ActionCardsAtoB {
      * @param cards destination map keyed by card ID
      */
     public static void registerPart2(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("100179")
-                .name("Blessed Audience")
-                .type("Action")
-                .disciplines("mel aus")
-                .bloodCost("X")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("aus"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("mel"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("mel"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.blessedAudience("100179"));
 
-        add(cards, CardBuilder.create("100182")
-                .name("Blessing of Chaos")
-                .type("Action")
-                .disciplines("dem")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("dem"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("dem"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard1StubHelpers.blessingOfChaos("100182"));
 
-        add(cards, CardBuilder.create("100185")
-                .name("Blessing of the Name")
-                .type("Action")
-                .clan("Salubri antitribu")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan(Clan.SALUBRI_ANTITRIBU))
-                        .usable(allOf(isReady(), canPayBlood(1)))));
+        add(cards, ActionShard1StubHelpers.blessingOfTheName("100185"));
 
         add(cards, blitheAcceptance("100191"));
 
         add(cards, bloodBond("100194"));
 
-        add(cards, CardBuilder.create("100197")
-                .name("Blood Clots")
-                .type("Action")
-                .disciplines("qui")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("qui"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("qui"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard1StubHelpers.bloodClots("100197"));
 
         add(cards, bloodFeast("100200"));
 
@@ -722,79 +535,21 @@ public final class ActionCardsAtoB {
                 List.of(Title.PRINCE, Title.JUSTICAR, Title.INNER_CIRCLE),
                 true));
 
-        add(cards, CardBuilder.create("100204")
-                .name("Blood of Sandman")
-                .type("Action")
-                .disciplines("tha")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("tha"))
-                        .usable(readyWithBlood(2)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("tha"))
-                        .usable(readyWithBlood(2))));
+        add(cards, ActionShard1StubHelpers.bloodOfSandman("100204"));
 
-        add(cards, CardBuilder.create("100206")
-                .name("Blood of the Sabbat")
-                .type("Action")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard1StubHelpers.bloodOfTheSabbat("100206"));
 
-        add(cards, CardBuilder.create("100213")
-                .name("Blood Tempering")
-                .type("Action")
-                .disciplines("for qui")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithAll("for", "qui"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithAllSuperior("for", "qui"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard1StubHelpers.bloodTempering("100213"));
 
-        add(cards, CardBuilder.create("100218")
-                .name("Bloodbath")
-                .type("Action")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard1StubHelpers.bloodbath("100218"));
 
         add(cards, blooding("100220"));
 
-        add(cards, CardBuilder.create("100222")
-                .name("Bloodlust")
-                .type("Action")
-                .frenzy()
-                .disciplines("pre")
-                .bloodCost("X")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("pre"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("pre"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.bloodlust("100222"));
 
         add(cards, bloodwork("100225"));
 
-        add(cards, CardBuilder.create("100234")
-                .name("Bond")
-                .type("Action")
-                .disciplines("inn")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(imbuedWith("inn"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.bond("100234"));
 
         add(cards, CardBuilder.create("100240")
                 .name("Border Skirmish")
@@ -855,30 +610,11 @@ public final class ActionCardsAtoB {
 
         add(cards, brickLaying("100253"));
 
-        add(cards, CardBuilder.create("100256")
-                .name("Brother in Arms")
-                .type("Action")
-                .clan("Salubri antitribu")
-                .capacity(2)
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(
-                                vampireOfClan(Clan.SALUBRI_ANTITRIBU),
-                                isNonSterile(),
-                                hasMinCapacity(3)))
-                        .usable(readyWithPool(1))));
+        add(cards, ActionShard1StubHelpers.brotherInArms("100256"));
 
         add(cards, brutalInfluence("100263"));
 
-        add(cards, CardBuilder.create("100265")
-                .name("Bujo")
-                .type("Action")
-                .clan("Ravnos")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan(Clan.RAVNOS))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard1StubHelpers.bujo("100265"));
 
         add(cards, CardBuilder.create("100266")
                 .name("Bum's Rush")
@@ -920,13 +656,21 @@ public final class ActionCardsAtoB {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
-                                    ActionCardHelpers.addBloodUpToCapacity(actor, 5);
-                                    if (isVampire().test(game, actor)) {
+                                    int huntDelta = ActionModifier.huntDelta(game, action, actor);
+                                    int huntAmount = actor.optionalInteger(Attributes.DISEASE_COUNTERS, 0) > 0
+                                            ? Math.max(0, 4 + huntDelta)
+                                            : Math.max(0, 5 + huntDelta);
+                                    int gained = StandardGameActions.gainBloodCapped(actor, huntAmount);
+                                    // [LSJ 20090411]: Blood hunt is called only if the vampire gained blood.
+                                    if (gained > 0 && isVampire().test(game, actor)) {
                                         StandardGameActions.startBloodHuntReferendum(game, actor, actor.controllerId());
                                     }
                                 }))
-                        .assignable(isMinion())
-                        .usable(isReadyAndUnlocked()));
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                (game, subject) -> !"true".equalsIgnoreCase(
+                                        subject.value(Attributes.CANNOT_HUNT).value()))));
     }
 
     private static void addPool(PlayerView player, int amount) {
@@ -935,13 +679,24 @@ public final class ActionCardsAtoB {
         }
     }
 
-    private static List<View> ailingSpiritTargets(Game game) {
+    private static List<View> ailingSpiritTargets(Game game, View actor) {
+        UUID actorCtrl = actor != null ? actor.controllerId() : null;
         return game.views()
-                .filter(v -> v.isInPlay() && !v.isContested() && isReady().test(game, v))
+                .filter(v -> v.isInPlay() && !v.isAnyContested() && isReady().test(game, v))
+                .filter(v -> !Objects.equals(actorCtrl, v.controllerId()))
                 .filter(v -> hasClan(Clan.MALKAVIAN).test(game, v)
                         || hasClan(Clan.MALKAVIAN_ANTITRIBU).test(game, v)
-                        || isAlly().test(game, v))
+                        || (isAlly().test(game, v) && isMortalOrMageAlly(v)))
                 .toList();
+    }
+
+    private static boolean isMortalOrMageAlly(View v) {
+        String sub = v.optionalCard().map(c -> c.get(Card.SUBTYPE)).orElse(null);
+        if (sub == null) {
+            return false;
+        }
+        String lower = sub.toLowerCase(Locale.ROOT);
+        return lower.contains("mortal") || lower.contains("mage");
     }
 
     /**
@@ -955,28 +710,64 @@ public final class ActionCardsAtoB {
     private static CardBuilder anarchSecession(String id) {
         return ActionCardHelpers.actionCard(id, "Anarch Secession", null, null, 0, 0, false, false)
                 .makesAnarch()
+                .attributeEffect(Attributes.TITLE, Title.BARON)
+                .attributeEffect(new AttributeEffect() {
+                    @Override
+                    public String attribute() {
+                        return Attributes.CITY;
+                    }
+
+                    @Override
+                    public Value<String> alter(View source, View target, Value<String> current) {
+                        String city = source != null ? source.optionalString(Attributes.CITY).orElse(null) : null;
+                        if (city == null || city.isBlank()) {
+                            return current;
+                        }
+                        return current != null
+                                ? current.alter(city, "Anarch Secession (Baron of " + city + ")")
+                                : Value.of(city, "Anarch Secession (Baron of " + city + ")");
+                    }
+
+                    @Override
+                    public Value<String> alter(Value<String> current) {
+                        return current;
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
-                                    actor.set(Attributes.SECT, Sect.ANARCH);
                                     Optional<String> city = Optional.ofNullable(actor.value(Attributes.CITY, null).value())
                                             .filter(s -> !s.isBlank())
                                             .or(() -> actor.optionalString(Attributes.CITY).filter(s -> !s.isBlank()))
                                             .or(() -> actor.optionalCard().map(c -> c.get(Card.CITY))
                                                     .filter(s -> s != null && !s.isBlank()));
+                                    actor.set(Attributes.SECT, Sect.ANARCH);
+                                    // Burn any prior attached title card (e.g., Praxis Seizure / Crusade).
+                                    actor.attachedViews().stream()
+                                            .filter(att -> att.isInPlay()
+                                                    && att.optionalCard()
+                                                    .map(c -> c.attributeEffects().stream()
+                                                            .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
+                                                    .orElse(false))
+                                            .toList()
+                                            .forEach(att -> StandardGameActions.burnPermanentToAshHeap(game, att));
                                     if (city.isPresent()) {
                                         actor.set(Attributes.TITLE, Title.BARON);
-                                        ActionCardHelpers.attachActionCardToView(game, action, actor, card -> {
-                                            card.set(Attributes.TITLE, Title.BARON);
-                                            card.set(Attributes.CITY, city.get());
-                                        });
+                                        actor.set(Attributes.CITY, city.get());
+                                        ActionCardHelpers.attachActionCardToView(game, action, actor,
+                                                card -> card.set(Attributes.CITY, city.get()));
+                                        game.checkTitleContest(actor);
+                                    } else {
+                                        actor.set(Attributes.TITLE, "");
                                     }
+                                    game.reconcile();
                                 }))
                         .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH), isTitled()))
-                        .usable(isReadyAndUnlocked()));
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -990,13 +781,19 @@ public final class ActionCardsAtoB {
         return ActionCardHelpers.actionCard(id, "Anonymous Freight", null, null, 0, 0, false, false)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
+                                .actionKind(ActionKind.EQUIP)
                                 .baseStealth(3)
                                 .directed(false)
                                 .resolveAction((game, action) -> ActionCardHelpers.equipOrEmployFromHand(game, action, 0, 0)))
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(),
-                                (game, s) -> !nonLocationEquipmentInHand(game, s).isEmpty()))
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                (game, s) -> s != null
+                                        && !s.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                                        && !s.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                                        && !nonLocationEquipmentInHand(game, s).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .description("Choose an eligible non-location equipment card from your hand")
                                 .entityTypes(EntityType.CARD)
                                 .regions(Region.HAND)
                                 .candidates(av -> av.subject()
@@ -1065,13 +862,17 @@ public final class ActionCardsAtoB {
      */
     private static CardBuilder blackHandRitual(String id) {
         BiPredicate<Game, View> bhVamp = allOf(isVampire(), isBlackHand());
-        BiPredicate<View, View> youngerLockedBh = (actor, v) -> isVampire().test(actor.game(), v)
+        BiPredicate<View, View> youngerLockedBh = (actor, v) -> v != null
+                && v.isInPlay()
+                && !v.isAnyContested()
+                && isVampire().test(actor.game(), v)
                 && isReady().test(actor.game(), v)
                 && isLocked().test(actor.game(), v)
                 && isBlackHand().test(actor.game(), v)
                 && ActionCardHelpers.capacityOf(v) < ActionCardHelpers.capacityOf(actor);
-        BiPredicate<Game, View> gehennaInPlay = (game, v) -> v.isInPlay()
-                && !v.isContested()
+        BiPredicate<Game, View> gehennaInPlay = (game, v) -> v != null
+                && v.isInPlay()
+                && !v.isAnyContested()
                 && v.optionalCard().map(Card::isGehenna).orElse(false);
         return CardBuilder.create(id)
                 .name("Black Hand Ritual")
@@ -1082,7 +883,17 @@ public final class ActionCardsAtoB {
                                 .directed(false)
                                 .resolveAction((game, action) -> action.targetMinion()
                                         .ifPresent(v -> v.set(Attributes.LOCKED, false))))
-                        .argument(ActionCardHelpers.actorScopedMinionArgument(youngerLockedBh))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .description("Choose a younger locked Black Hand vampire to unlock")
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> av.subject()
+                                        .map(actor -> av.game().views()
+                                                .filter(v -> youngerLockedBh.test(actor, v))
+                                                .map(View::id)
+                                                .toList())
+                                        .orElse(List.of()))
+                                .build())
                         .assignable(bhVamp)
                         .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.existsActorScopedView_Wave16(youngerLockedBh))))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1091,8 +902,17 @@ public final class ActionCardsAtoB {
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
                                         .flatMap(cid -> ActionCardHelpers.findView(game, cid))
-                                        .ifPresent(c -> StandardGameActions.burnPermanentToAshHeap(game, c))))
-                        .argument(ActionCardHelpers.inPlayCardArgument_Wave16(gehennaInPlay))
+                                        .filter(View::isInPlay)
+                                        .ifPresent(c -> {
+                                            UUID ctrlId = c.controllerId();
+                                            StandardGameActions.burnPermanentToAshHeap(game, c);
+                                            if (ctrlId != null && game.hasView(ctrlId)) {
+                                                PlayerView ctrl = game.view().player(ctrlId);
+                                                ctrl.releaseDelayedEndOfTurnReplacements();
+                                                GameEventHandler.enqueueDrawToHandSize(game, ctrlId);
+                                            }
+                                        })))
+                        .argument(ActionCardHelpers.inPlayCardArgument(gehennaInPlay))
                         .assignable(bhVamp)
                         .usable(allOf(isReadyAndUnlocked(), existsViewMatching(gehennaInPlay))));
     }
@@ -1109,20 +929,18 @@ public final class ActionCardsAtoB {
         return ActionCardHelpers.actionCard(id, "Black Metamorphosis", "obt", null, 2, false, false)
                 .combatEffect(CombatEffectDefinition.builder(id + ":inf_eff")
                         .duration(CombatEffectDuration.COMBAT)
-                        .limitedAdditionalStrike(true)
-                        .onAttach((game, combat, eff) -> eff.subjectId()
-                                .filter(combat::canGainLimitedAdditionalStrike)
-                                .ifPresent(combat::addLimitedAdditionalStrike)))
+                        .requiredEffectLevel(Attributes.EFFECT_LEVEL_INFERIOR)
+                        .additionalStrikes(1)
+                        .limitedAdditionalStrike(true))
                 .combatEffect(CombatEffectDefinition.builder(id + ":sup_eff")
                         .duration(CombatEffectDuration.COMBAT)
+                        .requiredEffectLevel(Attributes.EFFECT_LEVEL_SUPERIOR)
+                        .additionalStrikes(1)
                         .limitedAdditionalStrike(true)
                         .pressGrant(PressGrant.builder("press")
                                 .direction(PressDirection.EITHER)
                                 .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())
-                        .onAttach((game, combat, eff) -> eff.subjectId()
-                                .filter(combat::canGainLimitedAdditionalStrike)
-                                .ifPresent(combat::addLimitedAdditionalStrike)))
+                                .build()))
                 .gameAction(ActionCardHelpers.attachSelfWithLevelAction(id, 1, 2, Attributes.EFFECT_LEVEL_INFERIOR,
                         vampireWith("obt"), true))
                 .gameAction(ActionCardHelpers.attachSelfWithLevelAction(id, 1, 2, Attributes.EFFECT_LEVEL_SUPERIOR,
@@ -1139,6 +957,15 @@ public final class ActionCardsAtoB {
      */
     private static CardBuilder blackmail(String id) {
         return ActionCardHelpers.actionCard(id, "Blackmail", "obf", null, 0, 0, false, false)
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public boolean isBlockingForbidden(
+                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                        return source != null && actor != null && candidateBlocker != null
+                                && source.attachedToId().map(candidateBlocker.id()::equals).orElse(false)
+                                && Optional.of(actor.id()).equals(source.optionalId(Attributes.TARGET_MINION));
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .directed(true)
@@ -1157,14 +984,24 @@ public final class ActionCardsAtoB {
                                                 card -> card.set(Attributes.TARGET_MINION, action.actingMinionId())))))
                         .assignable(vampireWithSuperior("obf"))
                         .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable())
                         .argument(ActionCardHelpers.readyVampireTargetArg()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_unlock")
                         .name("Blackmail: Burn 2 Blood to Burn Card")
                         .use()
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), canPayBlood(2)))
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
-                                && game.view().phase() == Phase.UNLOCK
+                        .usable(allOf(
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                isReady(),
+                                canPayBlood(2),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && subject != null
                                 && Objects.equals(provider.attachedToId().orElse(null), subject.id()))
                         .evaluate((game, av) -> {
                             av.subject().ifPresent(s -> StandardGameActions.payBlood(s, 2));
@@ -1175,35 +1012,77 @@ public final class ActionCardsAtoB {
     /**
      * Builds {@code Blithe Acceptance} ({@code 100191}): 1 blood; {@code [obf]} attach to acting
      * vampire (+1 stealth; burn if entering combat; max 1); {@code [OBF]} as above, may burn 1
-     * blood instead of burning card when entering combat.
+     * blood instead of burning card when entering combat ({@code [ANK 20230527]}).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder blitheAcceptance(String id) {
+        String combatPromptId = id + ":combat_choice";
+        GameActionDefinition combatPrompt = GameActionDefinitionBuilder.create(combatPromptId)
+                .name("Blithe Acceptance [OBF]: Burn 1 Blood or Burn Blithe Acceptance")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to burn 1 blood on this vampire or burn Blithe Acceptance")
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.PAY, "Burn 1 blood to keep Blithe Acceptance"),
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.BURN, "Burn Blithe Acceptance")))
+                        .build())
+                .evaluate((game, av) -> av.optionalId(Attributes.SOURCE_CARD)
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .filter(View::isInPlay)
+                        .ifPresent(card -> {
+                            View host = card.attachedTo().orElse(null);
+                            String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.BURN);
+                            if (OptionTokens.PAY.equalsIgnoreCase(choice)
+                                    && host != null && host.isInPlay()
+                                    && host.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                StandardGameActions.payBlood(host, 1);
+                            } else {
+                                StandardGameActions.burnPermanentToAshHeap(game, card);
+                            }
+                            game.reconcile();
+                        }))
+                .build();
+
         return ActionCardHelpers.actionCard(id, "Blithe Acceptance", "obf", null, 1, 0, false, false)
                 .attributeEffect(NumericAttributeEffect.delta(
                         Attributes.STEALTH, 1, "Blithe Acceptance (+1 stealth)"))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action(ActionDefinition.builder()
-                                .directed(false)
-                                .resolveAction((game, action) -> {
-                                    View a = action.actingMinion();
-                                    ActionCardHelpers.attachActionCardToView(game, action, a, card -> {
-                                    });
-                                }))
-                        .assignable(vampireWith("obf"))
-                        .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action(ActionDefinition.builder()
-                                .directed(false)
-                                .resolveAction((game, action) -> {
-                                    View a = action.actingMinion();
-                                    ActionCardHelpers.attachActionCardToView(game, action, a,
-                                            card -> card.set(Attributes.COUNTERS, 1));
-                                }))
-                        .assignable(vampireWithSuperior("obf"))
-                        .usable(allOf(readyWithBlood(1), notHasAttachedCard(id))));
+                .providedGameAction(combatPrompt)
+                .trigger(TriggerDefinitionBuilder.create(id + ":on_enter_combat")
+                        .name("Blithe Acceptance: Burn on Entering Combat (or Burn 1 Blood at [OBF])")
+                        .onCombatStart()
+                        .matchSubject(false)
+                        .effect((game, trigger, ctx) -> trigger.source(game)
+                                .filter(src -> src.isInPlay() && !src.isAnyContested())
+                                .ifPresent(src -> src.attachedTo().ifPresent(host ->
+                                        game.view().currentCombat()
+                                                .filter(c -> c.isCombatant(host.id()))
+                                                .ifPresent(c -> {
+                                                    boolean isSup = Attributes.EFFECT_LEVEL_SUPERIOR
+                                                            .equalsIgnoreCase(src.effectLevel().orElse(null));
+                                                    if (isSup && host.optionalInteger(Attributes.BLOOD, 0) >= 1
+                                                            && game.view().currentGameAction().isEmpty()) {
+                                                        UUID ctrlId = host.controllerId();
+                                                        StandardGameActions.openFollowUpPrompt(
+                                                                game,
+                                                                combatPromptId,
+                                                                ctrlId,
+                                                                ctrlId,
+                                                                null,
+                                                                Map.of(Attributes.SOURCE_CARD, src.id().toString()));
+                                                    } else {
+                                                        StandardGameActions.burnPermanentToAshHeap(game, src);
+                                                    }
+                                                })))))
+                .gameAction(ActionCardHelpers.attachSelfWithLevelAction(
+                        id, 0, 1, Attributes.EFFECT_LEVEL_INFERIOR, vampireWith("obf"), true))
+                .gameAction(ActionCardHelpers.attachSelfWithLevelAction(
+                        id, 0, 1, Attributes.EFFECT_LEVEL_SUPERIOR, vampireWithSuperior("obf"), true));
     }
 
     /**
@@ -1215,6 +1094,15 @@ public final class ActionCardsAtoB {
      */
     private static CardBuilder bloodBond(String id) {
         return ActionCardHelpers.actionCard(id, "Blood Bond", null, null, 2, 0, false, false)
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public boolean isBlockingForbidden(
+                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                        return source != null && actor != null && candidateBlocker != null
+                                && source.attachedToId().map(candidateBlocker.id()::equals).orElse(false)
+                                && Optional.of(actor.id()).equals(source.optionalId(Attributes.TARGET_MINION));
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1224,8 +1112,19 @@ public final class ActionCardsAtoB {
                                         .ifPresent(target -> ActionCardHelpers.attachActionCardToView(game, action, target,
                                                 card -> card.set(Attributes.TARGET_MINION, action.actingMinionId())))))
                         .assignable(isVampire())
-                        .usable(readyWithBlood(2))
-                        .argument(ActionCardHelpers.readyVampireTargetArg()));
+                        .usable(allOf(readyWithBlood(2), existsViewMatching(isVampire())))
+                        .usable(StandardGameActions.handProviderUsable())
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .description("Choose a vampire to place Blood Bond on")
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY, Region.TORPOR)
+                                .candidates(av -> av.game().views()
+                                        .filter(v -> v.isInPlay()
+                                                && !v.isAnyContested()
+                                                && isVampire().test(av.game(), v))
+                                        .map(View::id)
+                                        .toList())
+                                .build()));
     }
 
     /**
@@ -1244,7 +1143,7 @@ public final class ActionCardsAtoB {
                                 .resolveAction((game, action) -> {
                                     UUID ctrlId = action.actingPlayerId();
                                     game.views()
-                                            .filter(v -> v.isInPlay() && !v.isContested())
+                                            .filter(v -> v.isInPlay() && !v.isAnyContested())
                                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                                             .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                                             .filter(v -> isVampire().test(game, v) && hasSect(Sect.SABBAT).test(game, v))
@@ -1275,7 +1174,8 @@ public final class ActionCardsAtoB {
                                     StandardGameActions.gainBloodCapped(action.actingMinion(), 1);
                                 }))
                         .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(allOf(isReadyAndUnlocked(), notHasAttachedCard(id))));
+                        .usable(allOf(isReadyAndUnlocked(), notHasAttachedCard(id)))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1336,17 +1236,33 @@ public final class ActionCardsAtoB {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder brickLaying(String id) {
-        BiPredicate<View, View> allyOrYounger = (actor, v) -> isReady().test(actor.game(), v)
+        BiPredicate<View, View> allyOrYounger = (actor, v) -> v != null
+                && v.isInPlay()
+                && !v.isAnyContested()
+                && isReady().test(actor.game(), v)
                 && (isAlly().test(actor.game(), v)
-                || (isVampire().test(actor.game(), v) && ActionCardHelpers.capacityOf(v) < ActionCardHelpers.capacityOf(actor)));
+                || (isVampire().test(actor.game(), v)
+                && CardRequirements.effectiveCapacityForCardController(
+                        actor.game(), v, actor.controllerId()) < ActionCardHelpers.capacityOf(actor)));
+        BiPredicate<View, View> havenOnAllyOrYounger = (actor, card) -> card != null
+                && card.isInPlay()
+                && !card.isAnyContested()
+                && card.optionalCard().map(c -> c.hasSubtype("Haven")).orElse(false)
+                && card.attachedTo().map(host -> allyOrYounger.test(actor, host)).orElse(false);
+
         return ActionCardHelpers.actionCard(id, "Brick Laying", "pot", null, 0, false, false)
-                .gameAction(brickLayingAction(allyOrYounger, false))
-                .gameAction(brickLayingAction(allyOrYounger, true));
+                .gameAction(brickLayingLockAction(allyOrYounger, false))
+                .gameAction(brickLayingLockAction(allyOrYounger, true))
+                .gameAction(brickLayingBurnHavenAction(havenOnAllyOrYounger, false))
+                .gameAction(brickLayingBurnHavenAction(havenOnAllyOrYounger, true));
     }
 
-    private static GameActionDefinitionBuilder brickLayingAction(
+    private static GameActionDefinitionBuilder brickLayingLockAction(
             BiPredicate<View, View> targetFilter, boolean superior) {
         return GameActionDefinitionBuilder.create()
+                .name(superior
+                        ? "Brick Laying [POT] (Lock Ally/Younger Vampire & Inflict 1 Damage)"
+                        : "Brick Laying [pot] (Lock Ally/Younger Vampire)")
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> action.targetMinion().ifPresent(target -> {
@@ -1355,15 +1271,78 @@ public final class ActionCardsAtoB {
                                 ActionCardHelpers.inflictDamage(game, target, 1);
                             }
                         })))
-                .argument(ActionCardHelpers.actorScopedMinionArgument(targetFilter))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose an ally or younger vampire to lock")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(av -> av.subject()
+                                .map(actor -> av.game().views()
+                                        .filter(v -> targetFilter.test(actor, v))
+                                        .map(View::id)
+                                        .toList())
+                                .orElse(List.of()))
+                        .build())
                 .assignable(superior ? vampireWithSuperior("pot") : vampireWith("pot"))
                 .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.existsActorScopedView_Wave16(targetFilter)));
     }
 
+    private static GameActionDefinitionBuilder brickLayingBurnHavenAction(
+            BiPredicate<View, View> havenFilter, boolean superior) {
+        return GameActionDefinitionBuilder.create()
+                .name(superior
+                        ? "Brick Laying [POT] (Burn Haven on Ally/Younger Vampire & Inflict 1 Damage)"
+                        : "Brick Laying [pot] (Burn Haven on Ally/Younger Vampire)")
+                .action(ActionDefinition.builder()
+                        .directed(true)
+                        .burnsLocation()
+                        .resolveAction((game, action) -> action.targetCard()
+                                .filter(View::isInPlay)
+                                .ifPresent(haven -> {
+                                    View host = haven.attachedTo().orElse(null);
+                                    StandardGameActions.burnPermanentToAshHeap(game, haven);
+                                    if (superior && host != null && host.isInPlay()) {
+                                        ActionCardHelpers.inflictDamage(game, host, 1);
+                                    }
+                                })))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose a Haven on an ally or younger vampire to burn")
+                        .entityTypes(EntityType.CARD, EntityType.PERMANENT)
+                        .regions(Region.IN_PLAY)
+                        .candidates(av -> av.subject()
+                                .map(actor -> av.game().views()
+                                        .filter(v -> havenFilter.test(actor, v))
+                                        .map(View::id)
+                                        .toList())
+                                .orElse(List.of()))
+                        .build())
+                .assignable(superior ? vampireWithSuperior("pot") : vampireWith("pot"))
+                .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.existsActorScopedView_Wave16(havenFilter)));
+    }
+
+    private static int lockUpToUnlockedOrun(View subject, int maxToLock) {
+        if (subject == null || maxToLock <= 0) {
+            return 0;
+        }
+        int count = 0;
+        for (View v : subject.attachedViews()) {
+            if (count >= maxToLock) {
+                break;
+            }
+            if (v.isInPlay()
+                    && !v.isAnyContested()
+                    && "101331".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                    && !v.optionalBoolean(Attributes.LOCKED, false)) {
+                v.set(Attributes.LOCKED, true);
+                count++;
+            }
+        }
+        return count;
+    }
+
     /**
      * Builds {@code Brutal Influence} ({@code 100263}): 1 blood; {@code [pot]} D bleed at +1
-     * bleed (+X bleed by locking X Orun); {@code [POT]} +1 stealth: lock X Orun to move X blood
-     * from blood bank to a younger Laibon in uncontrolled region.
+     * bleed (+X bleed by locking X Orun on announcement per {@code [ANK 20221208]}); {@code [POT]}
+     * +1 stealth: lock X Orun to move X blood from blood bank to a younger Laibon in uncontrolled.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -1373,16 +1352,24 @@ public final class ActionCardsAtoB {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .bleed(1)
+                                .baseBleed((game, action) -> 1 + (action != null
+                                        ? Math.max(0, action.optionalInteger(Attributes.AMOUNT, 0))
+                                        : 0))
                                 .directed(true)
-                                .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion();
-                                    int locked = ActionCardHelpers.lockAllUnlockedOrun(actor);
-                                    if (locked > 0) {
-                                        action.set(Attributes.BLEED_AMOUNT,
-                                                action.optionalInteger(Attributes.BLEED_AMOUNT, 1) + locked);
-                                    }
-                                    StandardGameActions.resolveBleedAction(game, action);
-                                }))
+                                .resolveAction(StandardGameActions::resolveBleedAction))
+                        .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                                .description("Choose how many unlocked Orun on this vampire to lock for +1 bleed each")
+                                .min(0)
+                                .max(av -> av.subject().map(ActionCardHelpers::countUnlockedOrun).orElse(0))
+                                .unit("Orun")
+                                .build())
+                        .evaluate((game, av) -> {
+                            int requested = Math.max(0, av.optionalInteger(Attributes.AMOUNT, 0));
+                            int locked = av.subject()
+                                    .map(actor -> lockUpToUnlockedOrun(actor, requested))
+                                    .orElse(0);
+                            av.set(Attributes.AMOUNT, locked);
+                        })
                         .assignable(vampireWith("pot"))
                         .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1391,7 +1378,9 @@ public final class ActionCardsAtoB {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
-                                    int locked = ActionCardHelpers.lockAllUnlockedOrun(actor);
+                                    int requested = Math.max(1, action.optionalInteger(Attributes.AMOUNT,
+                                            ActionCardHelpers.countUnlockedOrun(actor)));
+                                    int locked = lockUpToUnlockedOrun(actor, requested);
                                     if (locked > 0) {
                                         action.optionalId(Attributes.TARGET_CARD)
                                                 .flatMap(cid -> ActionCardHelpers.findView_Wave20(game, cid))
@@ -1400,8 +1389,16 @@ public final class ActionCardsAtoB {
                                 }))
                         .assignable(vampireWithSuperior("pot"))
                         .usable(allOf(readyWithBlood(1),
-                                (game, s) -> ActionCardHelpers.countUnlockedOrun(s) > 0 && !youngerUncontrolledLaibon(game, s).isEmpty()))
+                                (game, s) -> ActionCardHelpers.countUnlockedOrun(s) > 0
+                                        && !youngerUncontrolledLaibon(game, s).isEmpty()))
+                        .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
+                                .description("Choose how many unlocked Orun to lock to move blood")
+                                .min(1)
+                                .max(av -> av.subject().map(ActionCardHelpers::countUnlockedOrun).orElse(1))
+                                .unit("Orun")
+                                .build())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .description("Choose a younger Laibon in your uncontrolled region")
                                 .entityTypes(EntityType.CARD, EntityType.MINION)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> av.subject()
@@ -1412,12 +1409,21 @@ public final class ActionCardsAtoB {
     }
 
     private static List<CardView> nonLocationEquipmentInHand(Game game, View subject) {
-        return game.view().player(subject.controllerId()).hand().stream()
+        PlayerView ctrl = game.view().player(subject.controllerId());
+        int actorBlood = subject.optionalInteger(Attributes.BLOOD, 0);
+        int ctrlPool = ctrl.pool();
+        return ctrl.hand().stream()
                 .filter(c -> c.optionalCard().map(card -> {
-                    String t = card.get(Card.TYPE);
-                    String sub = card.get(Card.SUBTYPE);
-                    return t != null && t.contains(CardTypes.EQUIPMENT)
-                            && (sub == null || !sub.toLowerCase().contains("location"));
+                    if (!CardTypes.EQUIPMENT.equalsIgnoreCase(card.get(Card.TYPE)) || card.isLocation()) {
+                        return false;
+                    }
+                    int pCost = CardCostCalculator.parsePrintedCost(card, Card.POOL_COST);
+                    int bCost = CardCostCalculator.parsePrintedCost(card, Card.BLOOD_COST);
+                    if (ctrlPool < pCost || actorBlood < bCost) {
+                        return false;
+                    }
+                    return card.definedGameActions().isEmpty()
+                            || card.definedGameActions().stream().anyMatch(ga -> ga.isAssignable(game, subject));
                 }).orElse(false))
                 .toList();
     }
@@ -1425,32 +1431,47 @@ public final class ActionCardsAtoB {
     /**
      * Builds {@code 419 Operation} ({@code 100002}): +1 stealth, Osebo; put in play; during your
      * unlock phase move 1 pool from prey to this card or move all counters from this card to your
-     * pool; prey can burn the Edge to take counters and burn this card.
+     * pool; prey can burn the Edge to take counters and burn this card ({@code [ANK 20221011-3]}).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder operation419(String id) {
+        String unlockUseKey = id + ":unlock_used";
         return ActionCardHelpers.actionCard(id, "419 Operation", null, "Osebo", 0, 0, false, false)
+                .usesCounters()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> ActionCardHelpers.putActionCardInPlayOnController(game, action, null)))
                         .assignable(vampireOfClan(Clan.OSEBO))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":siphon")
                         .name("419 Operation: Move 1 Pool from Prey to Card")
                         .use()
                         .assignable(isPlayer())
-                        .usable(allOf(isPlayer(), isActivePlayer(), (game, s) -> game.view().phase() == Phase.UNLOCK))
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && !provider.isUsedThisTurn(unlockUseKey)
                                 && Objects.equals(provider.controllerId(), subject.id())
+                                && game.view().player(subject.id()).prey() != null
+                                && !game.view().player(subject.id()).prey().isOusted()
                                 && game.view().player(subject.id()).prey().pool() > 0)
                         .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                            card.markUsedThisTurn(unlockUseKey);
                             PlayerView ctrl = game.view().player(av.controllerId());
                             PlayerView prey = ctrl.prey();
-                            if (prey.pool() > 0) {
+                            if (prey != null && !prey.isOusted() && prey.pool() > 0) {
                                 StandardGameActions.payPool(game, prey, 1);
                                 card.set(Attributes.COUNTERS, card.optionalInteger(Attributes.COUNTERS, 0) + 1);
                             }
@@ -1459,11 +1480,21 @@ public final class ActionCardsAtoB {
                         .name("419 Operation: Collect Pool Counters")
                         .use()
                         .assignable(isPlayer())
-                        .usable(allOf(isPlayer(), isActivePlayer(), (game, s) -> game.view().phase() == Phase.UNLOCK))
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && !provider.isUsedThisTurn(unlockUseKey)
                                 && Objects.equals(provider.controllerId(), subject.id())
                                 && provider.optionalInteger(Attributes.COUNTERS, 0) > 0)
                         .evaluate((game, av) -> av.provider().ifPresent(card -> {
+                            card.markUsedThisTurn(unlockUseKey);
                             int n = card.optionalInteger(Attributes.COUNTERS, 0);
                             if (n > 0) {
                                 card.set(Attributes.COUNTERS, (String) null);
@@ -1473,8 +1504,16 @@ public final class ActionCardsAtoB {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":prey_burn_edge")
                         .name("419 Operation: Burn Edge to Reclaim Pool and Burn Card")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && game.view().currentGameAction().isEmpty()
+                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                && game.view().currentWindow() != GameWindow.PAY_COST
+                                && game.view().player(provider.controllerId()).prey() != null
                                 && Objects.equals(game.view().player(provider.controllerId()).prey().id(), subject.id())
                                 && game.view().hasEdge(subject.id()))
                         .evaluate((game, av) -> av.provider().ifPresent(card -> {
@@ -1491,43 +1530,73 @@ public final class ActionCardsAtoB {
     /**
      * Builds {@code The Ailing Spirit} ({@code 100030}): {@code [dom]} D bleed +1; {@code [obe]}
      * D bleed +1 (Dementation/mortal/mage get -1 intercept); {@code [OBE]} +1 stealth D take
-     * control of a Malkavian, Malkavian antitribu, mortal, or mage until end of turn.
+     * control of a Malkavian, Malkavian antitribu, mortal, or mage until end of turn
+     * ({@code [LSJ 20081105]}).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder theAilingSpirit(String id) {
+        String obeBleedActionId = id + ":obe_bleed";
         return ActionCardHelpers.actionCard(id, "The Ailing Spirit", "obe dom", null, 0, 0, false, false)
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public int blockerInterceptDelta(
+                            Game game, ActionView action, View source, View actor, View blocker) {
+                        if (action == null || blocker == null
+                                || !obeBleedActionId.equals(action.definition().id())) {
+                            return 0;
+                        }
+                        boolean penalized = (isVampire().test(game, blocker)
+                                && hasDiscipline("dem").test(game, blocker))
+                                || (isAlly().test(game, blocker) && isMortalOrMageAlly(blocker));
+                        return penalized ? -1 : 0;
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
+                        .name("The Ailing Spirit [dom] (+1 Bleed)")
                         .action(ActionDefinition.builder()
                                 .bleed(1)
                                 .directed(true)
                                 .resolveAction(StandardGameActions::resolveBleedAction))
                         .assignable(vampireWith("dom"))
                         .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action(ActionDefinition.builder()
+                .gameAction(GameActionDefinitionBuilder.create(obeBleedActionId)
+                        .name("The Ailing Spirit [obe] (+1 Bleed, -1 Intercept to [dem]/Mortal/Mage)")
+                        .action(ActionDefinition.builder(obeBleedActionId)
                                 .bleed(1)
                                 .directed(true)
                                 .resolveAction(StandardGameActions::resolveBleedAction))
                         .assignable(vampireWith("obe"))
                         .usable(isReadyAndUnlocked()))
                 .gameAction(GameActionDefinitionBuilder.create()
+                        .name("The Ailing Spirit [OBE] (Take Temporary Control)")
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
                                         .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                        .filter(t -> t.isInPlay()
+                                                && !Objects.equals(action.actingPlayerId(), t.controllerId()))
                                         .ifPresent(t -> {
+                                            UUID prevCtrl = t.controllerId();
+                                            if (t.optionalId(Attributes.TEMPORARY_CONTROL_RETURN_TO).isEmpty()) {
+                                                t.set(Attributes.TEMPORARY_CONTROL_RETURN_TO, prevCtrl);
+                                            }
+                                            t.set(Attributes.TEMPORARY_CONTROL_STEALER, action.actingPlayerId());
                                             t.set(Attributes.CONTROLLER, action.actingPlayerId());
+                                            t.syncProvidedGameActions();
                                             game.reconcile();
                                         })))
                         .assignable(vampireWithSuperior("obe"))
-                        .usable(allOf(isReadyAndUnlocked(), (game, s) -> !ailingSpiritTargets(game).isEmpty()))
+                        .usable(allOf(isReadyAndUnlocked(), (game, s) -> !ailingSpiritTargets(game, s).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .description("Choose a Malkavian, Malkavian antitribu, mortal, or mage controlled by another Methuselah")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
-                                .candidates(av -> ailingSpiritTargets(av.game()).stream().map(View::id).toList())
+                                .candidates(av -> av.subject()
+                                        .map(s -> ailingSpiritTargets(av.game(), s).stream().map(View::id).toList())
+                                        .orElse(List.of()))
                                 .build()));
     }
 

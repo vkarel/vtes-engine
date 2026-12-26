@@ -151,7 +151,7 @@ class ActionWave20Test {
         CardView bi = t8.spawnHandCard(t8.alice(), "100263");
         int bobPool8 = t8.bob().pool();
         t8.enterMinionPhase(t8.alice());
-        t8.playCardAction(t8.alice(), bi, 0, pot8);
+        t8.playCardAction(t8.alice(), bi, 0, pot8, Arg.of(Attributes.AMOUNT, "1"));
         t8.resolveCurrentActionUnblocked();
         assertThat(t8.bob().pool()).isEqualTo(bobPool8 - (baseBleed8 + 2));
 

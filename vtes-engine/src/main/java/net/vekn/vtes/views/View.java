@@ -215,6 +215,16 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 set(Attributes.DISEASE_COUNTERS, (String) null);
             }
         }
+        // Anima Gathering (100068) [LSJ 20060808-2]: burn this card if the attached minion unlocks while in play.
+        if (wasLocked && game() != null && isInPlay()) {
+            attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && "100068".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .toList()
+                    .forEach(att -> net.vekn.vtes.effects.standard.StandardGameActions
+                            .burnPermanentToAshHeap(game(), att));
+        }
     }
 
     /**
@@ -522,14 +532,38 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 set(Attributes.CONTROLLER, ownerId);
             }
         }
-        if (region == Region.ASH_HEAP || region == Region.REMOVED) {
+        // [LSJ 20041201-2]: Library cards that became vampires are burned if moved to the crypt.
+        if (region == Region.CRYPT && optionalBoolean(Attributes.BECAME_VAMPIRE, false)
+                && optionalCard().map(c -> !c.isCrypt()).orElse(false)) {
+            region = Region.ASH_HEAP;
+        }
+        // [LSJ 20090625]: The Becoming (100147) is a 1-capacity vampire if moved to uncontrolled.
+        if (region == Region.UNCONTROLLED
+                && optionalBoolean(Attributes.BECAME_VAMPIRE, false)
+                && "100147".equals(optionalString(Attributes.CARD_ID).orElse(null))
+                && optionalInteger(Attributes.CAPACITY, 0) <= 0) {
+            set(Attributes.CAPACITY, 1);
+        }
+        // Bauble (100142): record when the equipped minion leaves the controlled region.
+        if ((currentRegion == Region.READY || currentRegion == Region.TORPOR)
+                && region != Region.READY && region != Region.TORPOR && region != Region.CONTESTED
+                && game() != null) {
+            game().views()
+                    .filter(v -> v.isInPlay()
+                            && "100142".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && Optional.of(id()).equals(v.optionalId(Attributes.BAUBLE_EQUIPPED_MINION)))
+                    .forEach(bauble -> bauble.set(Attributes.BAUBLE_LEFT_CONTROLLED, true));
+        }
+        if (region == Region.ASH_HEAP || region == Region.REMOVED
+                || region == Region.HAND || region == Region.LIBRARY) {
             if (optionalBoolean(Attributes.PROGENY_VAMPIRE, false)) {
                 set(Attributes.PROGENY_VAMPIRE, (String) null);
-                set(Attributes.BECAME_VAMPIRE, (String) null);
             }
             if (optionalBoolean(Attributes.SHOCK_TROOPS_VAMPIRE, false)) {
                 set(Attributes.SHOCK_TROOPS_VAMPIRE, (String) null);
                 set(Attributes.SHOCK_TROOPS_MUST_HUNT_TURN, (String) null);
+            }
+            if (optionalBoolean(Attributes.BECAME_VAMPIRE, false)) {
                 set(Attributes.BECAME_VAMPIRE, (String) null);
             }
         }

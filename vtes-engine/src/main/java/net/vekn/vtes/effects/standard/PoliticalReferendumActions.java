@@ -4,6 +4,7 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
 import net.vekn.vtes.effects.arguments.*;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.enums.*;
@@ -731,7 +732,7 @@ public final class PoliticalReferendumActions {
         PlayerView previousController = game.view().player(previousControllerId);
 
         if (targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !targetMinion.isContested()) {
+                && !targetMinion.isAnyContested()) {
             net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
                     game,
                     net.vekn.vtes.triggers.TriggerContext.minionLeaveReady(
@@ -1141,7 +1142,7 @@ public final class PoliticalReferendumActions {
         Set<UUID> anarchControllers = new LinkedHashSet<>();
         game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isContested()
+                        && !v.isAnyContested()
                         && isVampire().test(game, v)
                         && hasSect(Sect.ANARCH).test(game, v))
                 .toList()
@@ -1169,7 +1170,7 @@ public final class PoliticalReferendumActions {
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.game().views()
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested()
+                                && !v.isAnyContested()
                                 && isVampire().test(actionView.game(), v)
                                 && hasSect(Sect.SABBAT).test(actionView.game(), v)
                                 && v.integerValue(Attributes.CAPACITY, 0).value() >= 7)
@@ -1248,7 +1249,7 @@ public final class PoliticalReferendumActions {
         Clan parsedClan = Clan.fromName(clan)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
         BiPredicate<Game, View> eligibleCandidate = (game, v) -> v != null
-                && !v.isContested()
+                && !v.isAnyContested()
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && isVampire().test(game, v)
                 && hasSect(Sect.CAMARILLA).test(game, v)
@@ -1335,7 +1336,7 @@ public final class PoliticalReferendumActions {
         for (PlayerView player : activePlayers(game)) {
             int lockedCount = (int) game.views()
                     .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                            && !v.isContested()
+                            && !v.isAnyContested()
                             && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                             || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
                             && v.optionalBoolean(Attributes.LOCKED, false)
@@ -1359,7 +1360,7 @@ public final class PoliticalReferendumActions {
             UUID ctrlId = actionView.controllerId();
             return actionView.game().views()
                     .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                            && !v.isContested()
+                            && !v.isAnyContested()
                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                             && !v.optionalBoolean(Attributes.LOCKED, false)
                             && isVampire().test(actionView.game(), v)
@@ -1551,7 +1552,7 @@ public final class PoliticalReferendumActions {
             try {
                 UUID lid = UUID.fromString(locArg);
                 game.views()
-                        .filter(v -> lid.equals(v.id()) && v.isInPlay() && !v.isContested())
+                        .filter(v -> lid.equals(v.id()) && v.isInPlay() && !v.isAnyContested())
                         .findFirst()
                         .ifPresent(loc -> burnPermanentToAshHeap(game, loc));
             } catch (IllegalArgumentException ignored) {
@@ -1602,12 +1603,93 @@ public final class PoliticalReferendumActions {
             }
             boolean hasCap8Plus = game.views()
                     .anyMatch(v -> pid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                            && !v.isContested()
+                            && !v.isAnyContested()
                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                             && isVampire().test(game, v)
                             && v.integerValue(Attributes.CAPACITY, 0).value() >= 8);
             payPool(game, player, hasCap8Plus ? 4 : 1);
         }
+    }
+
+    /**
+     * Standard action ID for {@code Sabbat Threat} ({@code 101668}) mandatory unlock-phase pool burn.
+     */
+    public static final String SABBAT_THREAT_UNLOCK_BURN = "101668:unlock_burn";
+
+    /**
+     * Standard action ID for {@code Sabbat Threat} ({@code 101668}) burning the Edge to clear threat counters.
+     */
+    public static final String SABBAT_THREAT_BURN_EDGE = "101668:burn_edge";
+
+    /**
+     * Creates the mandatory unlock-phase action for {@code Sabbat Threat} ({@code 101668}):
+     * burns 1 pool for each threat counter on the active Methuselah (once per turn).
+     *
+     * @return configured {@link GameActionDefinition}
+     */
+    public static GameActionDefinition sabbatThreatUnlockBurn() {
+        return GameActionDefinitionBuilder.create(SABBAT_THREAT_UNLOCK_BURN)
+                .name("Sabbat Threat: Burn Pool for Threat Counters")
+                .use()
+                .mandatory()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        (game, subject) -> game != null
+                                && game.view().currentGameAction().isEmpty()
+                                && subject instanceof PlayerView active
+                                && !active.isOusted()
+                                && !active.isUsedThisTurn(SABBAT_THREAT_UNLOCK_BURN)
+                                && active.optionalInteger(Attributes.SABBAT_THREAT_COUNTERS, 0) > 0))
+                .evaluate((game, av) -> {
+                    PlayerView active = game.view().player(av.controllerId());
+                    if (active == null || active.isOusted() || active.isUsedThisTurn(SABBAT_THREAT_UNLOCK_BURN)) {
+                        return;
+                    }
+                    active.markUsedThisTurn(SABBAT_THREAT_UNLOCK_BURN);
+                    int counters = active.optionalInteger(Attributes.SABBAT_THREAT_COUNTERS, 0);
+                    if (counters > 0) {
+                        payPool(game, active, counters);
+                    }
+                    game.reconcile();
+                })
+                .build();
+    }
+
+    /**
+     * Creates the optional action for {@code Sabbat Threat} ({@code 101668}): burn the Edge to
+     * remove all threat counters from the controlling Methuselah ({@code [TOM 19951214-1]}).
+     *
+     * @return configured {@link GameActionDefinition}
+     */
+    public static GameActionDefinition sabbatThreatBurnEdge() {
+        return GameActionDefinitionBuilder.create(SABBAT_THREAT_BURN_EDGE)
+                .name("Sabbat Threat: Burn Edge to Clear Threat Counters")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> game != null
+                        && game.view().currentGameAction().isEmpty()
+                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                        && game.view().currentWindow() != GameWindow.PAY_COST
+                        && subject instanceof PlayerView p
+                        && !p.isOusted()
+                        && p.optionalInteger(Attributes.SABBAT_THREAT_COUNTERS, 0) > 0
+                        && game.view().hasEdge(p.id()))
+                .evaluate((game, av) -> {
+                    PlayerView p = game.view().player(av.controllerId());
+                    if (p == null || p.isOusted() || !game.view().hasEdge(p.id())) {
+                        return;
+                    }
+                    game.view().clearEdge();
+                    p.set(Attributes.SABBAT_THREAT_COUNTERS, (String) null);
+                    game.reconcile();
+                })
+                .build();
     }
 
     private static List<UUID> parseDistinctUuids(String raw) {

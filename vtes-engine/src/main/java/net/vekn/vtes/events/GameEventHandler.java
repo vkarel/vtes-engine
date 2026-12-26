@@ -287,6 +287,17 @@ public class GameEventHandler {
         }
     }
 
+    private static boolean isMeddlingOfSemsithTarget(Game game, UUID playerId) {
+        if (game == null || playerId == null) {
+            return false;
+        }
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                && "101192".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                && Optional.of(playerId).equals(v.optionalId(Attributes.TARGET_PLAYER)));
+    }
+
     /**
      * Handles a request for a player to draw cards up to their effective hand size
      * by selecting and directly initiating a usable draw
@@ -338,6 +349,14 @@ public class GameEventHandler {
                 activeCtx = DrawContext.directLibraryDraw();
                 player.setActiveDrawContext(activeCtx);
             } else {
+                // The Meddling of Semsith (101192): the chosen Methuselah does not replace cards
+                // during any Methuselah's minion phase (direct library draws still occur).
+                if (game.view().phase() == Phase.MINION && isMeddlingOfSemsithTarget(game, player.id())) {
+                    player.clearNonDirectDrawContexts();
+                    player.clearDeclinedDrawReplacements();
+                    context.leave();
+                    return;
+                }
                 if (player.hand().size() >= player.effectiveHandSize()) {
                     player.clearNonDirectDrawContexts();
                     player.clearDeclinedDrawReplacements();
@@ -1011,6 +1030,25 @@ public class GameEventHandler {
                 }
                 recordVicissitudePoisoningCardPlay(game, actionView);
                 recordAllyShard1CardPlayHooks(game, actionView);
+                // Record once-per-game cards on play/declaration so blocked/failed political actions
+                // (e.g. Reins of Power, Ancient Influence, Political Stranglehold) also consume limit.
+                actionView.definition().cardId()
+                        .or(() -> actionView.optionalId(Attributes.PLAYED_FROM_HAND_CARD)
+                                .filter(game::hasView)
+                                .flatMap(cid -> game.getView(cid).optionalString(Attributes.CARD_ID)))
+                        .ifPresent(playedDefId -> {
+                            Card playedCard = game.cards().byId(playedDefId);
+                            if (playedCard != null
+                                    && Boolean.parseBoolean(playedCard.get(Attributes.ONCE_PER_GAME))) {
+                                String existingOnce = game.view()
+                                        .optionalString(Attributes.PLAYED_ONCE_PER_GAME_CARDS)
+                                        .orElse("");
+                                if (!java.util.Arrays.asList(existingOnce.split(",")).contains(playedDefId)) {
+                                    game.view().set(Attributes.PLAYED_ONCE_PER_GAME_CARDS,
+                                            existingOnce.isBlank() ? playedDefId : existingOnce + "," + playedDefId);
+                                }
+                            }
+                        });
                 // Track non-canceled Chimerstry action modifier plays for Permanency [chi] (101389)
                 // and clear Hay Ride / XTC-Laced Blood windows once a new minion action begins.
                 if (actionView.definition().type() == GameActionType.ACTION && controllerView instanceof PlayerView actingP) {
@@ -3096,6 +3134,7 @@ public class GameEventHandler {
         } else {
             referendum.definition().resolveFailed(game, referendum);
         }
+        recordLastReferendumVotes(game, referendum);
 
         // Aura of Invincibility (100112) already attached before this referendum resolves:
         // add a counter on passed referendum called by host; on failed referendum, burn it and send host to torpor.
@@ -3167,6 +3206,28 @@ public class GameEventHandler {
         }
         enqueueCheckGameState(game);
         context.leave();
+    }
+
+    private static void recordLastReferendumVotes(Game game, ReferendumView referendum) {
+        Map<UUID, Integer> votesByVampire = new LinkedHashMap<>();
+        for (ReferendumView.CastVote cv : referendum.castVotes()) {
+            if ("EDGE".equalsIgnoreCase(cv.kind()) || cv.amount() <= 0 || cv.sourceId() == null || !game.hasView(cv.sourceId())) {
+                continue;
+            }
+            View source = game.getView(cv.sourceId());
+            if (CardRequirements.isVampire().test(game, source)) {
+                votesByVampire.merge(cv.sourceId(), cv.amount(), Integer::sum);
+            }
+        }
+        StringBuilder encoded = new StringBuilder();
+        for (Map.Entry<UUID, Integer> entry : votesByVampire.entrySet()) {
+            if (!encoded.isEmpty()) {
+                encoded.append(',');
+            }
+            encoded.append(entry.getKey()).append(':').append(entry.getValue());
+        }
+        game.view().set(Attributes.LAST_REFERENDUM_TURN, game.view().turnNumber());
+        game.view().set(Attributes.LAST_REFERENDUM_VOTES, encoded.isEmpty() ? null : encoded.toString());
     }
 
     /**

@@ -3,8 +3,10 @@ package net.vekn.vtes.cards;
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.ReferendumOutcome;
+import net.vekn.vtes.enums.ReferendumState;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
+import net.vekn.vtes.enums.VoteSide;
 import net.vekn.vtes.enums.Title;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.CardView;
@@ -77,7 +79,7 @@ class PoliticalWave22Test {
 
     @Test
     void groupAAtoEPoliticalActions() {
-        // 1. Alastor (100038): attaches to Camarilla vampire & equips from library
+        // 1. Alastor (100038): attaches to Camarilla vampire & equips optional equipment from library
         CardTestHarness t1 = CardTestHarness.twoPlayer();
         CardView a1 = t1.spawnVampire(t1.alice(), VAMP_JUSTICAR, 6);
         CardView host1 = t1.spawnVampire(t1.alice(), VAMP_CAM_8, 6);
@@ -88,7 +90,12 @@ class PoliticalWave22Test {
         t1.playAction(t1.alice(), "100038", a1, c1);
         t1.resolveCurrentActionUnblocked();
         t1.provideArg(t1.alice(), Attributes.TARGET_MINION, host1);
-        t1.resolveReferendumFor(t1.alice(), a1);
+        t1.advanceReferendumTo(ReferendumState.POLLING);
+        t1.castVotes(t1.alice(), a1, VoteSide.FOR, 3);
+        t1.passReferendumImpulse(t1.alice());
+        t1.passReferendumImpulse(t1.bob());
+        t1.provideArg(t1.alice(), Attributes.TARGET_CARD, eq1);
+        t1.passCancelWindow();
         assertThat(c1.attachedToId()).contains(host1.id());
         assertThat(eq1.attachedToId()).contains(host1.id());
 
@@ -117,7 +124,7 @@ class PoliticalWave22Test {
         assertThat(t3.alice().pool()).isEqualTo(aliceP3 + 8 - 5);
         assertThat(t3.bob().pool()).isEqualTo(bobP3 - 5);
 
-        // 4. Auto-da-fé (100116): controller burns 8 - cap pool
+        // 4. Auto-da-fé (100116): controller chooses to burn 8 - cap pool or burn vampire
         CardTestHarness t4 = CardTestHarness.twoPlayer();
         CardView a4 = t4.spawnVampire(t4.alice(), VAMP_CARDINAL, 6);
         CardView v4 = t4.spawnVampire(t4.bob(), VAMP_MINISTRY, 4); // cap 4
@@ -127,7 +134,12 @@ class PoliticalWave22Test {
         t4.playAction(t4.alice(), "100116", a4, c4);
         t4.resolveCurrentActionUnblocked();
         t4.provideArg(t4.alice(), Attributes.TARGET_MINION, v4);
-        t4.resolveReferendumFor(t4.alice(), a4);
+        t4.advanceReferendumTo(ReferendumState.POLLING);
+        t4.castVotes(t4.alice(), a4, VoteSide.FOR, 3);
+        t4.passReferendumImpulse(t4.alice());
+        t4.passReferendumImpulse(t4.bob());
+        t4.provideArg(t4.bob(), Attributes.OPTION, "PAY");
+        t4.passCancelWindow();
         assertThat(t4.bob().pool()).isEqualTo(bobP4 - 4);
 
         // 5. Beyond Reproach (100158): puts in play
@@ -165,7 +177,7 @@ class PoliticalWave22Test {
         t7.resolveReferendumFor(t7.alice(), a7);
         assertThat(c7.region()).isEqualTo(Region.IN_PLAY);
 
-        // 8. Camarilla Exemplary (100284): marks Camarilla vampire blockBurnBlood:1
+        // 8. Camarilla Exemplary (100284): marks Camarilla vampire BLOCK_ATTEMPT_BURN_BLOOD=1
         CardTestHarness t8 = CardTestHarness.twoPlayer();
         CardView a8 = t8.spawnVampire(t8.alice(), VAMP_PRINCE, 6);
         CardView c8 = t8.spawnHandCard(t8.alice(), "100284");
@@ -174,7 +186,7 @@ class PoliticalWave22Test {
         t8.resolveCurrentActionUnblocked();
         t8.provideArg(t8.alice(), Attributes.TARGET_MINION, a8);
         t8.resolveReferendumFor(t8.alice(), a8);
-        assertThat(a8.optionalString(Attributes.OPTION)).contains("blockBurnBlood:1");
+        assertThat(a8.optionalInteger(Attributes.BLOCK_ATTEMPT_BURN_BLOOD, 0)).isEqualTo(1);
 
         // 9. Camarilla Threat (100285): puts in play
         CardTestHarness t9 = CardTestHarness.twoPlayer();
@@ -225,8 +237,8 @@ class PoliticalWave22Test {
         StandardGameActions.startBloodHuntReferendum(t12.game(), ba12, t12.alice().id());
         t12.playAction(t12.alice(), "100569:cancel_blood_hunt", t12.alice(), c12);
         assertThat(c12.region()).isEqualTo(Region.ASH_HEAP);
-        assertThat(t12.game().view().currentReferendum().flatMap(ReferendumView::outcome))
-                .contains(ReferendumOutcome.FAILED);
+        assertThat(t12.game().view().currentReferendum()).isEmpty();
+        assertThat(ba12.region()).isEqualTo(Region.READY);
 
         // 13. Dramatic Upheaval (100583): swaps seats in 3-player table
         CardTestHarness t13 = CardTestHarness.threePlayer();
@@ -255,7 +267,7 @@ class PoliticalWave22Test {
 
     @Test
     void groupBFtoKPoliticalActions() {
-        // 15. First Tradition: The Masquerade (100737): burns 2 pool on unlock
+        // 15. First Tradition: The Masquerade (100737): mandatory unlock action burns 2 pool or skips turn
         CardTestHarness t15 = CardTestHarness.twoPlayer();
         CardView a15 = t15.spawnVampire(t15.alice(), VAMP_PRINCE, 6);
         CardView c15 = t15.spawnHandCard(t15.alice(), "100737");
@@ -266,6 +278,9 @@ class PoliticalWave22Test {
         assertThat(c15.region()).isEqualTo(Region.IN_PLAY);
         int bobP15 = t15.bob().pool();
         t15.advanceToNextUnlock(t15.bob());
+        t15.playAction(t15.bob(), "100737:unlock_burn", t15.bob(), c15);
+        t15.provideArg(t15.bob(), Attributes.OPTION, "PAY");
+        t15.passCancelWindow();
         assertThat(t15.bob().pool()).isEqualTo(bobP15 - 2);
 
         // 16. Free States Rant (100790): allocates ceil(cap/2) blood burn (max 3/vamp)
@@ -282,7 +297,7 @@ class PoliticalWave22Test {
         assertThat(b16a.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(b16b.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
 
-        // 17. Giovanni Acceptance (100829): Giovanni become Camarilla
+        // 17. Giovanni Acceptance (100829): Giovanni can choose to become Camarilla
         CardTestHarness t17 = CardTestHarness.twoPlayer();
         CardView a17 = t17.spawnVampire(t17.alice(), VAMP_PRINCE, 6);
         CardView gio17 = t17.spawnVampire(t17.bob(), VAMP_GIOVANNI, 2);
@@ -290,7 +305,12 @@ class PoliticalWave22Test {
         t17.enterMinionPhase(t17.alice());
         t17.playAction(t17.alice(), "100829", a17, c17);
         t17.resolveCurrentActionUnblocked();
-        t17.resolveReferendumFor(t17.alice(), a17);
+        t17.advanceReferendumTo(ReferendumState.POLLING);
+        t17.castVotes(t17.alice(), a17, VoteSide.FOR, 2);
+        t17.passReferendumImpulse(t17.alice());
+        t17.passReferendumImpulse(t17.bob());
+        t17.provideArg(t17.bob(), Attributes.OPTION, "YES");
+        t17.passCancelWindow();
         assertThat(gio17.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.CAMARILLA);
 
         // 18. Hiding in the Open (100922): attaches to acting Laibon (+1 bleed)
@@ -340,7 +360,7 @@ class PoliticalWave22Test {
         t21.resolveReferendumFor(t21.alice(), a21);
         assertThat(c21.attachedToId()).contains(cam21.id());
 
-        // 22. Information Exchange (102383): Nosferatu allocates 3 pool burn & discards 1 card
+        // 22. Information Exchange (102383): Nosferatu allocates 3 pool burn & chooses card to discard
         CardTestHarness t22 = CardTestHarness.twoPlayer();
         CardView nos22 = t22.spawnVampire(t22.alice(), VAMP_JUSTICAR, 6);
         CardView bobHand22 = t22.spawnHandCard(t22.bob(), MASTER_BLOOD_DOLL);
@@ -351,7 +371,12 @@ class PoliticalWave22Test {
         t22.resolveCurrentActionUnblocked();
         t22.provideArg(t22.alice(), Attributes.ALLOCATIONS, t22.bob().id() + "=3");
         t22.provideArg(t22.alice(), Attributes.TARGET_PLAYER, t22.bob());
-        t22.resolveReferendumFor(t22.alice(), nos22);
+        t22.advanceReferendumTo(ReferendumState.POLLING);
+        t22.castVotes(t22.alice(), nos22, VoteSide.FOR, 3);
+        t22.passReferendumImpulse(t22.alice());
+        t22.passReferendumImpulse(t22.bob());
+        t22.provideArg(t22.alice(), Attributes.TARGET_CARD, bobHand22);
+        t22.passCancelWindow();
         assertThat(t22.bob().pool()).isEqualTo(bobP22 - 3);
         assertThat(bobHand22.region()).isEqualTo(Region.ASH_HEAP);
 
@@ -367,7 +392,7 @@ class PoliticalWave22Test {
         t23.resolveReferendumFor(t23.alice(), card23);
         assertThat(sab23.enumValue(Attributes.TITLE, Title.class, null).value()).isEqualTo(Title.PRISCUS);
 
-        // 24. Invitation Accepted (101004): Ministry become Camarilla
+        // 24. Invitation Accepted (101004): Ministry can choose to become Camarilla
         CardTestHarness t24 = CardTestHarness.twoPlayer();
         CardView a24 = t24.spawnVampire(t24.alice(), VAMP_PRINCE, 6);
         CardView min24 = t24.spawnVampire(t24.bob(), VAMP_MINISTRY, 4);
@@ -375,10 +400,15 @@ class PoliticalWave22Test {
         t24.enterMinionPhase(t24.alice());
         t24.playAction(t24.alice(), "101004", a24, c24);
         t24.resolveCurrentActionUnblocked();
-        t24.resolveReferendumFor(t24.alice(), a24);
+        t24.advanceReferendumTo(ReferendumState.POLLING);
+        t24.castVotes(t24.alice(), a24, VoteSide.FOR, 2);
+        t24.passReferendumImpulse(t24.alice());
+        t24.passReferendumImpulse(t24.bob());
+        t24.provideArg(t24.bob(), Attributes.OPTION, "YES");
+        t24.passCancelWindow();
         assertThat(min24.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.CAMARILLA);
 
-        // 25. Jericho Founding (101022): non-Camarilla burns all locations
+        // 25. Jericho Founding (101022): non-Camarilla burns locations unless controller repays pool cost
         CardTestHarness t25 = CardTestHarness.twoPlayer();
         CardView a25 = t25.spawnVampire(t25.alice(), VAMP_CARDINAL, 6);
         CardView loc25 = t25.spawnInPlayCard(t25.bob(), "102149"); // Warsaw Station (location)
@@ -386,7 +416,12 @@ class PoliticalWave22Test {
         t25.enterMinionPhase(t25.alice());
         t25.playAction(t25.alice(), "101022", a25, c25);
         t25.resolveCurrentActionUnblocked();
-        t25.resolveReferendumFor(t25.alice(), a25);
+        t25.advanceReferendumTo(ReferendumState.POLLING);
+        t25.castVotes(t25.alice(), a25, VoteSide.FOR, 3);
+        t25.passReferendumImpulse(t25.alice());
+        t25.passReferendumImpulse(t25.bob());
+        t25.provideArg(t25.bob(), Attributes.OPTION, "BURN");
+        t25.passCancelWindow();
         assertThat(loc25.region()).isEqualTo(Region.ASH_HEAP);
 
         // 26. Kindred Restructure (101052): Prince swaps seating order in 3-player table
@@ -400,7 +435,7 @@ class PoliticalWave22Test {
         t26.resolveReferendumFor(t26.alice(), a26);
         assertThat(t26.alice().predator().id()).isEqualTo(t26.bob().id());
 
-        // 27. Kindred Segregation (101053): burns all allies
+        // 27. Kindred Segregation (101053): burns allies unless controller repays pool cost
         CardTestHarness t27 = CardTestHarness.twoPlayer();
         CardView a27 = t27.spawnVampire(t27.alice(), VAMP_PRINCE, 6);
         CardView ally27 = t27.spawnAlly(t27.bob(), ALLY_ROYALS, 2);
@@ -408,7 +443,12 @@ class PoliticalWave22Test {
         t27.enterMinionPhase(t27.alice());
         t27.playAction(t27.alice(), "101053", a27, c27);
         t27.resolveCurrentActionUnblocked();
-        t27.resolveReferendumFor(t27.alice(), a27);
+        t27.advanceReferendumTo(ReferendumState.POLLING);
+        t27.castVotes(t27.alice(), a27, VoteSide.FOR, 2);
+        t27.passReferendumImpulse(t27.alice());
+        t27.passReferendumImpulse(t27.bob());
+        t27.provideArg(t27.bob(), Attributes.OPTION, "BURN");
+        t27.passCancelWindow();
         assertThat(ally27.region()).isEqualTo(Region.ASH_HEAP);
 
         // 28. Kuta (101069): Laibon attaches to younger vampire cap <= 6
@@ -437,10 +477,11 @@ class PoliticalWave22Test {
         t29.resolveReferendumFor(t29.alice(), a29);
         assertThat(c29.region()).isEqualTo(Region.IN_PLAY);
 
-        // 30. Lextalionis (101099): locks all minions of chosen Methuselah & skips next unlock
+        // 30. Lextalionis (101099): locks all minions of chosen Methuselah (who gained VP since last turn) & skips next unlock
         CardTestHarness t30 = CardTestHarness.twoPlayer();
         CardView a30 = t30.spawnVampire(t30.alice(), VAMP_PRINCE, 6);
         CardView bv30 = t30.spawnVampire(t30.bob(), VAMP_CAM_8, 6);
+        t30.bob().set(Attributes.LAST_VP_GAINED_TURN, t30.game().view().turnNumber());
         CardView c30 = t30.spawnHandCard(t30.alice(), "101099");
         t30.enterMinionPhase(t30.alice());
         t30.playAction(t30.alice(), "101099", a30, c30);
@@ -495,7 +536,7 @@ class PoliticalWave22Test {
         t34.resolveReferendumFor(t34.alice(), v34);
         assertThat(lai34.enumValue(Attributes.TITLE, Title.class, null).value()).isEqualTo(Title.MAGAJI);
 
-        // 35. Peace Treaty (101380): burns all in-play weapon equipment
+        // 35. Peace Treaty (101380): burns in-play weapon equipment unless controller repays pool cost
         CardTestHarness t35 = CardTestHarness.twoPlayer();
         CardView a35 = t35.spawnVampire(t35.alice(), VAMP_PRINCE, 6);
         CardView bobV35 = t35.spawnVampire(t35.bob(), VAMP_CAM_8, 6);
@@ -504,7 +545,12 @@ class PoliticalWave22Test {
         t35.enterMinionPhase(t35.alice());
         t35.playAction(t35.alice(), "101380", a35, c35);
         t35.resolveCurrentActionUnblocked();
-        t35.resolveReferendumFor(t35.alice(), a35);
+        t35.advanceReferendumTo(ReferendumState.POLLING);
+        t35.castVotes(t35.alice(), a35, VoteSide.FOR, 2);
+        t35.passReferendumImpulse(t35.alice());
+        t35.passReferendumImpulse(t35.bob());
+        t35.provideArg(t35.bob(), Attributes.OPTION, "BURN");
+        t35.passCancelWindow();
         assertThat(gun35.region()).isEqualTo(Region.ASH_HEAP);
 
         // 36. Persona Non Grata (101393): attaches to untitled vampire
@@ -528,7 +574,7 @@ class PoliticalWave22Test {
         t37.resolveCurrentActionUnblocked();
         t37.provideArg(t37.alice(), Attributes.AMOUNT, "10");
         t37.resolveReferendumFor(t37.alice(), a37);
-        assertThat(t37.game().view().optionalString(Attributes.OPTION)).contains("politicalFlux:10");
+        assertThat(t37.game().view().optionalInteger(Attributes.POLITICAL_FLUX_OUST_POOL, 0)).isEqualTo(10);
 
         // 38. Praxis Solomon (101473): yields chosen contested card
         CardTestHarness t38 = CardTestHarness.twoPlayer();
@@ -546,7 +592,7 @@ class PoliticalWave22Test {
         assertThat(loc38b.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(loc38a.isContested()).isFalse();
 
-        // 39. Public Vilification (101514): titled Sabbat moves 3 blood from younger opponent vampire
+        // 39. Public Vilification (101514): titled Sabbat allocates 3 blood from younger opponent vampire
         CardTestHarness t39 = CardTestHarness.twoPlayer();
         CardView a39 = t39.spawnVampire(t39.alice(), VAMP_CARDINAL, 5); // cap 10
         CardView v39 = t39.spawnVampire(t39.bob(), VAMP_MINISTRY, 4); // cap 4
@@ -555,12 +601,12 @@ class PoliticalWave22Test {
         t39.playAction(t39.alice(), "101514", a39, c39);
         t39.resolveCurrentActionUnblocked();
         t39.provideArg(t39.alice(), Attributes.TARGET_MINION, v39);
-        t39.provideArg(t39.alice(), Attributes.TARGET_MINION_2, a39);
+        t39.provideArg(t39.alice(), Attributes.ALLOCATIONS, a39.id() + "=3");
         t39.resolveReferendumFor(t39.alice(), a39);
         assertThat(v39.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
         assertThat(a39.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(8);
 
-        // 40. Ravnos Acceptance (101551): Ravnos become Camarilla
+        // 40. Ravnos Acceptance (101551): Ravnos can choose to become Camarilla
         CardTestHarness t40 = CardTestHarness.twoPlayer();
         CardView a40 = t40.spawnVampire(t40.alice(), VAMP_PRINCE, 6);
         CardView rav40 = t40.spawnVampire(t40.bob(), VAMP_RAVNOS, 2);
@@ -568,33 +614,53 @@ class PoliticalWave22Test {
         t40.enterMinionPhase(t40.alice());
         t40.playAction(t40.alice(), "101551", a40, c40);
         t40.resolveCurrentActionUnblocked();
-        t40.resolveReferendumFor(t40.alice(), a40);
+        t40.advanceReferendumTo(ReferendumState.POLLING);
+        t40.castVotes(t40.alice(), a40, VoteSide.FOR, 2);
+        t40.passReferendumImpulse(t40.alice());
+        t40.passReferendumImpulse(t40.bob());
+        t40.provideArg(t40.bob(), Attributes.OPTION, "YES");
+        t40.passCancelWindow();
         assertThat(rav40.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.CAMARILLA);
 
-        // 41. Reinforcements (101590): shuffles up to 3 library cards from ash heap & removes self
+        // 41. Reinforcements (101590): chosen Methuselah chooses up to 3 library cards from ash heap & removes self
         CardTestHarness t41 = CardTestHarness.twoPlayer();
         CardView a41 = t41.spawnVampire(t41.alice(), VAMP_PRINCE, 6);
+        for (int i = 0; i < 7; i++) {
+            t41.spawnHandCard(t41.alice(), MASTER_BLOOD_DOLL);
+        }
         CardView ash41 = t41.spawnAshHeapCard(t41.alice(), MASTER_BLOOD_DOLL);
         CardView c41 = t41.spawnHandCard(t41.alice(), "101590");
         t41.enterMinionPhase(t41.alice());
         t41.playAction(t41.alice(), "101590", a41, c41);
         t41.resolveCurrentActionUnblocked();
         t41.provideArg(t41.alice(), Attributes.TARGET_PLAYERS, t41.alice().id().toString());
-        t41.resolveReferendumFor(t41.alice(), a41);
+        t41.advanceReferendumTo(ReferendumState.POLLING);
+        t41.castVotes(t41.alice(), a41, VoteSide.FOR, 2);
+        t41.passReferendumImpulse(t41.alice());
+        t41.passReferendumImpulse(t41.bob());
+        t41.provideArg(t41.alice(), Attributes.TARGET_CARD, ash41);
+        t41.passCancelWindow();
         assertThat(ash41.region()).isEqualTo(Region.LIBRARY);
         assertThat(c41.region()).isEqualTo(Region.REMOVED);
 
-        // 42. Reins of Power (101591): gains 6 pool, burns predator's highest ready vamp cap
+        // 42. Reins of Power (101591): each Methuselah chooses a ready vampire; gains 6 pool, burns predator's chosen cap
         CardTestHarness t42 = CardTestHarness.twoPlayer();
         CardView a42 = t42.spawnVampire(t42.alice(), VAMP_PRINCE, 6); // cap 8
-        t42.spawnVampire(t42.bob(), VAMP_MINISTRY, 4); // cap 4
+        CardView b42 = t42.spawnVampire(t42.bob(), VAMP_MINISTRY, 4); // cap 4
         CardView c42 = t42.spawnHandCard(t42.alice(), "101591");
         int aliceP42 = t42.alice().pool();
         int bobP42 = t42.bob().pool();
         t42.enterMinionPhase(t42.alice());
         t42.playAction(t42.alice(), "101591", a42, c42);
         t42.resolveCurrentActionUnblocked();
-        t42.resolveReferendumFor(t42.alice(), a42);
+        t42.advanceReferendumTo(ReferendumState.POLLING);
+        t42.castVotes(t42.alice(), a42, VoteSide.FOR, 2);
+        t42.passReferendumImpulse(t42.alice());
+        t42.passReferendumImpulse(t42.bob());
+        t42.provideArg(t42.alice(), Attributes.TARGET_MINION, a42);
+        t42.passCancelWindow();
+        t42.provideArg(t42.bob(), Attributes.TARGET_MINION, b42);
+        t42.passCancelWindow();
         assertThat(t42.alice().pool()).isEqualTo(aliceP42 + 6 - 4);
         assertThat(t42.bob().pool()).isEqualTo(bobP42 + 6 - 8);
 
@@ -606,9 +672,9 @@ class PoliticalWave22Test {
         t43.playAction(t43.alice(), "101629", a43, c43);
         t43.resolveCurrentActionUnblocked();
         t43.resolveReferendumFor(t43.alice(), a43);
-        assertThat(t43.game().view().optionalBoolean("playDirectionReversed", false)).isTrue();
+        assertThat(t43.game().view().optionalBoolean(Attributes.PLAY_DIRECTION_REVERSED, false)).isTrue();
 
-        // 44. Revocation of Tyre (101630): Banu Haqim become Camarilla
+        // 44. Revocation of Tyre (101630): Banu Haqim can choose to become Camarilla
         CardTestHarness t44 = CardTestHarness.twoPlayer();
         CardView a44 = t44.spawnVampire(t44.alice(), VAMP_PRINCE, 6);
         CardView bh44 = t44.spawnVampire(t44.bob(), VAMP_BANU_HAQIM, 4);
@@ -616,7 +682,12 @@ class PoliticalWave22Test {
         t44.enterMinionPhase(t44.alice());
         t44.playAction(t44.alice(), "101630", a44, c44);
         t44.resolveCurrentActionUnblocked();
-        t44.resolveReferendumFor(t44.alice(), a44);
+        t44.advanceReferendumTo(ReferendumState.POLLING);
+        t44.castVotes(t44.alice(), a44, VoteSide.FOR, 2);
+        t44.passReferendumImpulse(t44.alice());
+        t44.passReferendumImpulse(t44.bob());
+        t44.provideArg(t44.bob(), Attributes.OPTION, "YES");
+        t44.passCancelWindow();
         assertThat(bh44.enumValue(Attributes.SECT, Sect.class, null).value()).isEqualTo(Sect.CAMARILLA);
 
         // 45. Rumors of Gehenna (101663): puts in play storing chosen Methuselahs
@@ -644,9 +715,9 @@ class PoliticalWave22Test {
         t46.provideArg(t46.alice(), Attributes.TARGET_MINION, sab46);
         t46.resolveReferendumFor(t46.alice(), a46);
         assertThat(c46.attachedToId()).contains(sab46.id());
-        assertThat(sab46.optionalBoolean("inquisitor", false)).isTrue();
+        assertThat(sab46.booleanValue("inquisitor", false).value()).isTrue();
 
-        // 47. Sabbat Priest (101667): marks ready Sabbat vampire blockBurnBlood:1
+        // 47. Sabbat Priest (101667): increments cumulative BLOCK_ATTEMPT_BURN_BLOOD counter
         CardTestHarness t47 = CardTestHarness.twoPlayer();
         CardView a47 = t47.spawnVampire(t47.alice(), VAMP_CARDINAL, 6);
         CardView c47 = t47.spawnHandCard(t47.alice(), "101667");
@@ -655,9 +726,9 @@ class PoliticalWave22Test {
         t47.resolveCurrentActionUnblocked();
         t47.provideArg(t47.alice(), Attributes.TARGET_MINION, a47);
         t47.resolveReferendumFor(t47.alice(), a47);
-        assertThat(a47.optionalString(Attributes.OPTION)).contains("blockBurnBlood:1");
+        assertThat(a47.optionalInteger(Attributes.BLOCK_ATTEMPT_BURN_BLOOD, 0)).isEqualTo(1);
 
-        // 48. Sabbat Threat (101668): adds threat counter & burns pool on unlock
+        // 48. Sabbat Threat (101668): adds threat counter & burns pool on unlock (card discards; player-level action)
         CardTestHarness t48 = CardTestHarness.twoPlayer();
         CardView a48 = t48.spawnVampire(t48.alice(), VAMP_PRINCE, 6);
         CardView c48 = t48.spawnHandCard(t48.alice(), "101668");
@@ -666,10 +737,10 @@ class PoliticalWave22Test {
         t48.resolveCurrentActionUnblocked();
         t48.provideArg(t48.alice(), Attributes.TARGET_PLAYERS, t48.bob().id().toString());
         t48.resolveReferendumFor(t48.alice(), a48);
-        assertThat(t48.bob().optionalInteger("sabbatThreatCounters", 0)).isEqualTo(1);
+        assertThat(t48.bob().optionalInteger(Attributes.SABBAT_THREAT_COUNTERS, 0)).isEqualTo(1);
         int bobP48 = t48.bob().pool();
         t48.advanceToNextUnlock(t48.bob());
-        t48.playAction(t48.bob(), "101668:unlock_burn", t48.bob(), c48);
+        t48.playAction(t48.bob(), "101668:unlock_burn", t48.bob(), null);
         assertThat(t48.bob().pool()).isEqualTo(bobP48 - 1);
 
         // 49. Seraph (101723): attaches to Black Hand cap > 5 vampire, gains 2 blood, becomes Seraph
@@ -683,10 +754,10 @@ class PoliticalWave22Test {
         t49.provideArg(t49.alice(), Attributes.TARGET_MINION, bh49);
         t49.resolveReferendumFor(t49.alice(), card49);
         assertThat(c49.attachedToId()).contains(bh49.id());
-        assertThat(bh49.optionalBoolean(Card.SERAPH, false)).isTrue();
+        assertThat(bh49.booleanValue(Card.SERAPH, false).value()).isTrue();
         assertThat(bh49.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(7);
 
-        // 50. Snipe Hunt (101815): locks all vampires cap < 4 and skips next unlock
+        // 50. Snipe Hunt (101815): locks all vampires cap < 4 and applies global SKIP_NORMAL_UNLOCK while in play
         CardTestHarness t50 = CardTestHarness.twoPlayer();
         CardView a50 = t50.spawnVampire(t50.alice(), VAMP_PRINCE, 6);
         CardView small50 = t50.spawnVampire(t50.bob(), VAMP_VENTRUE_2, 2);
@@ -696,7 +767,7 @@ class PoliticalWave22Test {
         t50.resolveCurrentActionUnblocked();
         t50.resolveReferendumFor(t50.alice(), a50);
         assertThat(small50.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(small50.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)).isTrue();
+        assertThat(small50.booleanValue(Attributes.SKIP_NORMAL_UNLOCK, false).value()).isTrue();
 
         // 51. Sweeper (101915): Baron attaches to ready Anarch vampire
         CardTestHarness t51 = CardTestHarness.twoPlayer();
@@ -735,11 +806,12 @@ class PoliticalWave22Test {
         assertThat(c53.region()).isEqualTo(Region.IN_PLAY);
         assertThat(t53.alice().effectiveHandSize()).isEqualTo(hs53 - 1);
 
-        // 54. Tribunal Judgment (102022): Sabbat deals damage equal to votes cast
+        // 54. Tribunal Judgment (102022): Sabbat deals damage equal to votes cast in most recent referendum since last turn
         CardTestHarness t54 = CardTestHarness.twoPlayer();
         CardView a54 = t54.spawnVampire(t54.alice(), VAMP_CARDINAL, 6);
         CardView target54 = t54.spawnVampire(t54.bob(), VAMP_PRINCE, 6);
-        target54.set(Attributes.CAST_VOTES, 2);
+        t54.game().view().set(Attributes.LAST_REFERENDUM_TURN, t54.game().view().turnNumber());
+        t54.game().view().set(Attributes.LAST_REFERENDUM_VOTES, target54.id() + ":2");
         CardView c54 = t54.spawnHandCard(t54.alice(), "102022");
         t54.enterMinionPhase(t54.alice());
         t54.playAction(t54.alice(), "102022", a54, c54);
@@ -748,7 +820,7 @@ class PoliticalWave22Test {
         t54.resolveReferendumFor(t54.alice(), a54);
         assertThat(target54.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
 
-        // 55. Trumped-Up Charges (102042): attaches to minion and marks it Red List
+        // 55. Trumped-Up Charges (102042): attaches to minion and marks it Red List via AttributeEffect
         CardTestHarness t55 = CardTestHarness.twoPlayer();
         CardView a55 = t55.spawnVampire(t55.alice(), VAMP_PRINCE, 6);
         CardView target55 = t55.spawnVampire(t55.bob(), VAMP_CAM_8, 6);
@@ -759,7 +831,7 @@ class PoliticalWave22Test {
         t55.provideArg(t55.alice(), Attributes.TARGET_MINION, target55);
         t55.resolveReferendumFor(t55.alice(), a55);
         assertThat(c55.attachedToId()).contains(target55.id());
-        assertThat(target55.optionalBoolean(Card.RED_LIST, false)).isTrue();
+        assertThat(target55.booleanValue(Card.RED_LIST, false).value()).isTrue();
 
         // 56. Year of Fortune (102200): puts in play & grants +1 hand size to chosen Methuselahs
         CardTestHarness t56 = CardTestHarness.twoPlayer();

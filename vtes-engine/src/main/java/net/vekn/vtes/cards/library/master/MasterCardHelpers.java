@@ -949,8 +949,11 @@ public final class MasterCardHelpers {
         if (view == null) {
             return false;
         }
+        if (view.optionalCard().map(Card::isWatchtower).orElse(false)) {
+            return true;
+        }
         String cid = view.optionalString(Attributes.CARD_ID).orElse(null);
-        return "102155".equals(cid) || "102156".equals(cid) || "102158".equals(cid);
+        return "102155".equals(cid) || "102156".equals(cid) || "102157".equals(cid) || "102158".equals(cid);
     }
 
     static boolean isMinionLibraryCard(Card c) {

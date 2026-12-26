@@ -6,6 +6,10 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.library.LibraryActionModifiers;
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.effects.ActionModifier;
+import net.vekn.vtes.effects.AttributeEffect;
+import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
@@ -13,7 +17,10 @@ import net.vekn.vtes.effects.arguments.AllocationArgument;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionTokens;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.effects.standard.MasterLocationActions;
@@ -89,7 +96,7 @@ public final class PoliticalCardsAtoP {
                                         .entityTypes(EntityType.MINION, EntityType.CARD)
                                         .candidates(av -> av.game().views()
                                                 .filter(v -> v.isInPlay()
-                                                        && !v.isContested()
+                                                        && !v.isAnyContested()
                                                         && vampireOfSect(Sect.CAMARILLA).test(av.game(), v))
                                                 .map(View::id)
                                                 .toList())
@@ -106,7 +113,8 @@ public final class PoliticalCardsAtoP {
                                             game.reconcile();
                                         }))))
                         .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create("100084:enter_combat")
                         .name("Archon: Enter Combat")
                         .action(ActionDefinition.builder()
@@ -118,7 +126,7 @@ public final class PoliticalCardsAtoP {
                         .usable(allOf(
                                 isReadyAndUnlocked(),
                                 (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
-                                        && !v.isContested()
+                                        && !v.isAnyContested()
                                         && isVampire().test(game, v)
                                         && isReady().test(game, v)
                                         && !subject.controllerId().equals(v.controllerId()))))
@@ -138,7 +146,7 @@ public final class PoliticalCardsAtoP {
                         .name("Archon: No Blood Hunt on Attached Vampire")
                         .onBloodHuntStart()
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(v -> v.isInPlay() && !v.isContested())
+                                .filter(v -> v.isInPlay() && !v.isAnyContested())
                                 .flatMap(View::attachedToId)
                                 .filter(hostId -> context.diableristId().filter(hostId::equals).isPresent())
                                 .ifPresent(hostId -> {
@@ -237,10 +245,12 @@ public final class PoliticalCardsAtoP {
                                 (game, subject) -> game != null && game.views().anyMatch(v ->
                                         v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class, null)
                                                 == net.vekn.vtes.enums.Region.READY
-                                                && !v.isContested()
+                                                && !v.isAnyContested()
                                                 && isVampire().test(game, v)
                                                 && hasSect(Sect.SABBAT).test(game, v)
-                                                && v.integerValue(Attributes.CAPACITY, 0).value() >= 7)))));
+                                                && !PoliticalCardHelpers.hasPersonaNonGrata(v)
+                                                && v.integerValue(Attributes.CAPACITY, 0).value() >= 7)))
+                        .usable(StandardGameActions.handProviderUsable())));
 
         add(cards, codeOfMilanSuspended("100371"));
 
@@ -416,7 +426,7 @@ public final class PoliticalCardsAtoP {
                                         .entityTypes(EntityType.CARD, EntityType.MINION)
                                         .candidates(av -> av.game().views()
                                                 .filter(v -> v.isInPlay()
-                                                        && !v.isContested()
+                                                        && !v.isAnyContested()
                                                         && isMinion().test(av.game(), v))
                                                 .map(View::id)
                                                 .toList())
@@ -561,7 +571,7 @@ public final class PoliticalCardsAtoP {
                                         }
                                         boolean hasYoungVamp = game.views().anyMatch(v -> v.optionalEnum(
                                                 Attributes.REGION, Region.class, null) == Region.READY
-                                                && !v.isContested()
+                                                && !v.isAnyContested()
                                                 && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                                 && isVampire().test(game, v)
                                                 && v.integerValue(Attributes.CAPACITY, 0).value() <= 4);
@@ -687,12 +697,91 @@ public final class PoliticalCardsAtoP {
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
+    private static AttributeEffect booleanTrueEffect(String attributeName, String description) {
+        return new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return attributeName;
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current != null
+                        ? current.alter(Boolean.TRUE.toString(), description)
+                        : Value.of(Boolean.TRUE.toString(), description);
+            }
+        };
+    }
+
+    private static boolean wasOncePerGamePlayed(Game game, String cardId, String legacyFlag) {
+        if (legacyFlag != null && game.view().optionalBoolean(legacyFlag, false)) {
+            return true;
+        }
+        String raw = game.view().optionalString(Attributes.PLAYED_ONCE_PER_GAME_CARDS).orElse("");
+        return java.util.Arrays.asList(raw.split(",")).contains(cardId);
+    }
+
     private static CardBuilder alastor(String id) {
         BiPredicate<Game, View> targetFilter = allOf(
                 isReady(), vampireOfSect(Sect.CAMARILLA), notHasAttachedCard(id));
+        String equipPromptId = id + ":equip";
+        GameActionDefinition equipPrompt = GameActionDefinitionBuilder.create(equipPromptId)
+                .name("Alastor: Search Library for Equipment (Optional)")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose up to 1 equipment card from your library to equip on the Alastor")
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.LIBRARY)
+                        .selections(0, 1)
+                        .candidates(av -> av.game().view().player(av.controllerId()).library().stream()
+                                .filter(c -> c.optionalCard()
+                                        .map(cd -> cd.get(Card.TYPE) != null
+                                                && cd.get(Card.TYPE).contains("Equipment"))
+                                        .orElse(false))
+                                .map(View::id)
+                                .toList())
+                        .build())
+                .evaluate((game, av) -> {
+                    PlayerView caller = game.view().player(av.controllerId());
+                    View target = av.optionalId(Attributes.TARGET_MINION)
+                            .filter(game::hasView).map(game::getView).orElse(null);
+                    av.optionalId(Attributes.TARGET_CARD)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .filter(eq -> target != null && target.isInPlay()
+                                    && eq.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
+                                    && caller.id().equals(eq.ownerId()))
+                            .ifPresent(eq -> {
+                                int poolCost = parseCost(eq.optionalCard()
+                                        .map(cd -> cd.get(Card.POOL_COST)).orElse(null)) / 2;
+                                int bloodCost = parseCost(eq.optionalCard()
+                                        .map(cd -> cd.get(Card.BLOOD_COST)).orElse(null)) / 2;
+                                if (poolCost > 0 && caller.pool() >= poolCost) {
+                                    StandardGameActions.payPool(game, caller, poolCost);
+                                }
+                                if (bloodCost > 0
+                                        && target.optionalInteger(Attributes.BLOOD, 0) >= bloodCost) {
+                                    StandardGameActions.payBlood(target, bloodCost);
+                                }
+                                eq.set(Attributes.CONTROLLER, target.controllerId());
+                                eq.moveTo(Region.IN_PLAY);
+                                target.attachView(eq);
+                                eq.syncProvidedGameActions();
+                            });
+                    caller.reconcile();
+                    caller.shuffle(caller.library());
+                    game.reconcile();
+                })
+                .build();
+
         return CardBuilder.create(id)
                 .name("Alastor")
                 .type(CardTypes.POLITICAL_ACTION)
+                .attributeEffect(booleanTrueEffect(Card.BLOOD_CURSED, "Alastor (cannot commit diablerie)"))
+                .providedGameAction(equipPrompt)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -704,35 +793,25 @@ public final class PoliticalCardsAtoP {
                                         .filter(game::hasView).map(game::getView)
                                         .ifPresent(target -> {
                                             PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, target);
-                                            target.set(Attributes.OPTION, "alastor:noDiablerie");
                                             PlayerView caller = game.view().player(ref.callingPlayerId());
-                                            caller.library().stream()
-                                                    .filter(c -> c.optionalCard()
+                                            boolean hasEquip = caller.library().stream()
+                                                    .anyMatch(c -> c.optionalCard()
                                                             .map(cd -> cd.get(Card.TYPE) != null
                                                                     && cd.get(Card.TYPE).contains("Equipment"))
-                                                            .orElse(false))
-                                                    .findFirst()
-                                                    .ifPresent(eq -> {
-                                                        int poolCost = parseCost(eq.optionalCard()
-                                                                .map(cd -> cd.get(Card.POOL_COST)).orElse(null)) / 2;
-                                                        int bloodCost = parseCost(eq.optionalCard()
-                                                                .map(cd -> cd.get(Card.BLOOD_COST)).orElse(null)) / 2;
-                                                        if (poolCost > 0 && caller.pool() >= poolCost) {
-                                                            StandardGameActions.payPool(game, caller, poolCost);
-                                                        }
-                                                        if (bloodCost > 0
-                                                                && target.optionalInteger(Attributes.BLOOD, 0) >= bloodCost) {
-                                                            StandardGameActions.payBlood(target, bloodCost);
-                                                        }
-                                                        eq.set(Attributes.CONTROLLER, target.controllerId());
-                                                        eq.moveTo(Region.IN_PLAY);
-                                                        target.attachView(eq);
-                                                        eq.syncProvidedGameActions();
-                                                        game.reconcile();
-                                                    });
+                                                            .orElse(false));
+                                            if (hasEquip) {
+                                                StandardGameActions.openFollowUpPrompt(
+                                                        game,
+                                                        equipPromptId,
+                                                        caller.id(),
+                                                        caller.id(),
+                                                        null,
+                                                        Map.of(Attributes.TARGET_MINION, target.id().toString()));
+                                            }
                                         })))
                         .assignable(vampireWithTitle(Title.INNER_CIRCLE, Title.JUSTICAR))
-                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))))
+                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":enter_combat")
                         .name("Alastor: Enter Combat with Vampire (+1 Stealth)")
                         .action(ActionDefinition.builder()
@@ -768,13 +847,18 @@ public final class PoliticalCardsAtoP {
                                         .filter(game::hasView).map(game::getView)
                                         .ifPresent(target -> PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, target))))
                         .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
-                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))))
+                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .trigger(TriggerDefinitionBuilder.create(id + ":combat_burn")
                         .onMinionEnterTorpor()
                         .matchSubject(false)
                         .effect((game, trigger, ctx) -> {
                             View card = trigger.source(game).orElse(null);
-                            if (card == null || !card.isInPlay() || card.attachedToId().isEmpty()
+                            if (card == null
+                                    || !card.isInPlay()
+                                    || card.isAnyContested()
+                                    || CombatModifier.isPermanentSuppressed(game, card)
+                                    || card.attachedToId().isEmpty()
                                     || game.view().currentCombat().isEmpty()
                                     || !card.attachedToId().get().equals(ctx.subjectId())) {
                                 return;
@@ -810,6 +894,7 @@ public final class PoliticalCardsAtoP {
         return CardBuilder.create(id)
                 .name("Ancient Influence")
                 .type(CardTypes.POLITICAL_ACTION)
+                .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .onStart((game, ref) -> game.view().set(PoliticalCardHelpers.PLAYED_ONCE_PREFIX + id, true))
@@ -824,7 +909,7 @@ public final class PoliticalCardsAtoP {
                                 })))
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(),
-                                (game, s) -> !game.view().optionalBoolean(PoliticalCardHelpers.PLAYED_ONCE_PREFIX + id, false))));
+                                (game, s) -> !wasOncePerGamePlayed(game, id, PoliticalCardHelpers.PLAYED_ONCE_PREFIX + id))));
     }
 
     /**
@@ -856,9 +941,39 @@ public final class PoliticalCardsAtoP {
     private static CardBuilder autoDaFe(String id) {
         BiPredicate<Game, View> targetFilter = allOf(
                 anyOf(isReady(), isInTorpor()), isVampire(), (g, v) -> PoliticalCardHelpers.capacityOf(v) < 8);
+        String choosePromptId = id + ":choose";
+        GameActionDefinition choosePrompt = GameActionDefinitionBuilder.create(choosePromptId)
+                .name("Auto-da-fé: Burn X Pool or Burn Vampire")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Burn X pool to save the vampire, or burn the vampire")
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.PAY, "Burn X pool"),
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.BURN, "Burn vampire")))
+                        .build())
+                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .ifPresent(v -> {
+                            int cost = Math.max(0, 8 - PoliticalCardHelpers.capacityOf(v));
+                            PlayerView ctrl = game.view().player(v.controllerId());
+                            String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.BURN);
+                            if (OptionTokens.PAY.equalsIgnoreCase(choice) && ctrl.pool() >= cost) {
+                                StandardGameActions.payPool(game, ctrl, cost);
+                            } else {
+                                v.burn(Region.ASH_HEAP);
+                            }
+                            game.reconcile();
+                        }))
+                .build();
+
         return CardBuilder.create(id)
                 .name("Auto-da-fé")
                 .type(CardTypes.POLITICAL_ACTION)
+                .providedGameAction(choosePrompt)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -872,7 +987,13 @@ public final class PoliticalCardsAtoP {
                                             int cost = Math.max(0, 8 - PoliticalCardHelpers.capacityOf(v));
                                             PlayerView ctrl = game.view().player(v.controllerId());
                                             if (ctrl.pool() >= cost) {
-                                                StandardGameActions.payPool(game, ctrl, cost);
+                                                StandardGameActions.openFollowUpPrompt(
+                                                        game,
+                                                        choosePromptId,
+                                                        ctrl.id(),
+                                                        ctrl.id(),
+                                                        null,
+                                                        Map.of(Attributes.TARGET_MINION, v.id().toString()));
                                             } else {
                                                 v.burn(Region.ASH_HEAP);
                                                 game.reconcile();
@@ -933,12 +1054,60 @@ public final class PoliticalCardsAtoP {
         return CardBuilder.create(id)
                 .name("Beyond Reproach")
                 .type(CardTypes.POLITICAL_ACTION)
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public Optional<String> actionDefinitionProhibitionReason(
+                            Game game, View source, View actingMinion, String actionDefId) {
+                        if (actingMinion == null || actionDefId == null
+                                || !vampireWithTitle(Title.PRIMOGEN).test(game, actingMinion)) {
+                            return Optional.empty();
+                        }
+                        boolean isPolitical = game.actionDefinitions() != null
+                                && game.actionDefinitions().findById(actionDefId)
+                                .map(ad -> ad.actionKind() == ActionKind.POLITICAL)
+                                .orElse(false);
+                        if (!isPolitical && game.cards() != null) {
+                            try {
+                                Card c = game.cards().byId(actionDefId);
+                                isPolitical = c != null && CardTypes.POLITICAL_ACTION.equals(c.get(Card.TYPE));
+                            } catch (NoSuchElementException ignored) {
+                                // non-card action definition ID (e.g., standard_bleed)
+                            }
+                        }
+                        return isPolitical
+                                ? Optional.of("Beyond Reproach: Primogen cannot attempt political actions")
+                                : Optional.empty();
+                    }
+
+                    @Override
+                    public Optional<String> validateActionAnnouncement(
+                            Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
+                        if (action != null && action.actionKind() == ActionKind.POLITICAL
+                                && actingMinion != null
+                                && vampireWithTitle(Title.PRIMOGEN).test(game, actingMinion)) {
+                            return Optional.of("Beyond Reproach: Primogen cannot attempt political actions");
+                        }
+                        return Optional.empty();
+                    }
+                })
+                .referendumModifier(new net.vekn.vtes.effects.ReferendumModifier() {
+                    @Override
+                    public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
+                        if (referendum == null || minion == null
+                                || referendum.isBloodHunt()
+                                || referendum.action().map(a -> a.actionKind() != ActionKind.POLITICAL).orElse(true)) {
+                            return 0;
+                        }
+                        return vampireWithTitle(Title.PRIMOGEN).test(game, minion) ? -1 : 0;
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .resolvePassed((game, ref) -> PoliticalCardHelpers.putReferendumCardInPlayOnPlayer(
                                         game, ref, game.view().player(ref.callingPlayerId()))))
                         .assignable(vampireWithTitle(Title.PRINCE))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .referendumDefinition(PoliticalCardHelpers.burnCardReferendumDef(id + ":burn_ref:ref", false))
                 .providedGameAction(PoliticalCardHelpers.burnCardReferendumAction(
                         id + ":burn_ref", "Call Referendum to Burn Beyond Reproach", isVampire()));
@@ -946,22 +1115,85 @@ public final class PoliticalCardsAtoP {
 
     /**
      * Builds {@code Blood Siege} ({@code 100210}): requires Archbishop, Priscus, Cardinal, or
-     * Regent; choose a ready Sabbat vampire and a ready Prince -> Prince loses title, card attaches
-     * to Sabbat vampire as Archbishop of that city.
+     * Regent; no action modifiers during/after referendum; any ready vampire can burn 1 blood per
+     * vote gained; choose a ready Sabbat vampire and a ready Prince -> Prince loses title, card
+     * attaches to Sabbat vampire as Archbishop of that city.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder bloodSiege(String id) {
-        BiPredicate<Game, View> sabbatFilter = allOf(isReady(), vampireOfSect(Sect.SABBAT));
+        BiPredicate<Game, View> sabbatFilter = allOf(
+                isReady(), vampireOfSect(Sect.SABBAT), PoliticalCardHelpers.notPersonaNonGrata());
         BiPredicate<Game, View> princeFilter = allOf(isReady(), isVampire(),
                 net.vekn.vtes.cards.CardRequirements.hasActualTitle(Title.PRINCE));
+        String burnVoteId = id + ":burn_blood_for_vote";
+        GameActionDefinition burnVoteAction = GameActionDefinitionBuilder.create(burnVoteId)
+                .name("Blood Siege: Burn 1 Blood on Ready Vampire for +1 Vote")
+                .use()
+                .allowOutOfPlayProvider()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable(allOf(
+                        isPlayer(),
+                        notInInterruptWindow(),
+                        hasActivePoliticalReferendum(),
+                        isPollingReferendum(),
+                        hasImpulse(),
+                        (game, subject) -> subject != null && game.view().currentReferendum()
+                                .filter(ref -> !ref.isBloodHunt()
+                                        && !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
+                                        && ref.action()
+                                        .flatMap(ActionView::optionalCardId)
+                                        .map(id::equals)
+                                        .orElse(false))
+                                .isPresent()
+                                && game.views().anyMatch(v -> subject.id().equals(v.controllerId())
+                                        && isReady().test(game, v)
+                                        && isVampire().test(game, v)
+                                        && !v.isAnyContested()
+                                        && v.optionalInteger(Attributes.BLOOD, 0) >= 1)))
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a ready vampire you control to burn 1 blood for +1 vote")
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
+                        .candidates(av -> av.game().views()
+                                .filter(v -> av.controllerId().equals(v.controllerId())
+                                        && isReady().test(av.game(), v)
+                                        && isVampire().test(av.game(), v)
+                                        && !v.isAnyContested()
+                                        && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                                .map(View::id)
+                                .toList())
+                        .build())
+                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
+                        .filter(game::hasView)
+                        .map(game::getView)
+                        .filter(vamp -> av.controllerId().equals(vamp.controllerId())
+                                && isReady().test(game, vamp)
+                                && isVampire().test(game, vamp)
+                                && !vamp.isAnyContested()
+                                && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                        .ifPresent(vamp -> game.view().currentReferendum()
+                                .filter(ref -> ref.state() == ReferendumState.POLLING
+                                        && !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
+                                        && ref.action().flatMap(ActionView::optionalCardId).map(id::equals).orElse(false))
+                                .ifPresent(ref -> {
+                                    StandardGameActions.payBlood(vamp, 1);
+                                    ref.addMinionBonusVotes(vamp.id(), 1);
+                                    ref.set(Attributes.CONSECUTIVE_PASSES, 0);
+                                })))
+                .build();
+
         return CardBuilder.create(id)
                 .name("Blood Siege")
                 .type(CardTypes.POLITICAL_ACTION)
                 .attributeEffect(Attributes.TITLE, Title.ARCHBISHOP)
+                .providedGameAction(burnVoteAction)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
+                                .onStart((game, ref) -> ref.action()
+                                        .ifPresent(act -> act.set(Attributes.NO_ACTION_MODIFIERS, true)))
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                         .entityTypes(EntityType.MINION, EntityType.CARD)
                                         .regions(Region.READY)
@@ -986,19 +1218,22 @@ public final class PoliticalCardsAtoP {
                                             .or(() -> prince.optionalCard().map(c -> c.get(Card.CITY))
                                                     .filter(s -> !s.isBlank()))
                                             .orElse(null);
-                                    stripTitle(game, prince);
-                                    PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, sabbat);
-                                    if (city != null && !city.isBlank()) {
-                                        ref.action().flatMap(ActionView::sourceCard)
-                                                .ifPresent(c -> c.set(Attributes.CITY, city));
-                                        sabbat.set(Attributes.CITY, city);
+                                    PoliticalCardHelpers.stripTitle(game, prince);
+                                    if (!PoliticalCardHelpers.hasPersonaNonGrata(sabbat)) {
+                                        PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, sabbat);
+                                        if (city != null && !city.isBlank()) {
+                                            ref.action().flatMap(ActionView::sourceCard)
+                                                    .ifPresent(c -> c.set(Attributes.CITY, city));
+                                            sabbat.set(Attributes.CITY, city);
+                                        }
+                                        game.checkTitleContest(sabbat);
                                     }
-                                    game.checkTitleContest(sabbat);
                                     game.reconcile();
                                 }))
                         .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT))
                         .usable(allOf(isReadyAndUnlocked(),
-                                PoliticalCardHelpers.hasMatchingView(sabbatFilter), PoliticalCardHelpers.hasMatchingView(princeFilter))));
+                                PoliticalCardHelpers.hasMatchingView(sabbatFilter), PoliticalCardHelpers.hasMatchingView(princeFilter)))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1018,13 +1253,14 @@ public final class PoliticalCardsAtoP {
                                 .resolvePassed((game, ref) -> PoliticalCardHelpers.putReferendumCardInPlayOnPlayer(
                                         game, ref, game.view().player(ref.callingPlayerId()))))
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), canPayPool(1))))
+                        .usable(allOf(isReadyAndUnlocked(), canPayPool(1)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .trigger(TriggerDefinitionBuilder.create(id + ":unlock_check")
                         .onPhaseBegin(Phase.UNLOCK)
                         .matchSubject(false)
                         .effect((game, trigger, ctx) -> {
                             View card = trigger.source(game).orElse(null);
-                            if (card == null || !card.isInPlay() || card.isContested()) {
+                            if (card == null || !card.isInPlay() || card.isAnyContested()) {
                                 return;
                             }
                             UUID activeId = game.view().activePlayerId();
@@ -1061,7 +1297,9 @@ public final class PoliticalCardsAtoP {
                                         .build())
                                 .resolvePassed((game, ref) -> ref.optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView).map(game::getView)
-                                        .ifPresent(v -> v.set(Attributes.OPTION, "blockBurnBlood:1"))))
+                                        .ifPresent(v -> v.set(
+                                                Attributes.BLOCK_ATTEMPT_BURN_BLOOD,
+                                                v.optionalInteger(Attributes.BLOCK_ATTEMPT_BURN_BLOOD, 0) + 1))))
                         .assignable(vampireOfSect(Sect.CAMARILLA))
                         .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))));
     }
@@ -1140,7 +1378,7 @@ public final class PoliticalCardsAtoP {
      */
     private static CardBuilder confiscation(String id) {
         BiPredicate<Game, View> isInPlayEquipment = (game, v) -> v.isInPlay()
-                && !v.isContested()
+                && !v.isAnyContested()
                 && v.optionalCard()
                 .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains("Equipment"))
                 .orElse(false);
@@ -1299,7 +1537,8 @@ public final class PoliticalCardsAtoP {
                         .assignable(vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.REGENT))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> PoliticalCardHelpers.activePlayers(game).stream()
-                                        .anyMatch(p -> !p.optionalBoolean(TARGET_COUNTER_ATTR, false)))))
+                                        .anyMatch(p -> !p.optionalBoolean(TARGET_COUNTER_ATTR, false))))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_damage")
                         .name("Deploy the Hand: Choose Ready Minion to Take 2 Unpreventable Damage")
                         .use()
@@ -1308,12 +1547,13 @@ public final class PoliticalCardsAtoP {
                         .usable(allOf(
                                 isPlayer(),
                                 inPhase(Phase.UNLOCK),
-                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
-                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && !provider.isUsedThisTurn(id + ":unlock_damage")
                                 && subject instanceof PlayerView active
                                 && !active.isOusted()
@@ -1340,8 +1580,14 @@ public final class PoliticalCardsAtoP {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_edge")
                         .name("Deploy the Hand: Burn Edge to Remove Target Counter")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && game.view().currentGameAction().isEmpty()
+                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                && game.view().currentWindow() != GameWindow.PAY_COST
                                 && subject instanceof PlayerView p
                                 && p.optionalBoolean(TARGET_COUNTER_ATTR, false)
                                 && game.view().hasEdge(p.id()))
@@ -1393,31 +1639,37 @@ public final class PoliticalCardsAtoP {
                                 .resolvePassed((game, ref) -> PoliticalCardHelpers.putReferendumCardInPlayOnPlayer(
                                         game, ref, game.view().player(ref.callingPlayerId()))))
                         .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":enter_combat")
                         .name("Dogs of War: Enter Combat with Minion")
                         .action(ActionDefinition.builder()
-                                .enterCombat())
+                                .enterCombat()
+                                .requiredClans(Clan.BRUJAH_ANTITRIBU))
                         .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null && provider.isInPlay()
-                                && !provider.isContested())
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider))
                         .argument(readyMinionTargetArg()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":cancel_blood_hunt")
                         .name("Dogs of War: Burn to Cancel Blood Hunt on Brujah antitribu")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && game.view().currentGameAction().isEmpty()
                                 && Objects.equals(provider.controllerId(), subject.id())
                                 && game.view().currentReferendum()
-                                .filter(r -> StandardGameActions.BLOOD_HUNT_REFERENDUM
-                                        .equals(r.definition().id()))
+                                .filter(ReferendumView::isBloodHunt)
                                 .flatMap(ReferendumView::targetMinion)
                                 .map(m -> hasClan(Clan.BRUJAH_ANTITRIBU).test(game, m))
                                 .orElse(false))
                         .evaluate((game, av) -> {
                             av.provider().ifPresent(p -> StandardGameActions.burnPermanentToAshHeap(game, p));
-                            game.view().currentReferendum().ifPresent(ReferendumView::failFromEffect);
+                            game.view().currentReferendum().ifPresent(r -> r.cancel(av.controllerId()));
                         }))
                 .referendumDefinition(PoliticalCardHelpers.burnCardReferendumDef(id + ":burn_ref:ref", false))
                 .providedGameAction(PoliticalCardHelpers.burnCardReferendumAction(
@@ -1586,15 +1838,25 @@ public final class PoliticalCardsAtoP {
                                     PoliticalCardHelpers.putReferendumCardInPlayOnPlayer(game, ref, game.view().player(ref.callingPlayerId()));
                                 }))
                         .assignable(vampireWithSuperior("mel"))
-                        .usable(allOf(isReadyAndUnlocked(), hasOlderVampire)))
+                        .usable(allOf(isReadyAndUnlocked(), hasOlderVampire))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":end_combat")
                         .name("Fanfare for Elysium: Burn to End Combat")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
-                        .usable(allOf(isPlayer(), hasActiveCombat(), inCombatStep(CombatStep.BEFORE_RANGE)))
+                        .usable(allOf(
+                                isPlayer(),
+                                hasActiveCombat(),
+                                inCombatStep(CombatStep.BEFORE_RANGE),
+                                (game, subject) -> game != null
+                                        && game.view().currentGameAction().isEmpty()
+                                        && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                        && game.view().currentWindow() != GameWindow.PAY_COST))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && subject instanceof PlayerView p
                                 && p.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> {
@@ -1663,12 +1925,19 @@ public final class PoliticalCardsAtoP {
                                 })))
                         .assignable(vampireOfSect(Sect.ANARCH))
                         .usable(allOf(isReadyAndUnlocked(),
-                                (game, actor) -> MasterLocationActions.countAttachedCards(actor, id) == 0)))
+                                (game, actor) -> MasterLocationActions.countAttachedCards(actor, id) == 0))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_anarch")
                         .name("Firebrand: Burn 1 Blood to Unlock Younger Anarch")
                         .use()
                         .assignable(vampireOfSect(Sect.ANARCH))
-                        .usable(allOf(inPhase(Phase.MINION), isReady(), canPayBlood(1)))
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                inWindow(GameWindow.MINION_PHASE_ACTION),
+                                isActivePlayer(),
+                                isReady(),
+                                canPayBlood(1),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> providerAttachedToSubject().test(game, provider, subject)
                                 && game.views().anyMatch(v -> !v.id().equals(subject.id())
                                 && isReady().test(game, v)
@@ -1716,6 +1985,7 @@ public final class PoliticalCardsAtoP {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder firstTraditionTheMasquerade(String id) {
+        String unlockActionId = id + ":unlock_burn";
         return CardBuilder.create(id)
                 .name("First Tradition: The Masquerade")
                 .type(CardTypes.POLITICAL_ACTION)
@@ -1724,32 +1994,70 @@ public final class PoliticalCardsAtoP {
                                 .resolvePassed((game, ref) -> {
                                     PlayerView caller = game.view().player(ref.callingPlayerId());
                                     PoliticalCardHelpers.putReferendumCardInPlayOnPlayer(game, ref, caller);
-                                    ref.action().flatMap(ActionView::sourceCard)
-                                            .ifPresent(c -> c.set(Attributes.COUNTERS, 6));
+                                    ref.action().flatMap(ActionView::sourceCard).ifPresent(c -> {
+                                        c.set(Attributes.FIRST_TRADITION_PAID_POOL, 0);
+                                        c.set(Attributes.FIRST_TRADITION_SKIPPED_TURNS, 0);
+                                    });
                                 }))
                         .assignable(vampireWithTitle(Title.PRINCE, Title.JUSTICAR))
-                        .usable(isReadyAndUnlocked()))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_burn")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, ctx) -> {
-                            View card = trigger.source(game).orElse(null);
-                            UUID activeId = game.view().activePlayerId();
-                            if (card == null || !card.isInPlay() || card.isContested() || activeId == null) {
-                                return;
-                            }
-                            PlayerView active = game.view().player(activeId);
-                            StandardGameActions.payPool(game, active, 2);
-                            if (activeId.equals(card.controllerId())) {
-                                int rem = card.optionalInteger(Attributes.COUNTERS, 6) - 2;
-                                if (rem <= 0) {
-                                    StandardGameActions.burnPermanentToAshHeap(game, card);
-                                } else {
-                                    card.set(Attributes.COUNTERS, rem);
-                                }
-                            }
-                        })
-                        .build());
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create(unlockActionId)
+                        .name("First Tradition: The Masquerade: Burn 2 Pool or Skip Turn")
+                        .use()
+                        .mandatory()
+                        .allowOutOfTurn()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && !provider.isUsedThisTurn(unlockActionId)
+                                && subject instanceof PlayerView active
+                                && !active.isOusted())
+                        .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                                .description("Burn 2 pool for First Tradition: The Masquerade or skip your entire turn")
+                                .options(List.of(
+                                        new ArgumentPromptSpec.OptionItem(OptionTokens.PAY, "Burn 2 pool"),
+                                        new ArgumentPromptSpec.OptionItem("SKIP", "Skip entire turn")))
+                                .build())
+                        .evaluate((game, av) -> av.provider()
+                                .filter(card -> card.isInPlay()
+                                        && !card.isAnyContested()
+                                        && !CombatModifier.isPermanentSuppressed(game, card)
+                                        && !card.isUsedThisTurn(unlockActionId))
+                                .ifPresent(card -> {
+                                    card.markUsedThisTurn(unlockActionId);
+                                    PlayerView active = game.view().player(av.controllerId());
+                                    String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.PAY);
+                                    boolean isController = active.id().equals(card.controllerId());
+                                    if ("SKIP".equalsIgnoreCase(choice)) {
+                                        if (isController) {
+                                            int skipped = card.optionalInteger(Attributes.FIRST_TRADITION_SKIPPED_TURNS, 0) + 1;
+                                            card.set(Attributes.FIRST_TRADITION_SKIPPED_TURNS, skipped);
+                                            if (skipped >= 3) {
+                                                StandardGameActions.burnPermanentToAshHeap(game, card);
+                                            }
+                                        }
+                                        game.view().nextTurn();
+                                    } else {
+                                        StandardGameActions.payPool(game, active, 2);
+                                        if (isController) {
+                                            int paid = card.optionalInteger(Attributes.FIRST_TRADITION_PAID_POOL, 0) + 2;
+                                            card.set(Attributes.FIRST_TRADITION_PAID_POOL, paid);
+                                            if (paid >= 6) {
+                                                StandardGameActions.burnPermanentToAshHeap(game, card);
+                                            }
+                                        }
+                                    }
+                                    game.reconcile();
+                                })));
     }
 
     /**
@@ -1838,14 +2146,20 @@ public final class PoliticalCardsAtoP {
                         .assignable(allOf(vampireOfSect(Sect.SABBAT), isTitled()))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> PoliticalCardHelpers.activePlayers(game).stream()
-                                        .anyMatch(p -> MasterLocationActions.countAttachedCards(p, id) == 0))))
+                                        .anyMatch(p -> MasterLocationActions.countAttachedCards(p, id) == 0)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_edge")
                         .name("Hand Intervention: Burn the Edge to Burn")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && game.view().currentGameAction().isEmpty()
+                                && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
+                                && game.view().currentWindow() != GameWindow.PAY_COST
                                 && subject instanceof PlayerView p
                                 && Optional.of(p.id()).equals(provider.optionalId(Attributes.ATTACHED_TO))
                                 && game.view().hasEdge(p.id()))
@@ -1873,7 +2187,8 @@ public final class PoliticalCardsAtoP {
                                 .resolvePassed((game, ref) -> ref.callingMinion()
                                         .ifPresent(actor -> PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, actor))))
                         .assignable(vampireOfSect(Sect.LAIBON))
-                        .usable(allOf(isReadyAndUnlocked(), notHasAttachedCard(id))));
+                        .usable(allOf(isReadyAndUnlocked(), notHasAttachedCard(id)))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1901,12 +2216,10 @@ public final class PoliticalCardsAtoP {
                                         .build())
                                 .resolvePassed((game, ref) -> ref.optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView).map(game::getView)
-                                        .ifPresent(v -> {
-                                            PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v);
-                                            v.set(Attributes.OPTION, "blockBurnBlood:1");
-                                        })))
+                                        .ifPresent(v -> PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v))))
                         .assignable(vampireOfClan(Clan.MINISTRY))
-                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))));
+                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter)))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -1965,9 +2278,41 @@ public final class PoliticalCardsAtoP {
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
+    private static final String BLOOD_HUNT_ACTION_CARD_ID = "100202";
+
+    private static List<UUID> findImperatorBloodHuntCards(Game game, UUID controllerId) {
+        if (game == null || controllerId == null) {
+            return List.of();
+        }
+        return game.views()
+                .filter(v -> controllerId.equals(v.controllerId())
+                        && BLOOD_HUNT_ACTION_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP))
+                .map(View::id)
+                .toList();
+    }
+
+    private static List<UUID> findImperatorBloodHuntTargets(Game game) {
+        if (game == null) {
+            return List.of();
+        }
+        return game.views()
+                .filter(v -> isReady().test(game, v)
+                        && isVampire().test(game, v)
+                        && !v.isAnyContested()
+                        && !vampireWithTitle(Title.PRINCE, Title.JUSTICAR, Title.INNER_CIRCLE).test(game, v))
+                .map(View::id)
+                .toList();
+    }
+
     private static CardBuilder imperator(String id) {
         BiPredicate<Game, View> targetFilter = allOf(
-                anyOf(isReady(), isInTorpor()), vampireOfSect(Sect.CAMARILLA), hasMinCapacity(8));
+                anyOf(isReady(), isInTorpor()),
+                vampireOfSect(Sect.CAMARILLA),
+                hasMinCapacity(8),
+                PoliticalCardHelpers.notPersonaNonGrata());
+        String playBhId = id + ":play_blood_hunt";
         return CardBuilder.create(id)
                 .name("Imperator")
                 .type(CardTypes.POLITICAL_ACTION)
@@ -1981,7 +2326,7 @@ public final class PoliticalCardsAtoP {
                             View source,
                             View minion) {
                         if (ref == null || source == null || minion == null
-                                || !source.isInPlay() || source.isContested()
+                                || !source.isInPlay() || source.isAnyContested()
                                 || !source.attachedToId().filter(minion.id()::equals).isPresent()) {
                             return 0;
                         }
@@ -2002,11 +2347,72 @@ public final class PoliticalCardsAtoP {
                                 .resolvePassed((game, ref) -> ref.optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView).map(game::getView)
                                         .ifPresent(v -> {
-                                            PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v);
-                                            game.checkTitleContest(v);
+                                            if (!PoliticalCardHelpers.hasPersonaNonGrata(v)) {
+                                                PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v);
+                                                game.checkTitleContest(v);
+                                            }
                                         })))
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))));
+                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter)))
+                        .usable(StandardGameActions.handProviderUsable()))
+                .providedGameAction(GameActionDefinitionBuilder.create(playBhId)
+                        .name("Imperator: Play Blood Hunt from Hand or Ash Heap as a Prince")
+                        .action(ActionDefinition.builder(playBhId)
+                                .baseStealth(1)
+                                .directed(true)
+                                .resolveAction((game, action) -> action.targetMinion().ifPresent(target ->
+                                        action.targetCard()
+                                                .filter(c -> BLOOD_HUNT_ACTION_CARD_ID.equals(
+                                                        c.optionalString(Attributes.CARD_ID).orElse(null)))
+                                                .ifPresent(bhCard -> {
+                                                    bhCard.moveTo(Region.IN_PLAY);
+                                                    target.attachView(bhCard);
+                                                    bhCard.syncProvidedGameActions();
+                                                    game.reconcile();
+                                                }))))
+                        .evaluate((game, av) -> av.optionalId(Attributes.TARGET_CARD)
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .filter(c -> BLOOD_HUNT_ACTION_CARD_ID.equals(
+                                        c.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .ifPresent(bhCard -> {
+                                    boolean fromHand = bhCard.optionalEnum(Attributes.REGION, Region.class, null)
+                                            == Region.HAND;
+                                    UUID ownerId = bhCard.controllerId();
+                                    bhCard.moveTo(Region.AS_IS_PLAYED);
+                                    av.set(Attributes.SOURCE_CARD, bhCard.id());
+                                    av.set(Attributes.CARD_ID, BLOOD_HUNT_ACTION_CARD_ID);
+                                    if (fromHand) {
+                                        av.set(Attributes.PLAYED_FROM_HAND_CARD, bhCard.id());
+                                        if (ownerId != null) {
+                                            PlayerView ctrl = game.view().player(ownerId);
+                                            if (ctrl != null) {
+                                                ctrl.reconcile();
+                                            }
+                                            net.vekn.vtes.events.GameEventHandler.enqueueDrawToHandSize(game, ownerId);
+                                        }
+                                    }
+                                }))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .entityTypes(EntityType.CARD)
+                                .regions(Region.HAND, Region.ASH_HEAP)
+                                .candidates(av -> findImperatorBloodHuntCards(av.game(), av.controllerId()))
+                                .build())
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.READY)
+                                .candidates(av -> findImperatorBloodHuntTargets(av.game()))
+                                .build())
+                        .assignable(isVampire())
+                        .usable(allOf(
+                                inPhase(Phase.MINION),
+                                isActivePlayer(),
+                                isReadyAndUnlocked(),
+                                (game, actor) -> actor != null
+                                        && !actor.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                                        && !findImperatorBloodHuntCards(game, actor.controllerId()).isEmpty()
+                                        && !findImperatorBloodHuntTargets(game).isEmpty()))
+                        .usable(PoliticalCardHelpers.providerAttachedToMinion()));
     }
 
     /**
@@ -2017,10 +2423,45 @@ public final class PoliticalCardsAtoP {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder informationExchange(String id) {
+        String discardPromptId = id + ":discard";
+        GameActionDefinition discardPrompt = GameActionDefinitionBuilder.create(discardPromptId)
+                .name("Information Exchange: Choose Up to 1 Card to Discard from Chosen Methuselah's Hand")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose up to 1 card from the chosen Methuselah's hand to discard")
+                        .entityTypes(EntityType.CARD)
+                        .regions(Region.HAND)
+                        .selections(0, 1)
+                        .candidates(av -> av.optionalId(Attributes.TARGET_PLAYER)
+                                .filter(av.game()::hasView)
+                                .map(pid -> av.game().view().player(pid).hand().stream()
+                                        .map(View::id)
+                                        .toList())
+                                .orElse(List.of()))
+                        .build())
+                .evaluate((game, av) -> av.optionalId(Attributes.TARGET_PLAYER)
+                        .filter(game::hasView)
+                        .map(game.view()::player)
+                        .ifPresent(chosen -> {
+                            av.optionalId(Attributes.TARGET_CARD)
+                                    .filter(game::hasView)
+                                    .map(cid -> game.getView(cid, CardView.class))
+                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                            && chosen.id().equals(c.ownerId()))
+                                    .ifPresent(chosen::discardCard);
+                            chosen.reconcile();
+                            game.reconcile();
+                        }))
+                .build();
+
         return CardBuilder.create(id)
                 .name("Information Exchange")
                 .type(CardTypes.POLITICAL_ACTION)
                 .clan("Nosferatu")
+                .providedGameAction(discardPrompt)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(PoliticalReferendumActions.playerPoolAllocationArgument(
@@ -2042,8 +2483,17 @@ public final class PoliticalCardsAtoP {
                                     ref.targetPlayer().ifPresent(chosen -> {
                                         List<CardView> hand = chosen.hand();
                                         if (!hand.isEmpty()) {
-                                            hand.get(0).moveTo(Region.ASH_HEAP);
-                                            game.reconcile();
+                                            UUID callerId = ref.callingPlayerId();
+                                            for (CardView hc : hand) {
+                                                hc.set(Attributes.PRIVATE_PEEK_VIEWER, callerId);
+                                            }
+                                            StandardGameActions.openFollowUpPrompt(
+                                                    game,
+                                                    discardPromptId,
+                                                    callerId,
+                                                    callerId,
+                                                    null,
+                                                    Map.of(Attributes.TARGET_PLAYER, chosen.id().toString()));
                                         }
                                     });
                                 }))
@@ -2061,7 +2511,7 @@ public final class PoliticalCardsAtoP {
      */
     private static CardBuilder investiture(String id) {
         BiPredicate<Game, View> targetFilter = allOf(
-                anyOf(isReady(), isInTorpor()), vampireOfSect(Sect.SABBAT));
+                anyOf(isReady(), isInTorpor()), vampireOfSect(Sect.SABBAT), PoliticalCardHelpers.notPersonaNonGrata());
         return CardBuilder.create(id)
                 .name("Investiture")
                 .type(CardTypes.POLITICAL_ACTION)
@@ -2082,9 +2532,14 @@ public final class PoliticalCardsAtoP {
                                         .build())
                                 .resolvePassed((game, ref) -> ref.optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView).map(game::getView)
-                                        .ifPresent(v -> PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v))))
+                                        .ifPresent(v -> {
+                                            if (!PoliticalCardHelpers.hasPersonaNonGrata(v)) {
+                                                PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v);
+                                            }
+                                        })))
                         .assignable(vampireWithTitle(Title.CARDINAL, Title.REGENT))
-                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))));
+                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter)))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -2105,14 +2560,20 @@ public final class PoliticalCardsAtoP {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder jerichoFounding(String id) {
+        String promptId = id + ":repay_or_burn";
         return PoliticalCardHelpers.simplePolitical(id, "Jericho Founding",
                 allOf(isVampire(), not(hasSect(Sect.CAMARILLA))),
                 isReadyAndUnlocked(),
-                (game, ref) -> game.views()
-                        .filter(v -> v.isInPlay()
-                                && v.optionalCard().map(Card::isLocation).orElse(false))
-                        .toList()
-                        .forEach(loc -> StandardGameActions.burnPermanentToAshHeap(game, loc)));
+                (game, ref) -> {
+                    List<View> locations = game.views()
+                            .filter(v -> v.isInPlay()
+                                    && v.optionalCard().map(Card::isLocation).orElse(false))
+                            .sorted(Comparator.comparing(v -> v.id().toString()))
+                            .toList();
+                    PoliticalCardHelpers.enqueueRepayOrBurnTargets(game, locations, promptId);
+                })
+                .providedGameAction(PoliticalCardHelpers.repayOrBurnPromptDef(
+                        promptId, "Jericho Founding", "Location"));
     }
 
     /**
@@ -2166,14 +2627,17 @@ public final class PoliticalCardsAtoP {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder kindredSegregation(String id) {
+        String promptId = id + ":repay_or_burn";
         return PoliticalCardHelpers.simplePolitical(id, "Kindred Segregation", isVampire(), isReadyAndUnlocked(),
-                (game, ref) -> game.views()
-                        .filter(v -> v.isInPlay() && isAlly().test(game, v))
-                        .toList()
-                        .forEach(ally -> {
-                            ally.burn(Region.ASH_HEAP);
-                            game.reconcile();
-                        }));
+                (game, ref) -> {
+                    List<View> allies = game.views()
+                            .filter(v -> v.isInPlay() && isAlly().test(game, v))
+                            .sorted(Comparator.comparing(v -> v.id().toString()))
+                            .toList();
+                    PoliticalCardHelpers.enqueueRepayOrBurnTargets(game, allies, promptId);
+                })
+                .providedGameAction(PoliticalCardHelpers.repayOrBurnPromptDef(
+                        promptId, "Kindred Segregation", "Ally"));
     }
 
     /**
@@ -2188,12 +2652,25 @@ public final class PoliticalCardsAtoP {
         return CardBuilder.create(id)
                 .name("Kuta")
                 .type(CardTypes.POLITICAL_ACTION)
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public boolean isBlockingForbidden(
+                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                        if (source == null || actor == null || candidateBlocker == null
+                                || !source.attachedToId().map(candidateBlocker.id()::equals).orElse(false)
+                                || !isVampire().test(game, actor)) {
+                            return false;
+                        }
+                        return PoliticalCardHelpers.capacityOf(actor)
+                                > PoliticalCardHelpers.capacityOf(candidateBlocker);
+                    }
+                })
                 .costModifier(ctx -> {
                     if (ctx == null || ctx.payingMinion() == null || ctx.card() == null) {
                         return CostModifier.CostDelta.ZERO;
                     }
                     boolean hasKuta = ctx.payingMinion().attachedViews().stream()
-                            .anyMatch(att -> att.isInPlay() && !att.isContested()
+                            .anyMatch(att -> att.isInPlay() && !att.isAnyContested()
                                     && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
                     if (!hasKuta) {
                         return CostModifier.CostDelta.ZERO;
@@ -2227,7 +2704,8 @@ public final class PoliticalCardsAtoP {
                             int cap = PoliticalCardHelpers.capacityOf(s);
                             return game.views().anyMatch(v -> anyOf(isReady(), isInTorpor()).test(game, v)
                                     && isVampire().test(game, v) && PoliticalCardHelpers.capacityOf(v) <= 6 && PoliticalCardHelpers.capacityOf(v) < cap);
-                        })))
+                        }))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .referendumDefinition(PoliticalCardHelpers.burnCardReferendumDef(id + ":burn_ref:ref", false))
                 .providedGameAction(PoliticalCardHelpers.burnCardReferendumAction(
                         id + ":burn_ref", "Call Referendum to Burn Kuta", isVampire()));
@@ -2242,12 +2720,37 @@ public final class PoliticalCardsAtoP {
      */
     private static CardBuilder legacyOfPander(String id) {
         return permanentPoliticalWithBurnRef(
-                id, "Legacy of Pander", vampireOfSect(Sect.SABBAT), vampireOfSect(Sect.SABBAT));
+                id, "Legacy of Pander", vampireOfSect(Sect.SABBAT), vampireOfSect(Sect.SABBAT))
+                .referendumModifier(new net.vekn.vtes.effects.ReferendumModifier() {
+                    @Override
+                    public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
+                        if (minion == null || !isReady().test(game, minion)) {
+                            return 0;
+                        }
+                        return vampireOfClan(Clan.PANDER).test(game, minion)
+                                && !isTitled().test(game, minion)
+                                ? 1
+                                : 0;
+                    }
+                });
+    }
+
+    private static List<UUID> lextalionisCandidates(Game game, UUID callerPlayerId) {
+        if (game == null || callerPlayerId == null || !game.hasView(callerPlayerId)) {
+            return List.of();
+        }
+        PlayerView caller = game.view().player(callerPlayerId);
+        int callerLastTurn = caller.optionalInteger(Attributes.LAST_TURN_NUMBER, 0);
+        return PoliticalCardHelpers.activePlayers(game).stream()
+                .filter(p -> p.optionalInteger(Attributes.LAST_VP_GAINED_TURN, -1) > callerLastTurn)
+                .map(View::id)
+                .toList();
     }
 
     /**
-     * Builds {@code Lextalionis} ({@code 101099}): choose a Methuselah -> lock all their minions
-     * and they do not unlock during their next unlock phase.
+     * Builds {@code Lextalionis} ({@code 101099}): choose a Methuselah who received a victory point
+     * since your last turn -> lock all their minions and they do not unlock during their next
+     * unlock phase.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -2260,7 +2763,7 @@ public final class PoliticalCardsAtoP {
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
                                         .entityTypes(EntityType.PLAYER)
-                                        .candidates(av -> PoliticalCardHelpers.activePlayers(av.game()).stream().map(View::id).toList())
+                                        .candidates(av -> lextalionisCandidates(av.game(), av.controllerId()))
                                         .build())
                                 .resolvePassed((game, ref) -> ref.targetPlayerId().ifPresent(pid -> game.views()
                                         .filter(v -> pid.equals(v.controllerId())
@@ -2271,7 +2774,8 @@ public final class PoliticalCardsAtoP {
                                             m.set(Attributes.SKIP_NEXT_UNLOCK, true);
                                         }))))
                         .assignable(isVampire())
-                        .usable(isReadyAndUnlocked()));
+                        .usable(allOf(isReadyAndUnlocked(),
+                                (game, s) -> s != null && !lextalionisCandidates(game, s.controllerId()).isEmpty())));
     }
 
     /**
@@ -2355,17 +2859,94 @@ public final class PoliticalCardsAtoP {
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
+    private static void openNextMightOfCamarillaPrompt(Game game, String promptId) {
+        List<UUID> queue = new ArrayList<>(PoliticalCardHelpers.parseUuidCsv(
+                game.view().optionalString(Attributes.MIGHT_OF_CAMARILLA_QUEUE).orElse("")));
+        while (!queue.isEmpty()) {
+            UUID pid = queue.removeFirst();
+            game.view().set(Attributes.MIGHT_OF_CAMARILLA_QUEUE,
+                    queue.isEmpty() ? null : PoliticalCardHelpers.encodeUuidCsv(queue));
+            if (!game.hasView(pid)) {
+                continue;
+            }
+            PlayerView p = game.view().player(pid);
+            if (p.isOusted()) {
+                continue;
+            }
+            List<CardView> uncs = p.uncontrolled().stream()
+                    .filter(v -> isVampire().test(game, v))
+                    .toList();
+            if (uncs.isEmpty()) {
+                continue;
+            }
+            if (uncs.size() == 1) {
+                uncs.getFirst().burn(Region.ASH_HEAP);
+                game.reconcile();
+                continue;
+            }
+            StandardGameActions.openFollowUpPrompt(game, promptId, pid, pid, null, Map.of());
+            return;
+        }
+        game.view().set(Attributes.MIGHT_OF_CAMARILLA_QUEUE, (String) null);
+    }
+
     private static CardBuilder mightOfTheCamarilla(String id) {
+        String choosePromptId = id + ":choose_burn";
+        GameActionDefinition choosePrompt = GameActionDefinitionBuilder.create(choosePromptId)
+                .name("Might of the Camarilla: Choose an Uncontrolled Vampire to Burn")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose one of your uncontrolled vampires to burn")
+                        .entityTypes(EntityType.CARD, EntityType.MINION)
+                        .regions(Region.UNCONTROLLED)
+                        .candidates(av -> av.game().view().player(av.controllerId()).uncontrolled().stream()
+                                .filter(v -> isVampire().test(av.game(), v))
+                                .map(View::id)
+                                .toList())
+                        .build())
+                .evaluate((game, av) -> {
+                    av.optionalId(Attributes.TARGET_MINION)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .filter(u -> u.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                    && av.controllerId().equals(u.controllerId())
+                                    && isVampire().test(game, u))
+                            .ifPresent(u -> {
+                                u.burn(Region.ASH_HEAP);
+                                game.reconcile();
+                            });
+                    openNextMightOfCamarillaPrompt(game, choosePromptId);
+                })
+                .build();
+
         return PoliticalCardHelpers.simplePolitical(id, "Might of the Camarilla",
                 vampireWithTitle(Title.JUSTICAR, Title.INNER_CIRCLE),
                 isReadyAndUnlocked(),
-                (game, ref) -> PoliticalCardHelpers.activePlayers(game).forEach(p -> p.uncontrolled().stream()
-                        .filter(v -> isVampire().test(game, v))
-                        .findFirst()
-                        .ifPresent(u -> {
-                            u.burn(Region.ASH_HEAP);
+                (game, ref) -> {
+                    List<UUID> promptPlayers = new ArrayList<>();
+                    for (PlayerView p : PoliticalCardHelpers.activePlayers(game)) {
+                        List<CardView> uncs = p.uncontrolled().stream()
+                                .filter(v -> isVampire().test(game, v))
+                                .toList();
+                        if (uncs.size() == 1) {
+                            uncs.getFirst().burn(Region.ASH_HEAP);
                             game.reconcile();
-                        })));
+                        } else if (uncs.size() > 1) {
+                            promptPlayers.add(p.id());
+                        }
+                    }
+                    if (!promptPlayers.isEmpty()) {
+                        game.view().set(Attributes.MIGHT_OF_CAMARILLA_QUEUE,
+                                PoliticalCardHelpers.encodeUuidCsv(promptPlayers));
+                        if (game.view().currentGameAction().isEmpty()) {
+                            openNextMightOfCamarillaPrompt(game, choosePromptId);
+                        }
+                    }
+                })
+                .providedGameAction(choosePrompt);
     }
 
     /**
@@ -2382,6 +2963,8 @@ public final class PoliticalCardsAtoP {
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
+                                .onStart((game, ref) -> game.view().set(
+                                        Attributes.MY_KIN_CALLED_TURN, game.view().turnNumber()))
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINIONS)
                                         .entityTypes(EntityType.MINION, EntityType.CARD)
                                         .regions(Region.READY)
@@ -2406,7 +2989,9 @@ public final class PoliticalCardsAtoP {
                                 }))
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(), canPayBlood(1),
-                                (game, actor) -> !eligibleKinTargets(game, actor).isEmpty())));
+                                (game, actor) -> game.view().optionalInteger(Attributes.MY_KIN_CALLED_TURN, -1)
+                                        != game.view().turnNumber()
+                                        && !eligibleKinTargets(game, actor).isEmpty())));
     }
 
     /**
@@ -2422,6 +3007,12 @@ public final class PoliticalCardsAtoP {
         return CardBuilder.create(id)
                 .name("National Guard Support")
                 .type(CardTypes.POLITICAL_ACTION)
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
+                        return action != null && action.isDirected() ? -1 : 0;
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .resolvePassed((game, ref) -> PoliticalCardHelpers.putReferendumCardInPlayOnPlayer(
@@ -2429,7 +3020,8 @@ public final class PoliticalCardsAtoP {
                         .assignable(allOf(isVampire(), isTitled()))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> game.views().noneMatch(v -> v.isInPlay()
-                                        && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))))))
+                                        && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_counter")
                         .name("National Guard Support: Add 1 Counter")
                         .use()
@@ -2438,12 +3030,13 @@ public final class PoliticalCardsAtoP {
                         .usable(allOf(
                                 isPlayer(),
                                 inPhase(Phase.UNLOCK),
-                                net.vekn.vtes.cards.CardRequirements.inWindow(net.vekn.vtes.enums.GameWindow.UNLOCK_PHASE),
-                                net.vekn.vtes.cards.CardRequirements.isActivePlayer(),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && !provider.isUsedThisTurn(id + ":unlock_counter")
                                 && subject != null
                                 && subject.id().equals(provider.controllerId()))
@@ -2478,10 +3071,14 @@ public final class PoliticalCardsAtoP {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .bonusVoteClan("Guruhi")
+                                .onStart((game, ref) -> ref.set(Attributes.IGNORE_MAGAJI_FOR_VOTES, true))
                                 .resolvePassed((game, ref) -> ref.callingMinion()
-                                        .ifPresent(actor -> PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, actor))))
+                                        .filter(actor -> !PoliticalCardHelpers.hasPersonaNonGrata(actor))
+                                        .ifPresent(actor ->
+                                                PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, actor))))
                         .assignable(allOf(vampireOfSect(Sect.LAIBON), hasMinCapacity(5)))
-                        .usable(isReadyAndUnlocked()));
+                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.notPersonaNonGrata()))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     private static int parseCost(String raw) {
@@ -2545,13 +3142,19 @@ public final class PoliticalCardsAtoP {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder peaceTreaty(String id) {
+        String promptId = id + ":repay_or_burn";
         return PoliticalCardHelpers.simplePolitical(id, "Peace Treaty", isVampire(), isReadyAndUnlocked(),
-                (game, ref) -> game.views()
-                        .filter(v -> v.isInPlay() && v.optionalCard()
-                                .map(c -> c.weaponDefinition().isPresent())
-                                .orElse(false))
-                        .toList()
-                        .forEach(w -> StandardGameActions.burnPermanentToAshHeap(game, w)));
+                (game, ref) -> {
+                    List<View> weapons = game.views()
+                            .filter(v -> v.isInPlay() && v.optionalCard()
+                                    .map(c -> c.weaponDefinition().isPresent())
+                                    .orElse(false))
+                            .sorted(Comparator.comparing(v -> v.id().toString()))
+                            .toList();
+                    PoliticalCardHelpers.enqueueRepayOrBurnTargets(game, weapons, promptId);
+                })
+                .providedGameAction(PoliticalCardHelpers.repayOrBurnPromptDef(
+                        promptId, "Peace Treaty", "Weapon"));
     }
 
     private static void penalizeTitledVotes(Game game, ReferendumView ref) {
@@ -2560,6 +3163,10 @@ public final class PoliticalCardsAtoP {
                         && isTitled().test(game, v)
                         && !vampireWithTitle(Title.PRISCUS).test(game, v))
                 .forEach(v -> ref.addMinionBonusVotes(v.id(), -1));
+        ref.set(Attributes.PRISCUS_BALLOT_PENALTY,
+                ref.optionalInteger(Attributes.PRISCUS_BALLOT_PENALTY, 0) + 1);
+        ref.set(Attributes.EDGE_VOTE_BONUS,
+                ref.optionalInteger(Attributes.EDGE_VOTE_BONUS, 0) + 1);
     }
 
     private static CardBuilder permanentPoliticalWithBurnRef(
@@ -2575,7 +3182,8 @@ public final class PoliticalCardsAtoP {
                                 .resolvePassed((game, ref) -> PoliticalCardHelpers.putReferendumCardInPlayOnPlayer(
                                         game, ref, game.view().player(ref.callingPlayerId()))))
                         .assignable(callerAssignable)
-                        .usable(isReadyAndUnlocked()))
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
                 .referendumDefinition(PoliticalCardHelpers.burnCardReferendumDef(id + ":burn_ref:ref", false))
                 .providedGameAction(PoliticalCardHelpers.burnCardReferendumAction(
                         id + ":burn_ref", "Call Referendum to Burn " + name, burnRefCaller));
@@ -2650,6 +3258,18 @@ public final class PoliticalCardsAtoP {
         return CardBuilder.create(id)
                 .name("Persona Non Grata")
                 .type(CardTypes.POLITICAL_ACTION)
+                .attributeEffect(booleanTrueEffect(
+                        Attributes.PERSONA_NON_GRATA_ACTIVE, "Persona Non Grata (cannot gain non-Anarch title)"))
+                .actionModifier(new ActionModifier() {
+                    @Override
+                    public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
+                        if (action != null && action.isDirected() && source != null && actingMinion != null
+                                && source.attachedToId().map(actingMinion.id()::equals).orElse(false)) {
+                            return -1;
+                        }
+                        return 0;
+                    }
+                })
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -2659,17 +3279,15 @@ public final class PoliticalCardsAtoP {
                                         .build())
                                 .resolvePassed((game, ref) -> ref.optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView).map(game::getView)
-                                        .ifPresent(v -> {
-                                            PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v);
-                                            v.set(Attributes.OPTION, "personaNonGrata");
-                                        })))
+                                        .ifPresent(v -> PoliticalCardHelpers.putReferendumCardInPlayOnHost(game, ref, v))))
                         .assignable(allOf(isVampire(), isTitled()))
-                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter))));
+                        .usable(allOf(isReadyAndUnlocked(), PoliticalCardHelpers.hasMatchingView(targetFilter)))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
      * Builds {@code Political Flux} ({@code 101414}): choose a number from 1 to 12 -> sets next
-     * predator oust pool reward to that number.
+     * predator oust pool reward to that number ({@link Attributes#POLITICAL_FLUX_OUST_POOL}).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -2684,15 +3302,15 @@ public final class PoliticalCardsAtoP {
                                         .min(1).max(12).unit("pool").build())
                                 .resolvePassed((game, ref) -> {
                                     int reward = ref.optionalInteger(Attributes.AMOUNT, 6);
-                                    game.view().set(Attributes.OPTION, "politicalFlux:" + reward);
+                                    game.view().set(Attributes.POLITICAL_FLUX_OUST_POOL, reward);
                                 }))
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked()));
     }
 
     /**
-     * Builds {@code Political Stranglehold} ({@code 101417}): max 1/game; each Methuselah gains 3
-     * pool for each vampire they control with capacity 8 or more.
+     * Builds {@code Political Stranglehold} ({@code 101417}): max 1/game (cancel/block-safe); each
+     * Methuselah gains 3 pool for each vampire they control with capacity 8 or more.
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -2702,6 +3320,7 @@ public final class PoliticalCardsAtoP {
         return CardBuilder.create(id)
                 .name("Political Stranglehold")
                 .type(CardTypes.POLITICAL_ACTION)
+                .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .onStart((game, ref) -> game.view().set(flag, true))
@@ -2716,7 +3335,7 @@ public final class PoliticalCardsAtoP {
                                 })))
                         .assignable(isVampire())
                         .usable(allOf(isReadyAndUnlocked(),
-                                (game, s) -> !game.view().optionalBoolean(flag, false))));
+                                (game, s) -> !wasOncePerGamePlayed(game, id, flag))));
     }
 
     /**
@@ -2772,6 +3391,7 @@ public final class PoliticalCardsAtoP {
         return CardBuilder.create(id)
                 .name("Protect Thine Own")
                 .type(CardTypes.POLITICAL_ACTION)
+                .banned()
                 .bloodCost(1)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
@@ -2836,22 +3456,45 @@ public final class PoliticalCardsAtoP {
                                                     .map(View::id).toList();
                                         })
                                         .build())
-                                .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION_2)
-                                        .entityTypes(EntityType.MINION, EntityType.CARD)
-                                        .regions(Region.READY, Region.TORPOR)
-                                        .candidates(av -> PoliticalCardHelpers.matchingViews(av.game(),
-                                                allOf(anyOf(isReady(), isInTorpor()), isVampire())))
+                                .term(AllocationArgument.builder(Attributes.ALLOCATIONS)
+                                        .targetEntityTypes(EntityType.MINION, EntityType.CARD)
+                                        .candidates(av -> {
+                                            UUID victimId = av.optionalId(Attributes.TARGET_MINION).orElse(null);
+                                            return av.game().views()
+                                                    .filter(v -> v.isInPlay()
+                                                            && !v.isAnyContested()
+                                                            && anyOf(isReady(), isInTorpor()).test(av.game(), v)
+                                                            && isVampire().test(av.game(), v)
+                                                            && !v.id().equals(victimId))
+                                                    .map(View::id).toList();
+                                        })
+                                        .exactTotal(3)
+                                        .minTargets(1)
+                                        .minPerTarget(1)
+                                        .unit("blood")
                                         .build())
                                 .resolvePassed((game, ref) -> {
                                     View victim = ref.optionalId(Attributes.TARGET_MINION)
                                             .filter(game::hasView).map(game::getView).orElse(null);
-                                    View recipient = ref.optionalId(Attributes.TARGET_MINION_2)
-                                            .filter(game::hasView).map(game::getView).orElse(null);
-                                    if (victim != null && recipient != null) {
-                                        int move = Math.min(3, victim.optionalInteger(Attributes.BLOOD, 0));
+                                    if (victim == null) {
+                                        return;
+                                    }
+                                    int remaining = victim.optionalInteger(Attributes.BLOOD, 0);
+                                    Map<UUID, Integer> allocs = PoliticalReferendumActions.parseAllocations(
+                                            ref.allocationsRaw().orElse(""));
+                                    for (Map.Entry<UUID, Integer> entry : allocs.entrySet()) {
+                                        if (remaining <= 0) {
+                                            break;
+                                        }
+                                        UUID recId = entry.getKey();
+                                        if (victim.id().equals(recId) || !game.hasView(recId)) {
+                                            continue;
+                                        }
+                                        int move = Math.min(remaining, Math.max(0, entry.getValue()));
                                         if (move > 0) {
                                             StandardGameActions.payBlood(victim, move);
-                                            StandardGameActions.gainBloodCapped(recipient, move);
+                                            StandardGameActions.gainBloodCapped(game.getView(recId), move);
+                                            remaining -= move;
                                         }
                                     }
                                 }))
@@ -2990,6 +3633,8 @@ public final class PoliticalCardsAtoP {
                 .bloodCost("X")
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
+                                .onStart((game, ref) -> ref.action()
+                                        .ifPresent(act -> act.set(Attributes.CANNOT_GAIN_BLOOD_THIS_ACTION, true)))
                                 .term(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                         .entityTypes(EntityType.MINION, EntityType.CARD)
                                         .regions(Region.READY, Region.TORPOR)
@@ -3015,6 +3660,8 @@ public final class PoliticalCardsAtoP {
                                             v.burn(Region.ASH_HEAP);
                                             game.reconcile();
                                         })))
+                        .evaluate((game, av) -> game.view().currentAction()
+                                .ifPresent(act -> act.set(Attributes.CANNOT_GAIN_BLOOD_THIS_ACTION, true)))
                         .variableBloodCost((game, av) -> Math.max(0, av.optionalInteger(Attributes.AMOUNT, 0)))
                         .argument(StandardGameActions.variableBloodCostArgument(Attributes.AMOUNT, 2))
                         .assignable(vampireOfSect(Sect.LAIBON))
@@ -3087,7 +3734,8 @@ public final class PoliticalCardsAtoP {
                                     }
                                 }))
                         .assignable(isVampire())
-                        .usable(allOf(isReadyAndUnlocked(), (game, s) -> PoliticalCardHelpers.activePlayers(game).size() >= 2)))
+                        .usable(allOf(isReadyAndUnlocked(), (game, s) -> PoliticalCardHelpers.activePlayers(game).size() >= 2))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .referendumDefinition(PoliticalCardHelpers.burnCardReferendumDef(id + ":burn_ref:ref", false))
                 .providedGameAction(PoliticalCardHelpers.burnCardReferendumAction(
                         id + ":burn_ref", "Call Referendum to Burn The Meddling of Semsith", isVampire()));

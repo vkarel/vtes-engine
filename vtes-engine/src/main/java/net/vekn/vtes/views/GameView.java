@@ -2358,8 +2358,12 @@ public class GameView extends View {
             victoryPoints += 1;
         }
 
-        // Award victory points and +6 pool to predator, plus any in-play predator oust pool bonuses
-        predator.set(Attributes.POOL, predator.pool() + 6);
+        // Award victory points and +6 pool to predator (or Political Flux override), plus any in-play predator oust pool bonuses
+        int baseOustPool = optionalInteger(Attributes.POLITICAL_FLUX_OUST_POOL, 6);
+        if (optionalInteger(Attributes.POLITICAL_FLUX_OUST_POOL, -1) > 0) {
+            set(Attributes.POLITICAL_FLUX_OUST_POOL, (String) null);
+        }
+        predator.set(Attributes.POOL, predator.pool() + baseOustPool);
         int remainingPredatorVps = victoryPoints;
         // Life Boon (101103) [RTR 19951017] [RTR 19991206] [RTR 20000501]:
         // Next VP(s) predator gains from ousting another Methuselah go to creditor(s) instead.
@@ -2384,6 +2388,7 @@ public class GameView extends View {
                         continue;
                     }
                     creditor.set(Attributes.VICTORY_POINTS, creditor.victoryPoints() + 1);
+                    creditor.set(Attributes.LAST_VP_GAINED_TURN, turnNumber());
                     remainingPredatorVps--;
                     StandardGameActions.burnPermanentToAshHeap(game(), lifeBoon);
                 } else if (lastTwoPlayers && creditorId != null && creditorId.equals(oustedPlayerId)) {
@@ -2397,6 +2402,7 @@ public class GameView extends View {
         }
         if (remainingPredatorVps > 0) {
             predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + remainingPredatorVps);
+            predator.set(Attributes.LAST_VP_GAINED_TURN, turnNumber());
         }
         if (victoryPoints > 0) {
             currentAction().ifPresent(act -> act.recordVpGained(predatorId));

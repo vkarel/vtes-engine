@@ -1800,6 +1800,10 @@ public class ActionView extends View {
                 && Optional.of(candidateMinion.id()).equals(optionalId(Attributes.SOURCE_CARD))) {
             return true;
         }
+        if ("100057".equals(optionalCardId().orElse(null))
+                && !CardRequirements.isTitled().test(game(), candidateMinion)) {
+            return true;
+        }
         View actor = actingMinion();
         if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
                 && !att.isContested()
@@ -2495,6 +2499,7 @@ public class ActionView extends View {
                 .orElse(actingPlayerId());
         View actor = actingMinion();
         applyTerrifyingVisageIfBlocked(blockingPlayerId);
+        applyHierophantIfBlocked();
         // Dónal O'Connor (200364): [RTR 19960530] burn 1 blood from blocking vampire immediately
         // when the block succeeds, before ACTION_BLOCKED reactions can spend that blood.
         if (!actor.isContested()
@@ -2760,6 +2765,7 @@ public class ActionView extends View {
             UUID blockerId = blockingMinionId().orElse(null);
             UUID blockerPlayerId = currentBlockingPlayerId().orElse(actingPlayerId());
             applyTerrifyingVisageIfBlocked(blockerPlayerId);
+            applyHierophantIfBlocked();
             game().view().recordActionStatusLog(
                     blockerPlayerId,
                     blockerId,
@@ -3506,6 +3512,36 @@ public class ActionView extends View {
         }
     }
 
+    private void applyHierophantIfBlocked() {
+        if (optionalBoolean("hierophantBlockedApplied", false)) {
+            return;
+        }
+        View actor = actingMinion();
+        View blocker = blockingMinion().orElse(null);
+        if (actor == null || blocker == null || !CardRequirements.isVampire().test(game(), blocker)) {
+            return;
+        }
+        long hierophantCount = actor.attachedViews().stream()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && "100923".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+        if (hierophantCount > 0) {
+            set("hierophantBlockedApplied", true);
+            int burn = (int) Math.min(blocker.optionalInteger(Attributes.BLOOD, 0), hierophantCount);
+            if (burn > 0) {
+                StandardGameActions.payBlood(blocker, burn);
+                game().view().recordActionStatusLog(
+                        blocker.controllerId(),
+                        blocker.id(),
+                        "100923:blocked",
+                        "Hierophant",
+                        "blocking vampire burned " + burn + " blood");
+            }
+        }
+    }
+
     /**
      * Resets {@link Attributes#CONSECUTIVE_PASSES} to {@code 0} when this action is currently in
      * {@link ActionState#BLOCK_ATTEMPT} so a player-level {@code .use()} stealth or intercept
@@ -3653,6 +3689,10 @@ public class ActionView extends View {
     }
 
     private void startReferendum() {
+        if ("100265".equals(optionalCardId().orElse(null))) {
+            net.vekn.vtes.cards.library.action.ActionShard1StubHelpers.startBujoReferendum(game(), this);
+            return;
+        }
         String refDefId = definition().referendumDefinitionId().orElse(actionDefinitionId());
         ReferendumDefinition refDef = game().referendumDefinitions().byId(refDefId);
         set(Attributes.ACTION_OUTCOME, ActionOutcome.SUCCESSFUL);

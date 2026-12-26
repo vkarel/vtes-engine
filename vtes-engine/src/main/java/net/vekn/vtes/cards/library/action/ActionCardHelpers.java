@@ -145,7 +145,7 @@ public final class ActionCardHelpers {
                         return List.of();
                     }
                     return av.game().views()
-                            .filter(v -> v.isInPlay() && !v.isContested())
+                            .filter(v -> v.isInPlay() && !v.isAnyContested())
                             .filter(v -> filter.test(actor, v))
                             .map(View::id)
                             .toList();
@@ -233,7 +233,7 @@ public final class ActionCardHelpers {
     static List<View> allyOrYoungerReadyMinions(Game game, View subject) {
         int cap = capacityOf_Wave20(subject);
         return game.views()
-                .filter(v -> v.isInPlay() && !v.isContested()
+                .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && isReady().test(game, v)
                         && (isAlly().test(game, v)
                         || (isVampire().test(game, v) && capacityOf_Wave20(v) < cap)))
@@ -245,7 +245,7 @@ public final class ActionCardHelpers {
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(av -> av.game().views()
-                        .filter(v -> v.isInPlay() && !v.isContested()
+                        .filter(v -> v.isInPlay() && !v.isAnyContested()
                                 && isReady().test(av.game(), v)
                                 && isMinion().test(av.game(), v))
                         .map(View::id).toList())
@@ -256,11 +256,14 @@ public final class ActionCardHelpers {
             Game game, ActionView action, View host, java.util.function.Consumer<CardView> customizer) {
         findActionSource(game, action).ifPresent(v -> {
             if (v instanceof CardView card) {
+                card.set(Attributes.CONTROLLER, host.controllerId());
                 card.moveTo(Region.IN_PLAY);
                 host.attachView(card);
                 if (customizer != null) {
                     customizer.accept(card);
                 }
+                card.syncProvidedGameActions();
+                game.checkContest(card);
                 game.reconcile();
             }
         });
@@ -273,10 +276,13 @@ public final class ActionCardHelpers {
         }
         View card = sourceOpt.get();
         View actor = action.actingMinion();
+        card.set(Attributes.CONTROLLER, actor.controllerId());
         card.moveTo(Region.IN_PLAY);
         actor.attachView(card);
+        card.syncProvidedGameActions();
         game.checkContest(card);
         action.actingPlayer().reconcile();
+        game.reconcile();
     }
 
     static GameActionDefinitionBuilder attachSelfWithLevelAction(
@@ -292,7 +298,8 @@ public final class ActionCardHelpers {
                             attachPlayedActionToActor(game, action);
                         }))
                 .assignable(assignable)
-                .usable(maxOne ? allOf(base, notHasAttachedCard(cardId)) : base);
+                .usable(maxOne ? allOf(base, notHasAttachedCard(cardId)) : base)
+                .usable(StandardGameActions.handProviderUsable());
     }
 
     /**
@@ -334,7 +341,8 @@ public final class ActionCardHelpers {
                                         }))))
                         .argument(inPlayMinionArgument(validTarget))
                         .assignable(actorRequirement)
-                        .usable(allOf(isReadyAndUnlocked(), existsViewMatching(validTarget))))
+                        .usable(allOf(isReadyAndUnlocked(), existsViewMatching(validTarget)))
+                        .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":enter_combat")
                         .name(name + ": Enter Combat (+1 Stealth)")
                         .action(ActionDefinition.builder(id + ":enter_combat")
@@ -349,10 +357,23 @@ public final class ActionCardHelpers {
                                             .ifPresent(hostId -> action.set(Attributes.TARGET_MINION, hostId));
                                     StandardGameActions.resolveEnterCombatAction(game, action);
                                 }))
+                        .evaluate((game, av) -> av.provider()
+                                .flatMap(card -> card.optionalId(Attributes.ATTACHED_TO))
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .ifPresent(host -> game.view().currentAction().ifPresent(act -> {
+                                    act.set(Attributes.TARGET_MINION, host.id());
+                                    if (host.controllerId() != null) {
+                                        act.set(Attributes.TARGET_PLAYER, host.controllerId());
+                                    }
+                                })))
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isContested() || subject == null) {
+                            if (provider == null || !provider.isInPlay()
+                                    || provider.isAnyContested()
+                                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                                    || subject == null) {
                                 return false;
                             }
                             View host = provider.optionalId(Attributes.ATTACHED_TO)
@@ -382,7 +403,7 @@ public final class ActionCardHelpers {
         PlayerView ctrl = action.actingPlayer();
         UUID selfSourceId = action.sourceCard().map(View::id).orElse(null);
         List<View> choirs = game.views()
-                .filter(v -> v.isInPlay() && !v.isContested()
+                .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && CHOIR_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && ctrl.id().equals(v.controllerId())
                         && !v.id().equals(selfSourceId))
@@ -530,7 +551,7 @@ public final class ActionCardHelpers {
 
     static BiPredicate<Game, View> existsActorScopedView(BiPredicate<View, View> filter) {
         return (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
-                && !v.isContested()
+                && !v.isAnyContested()
                 && filter.test(subject, v));
     }
 
@@ -541,7 +562,7 @@ public final class ActionCardHelpers {
 
     static BiPredicate<Game, View> existsOtherReadyMinion(BiPredicate<View, View> filter) {
         return (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
-                && !v.isContested()
+                && !v.isAnyContested()
                 && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !v.id().equals(subject.id())
                 && filter.test(subject, v));
@@ -626,7 +647,7 @@ public final class ActionCardHelpers {
                 .entityTypes(EntityType.CARD, EntityType.PERMANENT, EntityType.MINION)
                 .regions(Region.IN_PLAY, Region.READY)
                 .candidates(av -> av.game().views()
-                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> v.isInPlay() && !v.isAnyContested())
                         .filter(v -> filter.test(av.game(), v))
                         .map(View::id)
                         .toList())
@@ -648,7 +669,7 @@ public final class ActionCardHelpers {
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(av -> av.game().views()
-                        .filter(v -> v.isInPlay() && !v.isContested())
+                        .filter(v -> v.isInPlay() && !v.isAnyContested())
                         .filter(v -> filter.test(av.game(), v))
                         .map(View::id)
                         .toList())
@@ -694,7 +715,7 @@ public final class ActionCardHelpers {
 
     static boolean isAttachedReadyBearer(Game game, View provider, View subject) {
         return game != null
-                && provider != null && provider.isInPlay() && !provider.isContested()
+                && provider != null && provider.isInPlay() && !provider.isAnyContested()
                 && subject != null && isReady().test(game, subject)
                 && provider.attachedToId().map(subject.id()::equals).orElse(false);
     }
@@ -726,18 +747,18 @@ public final class ActionCardHelpers {
     }
 
     static boolean isEquipment(View v) {
-        return v != null && v.isInPlay() && !v.isContested()
+        return v != null && v.isInPlay() && !v.isAnyContested()
                 && v.optionalCard().map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE))).orElse(false);
     }
 
     static boolean isEquipment_ActionWave14(View v) {
-        return v != null && v.isInPlay() && !v.isContested()
+        return v != null && v.isInPlay() && !v.isAnyContested()
                 && v.optionalCard().map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE))
                 && !Boolean.parseBoolean(c.get(Card.LOCATION))).orElse(false);
     }
 
     static boolean isRetainer(View v) {
-        return v != null && v.isInPlay() && !v.isContested()
+        return v != null && v.isInPlay() && !v.isAnyContested()
                 && v.optionalCard().map(c -> CardTypes.RETAINER.equalsIgnoreCase(c.get(Card.TYPE))).orElse(false);
     }
 
@@ -775,7 +796,7 @@ public final class ActionCardHelpers {
 
     static List<View> otherReadyCircleBloodBrothers(Game game, View subject) {
         return game.views()
-                .filter(v -> v.isInPlay() && !v.isContested()
+                .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && !v.id().equals(subject.id())
                         && Objects.equals(v.controllerId(), subject.controllerId())
                         && isReady().test(game, v)
@@ -794,7 +815,7 @@ public final class ActionCardHelpers {
                         return List.of();
                     }
                     return av.game().views()
-                            .filter(v -> v.isInPlay() && !v.isContested())
+                            .filter(v -> v.isInPlay() && !v.isAnyContested())
                             .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                             .filter(v -> !v.id().equals(actor.id()))
                             .filter(v -> filter.test(actor, v))
@@ -837,12 +858,15 @@ public final class ActionCardHelpers {
             Game game, ActionView action, java.util.function.Consumer<CardView> customizer) {
         findActionSource(game, action).ifPresent(v -> {
             if (v instanceof CardView card) {
-                card.moveTo(Region.IN_PLAY);
+                PlayerView ctrl = game.view().player(action.actingPlayerId());
                 card.set(Attributes.CONTROLLER, action.actingPlayerId());
-                card.set(Attributes.ATTACHED_TO, action.actingPlayerId());
+                card.moveTo(Region.IN_PLAY);
+                ctrl.attachView(card);
                 if (customizer != null) {
                     customizer.accept(card);
                 }
+                card.syncProvidedGameActions();
+                game.checkContest(card);
                 game.reconcile();
             }
         });
@@ -853,7 +877,7 @@ public final class ActionCardHelpers {
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(av -> av.game().views()
-                        .filter(v -> v.isInPlay() && !v.isContested()
+                        .filter(v -> v.isInPlay() && !v.isAnyContested()
                                 && isReady().test(av.game(), v)
                                 && isVampire().test(av.game(), v))
                         .map(View::id).toList())
@@ -902,7 +926,7 @@ public final class ActionCardHelpers {
     static List<View> youngerReadyVampires(Game game, View subject) {
         int cap = capacityOf_Wave20(subject);
         return game.views()
-                .filter(v -> v.isInPlay() && !v.isContested()
+                .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && isReady().test(game, v)
                         && isVampire().test(game, v)
                         && capacityOf_Wave20(v) < cap)

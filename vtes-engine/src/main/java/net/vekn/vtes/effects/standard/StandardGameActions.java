@@ -3739,6 +3739,8 @@ public final class StandardGameActions {
                 yieldPermanentContest(),
                 edgeUnlockPool(),
                 burnPoliticalCardForVote(),
+                PoliticalReferendumActions.sabbatThreatUnlockBurn(),
+                PoliticalReferendumActions.sabbatThreatBurnEdge(),
                 infernalUnlock(),
                 burnOptionDiscard(),
                 redListMark(),

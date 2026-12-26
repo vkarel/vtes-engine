@@ -253,12 +253,67 @@ final class GameActionBaselineUsability {
         if (!isInPlayProvided && cardId != null && !cardId.isBlank()) {
             base = base.and((game, subject) -> !isModifierCardPlay(game, cardId)
                     || game.view().currentAction().isEmpty()
-                    || CardRequirements.notPlayedModifierInAction(cardId).test(game, subject));
+                    || (!game.view().currentAction().get().optionalBoolean(Attributes.NO_ACTION_MODIFIERS, false)
+                    && !isForbiddenByBlessingOfChaosModifier(game, subject, cardId)
+                    && CardRequirements.notPlayedModifierInAction(cardId).test(game, subject)));
+            base = base.and((game, subject) -> !isForbiddenByHidingInTheOpen(game, cardId));
         }
         if (config.isLimitedBleed()) {
             base = base.and(CardRequirements.notPlayedLimitedBleedModifier());
         }
         return base;
+    }
+
+    private static boolean requiresBlessingOfChaosDiscipline(Card card) {
+        if (card == null || card.isCrypt()) {
+            return false;
+        }
+        return card.get(Disciplines.DEMENTATION) != null
+                || card.get(Disciplines.CHIMERSTRY) != null
+                || card.get(Disciplines.DOMINATE) != null
+                || card.get(Disciplines.PRESENCE) != null;
+    }
+
+    private static boolean isForbiddenByBlessingOfChaosModifier(Game game, View subject, String cardId) {
+        if (game == null || subject == null || cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        ActionView action = game.view().currentAction().orElse(null);
+        if (action == null || !action.optionalBoolean(Attributes.BLESSING_OF_CHAOS_BLOCKED_ACTOR, false)
+                || !subject.id().equals(action.actingMinionId())) {
+            return false;
+        }
+        try {
+            return requiresBlessingOfChaosDiscipline(game.cards().byId(cardId));
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+    }
+
+    private static boolean isForbiddenByHidingInTheOpen(Game game, String cardId) {
+        if (game == null || cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        Card card;
+        try {
+            card = game.cards().byId(cardId);
+        } catch (java.util.NoSuchElementException ignored) {
+            return false;
+        }
+        if (card == null || card.isCrypt()) {
+            return false;
+        }
+        String reqTitle = card.get(Card.TITLE);
+        if (reqTitle == null || reqTitle.isBlank() || Title.MAGAJI.name().equalsIgnoreCase(reqTitle.trim())) {
+            return false;
+        }
+        return game.view().currentAction()
+                .map(ActionView::actingMinion)
+                .map(actor -> actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "100922".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                .orElse(false);
     }
 
     private static BiPredicate<Game, View> resolveModifierStateRequirement(
@@ -326,6 +381,7 @@ final class GameActionBaselineUsability {
             base = base.and((game, subject) -> !isReactionCardPlay(game, cardId, actionType, isReflex)
                     || game.view().currentAction().isEmpty()
                     || CardRequirements.notPlayedReactionInAction(cardId).test(game, subject));
+            base = base.and((game, subject) -> !isForbiddenByHidingInTheOpen(game, cardId));
         }
         return base;
     }
@@ -587,6 +643,21 @@ final class GameActionBaselineUsability {
                         && game.view().currentCombat()
                         .map(cb -> cb.isGrappleCardForbidden(subject.id()))
                         .orElse(false)) {
+                    return false;
+                }
+                if (c != null && requiresBlessingOfChaosDiscipline(c)
+                        && CardRequirements.isVampire().test(game, subject)
+                        && game.view().currentCombat().map(cb -> {
+                    UUID oppId = cb.opposingMinionId(subject.id());
+                    if (oppId == null || !game.hasView(oppId)) {
+                        return false;
+                    }
+                    View opp = game.getView(oppId);
+                    return opp.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                            && "100182".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                }).orElse(false)) {
                     return false;
                 }
             } catch (RuntimeException ignored) {

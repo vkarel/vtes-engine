@@ -20,6 +20,11 @@ final class GameActionAssigner {
     private static final Set<String> GLOBAL_ATTACHED_PROVIDED_ACTIONS = Set.of(
             "100017:burn",
             "100101:burn",
+            "100109:burn",
+            "100158:burn_ref",
+            "100167:move",
+            "100197:burn",
+            "100202:enter_combat",
             "100245:burn",
             "100299:stealth",
             "100420:enter_combat",
@@ -32,6 +37,7 @@ final class GameActionAssigner {
             "100897:enter_combat",
             "100940:move",
             "101054:unlock_choice",
+            "101069:burn_ref",
             "101076:burn",
             "101084:burn_next_unlock",
             "101091:burn",
@@ -67,6 +73,7 @@ final class GameActionAssigner {
             "102055:enter_combat",
             "102101:enter_combat",
             "102102:rush",
+            "102145:enter_combat",
             "102148:rush",
             "102158:cancel_gehenna",
             "102198:burn");

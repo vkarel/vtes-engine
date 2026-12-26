@@ -360,10 +360,13 @@ public class CombatView extends View {
                     if (retainersForbidden && "Retainer".equalsIgnoreCase(card.get(Card.TYPE))) {
                         return;
                     }
+                    String attachedLevel = attached.effectLevel().orElse(null);
                     for (CombatEffectDefinition def : card.definedCombatEffectDefinitions()) {
-                        if (def.usableSteps().isEmpty() && def.autoAttachInCombat()) {
+                        if (def.usableSteps().isEmpty() && def.autoAttachInCombat()
+                                && (def.requiredEffectLevel().isEmpty()
+                                || def.requiredEffectLevel().get().equalsIgnoreCase(attachedLevel))) {
                             promoteCarryover(game, combat, def.id(), combatantId,
-                                    attached.id(), card.id(), attached.effectLevel().orElse(null));
+                                    attached.id(), card.id(), attachedLevel);
                         }
                     }
                 });
@@ -3934,7 +3937,7 @@ public class CombatView extends View {
             context.require(() -> preventingMinion.optionalInteger(Attributes.BLOOD, 0) >= spec.bloodCost(),
                     "Minion lacks blood required to activate damage prevention grant");
         }
-        int remainingBudget = remainingPreventionBudget(spec, token);
+        int remainingBudget = remainingPreventionBudget(spec, token, sourceView);
         context.require(() -> remainingBudget > 0,
                 "Damage prevention grant usage exhausted");
         context.require(() -> spec.matches(game(), this, packet),
@@ -4092,7 +4095,8 @@ public class CombatView extends View {
                 for (DamagePreventionSpec spec : effect.definition().preventionSpecs()) {
                     if (spec.grantId().equals(grantId)) {
                         String token = usageToken(minionId, effect.id(), spec.grantId());
-                        boolean midBudget = remainingPreventionBudget(spec, token) < spec.amount();
+                        int effectiveAmount = effectivePreventionSpecAmount(spec, effect);
+                        boolean midBudget = remainingPreventionBudget(spec, token, effect) < effectiveAmount;
                         if (!midBudget && isContinuousAttachedSourceUnavailable(minionId, effect)) {
                             continue;
                         }
@@ -5603,16 +5607,53 @@ public class CombatView extends View {
         return (usage == CombatGrantUsage.ONCE_PER_ROUND ? "R:" : "C:") + token;
     }
 
+    int effectivePreventionSpecAmount(DamagePreventionSpec spec, View sourceView) {
+        int base = spec.amount();
+        if (base == Integer.MAX_VALUE || sourceView == null || game() == null) {
+            return base;
+        }
+        View backingCard = sourceView;
+        if (sourceView instanceof CombatEffectView cev) {
+            UUID srcId = cev.sourceCardId().orElse(null);
+            if (srcId != null && game().hasView(srcId)) {
+                backingCard = game().getView(srcId);
+            }
+        }
+        // Ablative Skin (100008): prevention budget equals remaining ablative counters on the card.
+        if ("100008".equals(backingCard.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return Math.max(0, backingCard.optionalInteger(Attributes.COUNTERS, 0));
+        }
+        // Blood Tempering (100213): equipment that prevents damage in combat can prevent +1 point.
+        if (isEquipmentPreventionSource(sourceView)) {
+            int temperingBonus = (int) backingCard.attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game(), att)
+                            && "100213".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+            return base + temperingBonus;
+        }
+        return base;
+    }
+
     int remainingPreventionBudget(DamagePreventionSpec spec, String token) {
+        return remainingPreventionBudget(spec, token, null);
+    }
+
+    int remainingPreventionBudget(DamagePreventionSpec spec, String token, View sourceView) {
+        int effectiveAmount = effectivePreventionSpecAmount(spec, sourceView);
+        if (effectiveAmount <= 0) {
+            return 0;
+        }
         if (spec.usage() == CombatGrantUsage.UNLIMITED) {
-            return spec.amount();
+            return effectiveAmount;
         }
         if (!isGrantUsageAvailable(spec.usage(), token)) {
             return 0;
         }
         Map<String, Integer> map = readIntMap(Attributes.EFFECT_PREVENTION_REMAINING);
         String key = preventionBudgetKey(spec.usage(), token);
-        return map.getOrDefault(key, spec.amount());
+        return map.getOrDefault(key, effectiveAmount);
     }
 
     private void consumePreventionBudget(

@@ -53,6 +53,20 @@ public class MinionView extends View {
         if (amount <= 0) {
             return 0;
         }
+        if (game() != null && game().view().currentAction()
+                .filter(a -> (a.optionalBoolean(Attributes.CANNOT_GAIN_BLOOD_THIS_ACTION, false)
+                        || "100623".equals(a.optionalCardId().orElse(null)))
+                        && id().equals(a.actingMinionId()))
+                .isPresent()) {
+            return 0;
+        }
+        if (game() != null && isInPlay() && attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                        && "100197".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            return 0;
+        }
         int currentBlood = blood();
         int availableRoom = Math.max(0, capacity() - currentBlood);
         int gained = Math.min(amount, availableRoom);

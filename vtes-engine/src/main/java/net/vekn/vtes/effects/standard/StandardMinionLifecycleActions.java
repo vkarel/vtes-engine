@@ -301,12 +301,17 @@ public final class StandardMinionLifecycleActions {
                         (game, subject) -> game != null
                                 && game.view().currentGameAction().isEmpty()
                                 && subject instanceof PlayerView player
-                                && !player.hand().isEmpty()))
+                                && !player.hand().isEmpty()
+                                && player.pool() >= camarillaThreatDiscardPoolCost(game)))
                 .argument(handCardArgument(Attributes.TARGET_CARD)
                         .withTargetActionLabel(
                                 net.vekn.vtes.client.ClientLocalizedText.of("targetAction.discard", "Discard")))
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
+                    int threatCost = camarillaThreatDiscardPoolCost(game);
+                    if (threatCost > 0) {
+                        payPool(game, player, threatCost);
+                    }
                     if (player.discardActions() > 0) {
                         player.set(Attributes.DISCARD_ACTIONS, player.discardActions() - 1);
                     }
@@ -541,6 +546,30 @@ public final class StandardMinionLifecycleActions {
         return (int) (otherSameClanInPlay * 3L);
     }
 
+    private static int camarillaThreatDiscardPoolCost(Game game) {
+        if (game == null) {
+            return 0;
+        }
+        return (int) game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                        && "100285".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+    }
+
+    private static int masqueradeEnforcementInfluenceOutPoolCost(Game game) {
+        if (game == null) {
+            return 0;
+        }
+        return (int) game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                        && "101184".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+    }
+
     /**
      * Creates the definition for the standard influence out game action, moving an
      * uncontrolled vampire
@@ -566,8 +595,9 @@ public final class StandardMinionLifecycleActions {
                                     && !canAnarchConvertEnterForImmediateRemoval(game, subject)) {
                                 return false;
                             }
-                            int scarceCost = scarceInfluenceOutPoolCost(game, subject);
-                            return scarceCost <= 0 || canPayPool(scarceCost).test(game, subject);
+                            int totalPoolCost = scarceInfluenceOutPoolCost(game, subject)
+                                    + masqueradeEnforcementInfluenceOutPoolCost(game);
+                            return totalPoolCost <= 0 || canPayPool(totalPoolCost).test(game, subject);
                         }))
                 .evaluate((game, actionView) -> {
                     View card = requireUncontrolledSubject(actionView, "influenceOut");
@@ -575,19 +605,22 @@ public final class StandardMinionLifecycleActions {
                     int blood = card.optionalInteger(Attributes.BLOOD, 0);
                     int capacity = card.optionalInteger(Attributes.CAPACITY, 0);
                     int scarceCost = scarceInfluenceOutPoolCost(game, card);
+                    int masqueradeCost = masqueradeEnforcementInfluenceOutPoolCost(game);
+                    int totalPoolCost = scarceCost + masqueradeCost;
                     TraceContext.of(card, "influenceOut")
                             .argument("blood", blood)
                             .argument("capacity", capacity)
                             .argument("scarceCost", scarceCost)
+                            .argument("masqueradeCost", masqueradeCost)
                             .require(() -> capacity > 0 && blood >= capacity,
                                     "Insufficient blood for influenceOut: blood=${blood}, capacity=${capacity}")
                             .require(() -> !game.wouldSelfContest(player.id(), card)
                                             || canAnarchConvertEnterForImmediateRemoval(game, card),
                                     "Cannot influence out a unique crypt card you already control")
-                            .require(() -> scarceCost <= 0 || player.pool() >= scarceCost,
-                                    "Insufficient pool for Scarce vampire: cost=${scarceCost}");
-                    if (scarceCost > 0) {
-                        payPool(game, player, scarceCost);
+                            .require(() -> totalPoolCost <= 0 || player.pool() >= totalPoolCost,
+                                    "Insufficient pool for influenceOut: cost=${scarceCost}+${masqueradeCost}");
+                    if (totalPoolCost > 0) {
+                        payPool(game, player, totalPoolCost);
                     }
                     card.moveTo(Region.READY);
                     card.set(Attributes.INFLUENCE_READY_TURN, game.view().optionalInteger(Attributes.ROUND, 1));

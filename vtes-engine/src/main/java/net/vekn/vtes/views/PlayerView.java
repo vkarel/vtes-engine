@@ -937,8 +937,6 @@ public class PlayerView extends View {
                 StandardGameActions.INFLUENCE_DRAW_CRYPT,
                 StandardGameActions.EDGE_UNLOCK_POOL,
                 StandardGameActions.BURN_POLITICAL_CARD_FOR_VOTE,
-                net.vekn.vtes.effects.standard.PoliticalReferendumActions.SABBAT_THREAT_UNLOCK_BURN,
-                net.vekn.vtes.effects.standard.PoliticalReferendumActions.SABBAT_THREAT_BURN_EDGE,
                 StandardGameActions.END_PHASE,
                 StandardGameActions.PASS_CANCEL_PRIORITY);
     }
@@ -1118,6 +1116,19 @@ public class PlayerView extends View {
                     extras = new ArrayList<>();
                 }
                 extras.add(clotResolve);
+            }
+        }
+        if (optionalInteger(Attributes.SABBAT_THREAT_COUNTERS, 0) > 0) {
+            for (String threatId : List.of(
+                    net.vekn.vtes.effects.standard.PoliticalReferendumActions.SABBAT_THREAT_UNLOCK_BURN,
+                    net.vekn.vtes.effects.standard.PoliticalReferendumActions.SABBAT_THREAT_BURN_EDGE)) {
+                GameActionDefinition threatDef = game().gameActionDefinitions().findById(threatId).orElse(null);
+                if (threatDef != null && threatDef.isUsable(game(), this)) {
+                    if (extras == null) {
+                        extras = new ArrayList<>();
+                    }
+                    extras.add(threatDef);
+                }
             }
         }
         return extras != null ? extras : List.of();

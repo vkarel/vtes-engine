@@ -5,13 +5,21 @@ import net.vekn.vtes.cards.CardTypes;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
+import net.vekn.vtes.effects.arguments.OptionTokens;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder;
 import net.vekn.vtes.effects.definitions.ReferendumDefinition;
 import net.vekn.vtes.effects.standard.PoliticalReferendumActions;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
+import net.vekn.vtes.events.Events;
+import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.views.*;
 
 import java.util.*;
@@ -51,7 +59,19 @@ public final class PoliticalCardHelpers {
                 .build();
     }
 
+    static boolean hasPersonaNonGrata(View minion) {
+        return minion != null && minion.booleanValue(Attributes.PERSONA_NON_GRATA_ACTIVE, false).value();
+    }
+
+    static BiPredicate<Game, View> notPersonaNonGrata() {
+        return (game, v) -> !hasPersonaNonGrata(v);
+    }
+
     static void attachCityTitleCard(Game game, View recipient, View card) {
+        if (hasPersonaNonGrata(recipient)) {
+            StandardGameActions.burnPermanentToAshHeap(game, card);
+            return;
+        }
         card.moveTo(Region.IN_PLAY);
         recipient.attachView(card);
         game.reconcile();
@@ -61,19 +81,24 @@ public final class PoliticalCardHelpers {
     static GameActionDefinitionBuilder burnCardReferendumAction(
             String actionId,
             String actionName,
-            BiPredicate<Game, View> callerFilter) {
+            BiPredicate<Game, View> callerFilter,
+            Sect... requiredSects) {
+        ActionDefinition.Builder actionDef = ActionDefinition.builder()
+                .actionKind(ActionKind.POLITICAL)
+                .directed(false)
+                .referendumDefinitionId(actionId + ":ref");
+        if (requiredSects != null && requiredSects.length > 0) {
+            actionDef.requiredSects(requiredSects);
+        }
         return GameActionDefinitionBuilder.create(actionId)
                 .name(actionName)
-                .action(ActionDefinition.builder()
-                        .actionKind(ActionKind.POLITICAL)
-                        .baseStealth(1)
-                        .directed(false)
-                        .referendumDefinitionId(actionId + ":ref"))
+                .action(actionDef)
                 .assignable(callerFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
                         && subject != null);
     }
 
@@ -90,7 +115,7 @@ public final class PoliticalCardHelpers {
                     .ifPresent(card -> {
                         int counters = card.optionalInteger(Attributes.COUNTERS, 0);
                         if (counters > 0) {
-                            ref.addPlayerBonusVotes(ref.callingPlayerId(), counters);
+                            ref.addInitialVotesFor(counters);
                         }
                     }));
         }
@@ -102,23 +127,136 @@ public final class PoliticalCardHelpers {
     }
 
     static CardBuilder clanAcceptanceToCamarilla(String id, String name, String clan) {
+        Clan requiredClan = parseClanOrThrow(clan);
+        String chooseSectId = id + ":choose_sect";
+        GameActionDefinition chooseSectPrompt = GameActionDefinitionBuilder.create(chooseSectId)
+                .name(name + ": Choose Whether to Become Camarilla")
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether this " + clan + " becomes Camarilla")
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.YES, "Become Camarilla"),
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.NO, "Keep current sect")))
+                        .build())
+                .evaluate((game, av) -> {
+                    String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.NO);
+                    if (OptionTokens.YES.equalsIgnoreCase(choice)) {
+                        av.optionalId(Attributes.TARGET_MINION)
+                                .filter(game::hasView)
+                                .map(game::getView)
+                                .filter(v -> v.isInPlay() && !v.isAnyContested())
+                                .ifPresent(v -> {
+                                    v.set(Attributes.SECT, Sect.CAMARILLA);
+                                    game.reconcile();
+                                });
+                    }
+                    openNextClanAcceptancePrompt(game, chooseSectId);
+                })
+                .build();
+
         return CardBuilder.create(id)
                 .name(name)
                 .type(CardTypes.POLITICAL_ACTION)
+                .providedGameAction(chooseSectPrompt)
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(ReferendumDefinition.builder()
                                 .resolvePassed((game, ref) -> {
                                     putReferendumCardInPlayOnPlayer(
                                             game, ref, game.view().player(ref.callingPlayerId()));
-                                    Clan requiredClan = parseClanOrThrow(clan);
-                                    game.views()
-                                            .filter(v -> anyOf(isReady(), isInTorpor()).test(game, v)
-                                                    && vampireOfClan(requiredClan).test(game, v))
-                                            .toList()
-                                            .forEach(v -> v.set(Attributes.SECT, Sect.CAMARILLA));
+                                    List<UUID> targets = game.views()
+                                            .filter(v -> v.isInPlay() && !v.isAnyContested()
+                                                    && anyOf(isReady(), isInTorpor()).test(game, v)
+                                                    && vampireOfClan(requiredClan).test(game, v)
+                                                    && !hasSect(Sect.CAMARILLA).test(game, v))
+                                            .sorted(Comparator.comparing(v -> v.id().toString()))
+                                            .map(View::id)
+                                            .toList();
+                                    enqueueClanAcceptanceTargets(game, targets, chooseSectId);
                                 }))
                         .assignable(isVampire())
-                        .usable(isReadyAndUnlocked()));
+                        .usable(isReadyAndUnlocked())
+                        .usable(StandardGameActions.handProviderUsable()))
+                .trigger(TriggerDefinitionBuilder.create(id + ":on_enter_play")
+                        .name(name + ": Optional Camarilla Conversion on Enter Play")
+                        .onCardEnterPlay()
+                        .subjectScope(TriggerSubjectScope.SELF)
+                        .matchSubject(false)
+                        .effect((game, trigger, ctx) -> trigger.source(game)
+                                .filter(src -> src.isInPlay()
+                                        && !src.isAnyContested()
+                                        && !CombatModifier.isPermanentSuppressed(game, src))
+                                .ifPresent(src -> Optional.ofNullable(ctx.subjectId())
+                                        .filter(game::hasView)
+                                        .map(game::getView)
+                                        .filter(v -> v.isInPlay() && !v.isAnyContested()
+                                                && vampireOfClan(requiredClan).test(game, v)
+                                                && !hasSect(Sect.CAMARILLA).test(game, v))
+                                        .ifPresent(v -> enqueueClanAcceptanceTargets(
+                                                game, List.of(v.id()), chooseSectId))))
+                        .build());
+    }
+
+    private static void enqueueClanAcceptanceTargets(Game game, List<UUID> targets, String promptId) {
+        if (targets.isEmpty()) {
+            return;
+        }
+        List<UUID> queue = new ArrayList<>(parseUuidCsv(
+                game.view().optionalString(Attributes.CLAN_ACCEPTANCE_QUEUE).orElse("")));
+        for (UUID tid : targets) {
+            if (!queue.contains(tid)) {
+                queue.add(tid);
+            }
+        }
+        game.view().set(Attributes.CLAN_ACCEPTANCE_QUEUE, encodeUuidCsv(queue));
+        if (game.view().currentGameAction().isEmpty()) {
+            openNextClanAcceptancePrompt(game, promptId);
+        }
+    }
+
+    private static void openNextClanAcceptancePrompt(Game game, String promptId) {
+        List<UUID> queue = new ArrayList<>(parseUuidCsv(
+                game.view().optionalString(Attributes.CLAN_ACCEPTANCE_QUEUE).orElse("")));
+        while (!queue.isEmpty()) {
+            UUID nextId = queue.removeFirst();
+            game.view().set(Attributes.CLAN_ACCEPTANCE_QUEUE, queue.isEmpty() ? null : encodeUuidCsv(queue));
+            if (!game.hasView(nextId)) {
+                continue;
+            }
+            View vamp = game.getView(nextId);
+            if (!vamp.isInPlay() || vamp.isAnyContested() || hasSect(Sect.CAMARILLA).test(game, vamp)) {
+                continue;
+            }
+            UUID ctrlId = vamp.controllerId();
+            if (ctrlId == null || !game.hasView(ctrlId) || game.view().player(ctrlId).isOusted()) {
+                continue;
+            }
+            StandardGameActions.openFollowUpPrompt(
+                    game,
+                    promptId,
+                    ctrlId,
+                    ctrlId,
+                    null,
+                    Map.of(Attributes.TARGET_MINION, vamp.id().toString()));
+            return;
+        }
+        game.view().set(Attributes.CLAN_ACCEPTANCE_QUEUE, (String) null);
+    }
+
+    static String encodeUuidCsv(List<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (UUID id : ids) {
+            if (!sb.isEmpty()) {
+                sb.append(',');
+            }
+            sb.append(id);
+        }
+        return sb.toString();
     }
 
     /**
@@ -186,7 +324,8 @@ public final class PoliticalCardHelpers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(refBuilder)
                         .assignable(allOf(isVampire(), hasSect(Sect.SABBAT)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), notPersonaNonGrata()))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -205,13 +344,16 @@ public final class PoliticalCardHelpers {
     }
 
     static void dealDamage(Game game, View minion, int amount) {
-        if (amount <= 0 || minion == null) {
+        if (amount <= 0 || minion == null || !minion.isInPlay() || minion.isAnyContested()) {
+            return;
+        }
+        if (minion.booleanValue(Attributes.IMMUNE_TO_NON_AGGRAVATED, false).value()) {
             return;
         }
         if (isAlly().test(game, minion)) {
             int life = minion.optionalInteger(Attributes.LIFE, 0) - amount;
             if (life <= 0) {
-                minion.burn(Region.ASH_HEAP);
+                StandardGameActions.burnPermanentToAshHeap(game, minion);
             } else {
                 minion.set(Attributes.LIFE, life);
             }
@@ -223,8 +365,8 @@ public final class PoliticalCardHelpers {
                 if (blood > 0) {
                     StandardGameActions.payBlood(minion, blood);
                 }
-                minion.set(Attributes.LOCKED, true);
-                minion.moveTo(Region.TORPOR);
+                game.queue().push(Events.changeMinionRegion(
+                        minion.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));
             }
         }
         game.reconcile();
@@ -251,37 +393,26 @@ public final class PoliticalCardHelpers {
     }
 
     static BiPredicate<Game, View> hasMatchingView(BiPredicate<Game, View> filter) {
-        return (game, s) -> game.views().anyMatch(v -> v.isInPlay() && !v.isContested() && filter.test(game, v));
+        return (game, s) -> game.views().anyMatch(v -> v.isInPlay() && !v.isAnyContested() && filter.test(game, v));
     }
 
     static BiPredicate<Game, View> isInquisitor() {
-        return (game, v) -> v != null && (v.optionalBoolean(INQUISITOR_TRAIT, false)
+        return (game, v) -> v != null && (v.booleanValue(INQUISITOR_TRAIT, false).value()
                 || v.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, att)
                 && SABBAT_INQUISITOR_ID.equals(att.optionalString(Attributes.CARD_ID).orElse(null))));
     }
 
     static List<UUID> matchingViews(Game game, BiPredicate<Game, View> filter) {
         return game.views()
-                .filter(v -> v.isInPlay() && !v.isContested() && filter.test(game, v))
+                .filter(v -> v.isInPlay() && !v.isAnyContested() && filter.test(game, v))
                 .sorted(Comparator.comparing(v -> v.id().toString()))
                 .map(View::id)
                 .toList();
     }
 
     static List<UUID> parseUuidCsv(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        List<UUID> result = new java.util.ArrayList<>();
-        for (String part : raw.split(",")) {
-            if (!part.isBlank()) {
-                result.add(UUID.fromString(part.trim()));
-            }
-        }
-        return result;
-    }
-
-    static List<UUID> parseUuidCsv_Wave22(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
         }
@@ -292,6 +423,10 @@ public final class PoliticalCardHelpers {
             }
         }
         return result;
+    }
+
+    static List<UUID> parseUuidCsv_Wave22(String raw) {
+        return parseUuidCsv(raw);
     }
 
     /**
@@ -336,7 +471,8 @@ public final class PoliticalCardHelpers {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .political(refBuilder)
                         .assignable(allOf(isVampire(), hasSect(Sect.CAMARILLA)))
-                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked())));
+                        .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), notPersonaNonGrata()))
+                        .usable(StandardGameActions.handProviderUsable()));
     }
 
     /**
@@ -390,13 +526,16 @@ public final class PoliticalCardHelpers {
 
     static GameActionDefinitionBuilder.ProviderPredicate providerAttachedToMinion() {
         return (game, provider, subject) -> provider != null && provider.isInPlay()
-                && !provider.isContested()
+                && !provider.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, provider)
                 && subject != null
                 && Objects.equals(provider.attachedToId().orElse(null), subject.id());
     }
 
     static void putReferendumCardInPlayOnHost(Game game, ReferendumView ref, View host) {
-        ref.action().flatMap(ActionView::sourceCard).ifPresent(card -> {
+        ref.action().flatMap(ActionView::sourceCard)
+                .filter(card -> !"100265".equals(card.optionalString(Attributes.CARD_ID).orElse(null)))
+                .ifPresent(card -> {
             card.set(Attributes.CONTROLLER, host.controllerId());
             card.moveTo(Region.IN_PLAY);
             host.attachView(card);
@@ -407,7 +546,9 @@ public final class PoliticalCardHelpers {
     }
 
     static void putReferendumCardInPlayOnPlayer(Game game, ReferendumView ref, PlayerView targetPlayer) {
-        ref.action().flatMap(ActionView::sourceCard).ifPresent(card -> {
+        ref.action().flatMap(ActionView::sourceCard)
+                .filter(card -> !"100265".equals(card.optionalString(Attributes.CARD_ID).orElse(null)))
+                .ifPresent(card -> {
             card.set(Attributes.CONTROLLER, ref.callingPlayerId());
             card.moveTo(Region.IN_PLAY);
             targetPlayer.attachView(card);
@@ -421,6 +562,7 @@ public final class PoliticalCardHelpers {
         return ref.action()
                 .flatMap(a -> a.optionalId(Attributes.SOURCE_CARD))
                 .map(game::getView)
+                .filter(card -> !"100265".equals(card.optionalString(Attributes.CARD_ID).orElse(null)))
                 .orElse(null);
     }
 
@@ -441,6 +583,7 @@ public final class PoliticalCardHelpers {
 
     static void stripTitle(Game game, View vampire) {
         vampire.set(Attributes.TITLE, "");
+        vampire.set(Attributes.CITY, (String) null);
         vampire.set(Attributes.CONTESTED_TITLE, (String) null);
         vampire.attachedViews().stream()
                 .filter(att -> att.isInPlay()
@@ -448,6 +591,134 @@ public final class PoliticalCardHelpers {
                         .anyMatch(ae -> Attributes.TITLE.equals(ae.attribute())))
                 .toList()
                 .forEach(att -> StandardGameActions.burnPermanentToAshHeap(game, att));
+        game.checkTitleContest(vampire);
         game.reconcile();
+    }
+
+    static int parsePoolCost(View view) {
+        if (view == null) {
+            return 0;
+        }
+        String raw = view.optionalCard().map(c -> c.get(Card.POOL_COST)).orElse(null);
+        if (raw == null || raw.isBlank()) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(raw.trim()));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    static GameActionDefinition repayOrBurnPromptDef(String promptId, String cardName, String permanentLabel) {
+        return GameActionDefinitionBuilder.create(promptId)
+                .name(cardName + ": Repay Pool Cost to Keep or Burn " + permanentLabel)
+                .use()
+                .allowOutOfTurn()
+                .assignable(isPlayer())
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose whether to repay this " + permanentLabel.toLowerCase(Locale.ROOT)
+                                + "'s pool cost to keep it, or let it burn")
+                        .options(List.of(
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.KEEP, "Repay pool cost to keep"),
+                                new ArgumentPromptSpec.OptionItem(OptionTokens.BURN, "Burn " + permanentLabel.toLowerCase(Locale.ROOT))))
+                        .build())
+                .evaluate((game, av) -> {
+                    String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.BURN);
+                    av.optionalId(Attributes.TARGET_CARD)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .filter(View::isInPlay)
+                            .ifPresent(perm -> {
+                                PlayerView ctrl = game.view().player(av.controllerId());
+                                int cost = parsePoolCost(perm);
+                                if (OptionTokens.KEEP.equalsIgnoreCase(choice) && ctrl.pool() >= cost) {
+                                    if (cost > 0) {
+                                        StandardGameActions.payPool(game, ctrl, cost);
+                                    }
+                                } else {
+                                    StandardGameActions.burnPermanentToAshHeap(game, perm);
+                                }
+                                game.reconcile();
+                            });
+                    openNextRepayOrBurnPrompt(game, promptId);
+                })
+                .build();
+    }
+
+    static void enqueueRepayOrBurnTargets(Game game, List<View> permanents, String promptId) {
+        if (permanents == null || permanents.isEmpty()) {
+            return;
+        }
+        List<UUID> promptable = new ArrayList<>();
+        for (View perm : permanents) {
+            if (perm == null || !perm.isInPlay()) {
+                continue;
+            }
+            UUID ctrlId = perm.controllerId();
+            if (ctrlId == null || !game.hasView(ctrlId) || game.view().player(ctrlId).isOusted()) {
+                StandardGameActions.burnPermanentToAshHeap(game, perm);
+                continue;
+            }
+            PlayerView ctrl = game.view().player(ctrlId);
+            int cost = parsePoolCost(perm);
+            if (ctrl.pool() < cost) {
+                StandardGameActions.burnPermanentToAshHeap(game, perm);
+            } else {
+                promptable.add(perm.id());
+            }
+        }
+        if (promptable.isEmpty()) {
+            game.reconcile();
+            return;
+        }
+        List<UUID> queue = new ArrayList<>(parseUuidCsv(
+                game.view().optionalString(Attributes.REPAY_KEEP_QUEUE).orElse("")));
+        for (UUID id : promptable) {
+            if (!queue.contains(id)) {
+                queue.add(id);
+            }
+        }
+        game.view().set(Attributes.REPAY_KEEP_QUEUE, encodeUuidCsv(queue));
+        if (game.view().currentGameAction().isEmpty()) {
+            openNextRepayOrBurnPrompt(game, promptId);
+        }
+    }
+
+    private static void openNextRepayOrBurnPrompt(Game game, String promptId) {
+        List<UUID> queue = new ArrayList<>(parseUuidCsv(
+                game.view().optionalString(Attributes.REPAY_KEEP_QUEUE).orElse("")));
+        while (!queue.isEmpty()) {
+            UUID nextId = queue.removeFirst();
+            game.view().set(Attributes.REPAY_KEEP_QUEUE, queue.isEmpty() ? null : encodeUuidCsv(queue));
+            if (!game.hasView(nextId)) {
+                continue;
+            }
+            View perm = game.getView(nextId);
+            if (!perm.isInPlay()) {
+                continue;
+            }
+            UUID ctrlId = perm.controllerId();
+            if (ctrlId == null || !game.hasView(ctrlId) || game.view().player(ctrlId).isOusted()) {
+                StandardGameActions.burnPermanentToAshHeap(game, perm);
+                continue;
+            }
+            PlayerView ctrl = game.view().player(ctrlId);
+            int cost = parsePoolCost(perm);
+            if (ctrl.pool() < cost) {
+                StandardGameActions.burnPermanentToAshHeap(game, perm);
+                continue;
+            }
+            StandardGameActions.openFollowUpPrompt(
+                    game,
+                    promptId,
+                    ctrlId,
+                    ctrlId,
+                    null,
+                    Map.of(Attributes.TARGET_CARD, perm.id().toString()));
+            return;
+        }
+        game.view().set(Attributes.REPAY_KEEP_QUEUE, (String) null);
     }
 }

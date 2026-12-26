@@ -363,6 +363,17 @@ public interface CombatEffectDefinition {
     }
 
     /**
+     * Returns an optional discipline effect level ({@link net.vekn.vtes.views.Attributes#EFFECT_LEVEL_INFERIOR}
+     * or {@link net.vekn.vtes.views.Attributes#EFFECT_LEVEL_SUPERIOR}) required on an attached
+     * permanent card for this combat effect to auto-attach at combat start.
+     *
+     * @return optional required effect level
+     */
+    default Optional<String> requiredEffectLevel() {
+        return Optional.empty();
+    }
+
+    /**
      * Returns {@code true} if strikes and retainer damage have no effect on the subject and
      * non-retainer cards on the subject this round (e.g., {@code Eyes of Blades [AUS][CEL]} {@code 100681}).
      *
@@ -796,6 +807,7 @@ public interface CombatEffectDefinition {
         private FirstStrikeScope firstStrikeScope = FirstStrikeScope.NONE;
         private boolean endCombatAfterStrike;
         private boolean autoAttachInCombat = true;
+        private String requiredEffectLevel;
         private boolean allowsCommittedMeleeWeapon;
         private boolean allowsCommittedGun;
         private final List<CostModifier> costModifiers = new ArrayList<>();
@@ -1123,6 +1135,18 @@ public interface CombatEffectDefinition {
          */
         public Builder autoAttachInCombat(boolean autoAttachInCombat) {
             this.autoAttachInCombat = autoAttachInCombat;
+            return this;
+        }
+
+        /**
+         * Restricts automatic combat-start attachment on an attached permanent card to when its
+         * persisted {@code EFFECT_LEVEL} matches {@code effectLevel}.
+         *
+         * @param effectLevel required effect level string, or {@code null} for any level
+         * @return this builder
+         */
+        public Builder requiredEffectLevel(String effectLevel) {
+            this.requiredEffectLevel = effectLevel;
             return this;
         }
 
@@ -1604,6 +1628,7 @@ public interface CombatEffectDefinition {
             FirstStrikeScope builtFirstStrikeScope = firstStrikeScope;
             boolean builtEndCombatAfterStrike = endCombatAfterStrike;
             boolean builtAutoAttachInCombat = autoAttachInCombat;
+            Optional<String> builtRequiredEffectLevel = Optional.ofNullable(requiredEffectLevel);
             boolean builtAllowsCommittedMeleeWeapon = allowsCommittedMeleeWeapon;
             boolean builtAllowsCommittedGun = allowsCommittedGun;
             List<CostModifier> builtCostModifiers = List.copyOf(costModifiers);
@@ -1847,6 +1872,11 @@ public interface CombatEffectDefinition {
                 @Override
                 public boolean autoAttachInCombat() {
                     return builtAutoAttachInCombat;
+                }
+
+                @Override
+                public Optional<String> requiredEffectLevel() {
+                    return builtRequiredEffectLevel;
                 }
 
                 @Override

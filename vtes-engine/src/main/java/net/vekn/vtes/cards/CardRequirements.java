@@ -398,7 +398,15 @@ public final class CardRequirements {
                     .filter(a -> subject.id().equals(a.actingMinionId())
                             && a.optionalBoolean(Attributes.MOUTHPIECE_DOM_GRANT, false))
                     .isPresent();
-            if (!ghouledPotStrike && !mouthpieceDom) {
+            // Bestow Vigor (100155): attached minion may play combat cards requiring Fortitude [for] as a vampire with basic [for].
+            boolean bestowVigorFor = actionType == net.vekn.vtes.enums.GameActionType.COMBAT
+                    && card.get(Disciplines.FORTITUDE) != null
+                    && card.get(Card.TYPE) != null && card.get(Card.TYPE).contains("Combat")
+                    && subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                    && !att.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                    && "100155".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (!ghouledPotStrike && !mouthpieceDom && !bestowVigorFor) {
                 return evaluator.getAsBoolean();
             }
             Set<String> grantedBasic = new java.util.LinkedHashSet<>();
@@ -407,6 +415,9 @@ public final class CardRequirements {
             }
             if (mouthpieceDom) {
                 grantedBasic.add(Disciplines.DOMINATE);
+            }
+            if (bestowVigorFor) {
+                grantedBasic.add(Disciplines.FORTITUDE);
             }
             PlayAsVampireContext prev = PLAY_AS_VAMPIRE_CONTEXT.get();
             PLAY_AS_VAMPIRE_CONTEXT.set(new PlayAsVampireContext(

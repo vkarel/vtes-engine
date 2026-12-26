@@ -4514,4 +4514,156 @@ public interface Attributes {
      * from {@code Ravnos Acceptance} / {@code Revocation of Tyre} / {@code Giovanni Acceptance}.
      */
     String CLAN_ACCEPTANCE_QUEUE = "clanAcceptanceQueue";
+
+    /**
+     * Game-level integer set by {@code Political Flux} ({@code 101414}) overriding the standard
+     * {@code 6} pool oust reward on the next predator oust (consumed on use).
+     */
+    String POLITICAL_FLUX_OUST_POOL = "politicalFluxOustPool";
+
+    /**
+     * Card-level integer tracking cumulative pool burned by the controller of
+     * {@code First Tradition: The Masquerade} ({@code 100737}) (burns at 6 pool per {@code [LSJ 20031011]}).
+     */
+    String FIRST_TRADITION_PAID_POOL = "firstTraditionPaidPool";
+
+    /**
+     * Card-level integer tracking cumulative turns skipped by the controller of
+     * {@code First Tradition: The Masquerade} ({@code 100737}) (burns at 3 turns per {@code [LSJ 20031011]}).
+     */
+    String FIRST_TRADITION_SKIPPED_TURNS = "firstTraditionSkippedTurns";
+
+    /**
+     * Minion-level evaluated boolean flag set via {@link net.vekn.vtes.effects.AttributeEffect} by
+     * {@code Persona Non Grata} ({@code 101393}): host cannot gain a non-Anarch title.
+     */
+    String PERSONA_NON_GRATA_ACTIVE = "personaNonGrataActive";
+
+    /**
+     * Referendum-level integer penalty subtracted from each Priscus's sub-referendum ballots
+     * (e.g., {@code Eat the Rich} {@code 100605}, {@code Free States Rant} {@code 100790}).
+     */
+    String PRISCUS_BALLOT_PENALTY = "priscusBallotPenalty";
+
+    /**
+     * Referendum-level integer bonus votes added when any Methuselah burns the Edge for votes
+     * (e.g., {@code Eat the Rich} {@code 100605}, {@code Free States Rant} {@code 100790}).
+     */
+    String EDGE_VOTE_BONUS = "edgeVoteBonus";
+
+    /**
+     * Referendum-level boolean flag ignoring votes and ballots cast in favor by any Magaji
+     * ({@code Overseer} {@code 101339}).
+     */
+    String IGNORE_MAGAJI_FOR_VOTES = "ignoreMagajiForVotes";
+
+    /**
+     * Action-level boolean flag forbidding action modifier cards during and after the referendum
+     * ({@code Blood Siege} {@code 100210}).
+     */
+    String NO_ACTION_MODIFIERS = "noActionModifiers";
+
+    /**
+     * Action-level boolean flag preventing the acting minion from gaining blood during this action
+     * ({@code The Eldest Command Undeath} {@code 100623}).
+     */
+    String CANNOT_GAIN_BLOOD_THIS_ACTION = "cannotGainBloodThisAction";
+
+    /**
+     * Player-level turn number on which this Methuselah last received a victory point
+     * ({@code Lextalionis} {@code 101099} per {@code [LSJ 20020429]}).
+     */
+    String LAST_VP_GAINED_TURN = "lastVpGainedTurn";
+
+    /**
+     * Game-level turn number on which {@code My Kin Against the World} ({@code 101260}) was last called.
+     */
+    String MY_KIN_CALLED_TURN = "myKinCalledTurn";
+
+    /**
+     * Game-level CSV queue of permanent UUIDs awaiting repay-pool-cost-to-keep prompts
+     * ({@code Jericho Founding} {@code 101022}, {@code Kindred Segregation} {@code 101053},
+     * {@code Peace Treaty} {@code 101380}).
+     */
+    String REPAY_KEEP_QUEUE = "repayKeepQueue";
+
+    /**
+     * Game-level CSV queue of player UUIDs awaiting uncontrolled-vampire burn selection
+     * ({@code Might of the Camarilla} {@code 101208}).
+     */
+    String MIGHT_OF_CAMARILLA_QUEUE = "mightOfCamarillaQueue";
+
+    /**
+     * Action-scoped boolean flag set when a vampire bearing {@code Blessing of Chaos}
+     * ({@code 100182}) attempts to block, preventing the acting vampire from playing action
+     * modifiers requiring {@code dem}/{@code chi}/{@code dom}/{@code pre} until end of action
+     * ({@code [LSJ 20080818]}).
+     */
+    String BLESSING_OF_CHAOS_BLOCKED_ACTOR = MarkerLifetime.ACTION_END.key("blessingOfChaosBlockedActor");
+
+    /**
+     * Card-level CSV of chosen minion UUIDs tracked by {@code Blessing of the Name} ({@code 100185}).
+     */
+    String BLESSING_OF_THE_NAME_MINIONS = "blessingOfTheNameMinions";
+
+    /**
+     * Card-level CSV of chosen minion UUIDs tracked by {@code Bloodlust} ({@code 100222}).
+     */
+    String BLOODLUST_MINIONS = "bloodlustMinions";
+
+    /**
+     * Card-level UUID of the equipment card retrieved and equipped by {@code Bauble} ({@code 100142}).
+     */
+    String BAUBLE_EQUIPMENT = "baubleEquipment";
+
+    /**
+     * Card-level UUID of the minion initially equipped by {@code Bauble} ({@code 100142}).
+     */
+    String BAUBLE_EQUIPPED_MINION = "baubleEquippedMinion";
+
+    /**
+     * Card-level boolean flag on {@code Bauble} ({@code 100142}) set when the equipped minion
+     * leaves its controller's controlled region.
+     */
+    String BAUBLE_LEFT_CONTROLLED = "baubleLeftControlled";
+
+    /**
+     * Card-level integer turn counter on {@code Bestow Vigor} ({@code 100155}) tracking how many
+     * controller turn-ends remain before burning at the end of the controller's next turn.
+     */
+    String BESTOW_VIGOR_REMAINING_TURNS = "bestowVigorRemainingTurns";
+
+    /**
+     * Game-level CSV queue of player UUIDs awaiting ready-vampire selection for
+     * {@code Baltimore Purge} ({@code 100128}).
+     */
+    String BALTIMORE_PURGE_QUEUE = "baltimorePurgeQueue";
+
+    /**
+     * Game-level CSV of vampire UUIDs queued to enter torpor simultaneously once all
+     * {@code Baltimore Purge} ({@code 100128}) choices are collected ({@code [LSJ 20050111]}).
+     */
+    String BALTIMORE_PURGE_TORPOR_TARGETS = "baltimorePurgeTorporTargets";
+
+    /**
+     * Game-level maximum capacity allowed for {@code Baltimore Purge} ({@code 100128}) choices.
+     */
+    String BALTIMORE_PURGE_MAX_CAP = "baltimorePurgeMaxCap";
+
+    /**
+     * Game-level optional UUID of the controller choosing for all Methuselahs when controlling a
+     * ready Lasombra during {@code Baltimore Purge} ({@code 100128}).
+     */
+    String BALTIMORE_PURGE_CHOOSER = "baltimorePurgeChooser";
+
+    /**
+     * Referendum-level boolean flag set by {@code Bujo} ({@code 100265}) suppressing the inherent
+     * {@code +1} political action card vote ({@code [LSJ 20080219]}).
+     */
+    String BUJO_REFERENDUM_NO_CARD_VOTE = "bujoReferendumNoCardVote";
+
+    /**
+     * Card-level UUID of the chosen beneficiary minion on {@code Anima Gathering} ({@code 100068}).
+     */
+    String ANIMA_GATHERING_TARGET = "animaGatheringTarget";
 }

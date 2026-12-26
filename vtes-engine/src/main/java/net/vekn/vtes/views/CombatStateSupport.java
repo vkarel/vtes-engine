@@ -1321,8 +1321,8 @@ final class CombatStateSupport {
                         continue;
                     }
                     String token = CombatView.usageToken(minionId, effect.id(), spec.grantId());
-                    int remainingBudget = combat.remainingPreventionBudget(spec, token);
-                    boolean midBudget = remainingBudget < spec.amount();
+                    int remainingBudget = combat.remainingPreventionBudget(spec, token, effect);
+                    boolean midBudget = remainingBudget < combat.effectivePreventionSpecAmount(spec, effect);
                     if (!midBudget && combat.isContinuousAttachedSourceUnavailable(minionId, effect)) {
                         continue;
                     }

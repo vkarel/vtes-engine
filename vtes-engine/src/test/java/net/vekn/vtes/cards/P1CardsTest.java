@@ -136,6 +136,7 @@ class P1CardsTest {
         CardTestHarness t1 = createTable();
         CardView a1 = addVampire(t1, t1.alice(), 5, 5, Map.of(), "Nosferatu", Region.READY);
         CardView d1 = addVampire(t1, t1.bob(), 5, 5, Map.of(), "Ventrue", Region.READY);
+        d1.set(Attributes.LOCKED, true);
         CardView ambush = t1.spawnHandCard(t1.alice(), "100046");
 
         t1.playCardAction(t1.alice(), ambush, 0, a1, Arg.of(Attributes.TARGET_MINION, d1))
@@ -152,6 +153,7 @@ class P1CardsTest {
         CardTestHarness t2 = createTable();
         CardView a2 = addVampire(t2, t2.alice(), 5, 5, Map.of(), "Nosferatu", Region.READY);
         CardView d2 = addVampire(t2, t2.bob(), 5, 5, Map.of(), "Ventrue", Region.READY);
+        d2.set(Attributes.LOCKED, true);
         CardView blocker2 = addVampire(t2, t2.bob(), 5, 5, Map.of(), "Ventrue", Region.READY);
         CardView ambush2 = t2.spawnHandCard(t2.alice(), "100046");
 

@@ -623,12 +623,16 @@ public class ReferendumView extends View {
                 .filter(a -> a.optionalBoolean("thoseWhoEndureJudgeVotes", false)
                         && minion.id().equals(a.actingMinionId()))
                 .isPresent() ? 2 : 0;
+        int bujoBonus = action()
+                .filter(a -> "100265".equals(a.optionalCardId().orElse(null))
+                        && minion.id().equals(a.actingMinionId()))
+                .isPresent() ? 3 : 0;
         int camarillaConclavePenalty = camarillaConclavePenaltyForMinion(minion.id());
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
                         + versaillesBonus + modifierVoteBonus
-                        + unexpectedCoalitionBonus + auraBonus + thoseWhoEndureBonus
+                        + unexpectedCoalitionBonus + auraBonus + thoseWhoEndureBonus + bujoBonus
                         - nonPathPenalty - camarillaConclavePenalty);
     }
 
@@ -1021,8 +1025,9 @@ public class ReferendumView extends View {
                 ? null
                 : minion.enumValue(Attributes.TITLE, Title.class, null).value();
         int baseBallots = title != null ? Math.max(0, title.ballots()) : 0;
+        int priscusPenalty = baseBallots > 0 ? optionalInteger(Attributes.PRISCUS_BALLOT_PENALTY, 0) : 0;
         int bonusBallots = net.vekn.vtes.effects.ReferendumModifier.minionBallotBonus(game(), this, minion);
-        return Math.max(0, baseBallots + bonusBallots);
+        return Math.max(0, baseBallots - priscusPenalty + bonusBallots);
     }
 
     /**
@@ -1260,7 +1265,9 @@ public class ReferendumView extends View {
      * @return effective votes in favor
      */
     public int effectiveVotesFor() {
-        int politicalActionVote = actionId().isPresent() ? 1 : 0;
+        boolean isBujo = optionalBoolean(Attributes.BUJO_REFERENDUM_NO_CARD_VOTE, false)
+                || action().map(a -> "100265".equals(a.optionalCardId().orElse(null))).orElse(false);
+        int politicalActionVote = (actionId().isPresent() && !isBujo) ? 1 : 0;
         return Math.max(0, politicalActionVote + initialVotesFor() + castVotesFor() + priscusVotesFor()
                 + doubledActingVotesForSide(VoteSide.FOR)
                 + multipliedMinionVotesDeltaForSide(VoteSide.FOR)
@@ -1787,6 +1794,7 @@ public class ReferendumView extends View {
                         .ifPresent(t -> t.definition().effect().execute(game(), t, edgeCtx));
             }
             int edgeVotes = 1
+                    + optionalInteger(Attributes.EDGE_VOTE_BONUS, 0)
                     + (hasReadyUncontestedVampire(playerId, "201616") ? 1 : 0)
                     + (hasReadyUncontestedVampire(playerId, "201448") ? 1 : 0)
                     + net.vekn.vtes.effects.ReferendumModifier.edgeVoteBonus(game(), this, playerId);
@@ -3447,10 +3455,16 @@ public class ReferendumView extends View {
     }
 
     private void writeCastVotes(List<VoteEntry> entries) {
+        boolean ignoreMagajiFor = optionalBoolean(Attributes.IGNORE_MAGAJI_FOR_VOTES, false);
         int forTotal = 0;
         int againstTotal = 0;
         for (VoteEntry entry : entries) {
             if (entry.side() == VoteSide.FOR) {
+                if (ignoreMagajiFor && entry.kind() == VoteKind.MINION
+                        && game() != null && game().hasView(entry.sourceId())
+                        && CardRequirements.vampireWithTitle(Title.MAGAJI).test(game(), game().getView(entry.sourceId()))) {
+                    continue;
+                }
                 forTotal += entry.amount();
             } else {
                 againstTotal += entry.amount();
@@ -3488,10 +3502,16 @@ public class ReferendumView extends View {
     }
 
     private void writeCastBallots(List<BallotEntry> entries) {
+        boolean ignoreMagajiFor = optionalBoolean(Attributes.IGNORE_MAGAJI_FOR_VOTES, false);
         int forTotal = 0;
         int againstTotal = 0;
         for (BallotEntry entry : entries) {
             if (entry.side() == VoteSide.FOR) {
+                if (ignoreMagajiFor
+                        && game() != null && game().hasView(entry.minionId())
+                        && CardRequirements.vampireWithTitle(Title.MAGAJI).test(game(), game().getView(entry.minionId()))) {
+                    continue;
+                }
                 forTotal++;
             } else {
                 againstTotal++;
