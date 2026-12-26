@@ -1108,10 +1108,14 @@ public class ActionView extends View {
             return false;
         }
         if (current == ActionState.BLOCK_ATTEMPT && blockingMinionId().isPresent()) {
-            if (Optional.of(playerId).equals(currentBlockingPlayerId()) && stealth() > intercept()) {
+            if (Optional.of(playerId).equals(currentBlockingPlayerId())
+                    && stealth() > intercept()
+                    && !hasOtherPlayerBlockAttemptAction(playerId)) {
                 return false;
             }
-            if (playerId.equals(actingPlayerId()) && intercept() >= stealth()) {
+            if (playerId.equals(actingPlayerId())
+                    && intercept() >= stealth()
+                    && !hasOtherPlayerBlockAttemptAction(playerId)) {
                 return false;
             }
         }
@@ -1408,7 +1412,8 @@ public class ActionView extends View {
         int actionStealth = integerValue(Attributes.STEALTH, 0).value();
         View actor = actingMinion();
         int minionStealth = actor.integerValue(Attributes.STEALTH, 0).value();
-        int turnStealth = actor.optionalInteger(Attributes.TURN_STEALTH_MODIFIER, 0);
+        int turnStealth = actor.optionalInteger(Attributes.TURN_STEALTH_MODIFIER, 0)
+                + actor.optionalInteger(Attributes.FOREST_OF_SHADOWS_TURN_STEALTH, 0);
         int putVampStealth = definition().putsVampireInPlay()
                 ? actor.optionalInteger(Attributes.STEALTH_ON_PUT_VAMPIRE_IN_PLAY, 0)
                 : 0;
@@ -2374,6 +2379,18 @@ public class ActionView extends View {
         if (modifierBloodCost > 0) {
             payBlockAttemptCost(minion, "BLOOD:" + modifierBloodCost);
         }
+        // Sabbat Priest (101667) & Camarilla Exemplary (100284) [LSJ 19970707] [LSJ 19980225]:
+        // Cumulative unconditional blood burn when any vampire attempts to block (even at 0 blood).
+        int unconditionalBurnBlood = actor != null
+                ? actor.optionalInteger(Attributes.BLOCK_ATTEMPT_BURN_BLOOD, 0)
+                : 0;
+        if (unconditionalBurnBlood > 0 && minion != null
+                && CardRequirements.isVampire().test(game(), minion)) {
+            int burnNow = Math.min(minion.optionalInteger(Attributes.BLOOD, 0), unconditionalBurnBlood);
+            if (burnNow > 0) {
+                StandardGameActions.payBlood(minion, burnNow);
+            }
+        }
         int libraryBurnCost = ActionModifier.blockAttemptLibraryBurnCost(game(), this, actor, minion);
         if (libraryBurnCost > 0 && minion != null) {
             PlayerView ctrl = game().getView(minion.controllerId(), PlayerView.class);
@@ -2577,7 +2594,9 @@ public class ActionView extends View {
                             && stealth() > intercept()
                             && !hasOtherPlayerBlockAttemptAction(playerId)),
                     "Blocking player cannot pass impulse when stealth exceeds intercept; must add intercept or cease/decline block");
-            context.require(() -> !(playerId.equals(actingPlayerId()) && intercept() >= stealth()),
+            context.require(() -> !(playerId.equals(actingPlayerId())
+                            && intercept() >= stealth()
+                            && !hasOtherPlayerBlockAttemptAction(playerId)),
                     "Acting player cannot pass impulse when intercept meets or exceeds stealth; must add stealth or declare action blocked");
         }
 
@@ -3910,17 +3929,17 @@ public class ActionView extends View {
      * {@link ActionState#BLOCK_ATTEMPT} (e.g., {@code Political Antagonist} or {@code Ponticulus}
      * granting {@code +1 intercept} to another player's blocking minion).
      *
-     * @param blockingPlayerId the currently blocking Methuselah's UUID
+     * @param currentPlayerId the currently acting or blocking Methuselah's UUID
      * @return {@code true} if another player can act during this block attempt
      */
-    public boolean hasOtherPlayerBlockAttemptAction(UUID blockingPlayerId) {
+    public boolean hasOtherPlayerBlockAttemptAction(UUID currentPlayerId) {
         if (state() != ActionState.BLOCK_ATTEMPT || blockingMinionId().isEmpty()) {
             return false;
         }
         UUID previousImpulse = impulsePlayerId().orElse(null);
         try {
             for (UUID otherId : impulseOrder()) {
-                if (otherId.equals(blockingPlayerId)) {
+                if (otherId.equals(currentPlayerId)) {
                     continue;
                 }
                 Optional<PlayerView> otherOpt = findPlayerView(game(), otherId);
@@ -3936,6 +3955,17 @@ public class ActionView extends View {
                         .anyMatch(e -> e.definition().isUsable(
                                 game(), game().getView(e.providerId()), other));
                 if (usable) {
+                    return true;
+                }
+                boolean minionUsable = other.controlledPermanents().stream()
+                        .filter(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .anyMatch(minion -> minion.gameActionEntries().stream()
+                                .filter(e -> e.providerId() != null
+                                        && e.definition().type() == GameActionType.USE
+                                        && e.definition().isOutOfTurn())
+                                .anyMatch(e -> e.definition().isUsable(
+                                        game(), game().getView(e.providerId()), minion)));
+                if (minionUsable) {
                     return true;
                 }
             }

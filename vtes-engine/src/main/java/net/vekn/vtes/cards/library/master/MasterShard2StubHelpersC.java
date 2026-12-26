@@ -235,6 +235,7 @@ public final class MasterShard2StubHelpersC {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":use")
                         .name("Camarilla Conclave: Burn Counter (+1 Stealth or -1 Non-Camarilla Votes)")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 isPlayer(),
@@ -276,6 +277,7 @@ public final class MasterShard2StubHelpersC {
                                     return;
                                 }
                                 action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                                action.resetBlockAttemptPasses();
                             } else {
                                 return;
                             }
@@ -372,6 +374,7 @@ public final class MasterShard2StubHelpersC {
                                 return;
                             }
                             action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                            action.resetBlockAttemptPasses();
                             StandardGameActions.burnPermanentToAshHeap(game, card);
                             game.reconcile();
                         })));
@@ -654,6 +657,7 @@ public final class MasterShard2StubHelpersC {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":support")
                         .name("Census Taker: Lock to Grant +1 Bleed, +2 Votes, or +1 Intercept")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isMinion())
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -705,6 +709,7 @@ public final class MasterShard2StubHelpersC {
                             } else if (OptionTokens.INTERCEPT.equals(mode)) {
                                 action.set(Attributes.INTERCEPT,
                                         action.optionalInteger(Attributes.INTERCEPT, 0) + 1);
+                                action.resetBlockAttemptPasses();
                             } else if (OptionTokens.VOTES.equals(mode)) {
                                 ReferendumView ref = game.view().currentReferendum().orElse(null);
                                 if (ref != null) {
@@ -1721,6 +1726,7 @@ public final class MasterShard2StubHelpersC {
                             loc.set(Attributes.LOCKED, true);
                             ActionView action = game.view().mandatoryCurrentAction();
                             action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                            action.resetBlockAttemptPasses();
                             game.reconcile();
                         })));
     }

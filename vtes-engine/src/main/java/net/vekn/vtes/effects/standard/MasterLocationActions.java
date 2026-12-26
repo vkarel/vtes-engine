@@ -1923,6 +1923,7 @@ public final class MasterLocationActions {
         return GameActionDefinitionBuilder.create(KRCG_INTERCEPT_OTHER)
                 .name("KRCG News Radio: +1 Intercept (Burn 1 Pool)")
                 .use()
+                .allowOutOfTurn()
                 .assignable(isPlayer())
                 .usable(allOf(
                         isPlayer(),
@@ -2099,6 +2100,7 @@ public final class MasterLocationActions {
         return GameActionDefinitionBuilder.create(WMRH_INTERCEPT_OTHER)
                 .name("WMRH Talk Radio: +1 Intercept (Other Blocker)")
                 .use()
+                .allowOutOfTurn()
                 .assignable(isPlayer())
                 .usable(allOf(
                         isPlayer(),

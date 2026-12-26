@@ -223,25 +223,57 @@ def _load_vanilla_crypt_ids() -> set[str]:
     return vanilla
 
 
+def _load_well_known_card_constants() -> dict[str, str]:
+    """Load public string card ID constants from WellKnownCards.java."""
+    consts: dict[str, str] = {}
+    wk = CARDS_DIR / "WellKnownCards.java"
+    if wk.exists():
+        txt = wk.read_text(encoding="utf-8")
+        for m in re.finditer(r'public\s+static\s+final\s+String\s+([A-Z0-9_]+)\s*=\s*"(\d{6})"', txt):
+            consts[f"WellKnownCards.{m.group(1)}"] = m.group(2)
+            consts[m.group(1)] = m.group(2)
+    return consts
+
+
 def parse_java_cards() -> dict[str, dict[str, Any]]:
-    """Parse all CryptCards*.java and LibraryCards*.java shards to locate each card's file, line, snippet, and status."""
+    """Parse all CryptCards*.java and library category shards to locate each card's file, line, snippet, and status."""
     partial_doc_ids = _load_partial_allies_from_docs()
     vanilla_crypt_ids = _load_vanilla_crypt_ids()
+    well_known = _load_well_known_card_constants()
     cards: dict[str, dict[str, Any]] = {}
-    pattern = re.compile(r'add\(cards,\s*(?:CardBuilder\.create|feeStakeCard|[A-Z]\w*Factories\.\w+)\(\s*"(\d+)"')
+    pattern = re.compile(
+        r'add\(cards,\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\(\s*(?:"(\d{6})"|((?:WellKnownCards\.)?[A-Z][A-Z0-9_]+))'
+    )
+    const_pattern = re.compile(r'static\s+final\s+String\s+([A-Z][A-Z0-9_]+)\s*=\s*"(\d{6})"')
 
     shard_paths = sorted(
         glob.glob(str(CARDS_DIR / "crypt" / "CryptCards*.java"))
         + glob.glob(str(CARDS_DIR / "library" / "LibraryCards*.java"))
+        + glob.glob(str(CARDS_DIR / "library" / "**" / "*.java"), recursive=True)
     )
+    # Deduplicate while preserving deterministic order
+    seen_paths: set[str] = set()
+    unique_paths: list[str] = []
     for path in shard_paths:
+        if path not in seen_paths:
+            seen_paths.add(path)
+            unique_paths.append(path)
+
+    for path in unique_paths:
         p = Path(path)
         rel = str(p.relative_to(REPO_ROOT))
         fname = p.name
         text = p.read_text(encoding="utf-8")
+        local_consts = dict(well_known)
+        for cm in const_pattern.finditer(text):
+            local_consts[cm.group(1)] = cm.group(2)
+
         matches = list(pattern.finditer(text))
         for i, m in enumerate(matches):
-            cid = m.group(1)
+            callee = m.group(1)
+            cid = m.group(2) or local_consts.get(m.group(3) or "")
+            if not cid:
+                continue
             start = m.start()
             end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
             snippet = _trim_statement(text[start:end])
@@ -262,7 +294,7 @@ def parse_java_cards() -> dict[str, dict[str, Any]]:
             sect_m = re.search(r'\.sect\(Sect\.([A-Z_]+)\)', snippet)
             sect = sect_m.group(1) if sect_m else ""
 
-            status = _classify_card(cid, fname, is_crypt, snippet, partial_doc_ids, vanilla_crypt_ids)
+            status = _classify_card(cid, fname, is_crypt, snippet, partial_doc_ids, vanilla_crypt_ids, callee)
             cards[cid] = {
                 "id": cid,
                 "name": java_name,
@@ -330,6 +362,7 @@ def _classify_card(
     snippet: str,
     partial_doc_ids: set[str],
     vanilla_crypt_ids: set[str],
+    callee: str = "",
 ) -> str:
     if is_crypt:
         has_special = any(sig in snippet for sig in CRYPT_SPECIAL_SIGNALS)
@@ -338,13 +371,15 @@ def _classify_card(
         if cid in vanilla_crypt_ids:
             return "Crypt (Vanilla)"
         return "Crypt (Base Only)"
+    if callee and callee != "CardBuilder.create":
+        return "Finished"
     if cid in partial_doc_ids and not is_crypt:
         # If bespoke providedGameAction/trigger/combatEffect/Factories was added later, consider it Finished
         if (
             ".providedGameAction(" in snippet
             or ".combatEffect(" in snippet
             or ".weapon(" in snippet
-            or re.search(r"\b[A-Z]\w*Factories\.", snippet)
+            or re.search(r"\b[A-Z]\w*(?:Factories|Helpers\w*)\.", snippet)
         ):
             return "Finished"
         return "Partial"
@@ -352,7 +387,7 @@ def _classify_card(
         return "Finished"
     if re.search(r"\.(?:combat|action|modifier|reaction|political)\([^)]", snippet):
         return "Finished"
-    if re.search(r"\b[A-Z]\w*Factories\.", snippet):
+    if re.search(r"\b[A-Z]\w*(?:Factories|Helpers\w*)\.", snippet):
         return "Finished"
     return "Unfinished (Stub)"
 

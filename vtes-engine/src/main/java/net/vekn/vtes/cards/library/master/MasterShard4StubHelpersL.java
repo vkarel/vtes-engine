@@ -252,16 +252,47 @@ public final class MasterShard4StubHelpersL {
                                 (game, subject) -> subject instanceof PlayerView player
                                         && findLeadershipVacuumTarget(game, player, null).isPresent()))
                         .evaluate(MasterShard4StubHelpersL::resolveLeadershipVacuumPlay))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_drain")
-                        .name("Leadership Vacuum: Burn X Pool or Burn Card During Unlock Phase")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_drain")
+                        .name("Leadership Vacuum: Burn X Pool")
+                        .use()
+                        .mandatory()
+                        .allowOutOfTurn()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActivePermanent(game, provider)
+                                && !provider.isUsedThisTurn(id + ":unlock_drain")
+                                && subject instanceof PlayerView active
+                                && !active.isOusted()
+                                && provider.optionalId(Attributes.TARGET_PLAYER).map(active.id()::equals).orElse(false)
+                                && !controlsReadyTitledOrCap8Vampire(game, active.id())
+                                && provider.optionalInteger(Attributes.LEADERSHIP_VACUUM_FIXED_X, 0) > 0)
+                        .evaluate((game, av) -> av.provider()
                                 .filter(card -> isActivePermanent(game, card))
-                                .ifPresent(card -> resolveLeadershipVacuumUnlock(game, card, context))))
+                                .filter(card -> !card.isUsedThisTurn(id + ":unlock_drain"))
+                                .filter(card -> card.optionalId(Attributes.TARGET_PLAYER)
+                                        .map(av.controllerId()::equals).orElse(false))
+                                .ifPresent(card -> {
+                                    PlayerView affected = game.view().player(av.controllerId());
+                                    if (affected.isOusted()) {
+                                        return;
+                                    }
+                                    card.markUsedThisTurn(id + ":unlock_drain");
+                                    int x = card.optionalInteger(Attributes.LEADERSHIP_VACUUM_FIXED_X, 0);
+                                    if (x > 0) {
+                                        StandardGameActions.payPool(game, affected, x);
+                                        GameEventHandler.enqueueCheckGameState(game);
+                                    }
+                                    game.reconcile();
+                                })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_self")
                         .name("Leadership Vacuum: Burn (Controls Ready Titled or Capacity 8+ Vampire)")
                         .use()
+                        .mandatory()
                         .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
@@ -320,13 +351,29 @@ public final class MasterShard4StubHelpersL {
                         .effect((game, trigger, context) -> trigger.source(game)
                                 .filter(card -> isActivePermanent(game, card))
                                 .ifPresent(card -> handleLeftForDeadCombatStart(game, card))))
-                .trigger(TriggerDefinitionBuilder.create(id + ":burn_next_unlock")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_next_unlock")
                         .name("Left for Dead: Burn During Next Unlock Phase")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .allowOutOfTurn()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActivePermanent(game, provider)
+                                && subject instanceof PlayerView active
+                                && provider.attachedTo()
+                                .filter(host -> active.id().equals(host.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .isPresent())
+                        .evaluate((game, av) -> av.provider()
                                 .filter(card -> isActivePermanent(game, card))
-                                .ifPresent(card -> handleLeftForDeadUnlock(game, card, context))));
+                                .ifPresent(card -> {
+                                    StandardGameActions.burnPermanentToAshHeap(game, card);
+                                    game.reconcile();
+                                })));
     }
 
     /**
@@ -817,6 +864,7 @@ public final class MasterShard4StubHelpersL {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":intercept")
                         .name("London Evening Star: Lock for +1 Intercept")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 isPlayer(),
@@ -1204,27 +1252,6 @@ public final class MasterShard4StubHelpersL {
         game.reconcile();
     }
 
-    private static void resolveLeadershipVacuumUnlock(Game game, View card, TriggerContext context) {
-        UUID affectedId = card.optionalId(Attributes.TARGET_PLAYER).orElse(null);
-        if (affectedId == null || !affectedId.equals(context.subjectId()) || !game.hasView(affectedId)) {
-            return;
-        }
-        PlayerView affected = game.view().player(affectedId);
-        if (affected.isOusted()) {
-            return;
-        }
-        if (controlsReadyTitledOrCap8Vampire(game, affectedId)) {
-            StandardGameActions.burnPermanentToAshHeap(game, card);
-            game.reconcile();
-            return;
-        }
-        int x = card.optionalInteger(Attributes.LEADERSHIP_VACUUM_FIXED_X, 0);
-        if (x > 0) {
-            StandardGameActions.payPool(game, affected, x);
-            GameEventHandler.enqueueCheckGameState(game);
-        }
-    }
-
     private static boolean controlsReadyTitledOrCap8Vampire(Game game, UUID playerId) {
         return game.views().anyMatch(v -> v.isInPlay()
                 && !v.isAnyContested()
@@ -1313,16 +1340,6 @@ public final class MasterShard4StubHelpersL {
                     .filter(View::isInPlay)
                     .ifPresent(host -> StandardGameActions.burnPermanentToAshHeap(game, host));
         }
-    }
-
-    private static void handleLeftForDeadUnlock(Game game, View card, TriggerContext context) {
-        UUID hostId = card.attachedToId().orElse(null);
-        if (hostId == null || context.subjectId() == null) {
-            return;
-        }
-        findViewSafe(game, hostId)
-                .filter(host -> context.subjectId().equals(host.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .ifPresent(host -> StandardGameActions.burnPermanentToAshHeap(game, card));
     }
 
     // -------------------------------------------------------------------------

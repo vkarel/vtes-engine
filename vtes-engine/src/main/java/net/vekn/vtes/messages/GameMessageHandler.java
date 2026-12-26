@@ -353,7 +353,8 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                     "Blocking player cannot pass impulse when stealth exceeds intercept; must add intercept or cease/decline block");
             context.require(
                     () -> !(message.playerId().equals(action.actingPlayerId())
-                            && action.intercept() >= action.stealth()),
+                            && action.intercept() >= action.stealth()
+                            && !action.hasOtherPlayerBlockAttemptAction(message.playerId())),
                     "Acting player cannot pass impulse when intercept meets or exceeds stealth; must add stealth or declare action blocked");
         }
         game.queue().push(Events.passActionImpulse(message.playerId()));

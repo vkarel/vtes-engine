@@ -710,12 +710,7 @@ public final class MasterShard5StubHelpersQtoR {
                         .effect((game, trigger, context) -> trigger.source(game)
                                 .ifPresent(hold -> {
                                     for (View att : List.copyOf(hold.attachedViews())) {
-                                        hold.detachView(att);
-                                        att.moveTo(Region.ASH_HEAP);
-                                        att.optionalId(Attributes.OWNER)
-                                                .filter(game::hasView)
-                                                .map(game.view()::player)
-                                                .ifPresent(PlayerView::reconcile);
+                                        StandardGameActions.burnPermanentToAshHeap(game, att);
                                     }
                                 })));
     }
@@ -1409,22 +1404,30 @@ public final class MasterShard5StubHelpersQtoR {
                 .subtype(CardSubtypes.OUT_OF_TURN)
                 .frenzy()
                 .attributeEffect(Attributes.DOES_NOT_UNLOCK, 1)
-                .trigger(TriggerDefinitionBuilder.create(id + ":burn_on_unlock")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_on_unlock")
                         .name("R\u00f6tschreck: Burn During Next Unlock Phase")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.ATTACHED_HOST_CONTROLLER)
-                        .matchSubject(true)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .allowOutOfTurn()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && subject instanceof PlayerView active
+                                && provider.attachedTo()
+                                .filter(host -> active.id().equals(host.controllerId()))
+                                .isPresent())
+                        .evaluate((game, av) -> av.provider()
                                 .filter(View::isInPlay)
-                                .ifPresent(rotschreck -> rotschreck.attachedTo().ifPresent(host -> {
-                                    host.detachView(rotschreck);
-                                    rotschreck.moveTo(Region.ASH_HEAP);
-                                    host.reconcile();
-                                    rotschreck.optionalId(Attributes.OWNER)
-                                            .filter(game::hasView)
-                                            .map(game.view()::player)
-                                            .ifPresent(PlayerView::reconcile);
-                                }))))
+                                .ifPresent(rotschreck -> {
+                                    StandardGameActions.burnPermanentToAshHeap(game, rotschreck);
+                                    game.reconcile();
+                                })))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())

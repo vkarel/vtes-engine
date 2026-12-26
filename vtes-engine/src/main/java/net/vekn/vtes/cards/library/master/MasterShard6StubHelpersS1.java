@@ -2458,6 +2458,7 @@ public final class MasterShard6StubHelpersS1 {
         ActionView action = game.view().currentAction().orElse(null);
         if (action == null
                 || action.state() != ActionState.BLOCK_ATTEMPT
+                || action.stealth() <= action.intercept()
                 || action.optionalBoolean(Attributes.SPECIAL_REPORT_INTERCEPT_USED, false)) {
             return false;
         }

@@ -957,15 +957,26 @@ public final class MasterShard5StubHelpersPowerbase {
                                 loc.set(Attributes.BLOOD, 5);
                             });
                         }))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_tick")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_tick")
                         .name("Powerbase: Mexico City: Move 1 Blood to Pool")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(true)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActivePermanent(game, provider)
+                                && !provider.isUsedThisTurn(id + ":unlock_tick")
+                                && subject instanceof PlayerView ctrl
+                                && ctrl.id().equals(provider.controllerId()))
+                        .evaluate((game, av) -> av.provider()
                                 .filter(loc -> isActivePermanent(game, loc))
+                                .filter(loc -> !loc.isUsedThisTurn(id + ":unlock_tick"))
                                 .ifPresent(loc -> {
+                                    loc.markUsedThisTurn(id + ":unlock_tick");
                                     int rem = loc.optionalInteger(Attributes.BLOOD, 0);
                                     if (rem <= 0) {
                                         StandardGameActions.burnPermanentToAshHeap(game, loc);
@@ -981,6 +992,7 @@ public final class MasterShard5StubHelpersPowerbase {
                                         StandardGameActions.burnPermanentToAshHeap(game, loc);
                                     }
                                     GameEventHandler.enqueueCheckGameState(game);
+                                    game.reconcile();
                                 })))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":raid")
                         .name("Powerbase: Mexico City: Raid Stored Blood")
@@ -1874,17 +1886,10 @@ public final class MasterShard5StubHelpersPowerbase {
                                 return;
                             }
                             armBlackThroneForContract(game, contract);
-                            contract.attachedTo().ifPresent(host -> host.detachView(contract));
-                            contract.revokeProvidedGameActions();
                             contract.set(Attributes.PRIORITY_CONTRACT_HUNTER, (String) null);
-                            contract.set(Attributes.LOCKED, false);
-                            contract.moveTo(Region.ASH_HEAP);
+                            StandardGameActions.burnPermanentToAshHeap(game, contract);
                             MasterCardHelpers.gainPool(ctrl, 3);
                             ctrl.reconcile();
-                            contract.optionalId(Attributes.OWNER)
-                                    .filter(ownerId -> !ownerId.equals(ctrl.id()))
-                                    .map(game.view()::player)
-                                    .ifPresent(PlayerView::reconcile);
                         }));
     }
 
@@ -2410,8 +2415,8 @@ public final class MasterShard5StubHelpersPowerbase {
         }
         View blocker = action.blockingMinion().orElse(null);
         return blocker != null
-                && vampireOfClan(Clan.VENTRUE).test(game, blocker)
-                && (!checkUsableImpulse || canGainIntercept().test(game, blocker));
+                && !blocker.isAnyContested()
+                && vampireOfClan(Clan.VENTRUE).test(game, blocker);
     }
 
     private static boolean isPurchasePactCombatEligible(Game game, PlayerView player) {

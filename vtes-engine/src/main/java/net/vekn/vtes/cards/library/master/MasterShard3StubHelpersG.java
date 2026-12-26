@@ -100,20 +100,40 @@ public final class MasterShard3StubHelpersG {
                             StandardGameActions.putPlayedMasterInPlay(game, av, ctrl);
                             game.reconcile();
                         }))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_pool")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_pool")
                         .name("Gambit Accepted: Move 1 Pool from Prey")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(true)
-                        .registrationScope(TriggerRegistrationScope.UNCONTESTED_IN_PLAY)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> {
+                            if (!isActiveInPlayPermanent(game, provider)
+                                    || provider.isUsedThisTurn(id + ":unlock_pool")
+                                    || !(subject instanceof PlayerView ctrl)
+                                    || !ctrl.id().equals(provider.controllerId())
+                                    || ctrl.isOusted()) {
+                                return false;
+                            }
+                            PlayerView prey = ctrl.prey();
+                            return prey != null
+                                    && !prey.isOusted()
+                                    && !prey.id().equals(ctrl.id())
+                                    && prey.pool() > 0;
+                        })
+                        .evaluate((game, av) -> av.provider()
                                 .filter(src -> isActiveInPlayPermanent(game, src))
+                                .filter(src -> !src.isUsedThisTurn(id + ":unlock_pool"))
                                 .ifPresent(src -> {
                                     PlayerView ctrl = game.view().player(src.controllerId());
                                     if (ctrl == null || ctrl.isOusted()) {
                                         return;
                                     }
+                                    src.markUsedThisTurn(id + ":unlock_pool");
                                     PlayerView prey = ctrl.prey();
                                     if (prey == null || prey.isOusted()
                                             || prey.id().equals(ctrl.id())
@@ -354,6 +374,7 @@ public final class MasterShard3StubHelpersG {
         return CardBuilder.create(id)
                 .name("Giant's Blood")
                 .type(CardTypes.MASTER)
+                .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -811,6 +832,7 @@ public final class MasterShard3StubHelpersG {
                 .name("Great Symposium")
                 .type(CardTypes.MASTER)
                 .clan(Clan.KIASYD)
+                .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1008,6 +1030,7 @@ public final class MasterShard3StubHelpersG {
         return CardBuilder.create(id)
                 .name("Guinea-Bissau Carnival")
                 .type(CardTypes.MASTER)
+                .oncePerGame()
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -1035,16 +1058,26 @@ public final class MasterShard3StubHelpersG {
                             StandardGameActions.putPlayedMasterInPlay(game, av, ctrl);
                             game.reconcile();
                         }))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_burn")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
                         .name("Guinea-Bissau Carnival: Burn in Next Unlock Phase")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(true)
-                        .registrationScope(TriggerRegistrationScope.UNCONTESTED_IN_PLAY)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
+                                && subject instanceof PlayerView ctrl
+                                && ctrl.id().equals(provider.controllerId()))
+                        .evaluate((game, av) -> av.provider()
                                 .filter(src -> isActiveInPlayPermanent(game, src))
-                                .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))));
+                                .ifPresent(src -> {
+                                    StandardGameActions.burnPermanentToAshHeap(game, src);
+                                    game.reconcile();
+                                })));
     }
 
     /**

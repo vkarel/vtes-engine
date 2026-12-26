@@ -763,62 +763,6 @@ public final class MasterCardHelpers {
                         .build());
     }
 
-    static GameActionDefinitionBuilder counterBuffAction(
-            String actionId, String actionName, BiPredicate<Game, View> targetFilter) {
-        return GameActionDefinitionBuilder.create(actionId)
-                .name(actionName)
-                .use()
-                .assignable(isPlayer())
-                .usable(allOf(isPlayer(), hasActiveAction()))
-                .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay() && !provider.isContested()
-                        && subject instanceof PlayerView player
-                        && player.id().equals(provider.controllerId())
-                        && provider.optionalInteger(Attributes.BLOOD, 0) > 0
-                        && game.views().anyMatch(v -> player.id().equals(v.controllerId())
-                        && targetFilter.test(game, v)))
-                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .options(List.of(
-                                new ArgumentPromptSpec.OptionItem("BLEED", "+1 bleed"),
-                                new ArgumentPromptSpec.OptionItem("STRENGTH", "+1 strength")))
-                        .build())
-                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                        .entityTypes(EntityType.MINION, EntityType.CARD)
-                        .regions(Region.READY, Region.TORPOR)
-                        .candidates(av -> av.game().views()
-                                .filter(v -> av.controllerId().equals(v.controllerId())
-                                        && targetFilter.test(av.game(), v))
-                                .map(View::id)
-                                .toList())
-                        .build())
-                .evaluate((game, av) -> av.provider().ifPresent(card -> {
-                    int rem = card.optionalInteger(Attributes.BLOOD, 0);
-                    ActionView action = game.view().mandatoryCurrentAction();
-                    if (rem <= 0 || action == null) {
-                        return;
-                    }
-                    String mode = av.mandatoryString(Attributes.OPTION).toUpperCase();
-                    if ("STRENGTH".equals(mode)) {
-                        av.optionalId(Attributes.TARGET_MINION).ifPresent(targetId -> {
-                            String key = action.id() + ":" + targetId;
-                            int prev = key.equals(card.optionalString(Attributes.OPTION).orElse(""))
-                                    ? card.optionalInteger(Attributes.AMOUNT, 0)
-                                    : 0;
-                            card.set(Attributes.OPTION, key);
-                            card.set(Attributes.AMOUNT, prev + 1);
-                        });
-                    } else {
-                        action.set(Attributes.BLEED_AMOUNT, action.optionalInteger(Attributes.BLEED_AMOUNT, 0) + 1);
-                    }
-                    if (rem - 1 <= 0) {
-                        card.set(Attributes.BLOOD, 0);
-                        StandardGameActions.burnPermanentToAshHeap(game, card);
-                    } else {
-                        card.set(Attributes.BLOOD, rem - 1);
-                    }
-                }));
-    }
-
     static List<UUID> cryptMatching(Game game, UUID playerId, Predicate<Card> pred) {
         return game.view().player(playerId).crypt().stream()
                 .filter(c -> c.optionalCard().filter(pred).isPresent())

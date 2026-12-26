@@ -937,6 +937,8 @@ public class PlayerView extends View {
                 StandardGameActions.INFLUENCE_DRAW_CRYPT,
                 StandardGameActions.EDGE_UNLOCK_POOL,
                 StandardGameActions.BURN_POLITICAL_CARD_FOR_VOTE,
+                net.vekn.vtes.effects.standard.PoliticalReferendumActions.SABBAT_THREAT_UNLOCK_BURN,
+                net.vekn.vtes.effects.standard.PoliticalReferendumActions.SABBAT_THREAT_BURN_EDGE,
                 StandardGameActions.END_PHASE,
                 StandardGameActions.PASS_CANCEL_PRIORITY);
     }

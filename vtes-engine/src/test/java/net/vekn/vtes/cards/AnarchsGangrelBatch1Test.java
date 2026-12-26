@@ -306,7 +306,10 @@ class AnarchsGangrelBatch1Test {
         t.game().handleAllEvents();
 
         assertThat(colin.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.bob(), "101654:burn_on_unlock", t.bob(), rotschreck);
         assertThat(rotschreck.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
     }
 
     @Test

@@ -1242,21 +1242,21 @@ class MasterShard7AuditRegressionTest {
             assertThat(t.game().getView(parentGaId).optionalBoolean(Attributes.COST_STILL_PAID, false)).isTrue();
         }
 
-        // Unlock-phase upkeep: with 2 Gehennas in play, PAY burns 2 pool; next unlock, BURN burns Watchtower
+        // Unlock-phase mandatory upkeep: with 2 Gehennas in play, PAY burns 2 pool; next unlock, BURN burns Watchtower
         t.spawnInPlayCard(t.bob(), CARD_GEHENNA_EVENT_2);
         int poolBeforeUpkeep = t.alice().pool();
         t.advanceToNextUnlock(t.alice());
-        GameActionView upkeep1 = t.game().view().currentGameAction().orElseThrow();
-        assertThat(upkeep1.definition().id()).isEqualTo("102158:upkeep");
-        t.provideArg(t.alice(), Attributes.OPTION, "PAY");
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "102158:upkeep", t.alice(), wtWolves, Arg.of(Attributes.OPTION, "PAY"));
         assertThat(t.alice().pool()).isEqualTo(poolBeforeUpkeep - 2);
         assertThat(wtWolves.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         t.advanceToNextUnlock(t.alice());
-        GameActionView upkeep2 = t.game().view().currentGameAction().orElseThrow();
-        assertThat(upkeep2.definition().id()).isEqualTo("102158:upkeep");
-        t.provideArg(t.alice(), Attributes.OPTION, "BURN");
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "102158:upkeep", t.alice(), wtWolves, Arg.of(Attributes.OPTION, "BURN"));
         assertThat(wtWolves.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
     }
 
     // =========================================================================

@@ -1284,6 +1284,9 @@ public class GameEventHandler {
                                             : existingOnce + "," + cancelledCardDefId);
                         }
                     }
+                    if ("102099".equals(cancelledCardDefId)) {
+                        game.view().set(Attributes.VELES_HUNT_LOCKED, true);
+                    }
                     boolean isOncePerTurn = (cancelledCard != null
                             && Boolean.parseBoolean(cancelledCard.get(Attributes.ONCE_PER_TURN)))
                             || "100993".equals(cancelledCardDefId);
@@ -4531,7 +4534,8 @@ public class GameEventHandler {
         UUID controllerId = card.controllerId();
         PlayerView ownerPlayer = game.view().player(ownerId);
         PlayerView controllerPlayer = game.view().player(controllerId);
-        if (card.optionalBoolean(Attributes.REMOVE_FROM_GAME_WHEN_BURNED, false)) {
+        if (card.optionalBoolean(Attributes.REMOVE_FROM_GAME_WHEN_BURNED, false)
+                || "101590".equals(card.optionalString(Attributes.CARD_ID).orElse(null))) {
             card.attachedToId()
                     .filter(game::hasView)
                     .map(game::getView)

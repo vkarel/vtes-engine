@@ -77,7 +77,6 @@ public final class MasterShard4StubHelpersNtoO {
     private static final String NOD_EQUIP_QUEUE_ATTR = "nodEquipQueue";
     private static final String NOD_ASSIGNMENTS_ATTR = "nodAssignments";
 
-    private static final String OBSESSION_QUEUE_ATTR = "obsessionUnlockQueue";
     private static final String ORUN_BURNED_FOR_ACTION_ATTR = "orunBurnedForAction";
 
     private MasterShard4StubHelpersNtoO() {
@@ -593,42 +592,43 @@ public final class MasterShard4StubHelpersNtoO {
                 .providedGameAction(GameActionDefinitionBuilder.create(OBSESSION_UNLOCK_CHOICE)
                         .name("Obsession: Burn 1 Blood to Unlock or Burn Vampire")
                         .use()
+                        .mandatory()
                         .allowOutOfTurn()
                         .assignable(isPlayer())
-                        .usable((game, provider, subject) -> false)
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
+                                && !provider.isUsedThisTurn(OBSESSION_UNLOCK_CHOICE)
+                                && subject instanceof PlayerView active
+                                && provider.attachedTo()
+                                .filter(host -> host.isInPlay()
+                                        && !host.isAnyContested()
+                                        && isReady().test(game, host)
+                                        && active.id().equals(host.controllerId()))
+                                .isPresent())
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .description("Choose whether to burn 1 blood to unlock or burn the vampire for Obsession")
-                                .options(List.of(
-                                        new ArgumentPromptSpec.OptionItem(
+                                .options(av -> {
+                                    List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
+                                    View host = av.provider()
+                                            .flatMap(View::attachedTo)
+                                            .orElse(null);
+                                    if (host != null && host.optionalInteger(Attributes.BLOOD, 0) >= 1) {
+                                        items.add(new ArgumentPromptSpec.OptionItem(
                                                 OptionTokens.BURN_BLOOD,
-                                                "Burn 1 blood to unlock"),
-                                        new ArgumentPromptSpec.OptionItem(
-                                                OptionTokens.BURN_VAMPIRE,
-                                                "Burn the vampire")))
+                                                "Burn 1 blood to unlock"));
+                                    }
+                                    items.add(new ArgumentPromptSpec.OptionItem(
+                                            OptionTokens.BURN_VAMPIRE,
+                                            "Burn the vampire"));
+                                    return items;
+                                })
                                 .build())
                         .evaluate((game, av) -> resolveObsessionUnlockChoice(game, av)))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_trigger")
-                        .name("Obsession: Unlock Phase Burn 1 Blood or Burn Vampire")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.SELF)
-                        .matchSubject(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(obs -> isActiveInPlayPermanent(game, obs))
-                                .ifPresent(obs -> {
-                                    View host = obs.attachedTo().orElse(null);
-                                    if (host == null
-                                            || !host.isInPlay()
-                                            || host.isAnyContested()
-                                            || !isReady().test(game, host)) {
-                                        return;
-                                    }
-                                    UUID activeId = context.subjectId();
-                                    if (activeId == null || !activeId.equals(host.controllerId())) {
-                                        return;
-                                    }
-                                    enqueueObsessionUnlock(game, obs.id());
-                                    advanceObsessionUnlockQueue(game, null);
-                                })))
                 .trigger(TriggerDefinitionBuilder.create(id + ":torpor_burn")
                         .name("Obsession: Burn When Host Enters Torpor")
                         .onMinionEnterTorpor()
@@ -1306,76 +1306,20 @@ public final class MasterShard4StubHelpersNtoO {
     // Obsession (101311) Helpers
     // =========================================================================
 
-    private static void enqueueObsessionUnlock(Game game, UUID obsessionId) {
-        GameView gv = game.view();
-        List<UUID> queue = new ArrayList<>(MasterCardHelpers.parseUuidList(
-                gv.optionalString(OBSESSION_QUEUE_ATTR).orElse("")));
-        if (!queue.contains(obsessionId)) {
-            queue.add(obsessionId);
-            gv.set(OBSESSION_QUEUE_ATTR, encodeUuidList(queue));
-        }
-    }
-
-    private static void advanceObsessionUnlockQueue(Game game, UUID finishingActionId) {
-        GameView gv = game.view();
-        if (gv.phase() != Phase.UNLOCK) {
-            gv.set(OBSESSION_QUEUE_ATTR, (String) null);
-            return;
-        }
-        Optional<GameActionView> currentGa = gv.currentGameAction();
-        if (currentGa.isPresent()
-                && (finishingActionId == null || !finishingActionId.equals(currentGa.get().id()))) {
-            return;
-        }
-        List<UUID> queue = new ArrayList<>(MasterCardHelpers.parseUuidList(
-                gv.optionalString(OBSESSION_QUEUE_ATTR).orElse("")));
-        UUID activePlayerId = gv.activePlayerId();
-        while (!queue.isEmpty()) {
-            UUID obsId = queue.removeFirst();
-            gv.set(OBSESSION_QUEUE_ATTR, queue.isEmpty() ? null : encodeUuidList(queue));
-            View obs = MasterCardHelpers.findView(game, obsId).orElse(null);
-            if (!isActiveInPlayPermanent(game, obs)) {
-                continue;
-            }
-            View host = obs.attachedTo().orElse(null);
-            if (host == null
-                    || !host.isInPlay()
-                    || host.isAnyContested()
-                    || !isReady().test(game, host)
-                    || !Objects.equals(activePlayerId, host.controllerId())) {
-                continue;
-            }
-            if (host.optionalInteger(Attributes.BLOOD, 0) < 1) {
-                game.queue().push(Events.changeMinionRegion(
-                        host.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
-                continue;
-            }
-            Map<String, String> extras = new HashMap<>();
-            extras.put(Attributes.PROVIDER, obs.id().toString());
-            extras.put(Attributes.TARGET_MINION, host.id().toString());
-            StandardGameActions.openFollowUpPrompt(
-                    game,
-                    OBSESSION_UNLOCK_CHOICE,
-                    host.controllerId(),
-                    host.controllerId(),
-                    null,
-                    extras);
-            return;
-        }
-        gv.set(OBSESSION_QUEUE_ATTR, (String) null);
-    }
-
     private static void resolveObsessionUnlockChoice(Game game, GameActionView av) {
         View obs = av.provider().orElse(null);
+        if (!isActiveInPlayPermanent(game, obs) || obs.isUsedThisTurn(OBSESSION_UNLOCK_CHOICE)) {
+            return;
+        }
         View host = av.optionalId(Attributes.TARGET_MINION)
                 .flatMap(tid -> MasterCardHelpers.findView(game, tid))
-                .orElseGet(() -> obs != null ? obs.attachedTo().orElse(null) : null);
-        if (isActiveInPlayPermanent(game, obs)
-                && host != null
+                .orElseGet(() -> obs.attachedTo().orElse(null));
+        if (host != null
                 && host.isInPlay()
                 && !host.isAnyContested()
                 && isReady().test(game, host)
                 && Objects.equals(obs.attachedToId().orElse(null), host.id())) {
+            obs.markUsedThisTurn(OBSESSION_UNLOCK_CHOICE);
             String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.BURN_VAMPIRE);
             if (OptionTokens.BURN_BLOOD.equalsIgnoreCase(choice)
                     && host.optionalInteger(Attributes.BLOOD, 0) >= 1) {
@@ -1387,7 +1331,6 @@ public final class MasterShard4StubHelpersNtoO {
             }
             game.reconcile();
         }
-        advanceObsessionUnlockQueue(game, av.id());
     }
 
     // =========================================================================

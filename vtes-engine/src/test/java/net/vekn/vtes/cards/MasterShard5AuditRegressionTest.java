@@ -564,10 +564,13 @@ class MasterShard5AuditRegressionTest {
         assertThat(lilith.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(bobVictim.optionalInteger(Attributes.TORTURE_COUNTERS, 0)).isEqualTo(1);
 
-        // Alice's unlock phase: Bob controls a vampire with torture counters -> burns 1 pool
+        // Alice's unlock phase: mandatory player-ordered action burns 1 pool from Bob
         int bobPoolBefore = t.bob().pool();
         t.advanceToNextUnlock(t.alice());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "101363:unlock_burn", t.alice(), lilith);
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         // Burning The Path of Lilith via burnPermanentToAshHeap dispatches CARD_LEAVE_PLAY before leaving play -> removes torture counters!
         StandardGameActions.burnPermanentToAshHeap(t.game(), lilith);
@@ -641,18 +644,22 @@ class MasterShard5AuditRegressionTest {
         t.resolveCurrentActionUnblocked();
         assertThat(bobReady.blood()).isEqualTo(1);
 
-        // Unlock phase prompt: discard master card to stay unlocked
+        // Unlock phase mandatory action: discard master card to stay unlocked
         t.advanceToNextUnlock(t.alice());
-        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
-                .isEqualTo("101372:unlock_upkeep");
-        t.provideArg(t.alice(), Attributes.TARGET_CARD, handMaster);
-        t.passCancelWindow();
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "101372:unlock_upkeep", t.alice(), voidPath,
+                Arg.of(Attributes.TARGET_CARD, handMaster));
         assertThat(handMaster.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(host.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
-        // Next unlock with no master in hand -> automatically locks host
+        // Next unlock with no master in hand -> mandatory action locks host when choosing empty discard
         t.advanceToNextUnlock(t.alice());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "101372:unlock_upkeep", t.alice(), voidPath,
+                Arg.of(Attributes.TARGET_CARD, ""));
         assertThat(host.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         // Diablerie burns Path of the Void
         host.set(Attributes.LOCKED, false);
@@ -1190,8 +1197,11 @@ class MasterShard5AuditRegressionTest {
 
         int alicePool = t3.alice().pool();
         t3.advanceToNextUnlock(t3.alice());
+        assertThat(t3.game().view().canEndCurrentPhase()).isFalse();
+        t3.playAction(t3.alice(), "101438:unlock_tick", t3.alice(), mexico);
         assertThat(t3.alice().pool()).isEqualTo(alicePool + 1);
         assertThat(mexico.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
+        assertThat(t3.game().view().canEndCurrentPhase()).isTrue();
 
         t3.enterMinionPhase(t3.bob());
         int bobPool = t3.bob().pool();

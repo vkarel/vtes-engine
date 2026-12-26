@@ -610,10 +610,19 @@ public final class MasterShard7StubHelpersWtoZ {
                                 false))
                         .build())
                 .gameAction(playWatchtower(1, (game, subject) -> countGehennasInPlay(game) >= 1))
-                .gameAction(GameActionDefinitionBuilder.create(upkeepActionId)
+                .providedGameAction(GameActionDefinitionBuilder.create(upkeepActionId)
                         .name("Watchtower: The Wolves Feed: Unlock-Phase Upkeep")
                         .use()
-                        .usable((game, subject) -> false)
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActivePermanentControlledByPlayer(game, provider, subject)
+                                && !provider.isUsedThisTurn(upkeepActionId))
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .description("Choose whether to burn pool for Watchtower: The Wolves Feed or burn it")
                                 .options(av -> {
@@ -632,10 +641,11 @@ public final class MasterShard7StubHelpersWtoZ {
                                     return items;
                                 })
                                 .build())
-                        .evaluate((game, av) -> av.provider().or(av::subject).ifPresent(wt -> {
-                            if (!isActiveInPlayPermanent(game, wt)) {
+                        .evaluate((game, av) -> av.provider().ifPresent(wt -> {
+                            if (!isActiveInPlayPermanent(game, wt) || wt.isUsedThisTurn(upkeepActionId)) {
                                 return;
                             }
+                            wt.markUsedThisTurn(upkeepActionId);
                             PlayerView ctrl = game.hasView(av.controllerId())
                                     ? game.view().player(av.controllerId())
                                     : null;
@@ -652,27 +662,6 @@ public final class MasterShard7StubHelpersWtoZ {
                             }
                             game.reconcile();
                         })))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_upkeep")
-                        .name("Watchtower: The Wolves Feed: Unlock-Phase Upkeep Prompt")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(wt -> isActiveInPlayPermanent(game, wt))
-                                .filter(wt -> context.subjectId() != null
-                                        && context.subjectId().equals(wt.controllerId()))
-                                .ifPresent(wt -> {
-                                    PlayerView ctrl = game.view().player(wt.controllerId());
-                                    if (ctrl != null && !ctrl.isOusted()) {
-                                        StandardGameActions.openFollowUpPrompt(
-                                                game,
-                                                upkeepActionId,
-                                                ctrl.id(),
-                                                wt.id(),
-                                                null,
-                                                Map.of(Attributes.PROVIDER, wt.id().toString()));
-                                    }
-                                })))
                 .trigger(watchtowerBurnOnOtherEnterPlay(id, name))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":cancel_gehenna")
                         .name("Watchtower: The Wolves Feed: Lock Black Hand Vampire to Cancel Gehenna Card")

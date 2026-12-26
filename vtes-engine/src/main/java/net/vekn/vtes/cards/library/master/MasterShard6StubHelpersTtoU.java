@@ -262,17 +262,35 @@ public final class MasterShard6StubHelpersTtoU {
                 .burnOption()
                 .burnOptionRequiredAttachments("100120:3,101331:3")
                 .actionModifier(transcendentLaibonModifier())
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_gain_blood")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_gain_blood")
                         .name("Transcendent Laibon: Gain 1 Blood During Unlock Phase")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.ATTACHED_HOST_CONTROLLER)
-                        .matchSubject(true)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .allowOutOfTurn()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
+                                && !provider.isUsedThisTurn(id + ":unlock_gain_blood")
+                                && subject instanceof PlayerView active
+                                && provider.attachedTo()
+                                .filter(host -> isEligibleTranscendentHost(game, host)
+                                        && active.id().equals(host.controllerId()))
+                                .isPresent())
+                        .evaluate((game, av) -> av.provider()
                                 .filter(src -> isActiveInPlayPermanent(game, src))
+                                .filter(src -> !src.isUsedThisTurn(id + ":unlock_gain_blood"))
                                 .ifPresent(src -> src.attachedTo()
                                         .filter(host -> isEligibleTranscendentHost(game, host))
-                                        .ifPresent(host -> StandardGameActions.gainBloodCapped(host, 1)))))
+                                        .ifPresent(host -> {
+                                            src.markUsedThisTurn(id + ":unlock_gain_blood");
+                                            StandardGameActions.gainBloodCapped(host, 1);
+                                            game.reconcile();
+                                        }))))
                 .trigger(TriggerDefinitionBuilder.create(id + ":ally_directed_life_cost")
                         .name("Transcendent Laibon: Ally Directed Action Burns 1 Life")
                         .onActionDeclared()

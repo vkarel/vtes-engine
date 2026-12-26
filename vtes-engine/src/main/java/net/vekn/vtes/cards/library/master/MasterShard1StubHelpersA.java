@@ -1152,6 +1152,7 @@ public final class MasterShard1StubHelpersA {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":assist")
                         .name("Anarch Railroad: Lock for +1 Stealth (Another Player's Anarch)")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 isPlayer(),
@@ -1159,6 +1160,7 @@ public final class MasterShard1StubHelpersA {
                                 inActionState(ActionState.BLOCK_ATTEMPT),
                                 hasBlockingMinion(),
                                 noActiveGameAction(),
+                                hasImpulse(),
                                 (game, subject) -> isAnarchNeedingStealth(game)
                                         && game.view().currentAction()
                                         .map(a -> !subject.id().equals(a.actingPlayerId()))
@@ -1175,6 +1177,7 @@ public final class MasterShard1StubHelpersA {
                             }
                             railroad.set(Attributes.LOCKED, true);
                             action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                            action.resetBlockAttemptPasses();
                             action.reconcile();
                             game.reconcile();
                         })));

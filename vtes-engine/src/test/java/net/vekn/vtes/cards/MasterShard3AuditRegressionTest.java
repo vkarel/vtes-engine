@@ -472,9 +472,12 @@ class MasterShard3AuditRegressionTest {
         t2.resolveCurrentActionUnblocked();
         assertThat(sabbat.blood()).isEqualTo(4);
 
-        // Burns during controller's next unlock phase
+        // Burns via mandatory unlock-phase action during controller's next unlock phase
         t2.advanceToNextUnlock(t2.alice());
+        assertThat(t2.game().view().canEndCurrentPhase()).isFalse();
+        t2.playAction(t2.alice(), "100723:unlock_burn", t2.alice(), festivo1);
         assertThat(festivo1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t2.game().view().canEndCurrentPhase()).isTrue();
     }
 
     @Test
@@ -589,12 +592,15 @@ class MasterShard3AuditRegressionTest {
         assertThat(t.alice().victoryPoints()).isZero();
         assertThat(gambit.region()).isEqualTo(Region.IN_PLAY);
 
-        // Unlock phase: moves 1 pool from prey (Bob) to controller (Alice)
+        // Unlock phase: mandatory player-ordered action moves 1 pool from prey (Bob) to controller (Alice)
         int alicePoolBefore = t.alice().pool();
         int bobPoolBefore = t.bob().pool();
         t.advanceToNextUnlock(t.alice());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "100799:unlock_pool", t.alice(), gambit);
         assertThat(t.alice().pool()).isEqualTo(alicePoolBefore + 1);
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         // [RTR 20040501]: When Alice is ousted, predator (Carol) gains +1 additional VP (1 normal + 1 Gambit = 2 VP)
         t.alice().set(Attributes.POOL, 1);
@@ -807,9 +813,12 @@ class MasterShard3AuditRegressionTest {
         t.resolveCurrentActionUnblocked();
         assertThat(nonLaibon.blood()).isEqualTo(2);
 
-        // Burns during controller's next unlock phase
+        // Burns via mandatory unlock-phase action during controller's next unlock phase
         t.advanceToNextUnlock(t.alice());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "100870:unlock_burn", t.alice(), carnival1);
         assertThat(carnival1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
     }
 
     @Test
@@ -1242,5 +1251,66 @@ class MasterShard3AuditRegressionTest {
         assertThat(bhRef.totalVotesForMinion(prince)).isZero();
         assertThatThrownBy(() -> t2.castVotes(t2.alice(), prince, VoteSide.AGAINST, 1))
                 .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void canceledGreatSymposiumAndGuineaBissauCarnivalConsumeOncePerGameAndForestOfShadowsPersistsAfterBurn() {
+        // 1. Great Symposium (100853) [ANK 20190104]: canceled copy still consumes once-per-game limit
+        CardTestHarness t1 = CardTestHarness.twoPlayer();
+        t1.spawnVampire(t1.alice(), "200180", 5); // Béatrice L'Angou (Kiasyd, cap 5)
+        CardView gs1 = t1.spawnHandCard(t1.alice(), "100853");
+        CardView gs2 = t1.spawnHandCard(t1.alice(), "100853");
+        CardView sudden1 = t1.spawnHandCard(t1.bob(), "101896");
+        t1.bob().set(Attributes.MASTER_ACTIONS, 1);
+        t1.enterMasterPhase(t1.alice(), 2);
+        t1.chooseAction(t1.alice(), "100853", t1.alice(), gs1);
+        t1.provideArg(t1.alice(), Attributes.TARGET_CARD, "");
+        if (!t1.bob().id().equals(t1.game().view().priorityPlayerId().orElse(null))) {
+            t1.chooseAction(t1.alice(), StandardGameActions.PASS_CANCEL_PRIORITY, t1.alice());
+        }
+        t1.playFirstUsableAction(t1.bob(), t1.bob(), sudden1);
+        assertThat(gs1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t1.game().gameActionDefinitions().byId("100853")
+                .isUsable(t1.game(), gs2, t1.alice())).isFalse();
+
+        // 2. Guinea-Bissau Carnival (100870) [ANK 20190104]: canceled copy still consumes once-per-game limit
+        CardTestHarness t2 = CardTestHarness.twoPlayer();
+        CardView gbc1 = t2.spawnHandCard(t2.alice(), "100870");
+        CardView gbc2 = t2.spawnHandCard(t2.alice(), "100870");
+        CardView sudden2 = t2.spawnHandCard(t2.bob(), "101896");
+        t2.bob().set(Attributes.MASTER_ACTIONS, 1);
+        t2.enterMasterPhase(t2.alice(), 2);
+        t2.chooseAction(t2.alice(), "100870", t2.alice(), gbc1);
+        if (!t2.bob().id().equals(t2.game().view().priorityPlayerId().orElse(null))) {
+            t2.chooseAction(t2.alice(), StandardGameActions.PASS_CANCEL_PRIORITY, t2.alice());
+        }
+        t2.playFirstUsableAction(t2.bob(), t2.bob(), sudden2);
+        assertThat(gbc1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t2.game().gameActionDefinitions().byId("100870")
+                .isUsable(t2.game(), gbc2, t2.alice())).isFalse();
+
+        // 3. Forest of Shadows (100766): requires impulse, resets passes, and turn stealth persists if location burns
+        CardTestHarness t3 = CardTestHarness.twoPlayer();
+        CardView malk = t3.spawnVampire(t3.alice(), "200217", 2); // Brazil (Malkavian, cap 2)
+        CardView blocker = t3.spawnVampire(t3.bob(), VAMP_VENTRUE, 5);
+        CardView forest = t3.attachInPlayCard(t3.alice(), t3.alice(), "100766");
+        t3.enterMinionPhase(t3.alice());
+        ActionView bleed1 = t3.declareBleed(t3.alice(), malk);
+        t3.passActionImpulse(t3.alice());
+        t3.declareBlock(t3.bob(), blocker);
+        // Impulse is on Bob -> Alice cannot activate Forest of Shadows without impulse
+        assertThat(t3.game().gameActionDefinitions().byId("100766:stealth")
+                .isUsable(t3.game(), forest, t3.alice())).isFalse();
+        t3.passActionImpulse(t3.bob());
+        // Impulse is on Alice -> Alice burns 1 blood for +1 stealth until end of turn
+        assertThat(t3.game().gameActionDefinitions().byId("100766:stealth")
+                .isUsable(t3.game(), forest, t3.alice())).isTrue();
+        t3.playAction(t3.alice(), "100766:stealth", t3.alice(), forest, Arg.of(Attributes.AMOUNT, "1"));
+        assertThat(bleed1.stealth()).isEqualTo(1);
+        assertThat(bleed1.consecutivePasses()).isZero();
+        // Burn Forest of Shadows while still in the same turn -> +1 turn stealth must still apply on subsequent actions!
+        StandardGameActions.burnPermanentToAshHeap(t3.game(), forest);
+        t3.game().handleAllEvents();
+        assertThat(bleed1.stealth()).isEqualTo(1);
     }
 }

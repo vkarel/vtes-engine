@@ -482,7 +482,9 @@ public class GameView extends View {
         UUID incomingId = (lastStandNext != null && game().hasView(lastStandNext)
                 && !player(lastStandNext).isOusted())
                 ? lastStandNext
-                : outgoing.preyId();
+                : (optionalBoolean(Attributes.PLAY_DIRECTION_REVERSED, false)
+                        ? outgoing.predatorId()
+                        : outgoing.preyId());
         set(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1) + 1);
         set(Attributes.ACTIVE_PLAYER, incomingId);
         if (Optional.of(incomingId).equals(optionalId(Attributes.SUNSET_STRIP_HUNT_OWNER))) {

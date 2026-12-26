@@ -19,13 +19,11 @@ class CardBriefTests(unittest.TestCase):
     def test_parse_java_cards_finds_all_4212_and_detects_recently_implemented(self) -> None:
         cards = card_brief.parse_java_cards()
         self.assertEqual(len(cards), 4212)
-        # Recently completed V5 Banu Haqim + Salubri batch
-        for cid in ("102252", "100162", "102228", "101664", "100208", "100744", "102226", "101171", "101487"):
+        # Recently completed V5 Banu Haqim + Salubri + Master/Ally audited cards
+        for cid in ("102252", "100162", "102228", "101664", "100208", "100744", "102226", "101171", "101487", "100055", "102144"):
             self.assertEqual(cards[cid]["status"], "Finished", f"Expected {cid} Finished")
-        # Still-unfinished stub
-        self.assertEqual(cards["100055"]["status"], "Unfinished (Stub)")  # Anarch Revolt
-        # Still-partial ally
-        self.assertEqual(cards["102144"]["status"], "Partial")  # War Ghoul
+        # Still-unfinished Action stub
+        self.assertEqual(cards["100008"]["status"], "Unfinished (Stub)")  # Abbot
 
     def test_detect_primitives_identifies_common_vtes_patterns(self) -> None:
         hints = card_brief.detect_primitives(

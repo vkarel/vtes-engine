@@ -423,8 +423,13 @@ class MasterShard6AuditRegressionTest {
         assertThat(action.state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
         assertThat(action.blockingMinionId()).contains(lockedDef.id());
 
-        // Once this action: burn 1 pool for +1 intercept
+        // Intercept is NOT needed at 0 stealth vs 0 intercept -> 101841:intercept must be rejected
         t.passActionImpulseTo(t.bob());
+        assertThat(isActionUsable(t, "101841:intercept", specialReport, t.bob())).isFalse();
+
+        // Once stealth exceeds intercept, burn 1 pool for +1 intercept is usable (once this action)
+        action.set(Attributes.STEALTH, 1);
+        t.game().reconcile();
         int bobPoolBefore = t.bob().pool();
         int interceptBefore = action.intercept();
         assertThat(isActionUsable(t, "101841:intercept", specialReport, t.bob())).isTrue();
@@ -432,7 +437,9 @@ class MasterShard6AuditRegressionTest {
 
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
         assertThat(action.intercept()).isEqualTo(interceptBefore + 1);
-        // Cannot use a second time in the same action
+        // Cannot use a second time in the same action even if stealth increases again
+        action.set(Attributes.STEALTH, 2);
+        t.game().reconcile();
         assertThat(isActionUsable(t, "101841:intercept", specialReport, t.bob())).isFalse();
     }
 
@@ -809,10 +816,13 @@ class MasterShard6AuditRegressionTest {
         t.playMaster(t.alice(), trans, Arg.of(Attributes.TARGET_MINION, laibon));
         assertThat(trans.attachedToId()).contains(laibon.id());
 
-        // Unlock phase: host gains +1 blood
+        // Unlock phase: mandatory player-ordered action gives host +1 blood
         int bloodBefore = laibon.optionalInteger(Attributes.BLOOD, 0);
         t.enterUnlockPhase(t.alice());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "102009:unlock_gain_blood", t.alice(), trans);
         assertThat(laibon.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(bloodBefore + 1);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         // Younger vampire (cap 3) attempting to block host must burn 1 blood
         CardView youngerBlocker = t.spawnVampire(t.bob(), VAMP_VENTRUE_3, 3);

@@ -4454,4 +4454,64 @@ public interface Attributes {
      * controller's unlock phase.
      */
     String UNLOCKED_NORMALLY_THIS_TURN = "unlockedNormallyThisTurn";
+
+    /**
+     * Game-level boolean toggled by {@code Reversal of Fortunes} ({@code 101629}) reversing turn
+     * order while keeping each Methuselah's prey to the left.
+     */
+    String PLAY_DIRECTION_REVERSED = "playDirectionReversed";
+
+    /**
+     * Minion-level cumulative integer counter incremented by {@code Sabbat Priest} ({@code 101667})
+     * and {@code Camarilla Exemplary} ({@code 100284}): any vampire attempting to block this
+     * vampire unconditionally burns this much blood ({@code [LSJ 19970707]} {@code [LSJ 19980225]}).
+     */
+    String BLOCK_ATTEMPT_BURN_BLOOD = "blockAttemptBurnBlood";
+
+    /**
+     * Game-level integer storing the {@link #ROUND} (turn number) in which the most recent
+     * referendum resolved, used by {@code Tribunal Judgment} ({@code 102022}) ({@code [LSJ 20020429]}).
+     */
+    String LAST_REFERENDUM_TURN = "lastReferendumTurn";
+
+    /**
+     * Game-level CSV of {@code <minionUuid>:<votesCast>} entries from the most recent referendum,
+     * used by {@code Tribunal Judgment} ({@code 102022}).
+     */
+    String LAST_REFERENDUM_VOTES = "lastReferendumVotes";
+
+    /**
+     * Player-level integer counter (max 2) for {@code Sabbat Threat} ({@code 101668}) threat counters.
+     */
+    String SABBAT_THREAT_COUNTERS = "sabbatThreatCounters";
+
+    /**
+     * Game-level boolean locked to {@code true} when {@code Veles' Hunt} ({@code 102099}) fails or
+     * is canceled, preventing any further plays of {@code Veles' Hunt} for the rest of the game.
+     */
+    String VELES_HUNT_LOCKED = "velesHuntLocked";
+
+    /**
+     * Game-level CSV queue of player UUIDs awaiting ash-heap library card selection for
+     * {@code Reinforcements} ({@code 101590}).
+     */
+    String REINFORCEMENTS_QUEUE = "reinforcementsQueue";
+
+    /**
+     * Game-level CSV queue of player UUIDs awaiting optional ready vampire choice for
+     * {@code Reins of Power} ({@code 101591}).
+     */
+    String REINS_OF_POWER_QUEUE = "reinsOfPowerQueue";
+
+    /**
+     * Game-level CSV of {@code <playerUuid>:<capacity>} choices recorded during
+     * {@code Reins of Power} ({@code 101591}).
+     */
+    String REINS_OF_POWER_CHOICES = "reinsOfPowerChoices";
+
+    /**
+     * Game-level CSV queue of vampire UUIDs awaiting optional Camarilla sect conversion prompts
+     * from {@code Ravnos Acceptance} / {@code Revocation of Tyre} / {@code Giovanni Acceptance}.
+     */
+    String CLAN_ACCEPTANCE_QUEUE = "clanAcceptanceQueue";
 }

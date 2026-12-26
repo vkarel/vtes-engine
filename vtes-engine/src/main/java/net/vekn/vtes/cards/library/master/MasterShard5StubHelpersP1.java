@@ -93,6 +93,7 @@ public final class MasterShard5StubHelpersP1 {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":support")
                         .name("Palavra Sagrada: Lock Ready Caitiff for +1 Stealth or +1 Intercept")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 isPlayer(),
@@ -527,6 +528,7 @@ public final class MasterShard5StubHelpersP1 {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":stealth_any")
                         .name("Paris Opera House: Lock Location & Daughter for +1 Stealth (Any Minion)")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 isPlayer(),
@@ -548,7 +550,7 @@ public final class MasterShard5StubHelpersP1 {
                                     && actor.isInPlay()
                                     && !actor.isAnyContested()
                                     && isMinion().test(game, actor)
-                                    && canGainStealth().test(game, actor)
+                                    && canGainStealthDuringEval(action)
                                     && !readyUnlockedControlledDaughters(game, player.id()).isEmpty();
                         })
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
@@ -997,35 +999,47 @@ public final class MasterShard5StubHelpersP1 {
                                             Attributes.SOURCE_CARD, path.id().toString(),
                                             Attributes.TARGET_MINION, victimId.toString()));
                         }))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_burn")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
                         .name("The Path of Lilith: Torture Counter Unlock Pool Burn")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .registrationScope(TriggerRegistrationScope.UNCONTESTED_IN_PLAY)
-                        .optional(false)
-                        .effect((game, trigger, context) -> {
-                            View path = trigger.source(game).orElse(null);
-                            if (!isActiveInPlayPermanent(game, path)
-                                    || context.subjectId() == null
-                                    || !context.subjectId().equals(path.controllerId())) {
-                                return;
-                            }
-                            boolean burnedAny = false;
-                            for (PlayerView player : clockwiseActivePlayers(game, context.subjectId())) {
-                                boolean hasTortured = game.views().anyMatch(v -> v.isInPlay()
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
+                                && !provider.isUsedThisTurn(id + ":unlock_burn")
+                                && subject instanceof PlayerView ctrl
+                                && ctrl.id().equals(provider.controllerId())
+                                && game.views().anyMatch(v -> v.isInPlay()
                                         && !v.isAnyContested()
-                                        && player.id().equals(v.controllerId())
                                         && isVampire().test(game, v)
-                                        && v.optionalInteger(Attributes.TORTURE_COUNTERS, 0) > 0);
-                                if (hasTortured && !player.isOusted()) {
-                                    StandardGameActions.payPool(game, player, 1);
-                                    burnedAny = true;
-                                }
-                            }
-                            if (burnedAny) {
-                                GameEventHandler.enqueueCheckGameState(game);
-                            }
-                        }))
+                                        && v.optionalInteger(Attributes.TORTURE_COUNTERS, 0) > 0))
+                        .evaluate((game, av) -> av.provider()
+                                .filter(path -> isActiveInPlayPermanent(game, path))
+                                .filter(path -> !path.isUsedThisTurn(id + ":unlock_burn"))
+                                .ifPresent(path -> {
+                                    path.markUsedThisTurn(id + ":unlock_burn");
+                                    boolean burnedAny = false;
+                                    for (PlayerView player : clockwiseActivePlayers(game, av.controllerId())) {
+                                        boolean hasTortured = game.views().anyMatch(v -> v.isInPlay()
+                                                && !v.isAnyContested()
+                                                && player.id().equals(v.controllerId())
+                                                && isVampire().test(game, v)
+                                                && v.optionalInteger(Attributes.TORTURE_COUNTERS, 0) > 0);
+                                        if (hasTortured && !player.isOusted()) {
+                                            StandardGameActions.payPool(game, player, 1);
+                                            burnedAny = true;
+                                        }
+                                    }
+                                    if (burnedAny) {
+                                        GameEventHandler.enqueueCheckGameState(game);
+                                    }
+                                    game.reconcile();
+                                })))
                 .trigger(TriggerDefinitionBuilder.create(id + ":leave_play")
                         .name("The Path of Lilith: Burn All Torture Counters on Leave Play")
                         .onCardLeavePlay()
@@ -1202,8 +1216,24 @@ public final class MasterShard5StubHelpersP1 {
         GameActionDefinition upkeepPrompt = GameActionDefinitionBuilder.create(upkeepId)
                 .name("Path of the Void: Discard a Master Card or Lock Vampire")
                 .use()
+                .mandatory()
+                .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, subject) -> false)
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction()))
+                .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
+                        && !provider.isUsedThisTurn(upkeepId)
+                        && subject instanceof PlayerView active
+                        && !active.isOusted()
+                        && provider.attachedTo()
+                        .filter(host -> host.isInPlay()
+                                && !host.isAnyContested()
+                                && active.id().equals(host.controllerId()))
+                        .isPresent())
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose a master card from your hand to discard (or none to lock this vampire)")
                         .entityTypes(EntityType.CARD)
@@ -1212,13 +1242,19 @@ public final class MasterShard5StubHelpersP1 {
                         .candidates(av -> masterCardsInHand(av.game(), av.controllerId()))
                         .build())
                 .evaluate((game, av) -> {
+                    View path = av.provider().orElse(null);
+                    if (!isActiveInPlayPermanent(game, path) || path.isUsedThisTurn(upkeepId)) {
+                        return;
+                    }
                     PlayerView ctrl = game.view().player(av.controllerId());
-                    View host = av.optionalId(Attributes.TARGET_MINION)
-                            .flatMap(tid -> findViewSafe(game, tid))
+                    View host = path.attachedTo()
+                            .or(() -> av.optionalId(Attributes.TARGET_MINION)
+                                    .flatMap(tid -> findViewSafe(game, tid)))
                             .orElse(null);
                     if (ctrl == null || ctrl.isOusted()) {
                         return;
                     }
+                    path.markUsedThisTurn(upkeepId);
                     CardView chosenMaster = av.optionalId(Attributes.TARGET_CARD)
                             .flatMap(cid -> MasterCardHelpers.findCardView(game, cid))
                             .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
@@ -1232,6 +1268,7 @@ public final class MasterShard5StubHelpersP1 {
                     } else if (host != null && host.isInPlay() && !host.isAnyContested()) {
                         host.set(Attributes.LOCKED, true);
                     }
+                    game.reconcile();
                 })
                 .build();
 
@@ -1295,41 +1332,6 @@ public final class MasterShard5StubHelpersP1 {
                                 .regions(Region.READY)
                                 .candidates(av -> readyUncontestedMinions(av.game()))
                                 .build()))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_trigger")
-                        .name("Path of the Void: Unlock Phase Discard Master or Lock")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .registrationScope(TriggerRegistrationScope.UNCONTESTED_IN_PLAY)
-                        .optional(false)
-                        .effect((game, trigger, context) -> {
-                            View path = trigger.source(game).orElse(null);
-                            if (!isActiveInPlayPermanent(game, path) || context.subjectId() == null) {
-                                return;
-                            }
-                            View host = path.attachedTo()
-                                    .filter(h -> h.isInPlay() && !h.isAnyContested())
-                                    .orElse(null);
-                            if (host == null || !context.subjectId().equals(host.controllerId())) {
-                                return;
-                            }
-                            PlayerView ctrl = game.view().player(context.subjectId());
-                            if (ctrl == null || ctrl.isOusted()) {
-                                return;
-                            }
-                            if (masterCardsInHand(game, ctrl.id()).isEmpty()) {
-                                host.set(Attributes.LOCKED, true);
-                                return;
-                            }
-                            StandardGameActions.openFollowUpPrompt(
-                                    game,
-                                    upkeepId,
-                                    ctrl.id(),
-                                    ctrl.id(),
-                                    null,
-                                    Map.of(
-                                            Attributes.PROVIDER, path.id().toString(),
-                                            Attributes.TARGET_MINION, host.id().toString()));
-                        }))
                 .trigger(TriggerDefinitionBuilder.create(id + ":diablerie_burn")
                         .name("Path of the Void: Burn on Host Diablerie")
                         .onDiablerieCompleted()

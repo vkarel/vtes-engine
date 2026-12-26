@@ -1452,15 +1452,32 @@ public final class MasterShard4StubHelpersItoK {
         GameActionDefinition unlockChoicePrompt = GameActionDefinitionBuilder.create(promptId)
                 .name("Kindred Society Games: Burn 1 Blood to Unlock or Move to Younger Locked Vampire")
                 .use()
+                .mandatory()
+                .allowOutOfTurn()
                 .assignable(isPlayer())
-                .usable((game, subject) -> false)
+                .usable(allOf(
+                        isPlayer(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        noActiveGameAction()))
+                .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
+                        && !provider.isUsedThisTurn(promptId)
+                        && subject instanceof PlayerView active
+                        && provider.attachedTo()
+                        .filter(host -> host.isInPlay()
+                                && !host.isAnyContested()
+                                && active.id().equals(host.controllerId()))
+                        .isPresent())
                 .argument(OptionChoiceArgument.builder(
                                 Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose whether to burn 1 blood to unlock or move Kindred Society Games")
                         .options(av -> {
                             List<ArgumentPromptSpec.OptionItem> opts = new ArrayList<>();
-                            View host = av.optionalId(Attributes.TARGET_MINION)
-                                    .flatMap(hid -> findViewSafe(av.game(), hid))
+                            View host = av.provider()
+                                    .flatMap(View::attachedTo)
+                                    .or(() -> av.optionalId(Attributes.TARGET_MINION)
+                                            .flatMap(hid -> findViewSafe(av.game(), hid)))
                                     .orElse(null);
                             if (host != null && host.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                 opts.add(new ArgumentPromptSpec.OptionItem(
@@ -1483,8 +1500,10 @@ public final class MasterShard4StubHelpersItoK {
                             if (!OptionTokens.MOVE.equals(mode)) {
                                 return List.of();
                             }
-                            View host = av.optionalId(Attributes.TARGET_MINION)
-                                    .flatMap(hid -> findViewSafe(av.game(), hid))
+                            View host = av.provider()
+                                    .flatMap(View::attachedTo)
+                                    .or(() -> av.optionalId(Attributes.TARGET_MINION)
+                                            .flatMap(hid -> findViewSafe(av.game(), hid)))
                                     .orElse(null);
                             return host == null ? List.of() : youngerLockedVampires(av.game(), host);
                         })
@@ -1494,7 +1513,7 @@ public final class MasterShard4StubHelpersItoK {
                             .or(() -> av.optionalId(Attributes.SOURCE_CARD)
                                     .flatMap(cid -> findViewSafe(game, cid)))
                             .orElse(null);
-                    if (!isActiveInPlayPermanent(game, card)) {
+                    if (!isActiveInPlayPermanent(game, card) || card.isUsedThisTurn(promptId)) {
                         return;
                     }
                     View host = card.attachedTo()
@@ -1503,6 +1522,7 @@ public final class MasterShard4StubHelpersItoK {
                     if (host == null) {
                         return;
                     }
+                    card.markUsedThisTurn(promptId);
                     String mode = av.optionalString(Attributes.OPTION)
                             .orElse(OptionTokens.MOVE)
                             .toUpperCase(Locale.ROOT);
@@ -1546,29 +1566,6 @@ public final class MasterShard4StubHelpersItoK {
                 .attributeEffect(MasterCardHelpers.booleanTrueEffect(
                         Attributes.SKIP_NORMAL_UNLOCK, "Kindred Society Games"))
                 .providedGameAction(unlockChoicePrompt)
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_trigger")
-                        .name("Kindred Society Games: Unlock Phase Choice")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .registrationScope(TriggerRegistrationScope.UNCONTESTED_IN_PLAY)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(card -> isActiveInPlayPermanent(game, card))
-                                .ifPresent(card -> card.attachedTo()
-                                        .filter(host -> host.isInPlay()
-                                                && !host.isAnyContested()
-                                                && host.controllerId() != null
-                                                && host.controllerId().equals(game.view().activePlayerId()))
-                                        .ifPresent(host -> StandardGameActions.openFollowUpPrompt(
-                                                game,
-                                                promptId,
-                                                host.controllerId(),
-                                                host.controllerId(),
-                                                null,
-                                                Map.of(
-                                                        Attributes.PROVIDER, card.id().toString(),
-                                                        Attributes.SOURCE_CARD, card.id().toString(),
-                                                        Attributes.TARGET_MINION, host.id().toString()))))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1610,24 +1607,26 @@ public final class MasterShard4StubHelpersItoK {
         return CardBuilder.create(id)
                 .name("King's Rising")
                 .type(CardTypes.MASTER)
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_edge_burn")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_edge_burn")
                         .name("King's Rising: Burn When Controlling the Edge in Unlock Phase")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(true)
-                        .registrationScope(TriggerRegistrationScope.UNCONTESTED_IN_PLAY)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> shouldBurnKingsRising(game, provider)
+                                && subject instanceof PlayerView ctrl
+                                && ctrl.id().equals(provider.controllerId()))
+                        .evaluate((game, av) -> av.provider()
                                 .filter(card -> shouldBurnKingsRising(game, card))
-                                .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
-                .trigger(TriggerDefinitionBuilder.create(id + ":state_edge_burn")
-                        .name("King's Rising: Burn If Edge Gained During Unlock Phase")
-                        .onStateCheck()
-                        .registrationScope(TriggerRegistrationScope.UNCONTESTED_IN_PLAY)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(card -> shouldBurnKingsRising(game, card))
-                                .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
+                                .ifPresent(card -> {
+                                    StandardGameActions.burnPermanentToAshHeap(game, card);
+                                    game.reconcile();
+                                })))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())

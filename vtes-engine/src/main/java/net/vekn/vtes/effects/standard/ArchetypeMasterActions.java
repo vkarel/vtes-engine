@@ -793,7 +793,7 @@ public final class ArchetypeMasterActions {
                     }
                 }
             }
-            if (!actor.isContested()
+            if (!actor.isAnyContested()
                     && "201801".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
                     && action.optionalInteger(Attributes.RESOLVED_BLEED_AMOUNT, 0) >= 1) {
                 PlayerView actingPlayer = action.actingPlayer();
@@ -893,7 +893,7 @@ public final class ArchetypeMasterActions {
                 && action.outcome().orElse(null) == ActionOutcome.SUCCESSFUL
                 && acting != null
                 && acting.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !acting.isContested()) {
+                && !acting.isAnyContested()) {
             findUnusedAttachedArchetype(acting, ARCHETYPE_BRAVO).ifPresent(arch -> {
                 arch.set(Attributes.ARCHETYPE_USED_THIS_TURN, true);
                 gainBloodCapped(acting, 1);
@@ -973,7 +973,7 @@ public final class ArchetypeMasterActions {
             Game game, View self, View opponent, StrikeKind opponentStrikeKind) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(self, "self is null");
-        if (!self.isInPlay() || self.isContested()) {
+        if (!self.isInPlay() || self.isAnyContested()) {
             return;
         }
         if (opponentStrikeKind != StrikeKind.DODGE && opponentStrikeKind != StrikeKind.COMBAT_ENDS) {
@@ -1032,7 +1032,7 @@ public final class ArchetypeMasterActions {
                     .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                     .ifPresent(caller -> caller.set(Attributes.SYBREN_UNLOCK_READY, true));
             referendum.callingMinion()
-                    .filter(caller -> !caller.isContested())
+                    .filter(caller -> !caller.isAnyContested())
                     .filter(caller -> "201698".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
                     .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                     .ifPresent(ignored -> {
@@ -1048,7 +1048,7 @@ public final class ArchetypeMasterActions {
         }
         if (outcome == ReferendumOutcome.FAILED) {
             referendum.callingMinion()
-                    .filter(caller -> !caller.isContested())
+                    .filter(caller -> !caller.isAnyContested())
                     .filter(caller -> "201799".equals(caller.optionalString(Attributes.CARD_ID).orElse(null)))
                     .filter(caller -> caller.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                     .ifPresent(caller -> {

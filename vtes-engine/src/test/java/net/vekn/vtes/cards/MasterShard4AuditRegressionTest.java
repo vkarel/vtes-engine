@@ -584,32 +584,32 @@ class MasterShard4AuditRegressionTest {
         bobYoung.set(Attributes.LOCKED, true);
         t.advanceToNextUnlock(t.alice());
         assertThat(oldVamp.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
-                .isEqualTo("101054:unlock_choice");
-
-        t.provideArg(t.alice(), Attributes.OPTION, "BURN_BLOOD");
-        t.provideArg(t.alice(), Attributes.TARGET_CARD, "");
-        t.passCancelWindow();
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "101054:unlock_choice", t.alice(), ksg,
+                Arg.of(Attributes.OPTION, "BURN_BLOOD"),
+                Arg.of(Attributes.TARGET_CARD, ""));
         assertThat(oldVamp.blood()).isEqualTo(3);
         assertThat(oldVamp.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
         oldVamp.set(Attributes.LOCKED, true);
         bobYoung.set(Attributes.LOCKED, true);
         t.advanceToNextUnlock(t.alice());
-        t.provideArg(t.alice(), Attributes.OPTION, "MOVE");
-        t.provideArg(t.alice(), Attributes.TARGET_CARD, bobYoung);
-        t.passCancelWindow();
-        // Now attached to opponent's vampire (bobYoung): Bob's unlock phase also opens 101054:unlock_choice
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "101054:unlock_choice", t.alice(), ksg,
+                Arg.of(Attributes.OPTION, "MOVE"),
+                Arg.of(Attributes.TARGET_CARD, bobYoung));
+        // Now attached to opponent's vampire (bobYoung): Bob's unlock phase requires mandatory 101054:unlock_choice
         bobYoung.set(Attributes.LOCKED, true);
         t.advanceToNextUnlock(t.bob());
         assertThat(bobYoung.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        assertThat(t.game().view().currentGameAction().orElseThrow().definition().id())
-                .isEqualTo("101054:unlock_choice");
-        t.provideArg(t.bob(), Attributes.OPTION, "BURN_BLOOD");
-        t.provideArg(t.bob(), Attributes.TARGET_CARD, "");
-        t.passCancelWindow();
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.bob(), "101054:unlock_choice", t.bob(), ksg,
+                Arg.of(Attributes.OPTION, "BURN_BLOOD"),
+                Arg.of(Attributes.TARGET_CARD, ""));
         assertThat(bobYoung.blood()).isEqualTo(2);
         assertThat(bobYoung.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
     }
 
     @Test
@@ -636,7 +636,10 @@ class MasterShard4AuditRegressionTest {
 
         t.game().view().setEdgeHolder(t.alice().id());
         t.advanceToNextUnlock(t.alice());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.alice(), "101059:unlock_edge_burn", t.alice(), kr);
         assertThat(kr.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
     }
 
     @Test
@@ -660,17 +663,20 @@ class MasterShard4AuditRegressionTest {
         assertThat(t.game().gameActionDefinitions().byId("101120:intercept")
                 .isUsable(t.game(), les, t.carol())).isFalse();
 
-        // Give impulse to Carol -> both become usable!
-        bleed.set(Attributes.IMPULSE_PLAYER, t.carol().id());
-        t.game().reconcile();
+        // Bob (blocking player) can naturally pass BLOCK_ATTEMPT impulse even though stealth > intercept,
+        // because 3rd-party Carol has out-of-turn intercept USE abilities (KRCG / London Evening Star)
+        assertThat(bleed.canPlayerPassImpulse(t.bob().id())).isTrue();
+        t.passActionImpulse(t.bob());
+        t.passActionImpulse(t.alice());
+        assertThat(bleed.impulsePlayerId()).contains(t.carol().id());
+
         int carolPoolBefore = t.carol().pool();
         t.playAction(t.carol(), StandardGameActions.KRCG_INTERCEPT_OTHER, t.carol(), krcg);
         assertThat(krcg.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(t.carol().pool()).isEqualTo(carolPoolBefore - 1);
         assertThat(bleed.intercept()).isEqualTo(1);
 
-        bleed.set(Attributes.IMPULSE_PLAYER, t.carol().id());
-        t.game().reconcile();
+        t.passActionImpulseTo(t.carol());
         t.playAction(t.carol(), "101120:intercept", t.carol(), les);
         assertThat(les.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(bleed.intercept()).isEqualTo(2);
@@ -774,17 +780,23 @@ class MasterShard4AuditRegressionTest {
         assertThat(lv.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
         assertThat(lv.optionalInteger(Attributes.LEADERSHIP_VACUUM_FIXED_X, 0)).isEqualTo(2);
 
-        // [ANK 20221024]: Counter removal does NOT change fixed X=2 pool drain!
+        // [ANK 20221024]: Counter removal does NOT change fixed X=2 mandatory unlock pool drain!
         lv.set(Attributes.COUNTERS, 0);
         int bobPoolBefore = t.bob().pool();
         t.advanceToNextUnlock(t.bob());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.bob(), "101078:unlock_drain", t.bob(), lv);
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 2);
         assertThat(lv.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
 
-        // Controlling a ready cap 8+ or titled vampire burns Leadership Vacuum on unlock
+        // Controlling a ready cap 8+ or titled vampire requires mandatory burn on unlock
         t.spawnVampire(t.bob(), VAMP_MALKAVIAN_8, 5);
         t.advanceToNextUnlock(t.bob());
+        assertThat(t.game().view().canEndCurrentPhase()).isFalse();
+        t.playAction(t.bob(), "101078:burn_self", t.bob(), lv);
         assertThat(lv.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t.game().view().canEndCurrentPhase()).isTrue();
     }
 
     @Test
@@ -812,7 +824,10 @@ class MasterShard4AuditRegressionTest {
         t1.resolveHandStrikeCombat();
         t1.advanceToNextUnlock(t1.bob());
         assertThat(bobAlly.optionalBoolean(Attributes.LOCKED, false)).isTrue();
+        assertThat(t1.game().view().canEndCurrentPhase()).isFalse();
+        t1.playAction(t1.bob(), "101084:burn_next_unlock", t1.bob(), lfd1);
         assertThat(lfd1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t1.game().view().canEndCurrentPhase()).isTrue();
 
         // Entering combat while Left for Dead is attached burns the ally
         CardTestHarness t2 = CardTestHarness.twoPlayer();
@@ -1311,11 +1326,13 @@ class MasterShard4AuditRegressionTest {
         assertThat(hunter.blood()).isEqualTo(2);
         assertThat(masq.attachedToId()).contains(hunter.id());
         assertThat(hunter.booleanValue(Attributes.SKIP_NORMAL_UNLOCK, false).value()).isTrue();
-        // During opponent host's next unlock phase: hunter stays locked, and Masquerade Endangered burns at unlock end
+        // During opponent host's next unlock phase: hunter stays locked, and Masquerade Endangered burns via mandatory unlock action
         t2.advanceToNextUnlock(t2.alice());
         assertThat(hunter.optionalBoolean(Attributes.LOCKED, false)).isTrue();
-        t2.enterPhase(t2.alice(), Phase.MASTER);
+        assertThat(t2.game().view().canEndCurrentPhase()).isFalse();
+        t2.playAction(t2.alice(), "101183:burn_next_unlock", t2.alice(), masq);
         assertThat(masq.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t2.game().view().canEndCurrentPhase()).isTrue();
 
         // 3. The Mausoleum, Venice (101187)
         CardTestHarness t3 = CardTestHarness.twoPlayer();
@@ -1524,11 +1541,19 @@ class MasterShard4AuditRegressionTest {
         ActionView bobBleed = t1.declareBleed(t1.bob(), bobCap8);
         t1.passActionImpulse(t1.bob());
         t1.declareBlock(t1.carol(), carolBlocker);
-        bobBleed.set(Attributes.IMPULSE_PLAYER, t1.alice().id());
-        t1.game().reconcile();
+        // Bob (acting player) can naturally pass BLOCK_ATTEMPT impulse to 3rd player Alice when Alice controls Monastery
+        t1.passActionImpulse(t1.carol());
+        assertThat(bobBleed.canPlayerPassImpulse(t1.bob().id())).isTrue();
+        t1.passActionImpulse(t1.bob());
+        assertThat(bobBleed.impulsePlayerId()).contains(t1.alice().id());
         t1.playAction(t1.alice(), "101238:stealth", t1.alice(), monastery);
         assertThat(monastery.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(bobBleed.stealth()).isEqualTo(1);
+        // Negative check: when stealth already exceeds intercept (1 > 0), Monastery is NOT usable even if unlocked
+        monastery.set(Attributes.LOCKED, false);
+        bobBleed.set(Attributes.IMPULSE_PLAYER, t1.alice().id());
+        assertThat(t1.game().gameActionDefinitions().byId("101238:stealth")
+                .isUsable(t1.game(), monastery, t1.alice())).isFalse();
 
         // 2. Monster (101242) [ANK 20210309-3]: optional 101242:unlock prompt after combat
         CardTestHarness t2 = CardTestHarness.twoPlayer();
@@ -1740,12 +1765,12 @@ class MasterShard4AuditRegressionTest {
 
         torAnti.set(Attributes.LOCKED, true);
         t2.advanceToNextUnlock(t2.bob());
-        assertThat(t2.game().view().currentGameAction().orElseThrow().definition().id())
-                .isEqualTo(MasterShard4StubHelpersNtoO.OBSESSION_UNLOCK_CHOICE);
-        t2.provideArg(t2.bob(), Attributes.OPTION, OptionTokens.BURN_BLOOD);
-        t2.passCancelWindow();
+        assertThat(t2.game().view().canEndCurrentPhase()).isFalse();
+        t2.playAction(t2.bob(), MasterShard4StubHelpersNtoO.OBSESSION_UNLOCK_CHOICE, t2.bob(), obs,
+                Arg.of(Attributes.OPTION, OptionTokens.BURN_BLOOD));
         assertThat(torAnti.blood()).isEqualTo(3);
         assertThat(torAnti.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(t2.game().view().canEndCurrentPhase()).isTrue();
 
         t2.game().queue().push(Events.changeMinionRegion(
                 torAnti.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));

@@ -1137,19 +1137,31 @@ public final class MasterShard4StubHelpersM {
                 .subtype(CardSubtypes.OUT_OF_TURN)
                 .attributeEffect(MasterCardHelpers.booleanTrueEffect(
                         Attributes.SKIP_NORMAL_UNLOCK, "Does not unlock as normal (Masquerade Endangered)"))
-                .trigger(TriggerDefinitionBuilder.create(id + ":burn_next_unlock")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_next_unlock")
                         .name("Masquerade Endangered: Burn During Host's Next Unlock Phase")
-                        .onPhaseEnd(Phase.UNLOCK)
-                        .matchSubject(false)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .allowOutOfTurn()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && subject instanceof PlayerView active
+                                && provider.attachedTo()
+                                .filter(host -> active.id().equals(host.controllerId()))
+                                .isPresent())
+                        .evaluate((game, av) -> av.provider()
                                 .filter(src -> src.isInPlay() && !src.isAnyContested())
-                                .ifPresent(src -> src.attachedTo().ifPresent(host -> {
-                                    if (context.subjectId() != null
-                                            && context.subjectId().equals(host.controllerId())) {
-                                        StandardGameActions.burnPermanentToAshHeap(game, src);
-                                    }
-                                }))))
+                                .ifPresent(src -> {
+                                    StandardGameActions.burnPermanentToAshHeap(game, src);
+                                    game.reconcile();
+                                })))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .masterOutOfTurn()
                         .assignable(isPlayer())
@@ -3086,6 +3098,8 @@ public final class MasterShard4StubHelpersM {
         ActionView action = game.view().currentAction().orElse(null);
         if (action == null
                 || action.state() != ActionState.BLOCK_ATTEMPT
+                || action.blockingMinionId().isEmpty()
+                || action.intercept() < action.stealth()
                 || !action.impulsePlayerId().map(controllerId::equals).orElse(false)) {
             return false;
         }

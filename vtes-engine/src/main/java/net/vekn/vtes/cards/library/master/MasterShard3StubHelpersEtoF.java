@@ -1161,6 +1161,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .name("Festivo dello Estinto")
                 .type(CardTypes.MASTER)
                 .poolCost(1)
+                .oncePerGame()
                 .actionModifier(new ActionModifier() {
                     @Override
                     public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
@@ -1198,15 +1199,26 @@ public final class MasterShard3StubHelpersEtoF {
                                         }
                                     });
                         }))
-                .trigger(TriggerDefinitionBuilder.create(id + ":unlock_burn")
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
                         .name("Festivo dello Estinto: Burn During Unlock Phase")
-                        .onPhaseBegin(Phase.UNLOCK)
-                        .subjectScope(TriggerSubjectScope.CONTROLLER)
-                        .matchSubject(true)
-                        .optional(false)
-                        .effect((game, trigger, context) -> trigger.source(game)
+                        .use()
+                        .mandatory()
+                        .assignable(isPlayer())
+                        .usable(allOf(
+                                isPlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                isActivePlayer(),
+                                noActiveGameAction()))
+                        .usable((game, provider, subject) -> isActiveInPlayPermanent(game, provider)
+                                && subject instanceof PlayerView ctrl
+                                && ctrl.id().equals(provider.controllerId()))
+                        .evaluate((game, av) -> av.provider()
                                 .filter(src -> isActiveInPlayPermanent(game, src))
-                                .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
+                                .ifPresent(src -> {
+                                    StandardGameActions.burnPermanentToAshHeap(game, src);
+                                    game.reconcile();
+                                })))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1435,15 +1447,6 @@ public final class MasterShard3StubHelpersEtoF {
                 .location()
                 .clan(Clan.MALKAVIAN)
                 .poolCost(1)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                        if (action == null || actingMinion == null) {
-                            return 0;
-                        }
-                        return actingMinion.optionalInteger(Attributes.FOREST_OF_SHADOWS_TURN_STEALTH, 0);
-                    }
-                })
                 .gameAction(StandardGameActions.locationPlay(1, controlsReadyClan(Clan.MALKAVIAN)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":stealth")
                         .name("Forest of Shadows: Burn X Blood for +X Stealth This Turn")
@@ -1454,6 +1457,7 @@ public final class MasterShard3StubHelpersEtoF {
                                 hasActiveAction(),
                                 inActionState(ActionState.BLOCK_ATTEMPT),
                                 hasBlockingMinion(),
+                                hasImpulse(),
                                 noActiveGameAction(),
                                 notInWindow(GameWindow.CANCEL_WINDOW, GameWindow.PAY_COST)))
                         .usable((game, provider, subject) -> isActiveUnlockedControlledLocation(game, provider, subject)
@@ -1480,6 +1484,7 @@ public final class MasterShard3StubHelpersEtoF {
                             StandardGameActions.payBlood(actor, burn);
                             actor.set(Attributes.FOREST_OF_SHADOWS_TURN_STEALTH,
                                     actor.optionalInteger(Attributes.FOREST_OF_SHADOWS_TURN_STEALTH, 0) + burn);
+                            action.resetBlockAttemptPasses();
                             action.reconcile();
                             game.reconcile();
                         })))
@@ -1516,6 +1521,7 @@ public final class MasterShard3StubHelpersEtoF {
         return CardBuilder.create(id)
                 .name("Fortschritt Library")
                 .type(CardTypes.MASTER)
+                .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -1597,6 +1603,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":assist")
                         .name("Fortune Teller Shop: Lock for +1 Stealth (Any Ravnos)")
                         .use()
+                        .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable(allOf(
                                 isPlayer(),
@@ -1617,6 +1624,7 @@ public final class MasterShard3StubHelpersEtoF {
                             }
                             shop.set(Attributes.LOCKED, true);
                             action.set(Attributes.STEALTH, action.optionalInteger(Attributes.STEALTH, 0) + 1);
+                            action.resetBlockAttemptPasses();
                             action.reconcile();
                             game.reconcile();
                         })));
@@ -1850,6 +1858,7 @@ public final class MasterShard3StubHelpersEtoF {
                 .name("From a Sinking Ship")
                 .type(CardTypes.MASTER)
                 .poolCost(1)
+                .oncePerGame()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2759,7 +2768,7 @@ public final class MasterShard3StubHelpersEtoF {
                 || actor.isAnyContested()
                 || !controllerId.equals(actor.controllerId())
                 || !vampireOfClan(Clan.MALKAVIAN).test(game, actor)
-                || !canGainStealth().test(game, actor)) {
+                || action.intercept() < action.stealth()) {
             return 0;
         }
         int needed = (action.intercept() + 1) - action.stealth();
@@ -2787,12 +2796,13 @@ public final class MasterShard3StubHelpersEtoF {
             return false;
         }
         return game.view().currentAction()
-                .filter(act -> (act.state() == ActionState.MODIFY_ACTION || act.state() == ActionState.BLOCK_ATTEMPT)
+                .filter(act -> act.state() == ActionState.BLOCK_ATTEMPT
+                        && act.blockingMinionId().isPresent()
+                        && act.intercept() >= act.stealth()
                         && act.impulsePlayerId().map(controllerId::equals).orElse(false)
                         && act.actingMinion() != null
                         && !act.actingMinion().isAnyContested()
-                        && vampireOfClan(Clan.RAVNOS).test(game, act.actingMinion())
-                        && canGainStealth().test(game, act.actingMinion()))
+                        && vampireOfClan(Clan.RAVNOS).test(game, act.actingMinion()))
                 .isPresent();
     }
 
