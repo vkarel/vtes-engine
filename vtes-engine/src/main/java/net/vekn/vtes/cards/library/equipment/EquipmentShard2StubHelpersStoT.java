@@ -259,17 +259,7 @@ public final class EquipmentShard2StubHelpersStoT {
 
     private static boolean wouldSelfContestUniqueCrypt(
             Game game, UUID controllerId, View entering, UUID excludedBurnedId) {
-        Card card = entering.optionalCard().orElse(null);
-        if (card == null || !card.isUnique()) {
-            return false;
-        }
-        String cardId = card.id();
-        return game.views().anyMatch(v -> !v.id().equals(entering.id())
-                && !v.id().equals(excludedBurnedId)
-                && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                && !v.optionalBoolean(Attributes.NON_CONTESTING, false)
-                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                && (v.isInPlay() || v.isAnyContested()));
+        return game != null && game.wouldSelfContest(controllerId, entering, excludedBurnedId);
     }
 
     /**

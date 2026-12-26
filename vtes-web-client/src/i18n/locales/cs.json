@@ -553,6 +553,9 @@
   "actionLog": {
     "empty": "Zatím nejsou zaznamenány žádné herní akce.",
     "cancelled": "Zrušeno",
+    "roundLabel": "Kolo {{round}}",
+    "expandGroup": "Rozbalit skupinu záznamů",
+    "collapseGroup": "Sbalit skupinu záznamů",
     "badges": {
       "MASTER": "MASTER",
       "ACTION": "AKCE",

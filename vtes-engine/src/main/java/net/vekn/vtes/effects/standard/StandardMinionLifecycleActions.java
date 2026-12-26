@@ -562,6 +562,10 @@ public final class StandardMinionLifecycleActions {
                             if (capacity <= 0 || subject.optionalInteger(Attributes.BLOOD, 0) < capacity) {
                                 return false;
                             }
+                            if (game.wouldSelfContest(subject.controllerId(), subject)
+                                    && !canAnarchConvertEnterForImmediateRemoval(game, subject)) {
+                                return false;
+                            }
                             int scarceCost = scarceInfluenceOutPoolCost(game, subject);
                             return scarceCost <= 0 || canPayPool(scarceCost).test(game, subject);
                         }))
@@ -577,6 +581,9 @@ public final class StandardMinionLifecycleActions {
                             .argument("scarceCost", scarceCost)
                             .require(() -> capacity > 0 && blood >= capacity,
                                     "Insufficient blood for influenceOut: blood=${blood}, capacity=${capacity}")
+                            .require(() -> !game.wouldSelfContest(player.id(), card)
+                                            || canAnarchConvertEnterForImmediateRemoval(game, card),
+                                    "Cannot influence out a unique crypt card you already control")
                             .require(() -> scarceCost <= 0 || player.pool() >= scarceCost,
                                     "Insufficient pool for Scarce vampire: cost=${scarceCost}");
                     if (scarceCost > 0) {
@@ -1357,14 +1364,25 @@ public final class StandardMinionLifecycleActions {
         return false;
     }
 
+    private static boolean canAnarchConvertEnterForImmediateRemoval(Game game, View subject) {
+        if (game == null || subject == null
+                || !"200076".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+            return false;
+        }
+        UUID controllerId = subject.controllerId();
+        return controllerId != null && game.views().anyMatch(v -> v.isInPlay()
+                && !v.isContested()
+                && !v.id().equals(subject.id())
+                && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && isVampire().test(game, v)
+                && !CardRequirements.hasAnyActualTitle().test(game, v));
+    }
+
     private static String normalizedVampireBaseName(View vampire) {
         if (vampire == null) {
             return "";
         }
-        String name = vampire.optionalCard().map(Card::name).orElse("");
-        return name.replaceAll("\\s*\\(G\\d+(?:\\s+ADV)?\\)\\s*$", "")
-                .replaceAll("\\s*\\(ADV\\)\\s*$", "")
-                .trim();
+        return Game.normalizedUniqueVampireName(vampire.optionalCard().orElse(null));
     }
 
     private static boolean isMergePartnerPair(Game game, View incoming, View inPlay, Set<Region> allowedIncomingRegions) {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { translatePhase } from '../i18n';
 import type { ClientActionLogEntry, KrcgCard } from '../types/protocol';
 import {
   extractDisciplineCodeIcons,
@@ -12,6 +13,19 @@ import {
 export interface ActionLogTreeNode {
   entry: ClientActionLogEntry;
   children: ActionLogTreeNode[];
+}
+
+export interface ActionLogPhaseGroup {
+  id: string;
+  round: number;
+  phase: string;
+  actions: ActionLogTreeNode[];
+}
+
+export interface ActionLogRoundGroup {
+  id: string;
+  round: number;
+  phases: ActionLogPhaseGroup[];
 }
 
 export type ActionLogDetailKind = 'discipline' | 'delta' | 'target' | 'outcome' | 'default';
@@ -68,6 +82,28 @@ export function countActionLogDescendants(node: ActionLogTreeNode): number {
   return total;
 }
 
+/**
+ * Counts all log entries inside a phase group (root actions plus nested descendants).
+ */
+export function countPhaseGroupEntries(phase: ActionLogPhaseGroup): number {
+  let total = 0;
+  for (const action of phase.actions) {
+    total += 1 + countActionLogDescendants(action);
+  }
+  return total;
+}
+
+/**
+ * Counts all log entries inside a round group across all of its phases.
+ */
+export function countRoundGroupEntries(round: ActionLogRoundGroup): number {
+  let total = 0;
+  for (const phase of round.phases) {
+    total += countPhaseGroupEntries(phase);
+  }
+  return total;
+}
+
 export interface ActionLogLabelParts {
   text: string;
   disciplines: EntityDisciplineIcon[];
@@ -117,6 +153,54 @@ export function buildActionLogTree(entries: ClientActionLogEntry[]): ActionLogTr
 }
 
 /**
+ * Organizes flat {@link ClientActionLogEntry} records into a hierarchical
+ * {@code Round -> Phase -> Action -> Effect} tree preserving chronological sequence order.
+ */
+export function buildActionLogHierarchy(entries: ClientActionLogEntry[]): ActionLogRoundGroup[] {
+  const roots = buildActionLogTree(entries);
+  const rounds: ActionLogRoundGroup[] = [];
+  const roundsByNumber = new Map<number, ActionLogRoundGroup>();
+  const phaseOccurrencesByRound = new Map<number, Map<string, number>>();
+
+  for (const root of roots) {
+    const roundNumber = root.entry.round;
+    const phaseName = root.entry.phase || 'UNKNOWN';
+
+    let roundGroup = roundsByNumber.get(roundNumber);
+    if (!roundGroup) {
+      roundGroup = {
+        id: `round:${roundNumber}`,
+        round: roundNumber,
+        phases: [],
+      };
+      roundsByNumber.set(roundNumber, roundGroup);
+      rounds.push(roundGroup);
+    }
+
+    const lastPhase = roundGroup.phases[roundGroup.phases.length - 1];
+    if (lastPhase && lastPhase.phase === phaseName) {
+      lastPhase.actions.push(root);
+    } else {
+      let occMap = phaseOccurrencesByRound.get(roundNumber);
+      if (!occMap) {
+        occMap = new Map<string, number>();
+        phaseOccurrencesByRound.set(roundNumber, occMap);
+      }
+      const occurrence = occMap.get(phaseName) ?? 0;
+      occMap.set(phaseName, occurrence + 1);
+      roundGroup.phases.push({
+        id: `round:${roundNumber}:phase:${phaseName}:${occurrence}`,
+        round: roundNumber,
+        phase: phaseName,
+        actions: [root],
+      });
+    }
+  }
+
+  return rounds;
+}
+
+/**
  * Collects the ID of {@code node} and every descendant branch that has nested children.
  */
 export function collectCollapsibleNodeIds(node: ActionLogTreeNode): string[] {
@@ -135,64 +219,116 @@ export function collectCollapsibleNodeIds(node: ActionLogTreeNode): string[] {
 
 export interface ActionLogCollapseState {
   collapsedIds: ReadonlySet<string>;
-  seenRootIds: ReadonlySet<string>;
-  previousActiveRootIds: ReadonlySet<string>;
+  seenNodeIds: ReadonlySet<string>;
+  previousActiveNodeIds: ReadonlySet<string>;
 }
 
 export const EMPTY_ACTION_LOG_COLLAPSE_STATE: ActionLogCollapseState = {
   collapsedIds: new Set(),
-  seenRootIds: new Set(),
-  previousActiveRootIds: new Set(),
+  seenNodeIds: new Set(),
+  previousActiveNodeIds: new Set(),
 };
 
 /**
- * Reconciles collapsed node IDs against the latest log tree and currently active root action log
- * IDs: active actions stay expanded while in progress, and as soon as an action concludes (or when
- * an already-concluded root appears on load/resync) its root and all nested collapsible details
- * close automatically. User manual expand/collapse toggles on already-concluded actions are
- * preserved across subsequent updates.
+ * Reconciles collapsed node IDs across all three levels of the log hierarchy
+ * ({@code Round -> Phase -> Action}):
+ * <ul>
+ *   <li>Active rounds, active phases, and active actions remain expanded while in progress.</li>
+ *   <li>As soon as an action, phase, or round completes (or appears already completed on
+ *       load/resync), it closes itself automatically (along with nested collapsible details).</li>
+ *   <li>Manual user expand/collapse toggles on already-completed nodes are preserved across
+ *       subsequent game updates.</li>
+ * </ul>
  */
 export function reconcileActionLogCollapseState(
   prev: ActionLogCollapseState,
-  roots: readonly ActionLogTreeNode[],
+  roundGroups: readonly ActionLogRoundGroup[],
   activeLogIds?: ReadonlySet<string>,
+  currentRound?: number | null,
+  currentPhase?: string | null,
 ): ActionLogCollapseState {
-  if (roots.length === 0) {
+  if (roundGroups.length === 0) {
     return prev.collapsedIds.size === 0 &&
-      prev.seenRootIds.size === 0 &&
-      prev.previousActiveRootIds.size === 0
+      prev.seenNodeIds.size === 0 &&
+      prev.previousActiveNodeIds.size === 0
       ? prev
       : EMPTY_ACTION_LOG_COLLAPSE_STATE;
   }
 
-  const active = activeLogIds ?? new Set<string>();
+  const activeActions = activeLogIds ?? new Set<string>();
+  const normalizedCurrentPhase = currentPhase ? currentPhase.toUpperCase() : null;
   const collapsedIds = new Set(prev.collapsedIds);
-  const seenRootIds = new Set(prev.seenRootIds);
-  const nextActiveRootIds = new Set<string>();
+  const seenNodeIds = new Set(prev.seenNodeIds);
+  const nextActiveNodeIds = new Set<string>();
 
-  for (const root of roots) {
-    const rootId = root.entry.id;
-    const isActive = active.has(rootId);
+  const handleLifecycle = (id: string, isActive: boolean, idsToCollapseOnComplete: () => string[]) => {
     if (isActive) {
-      nextActiveRootIds.add(rootId);
-      seenRootIds.add(rootId);
-      continue;
+      nextActiveNodeIds.add(id);
+      seenNodeIds.add(id);
+      return;
     }
-
-    const wasActive = prev.previousActiveRootIds.has(rootId);
-    const isNewConcluded = !seenRootIds.has(rootId);
+    const wasActive = prev.previousActiveNodeIds.has(id);
+    const isNewConcluded = !seenNodeIds.has(id);
     if (wasActive || isNewConcluded) {
-      for (const id of collectCollapsibleNodeIds(root)) {
-        collapsedIds.add(id);
+      for (const collapseId of idsToCollapseOnComplete()) {
+        collapsedIds.add(collapseId);
       }
-      seenRootIds.add(rootId);
+      seenNodeIds.add(id);
+    }
+  };
+
+  for (const roundGroup of roundGroups) {
+    const hasActiveActionInRound = roundGroup.phases.some((p) =>
+      p.actions.some((a) => activeActions.has(a.entry.id)),
+    );
+    const isRoundActive =
+      hasActiveActionInRound ||
+      (currentRound !== null && currentRound !== undefined && roundGroup.round === currentRound);
+
+    handleLifecycle(roundGroup.id, isRoundActive, () => {
+      const ids = [roundGroup.id];
+      for (const phaseGroup of roundGroup.phases) {
+        ids.push(phaseGroup.id);
+        for (const action of phaseGroup.actions) {
+          ids.push(...collectCollapsibleNodeIds(action));
+        }
+      }
+      return ids;
+    });
+
+    const latestPhaseIdx = roundGroup.phases.length - 1;
+    for (let pIdx = 0; pIdx < roundGroup.phases.length; pIdx += 1) {
+      const phaseGroup = roundGroup.phases[pIdx];
+      const hasActiveActionInPhase = phaseGroup.actions.some((a) => activeActions.has(a.entry.id));
+      const isLatestPhaseInCurrentRound =
+        pIdx === latestPhaseIdx &&
+        currentRound !== null &&
+        currentRound !== undefined &&
+        roundGroup.round === currentRound &&
+        normalizedCurrentPhase !== null &&
+        phaseGroup.phase.toUpperCase() === normalizedCurrentPhase;
+      const isPhaseActive = hasActiveActionInPhase || isLatestPhaseInCurrentRound;
+
+      handleLifecycle(phaseGroup.id, isPhaseActive, () => {
+        const ids = [phaseGroup.id];
+        for (const action of phaseGroup.actions) {
+          ids.push(...collectCollapsibleNodeIds(action));
+        }
+        return ids;
+      });
+
+      for (const action of phaseGroup.actions) {
+        const actionId = action.entry.id;
+        const isActionActive = activeActions.has(actionId);
+        handleLifecycle(actionId, isActionActive, () => collectCollapsibleNodeIds(action));
+      }
     }
   }
 
   return {
     collapsedIds,
-    seenRootIds,
-    previousActiveRootIds: nextActiveRootIds,
+    seenNodeIds,
+    previousActiveNodeIds: nextActiveNodeIds,
   };
 }
 
@@ -206,7 +342,6 @@ const BLOCK_STATUS_IDS = new Set([
 
 function ActionLogBranch({
   node,
-  depth,
   collapsedIds,
   onToggleCollapse,
   cardsById,
@@ -215,7 +350,6 @@ function ActionLogBranch({
   t,
 }: {
   node: ActionLogTreeNode;
-  depth: number;
   collapsedIds: ReadonlySet<string>;
   onToggleCollapse: (id: string) => void;
   cardsById: Record<string, KrcgCard>;
@@ -263,14 +397,16 @@ function ActionLogBranch({
   );
 
   return (
-    <li className={depth === 0 ? 'action-log-root' : 'action-log-child'}>
+    <li className="action-log-child">
       <div className={`action-log-row${entry.cancelled ? ' action-log-cancelled' : ''}${statusClass}`}>
         {hasChildren && (
           <button
             type="button"
             className="action-log-toggle"
             aria-expanded={!isCollapsed}
-            aria-label={isCollapsed ? 'Expand nested actions' : 'Collapse nested actions'}
+            aria-label={
+              isCollapsed ? t('actionLog.expandGroup') : t('actionLog.collapseGroup')
+            }
             onClick={() => onToggleCollapse(entry.id)}
           >
             {isCollapsed ? '▸' : '▾'}
@@ -298,11 +434,6 @@ function ActionLogBranch({
         ) : (
           <span className={`action-log-badge badge-${actionTypeClass}`}>
             {badgeFallbackLabel}
-          </span>
-        )}
-        {depth === 0 && (
-          <span className="action-log-phase">
-            R{entry.round}·{entry.phase.slice(0, 3)}
           </span>
         )}
         <span className="action-log-actor">{actorText}</span>
@@ -368,7 +499,6 @@ function ActionLogBranch({
             <ActionLogBranch
               key={child.entry.id}
               node={child}
-              depth={depth + 1}
               collapsedIds={collapsedIds}
               onToggleCollapse={onToggleCollapse}
               cardsById={cardsById}
@@ -387,11 +517,17 @@ export function ActionLogTree({
   entries,
   cardsById = {},
   activeLogIds,
+  currentRound = null,
+  currentPhase = null,
 }: {
   entries: ClientActionLogEntry[];
   cardsById?: Record<string, KrcgCard>;
   /** Root action-log entry IDs whose actions are currently in progress (kept expanded until concluded). */
   activeLogIds?: ReadonlySet<string>;
+  /** Current active round number (kept expanded until the round completes). */
+  currentRound?: number | null;
+  /** Current active phase code (kept expanded until the phase completes). */
+  currentPhase?: string | null;
 }) {
   const { t } = useTranslation();
   const [collapseState, setCollapseState] = useState<ActionLogCollapseState>(
@@ -399,11 +535,13 @@ export function ActionLogTree({
   );
   const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
   const listRef = useRef<HTMLUListElement | null>(null);
-  const roots = useMemo(() => buildActionLogTree(entries), [entries]);
+  const roundGroups = useMemo(() => buildActionLogHierarchy(entries), [entries]);
 
   useEffect(() => {
-    setCollapseState((prev) => reconcileActionLogCollapseState(prev, roots, activeLogIds));
-  }, [roots, activeLogIds]);
+    setCollapseState((prev) =>
+      reconcileActionLogCollapseState(prev, roundGroups, activeLogIds, currentRound, currentPhase),
+    );
+  }, [roundGroups, activeLogIds, currentRound, currentPhase]);
 
   useEffect(() => {
     const el = listRef.current;
@@ -436,19 +574,84 @@ export function ActionLogTree({
   }
   return (
     <ul ref={listRef} className="action-log-tree">
-      {roots.map((root) => (
-        <ActionLogBranch
-          key={root.entry.id}
-          node={root}
-          depth={0}
-          collapsedIds={collapseState.collapsedIds}
-          onToggleCollapse={handleToggleCollapse}
-          cardsById={cardsById}
-          failedIconUrls={failedIconUrls}
-          onIconError={handleIconError}
-          t={t}
-        />
-      ))}
+      {roundGroups.map((roundGroup) => {
+        const isRoundCollapsed = collapseState.collapsedIds.has(roundGroup.id);
+        return (
+          <li key={roundGroup.id} className="action-log-round">
+            <div className="action-log-row action-log-round-row">
+              <button
+                type="button"
+                className="action-log-toggle"
+                aria-expanded={!isRoundCollapsed}
+                aria-label={
+                  isRoundCollapsed ? t('actionLog.expandGroup') : t('actionLog.collapseGroup')
+                }
+                onClick={() => handleToggleCollapse(roundGroup.id)}
+              >
+                {isRoundCollapsed ? '▸' : '▾'}
+              </button>
+              <span className="action-log-round-label">
+                {t('actionLog.roundLabel', { round: roundGroup.round })}
+              </span>
+              {isRoundCollapsed && (
+                <span className="action-log-collapsed-count">
+                  +{countRoundGroupEntries(roundGroup)}
+                </span>
+              )}
+            </div>
+            {!isRoundCollapsed && (
+              <ul className="action-log-children action-log-round-children">
+                {roundGroup.phases.map((phaseGroup) => {
+                  const isPhaseCollapsed = collapseState.collapsedIds.has(phaseGroup.id);
+                  return (
+                    <li key={phaseGroup.id} className="action-log-phase-group">
+                      <div className="action-log-row action-log-phase-row">
+                        <button
+                          type="button"
+                          className="action-log-toggle"
+                          aria-expanded={!isPhaseCollapsed}
+                          aria-label={
+                            isPhaseCollapsed
+                              ? t('actionLog.expandGroup')
+                              : t('actionLog.collapseGroup')
+                          }
+                          onClick={() => handleToggleCollapse(phaseGroup.id)}
+                        >
+                          {isPhaseCollapsed ? '▸' : '▾'}
+                        </button>
+                        <span className="action-log-phase-label">
+                          {translatePhase(t, phaseGroup.phase)}
+                        </span>
+                        {isPhaseCollapsed && (
+                          <span className="action-log-collapsed-count">
+                            +{countPhaseGroupEntries(phaseGroup)}
+                          </span>
+                        )}
+                      </div>
+                      {!isPhaseCollapsed && (
+                        <ul className="action-log-children">
+                          {phaseGroup.actions.map((actionNode) => (
+                            <ActionLogBranch
+                              key={actionNode.entry.id}
+                              node={actionNode}
+                              collapsedIds={collapseState.collapsedIds}
+                              onToggleCollapse={handleToggleCollapse}
+                              cardsById={cardsById}
+                              failedIconUrls={failedIconUrls}
+                              onIconError={handleIconError}
+                              t={t}
+                            />
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }

@@ -49,7 +49,12 @@ import {
   getCombatantStrength,
   resolveCombatSourceName,
 } from './combatPromptUtils';
-import { buildEntityStats } from './entityStatsUtils';
+import {
+  buildEntityStats,
+  parseEntityEffectDisciplines,
+  splitCardTextByEffectLevel,
+} from './entityStatsUtils';
+import { PlayModeBadge } from './PlayModeBadge';
 import { PlayersSummaryPanel } from './PlayersSummaryPanel';
 import { readEntityAttr } from './tableLayout';
 import {
@@ -306,6 +311,8 @@ export function ActionPanel() {
   const viewer = viewerPlayerId ? playersById[viewerPlayerId] ?? null : null;
   const gameId = game?.id ?? null;
   const phase = game?.attributes?.phase;
+  const parsedRound = game?.attributes?.round ? Number.parseInt(game.attributes.round, 10) : Number.NaN;
+  const currentRound = Number.isNaN(parsedRound) ? null : parsedRound;
 
   useEffect(() => {
     if (
@@ -373,6 +380,14 @@ export function ActionPanel() {
   const selectedCardText = resolveLocalizedCardText(krcgCard, activeI18n.language);
   const krcgMetaLine = krcgCard ? buildKrcgMetaLine(krcgCard, t) : '';
   const entityStats = selectedEntity ? buildEntityStats(selectedEntity, t) : [];
+  const selectedEffectLevel = selectedEntity ? readEntityAttr(selectedEntity, 'effectLevel') : null;
+  const selectedEffectDisciplines = selectedEntity
+    ? parseEntityEffectDisciplines(selectedEntity)
+    : [];
+  const selectedCardTextLines =
+    selectedCardText && selectedEffectLevel
+      ? splitCardTextByEffectLevel(selectedCardText, selectedEffectLevel)
+      : null;
   const selectedClan = selectedEntity ? readEntityAttr(selectedEntity, 'clan') : null;
   const selectedClanIconUrl = resolveClanIconUrl(selectedClan);
   const selectedDisciplines = selectedEntity ? extractEntityDisciplines(selectedEntity) : [];
@@ -477,13 +492,26 @@ export function ActionPanel() {
               />
             )}
             <div className="inspector-meta">
-              <div className="card-name">
-                {selectedCardName ??
-                  (selectedEntity.cardId
-                    ? t('actionPanel.cardIdFallback', { cardId: selectedEntity.cardId })
-                    : selectedEntity.region === 'UNCONTROLLED'
-                      ? t('actionPanel.uncontrolledCryptCard')
-                      : selectedEntity.type)}
+              <div className="card-name-row">
+                <div className="card-name">
+                  {selectedCardName ??
+                    (selectedEntity.cardId
+                      ? t('actionPanel.cardIdFallback', { cardId: selectedEntity.cardId })
+                      : selectedEntity.region === 'UNCONTROLLED'
+                        ? t('actionPanel.uncontrolledCryptCard')
+                        : selectedEntity.type)}
+                </div>
+                {selectedEffectLevel && (
+                  <PlayModeBadge
+                    effectLevel={selectedEffectLevel}
+                    disciplines={selectedEffectDisciplines}
+                    fallbackCardDisciplines={krcgCard?.disciplines}
+                    failedIconUrls={failedIconUrls}
+                    onIconError={(url) =>
+                      setFailedIconUrls((prev) => ({ ...prev, [url]: true }))
+                    }
+                  />
+                )}
               </div>
               {krcgMetaLine && <div className="card-meta-line">{krcgMetaLine}</div>}
               <div className="muted">
@@ -569,7 +597,27 @@ export function ActionPanel() {
                   ))}
                 </div>
               )}
-              {selectedCardText && <p className="card-text">{selectedCardText}</p>}
+              {selectedCardText &&
+                (selectedCardTextLines ? (
+                  <div className="card-text">
+                    {selectedCardTextLines.map((line, idx) => (
+                      <div
+                        key={idx}
+                        className={`card-text-line${
+                          line.tier === 'active'
+                            ? ' is-tier-active'
+                            : line.tier === 'inactive'
+                              ? ' is-tier-inactive'
+                              : ''
+                        }`}
+                      >
+                        {line.text || '\u00A0'}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="card-text">{selectedCardText}</p>
+                ))}
             </div>
             {selectedInspectorActions.length > 0 && (
               <div className="button-list">
@@ -1393,6 +1441,8 @@ export function ActionPanel() {
           entries={actionLog}
           cardsById={cardsById}
           activeLogIds={activeLogIds}
+          currentRound={currentRound}
+          currentPhase={phase ?? null}
         />
       </section>
 

@@ -311,8 +311,12 @@ class StandardCardsMastersAndPermanentsTest {
         t.resolveCurrentActionUnblocked();
         assertThat(adelaide.blood()).isEqualTo(6);
 
-        // 2. Blocked equip pays 0 pool and goes to ASH_HEAP (Carol blocks with Enhanced Senses)
+        // 2. Second unique Aaron's Feeding Razor cannot be equipped while Alice controls the first;
+        // once the first leaves play, a blocked equip pays 0 pool and goes to ASH_HEAP (Carol blocks with Enhanced Senses)
         adelaide.set(Attributes.LOCKED, false);
+        assertThat(defs.byId("100003").isUsable(t.game(), razorBlocked, adelaide)).isFalse();
+        StandardGameActions.burnPermanentToAshHeap(t.game(), razor1);
+        t.game().reconcile();
         t.playAction(t.alice(), "100003", adelaide, razorBlocked)
                 .passActionImpulse(t.alice())
                 .declineBlocks(t.bob())

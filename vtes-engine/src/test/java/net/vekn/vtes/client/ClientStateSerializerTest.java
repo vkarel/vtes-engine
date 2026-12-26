@@ -908,6 +908,81 @@ class ClientStateSerializerTest {
         assertThat(t.alice().uncontrolled()).extracting(View::id).contains(cryptCard.id());
     }
 
+    @Test
+    void omitsHuntAmountFromAlliesWhileRetainingItForVampires() {
+        Table t = createTable();
+        // Carlton Van Wyk (100298): ready Ally with attached Aaron's Feeding Razor (+1 huntAmount)
+        Entity allyE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "100298")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.LIFE, 4)
+                .build();
+        t.game().registerEntity(allyE);
+        CardView ally = t.game().getView(allyE.id(), CardView.class);
+
+        Entity razorE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "100003")
+                .attribute(Attributes.REGION, Region.IN_PLAY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        t.game().registerEntity(razorE);
+        CardView razor = t.game().getView(razorE.id(), CardView.class);
+        ally.attachView(razor);
+
+        Entity vampE = Entity.builder()
+                .type(EntityType.MINION)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "200894")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 6)
+                .build();
+        t.game().registerEntity(vampE);
+        MinionView vampire = t.game().getView(vampE.id(), MinionView.class);
+        t.game().reconcile();
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        Map<UUID, ClientEntity> entities = mapById(
+                serializer.project(t.game(), t.alice().id(), ClientSerializationMode.ALL).entities());
+
+        ClientEntity allyDto = entities.get(ally.id());
+        assertThat(allyDto.evaluatedAttributes()).doesNotContainKey(Attributes.HUNT_AMOUNT);
+        assertThat(allyDto.evaluatedAttributes().get(Attributes.LIFE).value()).isEqualTo("4");
+
+        ClientEntity vampireDto = entities.get(vampire.id());
+        assertThat(vampireDto.evaluatedAttributes().get(Attributes.HUNT_AMOUNT).value()).isEqualTo("1");
+
+        // Uncontrolled face-up ally exposes its recruited effectLevel to both controller and opponents
+        Entity uncAllyE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "101519") // Puppeteer
+                .attribute(Attributes.REGION, Region.UNCONTROLLED)
+                .attribute(Attributes.INDEX, 0)
+                .attribute(Attributes.LIFE, 1)
+                .attribute(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR)
+                .build();
+        t.game().registerEntity(uncAllyE);
+        t.game().reconcile();
+
+        Map<UUID, ClientEntity> aliceAll = mapById(
+                serializer.project(t.game(), t.alice().id(), ClientSerializationMode.ALL).entities());
+        Map<UUID, ClientEntity> bobAll = mapById(
+                serializer.project(t.game(), t.bob().id(), ClientSerializationMode.ALL).entities());
+        assertThat(aliceAll.get(uncAllyE.id()).attributes())
+                .containsEntry(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR);
+        assertThat(bobAll.get(uncAllyE.id()).attributes())
+                .containsEntry(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR);
+    }
+
     private static Map<UUID, ClientEntity> mapById(List<ClientEntity> entities) {
         return entities.stream().collect(java.util.stream.Collectors.toMap(ClientEntity::id, e -> e));
     }

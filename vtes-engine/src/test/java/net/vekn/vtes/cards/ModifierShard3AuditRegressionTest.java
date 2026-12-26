@@ -264,7 +264,7 @@ class ModifierShard3AuditRegressionTest {
         CardView bobBlocker = t.spawnVampire(t.bob(), VAMP_YOUNG_2, 2);
         CardView sm1 = t.spawnHandCard(t.alice(), "101773");
         CardView sm2 = t.spawnHandCard(t.alice(), "101773");
-        CardView wraithCard = t.spawnHandCard(t.alice(), CARD_ALLY_WRAITH);
+        CardView wraithCard = t.spawnHandCard(t.alice(), "101519"); // Puppeteer (non-unique Wraith ally)
         t.enterMinionPhase(t.alice());
 
         // [nec]: even locked Ambrogino can give acting wraith +1 stealth

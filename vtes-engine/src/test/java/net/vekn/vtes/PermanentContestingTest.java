@@ -351,4 +351,108 @@ class PermanentContestingTest {
         assertThat(epikastaAlice.optionalBoolean(Attributes.CONTESTED_TITLE, false)).isTrue();
         assertThat(otherNyPrince.optionalBoolean(Attributes.CONTESTED_TITLE, false)).isTrue();
     }
+
+    @Test
+    void playerCannotPlayInfluenceOutOrStealUniqueCardTheyAlreadyControl() {
+        Table t = createTable(GameMode.NORMAL);
+
+        // 1. Unique Master (The Rack = 101536): cannot play a second copy from hand when already controlled
+        View rackInPlay = addPermanent(t, t.alice(), "101536", Region.IN_PLAY);
+        rackInPlay.syncProvidedGameActions();
+        View rackInHand = addPermanent(t, t.alice(), "101536", Region.HAND);
+        t.game().view().setActivePlayer(t.alice().id());
+        t.game().view().setPhase(Phase.MASTER);
+        t.game().view().setWindow(GameWindow.MASTER_PHASE);
+        t.alice().set(Attributes.MASTER_ACTIONS, 1);
+        t.game().reconcile();
+
+        var rackDef = t.game().gameActionDefinitions().byId("101536");
+        assertThat(t.game().wouldSelfContest(t.alice().id(), rackInHand)).isTrue();
+        assertThat(rackDef.isUsable(t.game(), rackInHand, t.alice())).isFalse();
+
+        // Bob CAN still play The Rack from hand against Alice's copy (different controller -> legal contest)
+        addVampire(t, t.bob(), "200040", 6, Region.READY);
+        View bobRackInHand = addPermanent(t, t.bob(), "101536", Region.HAND);
+        t.game().view().setActivePlayer(t.bob().id());
+        t.bob().set(Attributes.MASTER_ACTIONS, 1);
+        t.game().reconcile();
+        assertThat(t.game().wouldSelfContest(t.bob().id(), bobRackInHand)).isFalse();
+        assertThat(rackDef.isUsable(t.game(), bobRackInHand, t.bob())).isTrue();
+
+        // 2. Contested copy controlled by Alice still prevents Alice from playing another copy
+        View bobRackInPlay = addPermanent(t, t.bob(), "101536", Region.IN_PLAY);
+        assertThat(t.game().checkContest(bobRackInPlay)).isTrue();
+        assertThat(rackInPlay.isContested()).isTrue();
+        t.game().view().setActivePlayer(t.alice().id());
+        t.alice().set(Attributes.MASTER_ACTIONS, 1);
+        t.game().reconcile();
+        assertThat(rackDef.isUsable(t.game(), rackInHand, t.alice())).isFalse();
+
+        // 3. Unique Equipment (Ivory Bow = 101014): cannot equip a second copy when already controlled
+        MinionView aliceVamp1 = addVampire(t, t.alice(), "200018", 6, Region.READY); // Agaitas
+        MinionView aliceVamp2 = addVampire(t, t.alice(), "200031", 5, Region.READY); // Aisling Sturbridge (G2)
+        View bowInPlay = addPermanent(t, t.alice(), "101014", Region.IN_PLAY);
+        aliceVamp1.attachView(bowInPlay);
+        View bowInHand = addPermanent(t, t.alice(), "101014", Region.HAND);
+        t.game().view().setPhase(Phase.MINION);
+        t.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
+        t.game().reconcile();
+        var bowDef = t.game().gameActionDefinitions().byId("101014");
+        assertThat(bowDef.isUsable(t.game(), bowInHand, aliceVamp2)).isFalse();
+
+        // 4. Stealing a unique location you already control is blocked (The Rack = 101536)
+        View aliceRackLoc = addPermanent(t, t.alice(), "101536", Region.IN_PLAY);
+        View bobRackLoc = addPermanent(t, t.bob(), "101536", Region.IN_PLAY);
+        bobRackLoc.syncProvidedGameActions();
+        t.game().reconcile();
+        assertThat(aliceRackLoc.isInPlay()).isTrue();
+        var stealDef = t.game().gameActionDefinitions().byId(StandardGameActions.RACK_STEAL);
+        assertThat(stealDef.isUsable(t.game(), bobRackLoc, aliceVamp1)).isFalse();
+        // Once Alice no longer controls any copy of The Rack, stealing Bob's copy IS usable
+        StandardGameActions.burnPermanentToAshHeap(t.game(), rackInPlay);
+        StandardGameActions.burnPermanentToAshHeap(t.game(), aliceRackLoc);
+        t.game().reconcile();
+        assertThat(stealDef.isUsable(t.game(), bobRackLoc, aliceVamp1)).isTrue();
+
+        // 5. Unique Vampire Influence Out: blocked for same card ID AND for base/ADV or multi-group pair
+        MinionView dupAgaitas = addVampire(t, t.alice(), "200018", 6, Region.UNCONTROLLED);
+        MinionView aislingG6 = addVampire(t, t.alice(), "201788", 5, Region.UNCONTROLLED); // Aisling Sturbridge (G6)
+        MinionView kemintiriBase = addVampire(t, t.alice(), "200769", 10, Region.READY);
+        MinionView kemintiriAdv = addVampire(t, t.alice(), "200770", 10, Region.UNCONTROLLED);
+        t.game().view().setPhase(Phase.INFLUENCE);
+        t.game().view().setWindow(GameWindow.INFLUENCE_PHASE);
+        t.alice().set(Attributes.TRANSFERS, 4);
+        t.game().reconcile();
+
+        var infOutDef = t.game().gameActionDefinitions().byId(StandardGameActions.INFLUENCE_OUT);
+        var mergeDef = t.game().gameActionDefinitions().byId(StandardGameActions.MERGE_VAMPIRE);
+        assertThat(infOutDef.isUsable(t.game(), dupAgaitas, dupAgaitas)).isFalse();
+        assertThat(infOutDef.isUsable(t.game(), aislingG6, aislingG6)).isFalse();
+        assertThat(infOutDef.isUsable(t.game(), kemintiriAdv, kemintiriAdv)).isFalse();
+        // Base + ADV can still merge via MERGE_VAMPIRE
+        assertThat(kemintiriBase.isInPlay()).isTrue();
+        assertThat(mergeDef.isUsable(t.game(), kemintiriAdv, kemintiriAdv)).isTrue();
+    }
+
+    @Test
+    void checkContestNeverSelfContestsAndBurnsIncomingDuplicateInstead() {
+        Table t = createTable(GameMode.NORMAL);
+        View loc1 = addPermanent(t, t.alice(), "test:unique-loc", Region.IN_PLAY);
+        View loc2 = addPermanent(t, t.alice(), "test:unique-loc", Region.IN_PLAY);
+
+        // Even if checkContest is invoked directly with two copies controlled by Alice,
+        // Alice never contests with herself: loc2 burns to ash heap and loc1 stays uncontested in play.
+        assertThat(t.game().checkContest(loc2)).isFalse();
+        assertThat(loc1.region()).isEqualTo(Region.IN_PLAY);
+        assertThat(loc1.isAnyContested()).isFalse();
+        assertThat(loc2.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(loc2.isAnyContested()).isFalse();
+
+        // Cross-player base vs ADV vampire contesting still works cleanly
+        MinionView kemBaseAlice = addVampire(t, t.alice(), "200769", 10, Region.READY);
+        MinionView kemAdvBob = addVampire(t, t.bob(), "200770", 10, Region.READY);
+        assertThat(t.game().checkContest(kemAdvBob)).isTrue();
+        assertThat(kemBaseAlice.isContested()).isTrue();
+        assertThat(kemAdvBob.isContested()).isTrue();
+    }
 }

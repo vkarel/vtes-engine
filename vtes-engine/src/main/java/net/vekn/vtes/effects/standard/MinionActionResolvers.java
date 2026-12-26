@@ -522,7 +522,8 @@ public final class MinionActionResolvers {
                     .filter(v -> targetId.equals(v.id()))
                     .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                             && isAlly().test(actionView.game(), v)
-                            && !actingControllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+                            && !actingControllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && !actionView.game().wouldSelfContest(actingControllerId, v));
         };
     }
 
@@ -536,7 +537,8 @@ public final class MinionActionResolvers {
         return (game, subject) -> game != null && subject != null && game.views()
                 .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                         && isAlly().test(game, v)
-                        && !subject.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+                        && !subject.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && !game.wouldSelfContest(subject.controllerId(), v));
     }
 
     /**
@@ -590,9 +592,11 @@ public final class MinionActionResolvers {
                 return false;
             }
             UUID actingSubjectId = actionView.subjectId().orElse(null);
+            UUID actingControllerId = actionView.controllerId();
             return actionView.game().views()
                     .filter(v -> targetId.equals(v.id()))
-                    .anyMatch(v -> isRetainerOnOtherVampire(actionView.game(), v, actingSubjectId));
+                    .anyMatch(v -> isRetainerOnOtherVampire(actionView.game(), v, actingSubjectId)
+                            && !actionView.game().wouldSelfContest(actingControllerId, v));
         };
     }
 
@@ -604,7 +608,8 @@ public final class MinionActionResolvers {
      */
     public static BiPredicate<Game, View> hasRetainerOnAnotherVampire() {
         return (game, subject) -> game != null && subject != null && game.views()
-                .anyMatch(v -> isRetainerOnOtherVampire(game, v, subject.id()));
+                .anyMatch(v -> isRetainerOnOtherVampire(game, v, subject.id())
+                        && !game.wouldSelfContest(subject.controllerId(), v));
     }
 
     private static boolean isRetainerOnOtherVampire(Game game, View view, UUID actingSubjectId) {

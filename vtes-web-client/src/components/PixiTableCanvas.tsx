@@ -26,6 +26,10 @@ import type {
 } from '../types/protocol';
 import { formatActionChoiceLabel } from './ActionPanel';
 import {
+  formatPixiEffectLevelBadge,
+  parseEntityEffectDisciplines,
+} from './entityStatsUtils';
+import {
   buildProvideArgumentCommand,
   canConfirmSingleEntityTarget,
   canTargetEntityFromPrompt,
@@ -1565,6 +1569,26 @@ export function PixiTableCanvas() {
         );
       }
 
+      const effectLevelBadge = formatPixiEffectLevelBadge(entity, krcgCard?.disciplines);
+      if (effectLevelBadge) {
+        const hasTopLeftBadge = isChosenTarget || Boolean(entityRole);
+        const levelY = hasTopLeftBadge ? 21 : 4;
+        const levelBg = effectLevelBadge.isSuperior ? 0x452c05 : 0x162b40;
+        const levelFg = effectLevelBadge.isSuperior ? '#fde68a' : '#bae6fd';
+        const levelBorder = effectLevelBadge.isSuperior ? 0xf59e0b : 0x38bdf8;
+        drawBadgePill(
+          tile,
+          effectLevelBadge.label,
+          4,
+          levelY,
+          levelBg,
+          levelFg,
+          levelBorder,
+          Math.max(32, cardW - 34),
+          scaledFont(isOppScale ? 9 : 10),
+        );
+      }
+
       parent.addChild(tile);
       entityTileAnchorsRef.current.set(entity.id, tile);
     };
@@ -3008,7 +3032,18 @@ export function PixiTableCanvas() {
       {hoveredEntity && hoveredCard?.url && (
         <div className="card-hover-preview" role="tooltip">
           <img src={hoveredCard.url} alt={hoveredCard.name} />
-          <div className="card-hover-title">{hoveredCard.name}</div>
+          <div className="card-hover-title">
+            <span>{hoveredCard.name}</span>
+            {readEntityAttr(hoveredEntity, 'effectLevel') && (
+              <PlayModeBadge
+                effectLevel={readEntityAttr(hoveredEntity, 'effectLevel')}
+                disciplines={parseEntityEffectDisciplines(hoveredEntity)}
+                fallbackCardDisciplines={hoveredCard.disciplines}
+                failedIconUrls={failedMenuIconUrls}
+                onIconError={markMenuIconFailed}
+              />
+            )}
+          </div>
           <div className="card-hover-caption">
             {translateRegion(t, hoveredEntity.region)}
             {(() => {

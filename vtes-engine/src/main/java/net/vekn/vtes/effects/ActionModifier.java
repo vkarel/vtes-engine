@@ -7,6 +7,7 @@ import net.vekn.vtes.cards.crypt.CryptCardsAmToAz;
 import net.vekn.vtes.cards.crypt.CryptCardsD;
 import net.vekn.vtes.cards.crypt.CryptCardsMaToMar;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.BloodBrotherCircle;
 import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.enums.Sect;
@@ -1055,24 +1056,19 @@ public interface ActionModifier {
         }
         String circleA = explicitBloodBrotherCircle(a);
         String circleB = explicitBloodBrotherCircle(b);
-        if (circleA != null && circleA.regionMatches(true, 0, "unique:", 0, 7)) {
-            if (circleA.substring(7).trim().equalsIgnoreCase(b.id().toString())) {
+        String prefix = BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX;
+        if (circleA != null && circleA.regionMatches(true, 0, prefix, 0, prefix.length())) {
+            if (circleA.substring(prefix.length()).trim().equalsIgnoreCase(b.id().toString())) {
                 return true;
             }
         }
-        if (circleB != null && circleB.regionMatches(true, 0, "unique:", 0, 7)) {
-            if (circleB.substring(7).trim().equalsIgnoreCase(a.id().toString())) {
+        if (circleB != null && circleB.regionMatches(true, 0, prefix, 0, prefix.length())) {
+            if (circleB.substring(prefix.length()).trim().equalsIgnoreCase(a.id().toString())) {
                 return true;
             }
         }
         if (circleA != null && circleB != null) {
             return circleA.equalsIgnoreCase(circleB);
-        }
-        if (circleA != null) {
-            return matchesExplicitCircle(circleA, b);
-        }
-        if (circleB != null) {
-            return matchesExplicitCircle(circleB, a);
         }
         // [LSJ 20020609]: Vampires without a circle designation are each in their own unique
         // circle of one and do not share a circle based on crypt group.
@@ -1088,55 +1084,10 @@ public interface ActionModifier {
             return null;
         }
         String trimmed = raw.trim();
-        if ("Unique".equalsIgnoreCase(trimmed)) {
-            return "unique:" + v.id();
+        if (BloodBrotherCircle.UNIQUE_TOKEN.equalsIgnoreCase(trimmed)) {
+            return BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX + v.id();
         }
-        return trimmed;
-    }
-
-    private static boolean matchesExplicitCircle(String explicitCircle, View other) {
-        if (explicitCircle.regionMatches(true, 0, "unique:", 0, 7)) {
-            String targetId = explicitCircle.substring(7).trim();
-            return targetId.equalsIgnoreCase(other.id().toString());
-        }
-        boolean printedBloodBrother = other.optionalCard()
-                .map(c -> "Blood Brother".equalsIgnoreCase(c.get(Card.CLAN)))
-                .orElse(false);
-        if (!printedBloodBrother) {
-            return false;
-        }
-        int explicitGroup = mapCircleNameToGroup(explicitCircle);
-        int otherGroup = other.optionalCard().map(c -> c.get(Card.GROUP)).map(ActionModifier::parseCircleInt).orElse(-1);
-        return explicitGroup >= 0 && explicitGroup == otherGroup;
-    }
-
-    private static int mapCircleNameToGroup(String circle) {
-        int parsed = parseCircleInt(circle);
-        if (parsed >= 0) {
-            return parsed;
-        }
-        String lower = circle.toLowerCase(java.util.Locale.ROOT);
-        if (lower.startsWith("group ")) {
-            return parseCircleInt(lower.substring(6));
-        }
-        return switch (lower) {
-            case "torrance", "torrance circle", "chicago", "chicago circle" -> 2;
-            case "new york", "new york circle", "new orleans", "new orleans circle" -> 3;
-            case "washington", "washington circle", "atlanta", "atlanta circle" -> 4;
-            case "detroit", "detroit circle", "pittsburgh", "pittsburgh circle" -> 5;
-            default -> -1;
-        };
-    }
-
-    private static int parseCircleInt(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return -1;
-        }
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
-            return -1;
-        }
+        return BloodBrotherCircle.normalize(trimmed);
     }
 
     /**

@@ -398,11 +398,12 @@ class ViewAttributeEffectsTest {
     }
 
     private CardView createAttachedCardInGame(Game g, MinionView host, String cardId) {
+        UUID controllerId = host.controllerId() != null ? host.controllerId() : playerEntity.id();
         Entity cardEntity = Entity.builder()
                 .id(UUID.randomUUID())
                 .type(EntityType.CARD)
-                .attribute(Attributes.OWNER, playerEntity.id())
-                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.OWNER, controllerId)
+                .attribute(Attributes.CONTROLLER, controllerId)
                 .attribute(Attributes.CARD_ID, cardId)
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.INDEX, 0)
@@ -458,8 +459,11 @@ class ViewAttributeEffectsTest {
         assertThat(bike1.providedAttributeEffects(minion1)).isEmpty();
         assertThat(bike2.providedAttributeEffects(minion2)).isEmpty();
 
-        // Third copy also enters contested
-        MinionView minion3 = createMinionInGame(customGame, ADRIANNE_ID, null);
+        // Third copy (different player) also enters contested
+        Entity p3 = EntityUtils.player("Charles", customGame.id());
+        customGame.registerEntity(p3);
+        MinionView minion3 = createMinionInGame(customGame, ADRIANNE_ID,
+                b -> b.attribute(Attributes.CONTROLLER, p3.id()));
         CardView bike3 = createAttachedCardInGame(customGame, minion3, "101856");
         assertThat(customGame.checkContest(bike3)).isTrue();
         assertThat(bike3.isContested()).isTrue();

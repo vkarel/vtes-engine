@@ -851,7 +851,7 @@ class StandardGameActionsTest {
                 .type(EntityType.CARD)
                 .attribute(Attributes.OWNER, playerEntity.id())
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200016")
+                .attribute(Attributes.CARD_ID, "200018")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.INDEX, 0)
                 .attribute(Attributes.BLOOD, 6)

@@ -17,6 +17,7 @@ import net.vekn.vtes.views.View;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Evaluates runtime usability guards and mandatory checks for {@link GameActionDefinitionImpl}.
@@ -85,6 +86,9 @@ final class GameActionUsabilityGuards {
         if (provider != null && provider.isInPlay() && CombatModifier.isPermanentSuppressed(game, provider)) {
             return false;
         }
+        if (wouldSelfContestUniqueCardPlay(config, game, provider, subject)) {
+            return false;
+        }
         if (config.type() == GameActionType.ACTION
                 && config.actionDefinition() != null
                 && config.actionDefinition().actionKind() == ActionKind.POLITICAL
@@ -104,6 +108,21 @@ final class GameActionUsabilityGuards {
             return false;
         }
         return config.providerUsability() == null || config.providerUsability().test(game, provider, subject);
+    }
+
+    private static boolean wouldSelfContestUniqueCardPlay(
+            GameActionConfig config, Game game, View provider, View subject) {
+        if (game == null || subject == null || provider == null
+                || config.inPlayProvidedAbility()
+                || config.cancelWindow()
+                || config.type() == GameActionType.USE
+                || config.cardId().isEmpty()
+                || provider.isInPlay()
+                || provider.isAnyContested()) {
+            return false;
+        }
+        UUID controllerId = subject.controllerId();
+        return controllerId != null && game.wouldSelfContest(controllerId, provider);
     }
 
     /**

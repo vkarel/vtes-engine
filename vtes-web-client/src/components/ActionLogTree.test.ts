@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildActionLogHierarchy,
   buildActionLogTree,
   collectCollapsibleNodeIds,
   countActionLogDescendants,
+  countPhaseGroupEntries,
+  countRoundGroupEntries,
   EMPTY_ACTION_LOG_COLLAPSE_STATE,
   parseActionLogDetailSegments,
   reconcileActionLogCollapseState,
@@ -43,12 +46,25 @@ describe('ActionLogTree helpers', () => {
     expect(parseActionLogDetailSegments('   ')).toEqual([]);
   });
 
-  it('builds multi-level nested trees and counts descendants accurately', () => {
+  it('builds Round -> Phase -> Action -> Effect hierarchy and counts entries accurately', () => {
     const entries: ClientActionLogEntry[] = [
+      {
+        id: 'master-1',
+        parentId: null,
+        sequence: 1,
+        round: 1,
+        phase: 'MASTER',
+        actionType: 'MASTER',
+        gameActionId: '100199',
+        label: 'Blood Doll',
+        playerId: 'p1',
+        playerName: 'Alice',
+        cancelled: false,
+      },
       {
         id: 'root',
         parentId: null,
-        sequence: 1,
+        sequence: 2,
         round: 1,
         phase: 'MINION',
         actionType: 'ACTION',
@@ -62,7 +78,7 @@ describe('ActionLogTree helpers', () => {
       {
         id: 'mod',
         parentId: 'root',
-        sequence: 2,
+        sequence: 3,
         round: 1,
         phase: 'MINION',
         actionType: 'MODIFIER',
@@ -77,7 +93,7 @@ describe('ActionLogTree helpers', () => {
       {
         id: 'cancel',
         parentId: 'mod',
-        sequence: 3,
+        sequence: 4,
         round: 1,
         phase: 'MINION',
         actionType: 'MASTER',
@@ -90,7 +106,7 @@ describe('ActionLogTree helpers', () => {
       {
         id: 'combat',
         parentId: 'root',
-        sequence: 4,
+        sequence: 5,
         round: 1,
         phase: 'MINION',
         actionType: 'COMBAT',
@@ -102,15 +118,42 @@ describe('ActionLogTree helpers', () => {
         detail: 'Hand strike for 1',
         cancelled: false,
       },
+      {
+        id: 'r2-master',
+        parentId: null,
+        sequence: 6,
+        round: 2,
+        phase: 'MASTER',
+        actionType: 'MASTER',
+        gameActionId: '102121',
+        label: 'Villein',
+        playerId: 'p2',
+        playerName: 'Bob',
+        cancelled: false,
+      },
     ];
 
-    const roots = buildActionLogTree(entries);
-    expect(roots).toHaveLength(1);
-    expect(roots[0]?.entry.id).toBe('root');
-    expect(roots[0]?.children.map((c) => c.entry.id)).toEqual(['mod', 'combat']);
-    expect(roots[0]?.children[0]?.children.map((c) => c.entry.id)).toEqual(['cancel']);
-    expect(countActionLogDescendants(roots[0]!)).toBe(3);
-    expect(countActionLogDescendants(roots[0]!.children[0]!)).toBe(1);
+    const flatRoots = buildActionLogTree(entries);
+    expect(flatRoots.map((r) => r.entry.id)).toEqual(['master-1', 'root', 'r2-master']);
+
+    const hierarchy = buildActionLogHierarchy(entries);
+    expect(hierarchy.map((r) => r.id)).toEqual(['round:1', 'round:2']);
+    expect(hierarchy[0]!.phases.map((p) => p.id)).toEqual([
+      'round:1:phase:MASTER:0',
+      'round:1:phase:MINION:0',
+    ]);
+    expect(hierarchy[0]!.phases[1]!.actions[0]!.entry.id).toBe('root');
+    expect(hierarchy[0]!.phases[1]!.actions[0]!.children.map((c) => c.entry.id)).toEqual([
+      'mod',
+      'combat',
+    ]);
+    expect(
+      hierarchy[0]!.phases[1]!.actions[0]!.children[0]!.children.map((c) => c.entry.id),
+    ).toEqual(['cancel']);
+    expect(countActionLogDescendants(hierarchy[0]!.phases[1]!.actions[0]!)).toBe(3);
+    expect(countPhaseGroupEntries(hierarchy[0]!.phases[1]!)).toBe(4);
+    expect(countRoundGroupEntries(hierarchy[0]!)).toBe(5);
+    expect(countRoundGroupEntries(hierarchy[1]!)).toBe(1);
   });
 
   it('splits inline bracketed discipline tokens from action log labels', () => {
@@ -131,12 +174,26 @@ describe('ActionLogTree helpers', () => {
     });
   });
 
-  it('auto-collapses concluded actions and all nested details while keeping active actions open and respecting manual toggles', () => {
+  it('auto-collapses each action, phase, and round upon completion while keeping active branches open and preserving manual toggles', () => {
+    const r1Master: ClientActionLogEntry = {
+      id: 'master-1',
+      parentId: null,
+      sequence: 1,
+      round: 1,
+      phase: 'MASTER',
+      actionType: 'MASTER',
+      gameActionId: '100199',
+      label: 'Blood Doll',
+      playerId: 'p1',
+      playerName: 'Alice',
+      cancelled: false,
+    };
     const bleedEntries: ClientActionLogEntry[] = [
+      r1Master,
       {
         id: 'root-1',
         parentId: null,
-        sequence: 1,
+        sequence: 2,
         round: 1,
         phase: 'MINION',
         actionType: 'ACTION',
@@ -150,7 +207,7 @@ describe('ActionLogTree helpers', () => {
       {
         id: 'mod-1',
         parentId: 'root-1',
-        sequence: 2,
+        sequence: 3,
         round: 1,
         phase: 'MINION',
         actionType: 'MODIFIER',
@@ -164,7 +221,7 @@ describe('ActionLogTree helpers', () => {
       {
         id: 'cancel-1',
         parentId: 'mod-1',
-        sequence: 3,
+        sequence: 4,
         round: 1,
         phase: 'MINION',
         actionType: 'MASTER',
@@ -175,68 +232,106 @@ describe('ActionLogTree helpers', () => {
         cancelled: false,
       },
     ];
-    const roots1 = buildActionLogTree(bleedEntries);
-    expect(collectCollapsibleNodeIds(roots1[0]!)).toEqual(['root-1', 'mod-1']);
 
-    // While root-1 is active, neither root-1 nor mod-1 is collapsed
-    const whileActive = reconcileActionLogCollapseState(
+    // Step 1: Round 1, Master phase active
+    const hMaster = buildActionLogHierarchy([r1Master]);
+    const sMaster = reconcileActionLogCollapseState(
       EMPTY_ACTION_LOG_COLLAPSE_STATE,
-      roots1,
-      new Set(['root-1']),
+      hMaster,
+      new Set(['master-1']),
+      1,
+      'MASTER',
     );
-    expect(whileActive.collapsedIds.size).toBe(0);
+    expect(sMaster.collapsedIds.has('round:1')).toBe(false);
+    expect(sMaster.collapsedIds.has('round:1:phase:MASTER:0')).toBe(false);
 
-    // Once root-1 concludes (removed from activeLogIds), root-1 and nested mod-1 both collapse automatically
-    const afterConcluded = reconcileActionLogCollapseState(whileActive, roots1, new Set());
-    expect(afterConcluded.collapsedIds.has('root-1')).toBe(true);
-    expect(afterConcluded.collapsedIds.has('mod-1')).toBe(true);
+    // Step 2: Advance to Round 1 Minion phase with active bleed (root-1) -> Master phase closes automatically!
+    const hMinion = buildActionLogHierarchy(bleedEntries);
+    expect(collectCollapsibleNodeIds(hMinion[0]!.phases[1]!.actions[0]!)).toEqual([
+      'root-1',
+      'mod-1',
+    ]);
+    const sMinionActive = reconcileActionLogCollapseState(
+      sMaster,
+      hMinion,
+      new Set(['root-1']),
+      1,
+      'MINION',
+    );
+    expect(sMinionActive.collapsedIds.has('round:1')).toBe(false);
+    expect(sMinionActive.collapsedIds.has('round:1:phase:MASTER:0')).toBe(true);
+    expect(sMinionActive.collapsedIds.has('round:1:phase:MINION:0')).toBe(false);
+    expect(sMinionActive.collapsedIds.has('root-1')).toBe(false);
+    expect(sMinionActive.collapsedIds.has('mod-1')).toBe(false);
 
-    // User manually re-expands root-1; a later concluded action does not re-collapse root-1
-    const manuallyExpanded = {
-      ...afterConcluded,
-      collapsedIds: new Set(['mod-1']),
+    // Step 3: Bleed concludes (still in Round 1 Minion) -> root-1 & mod-1 close, Minion phase & Round 1 stay open!
+    const sBleedDone = reconcileActionLogCollapseState(
+      sMinionActive,
+      hMinion,
+      new Set(),
+      1,
+      'MINION',
+    );
+    expect(sBleedDone.collapsedIds.has('round:1')).toBe(false);
+    expect(sBleedDone.collapsedIds.has('round:1:phase:MINION:0')).toBe(false);
+    expect(sBleedDone.collapsedIds.has('root-1')).toBe(true);
+    expect(sBleedDone.collapsedIds.has('mod-1')).toBe(true);
+
+    // Step 4: User manually re-expands root-1; moving to Round 2 closes Round 1 and its Minion phase,
+    // while Round 2 Master stays open!
+    const manuallyExpandedRoot1 = {
+      ...sBleedDone,
+      collapsedIds: new Set(['round:1:phase:MASTER:0', 'mod-1']),
     };
-    const withSecondAction = buildActionLogTree([
+    const hRound2 = buildActionLogHierarchy([
       ...bleedEntries,
       {
-        id: 'root-2',
+        id: 'r2-master',
         parentId: null,
-        sequence: 4,
-        round: 1,
-        phase: 'MINION',
-        actionType: 'ACTION',
-        gameActionId: 'standard_hunt',
-        label: 'Hunt',
-        playerId: 'p1',
-        playerName: 'Alice',
-        minionName: 'Hellene',
-        cancelled: false,
-      },
-      {
-        id: 'child-2',
-        parentId: 'root-2',
         sequence: 5,
-        round: 1,
-        phase: 'MINION',
-        actionType: 'USE',
-        gameActionId: 'blocks_declined',
-        label: 'Blocks declined',
+        round: 2,
+        phase: 'MASTER',
+        actionType: 'MASTER',
+        gameActionId: '102121',
+        label: 'Villein',
         playerId: 'p2',
         playerName: 'Bob',
         cancelled: false,
       },
     ]);
-    const afterSecondConcluded = reconcileActionLogCollapseState(
-      manuallyExpanded,
-      withSecondAction,
-      new Set(),
+    const sRound2 = reconcileActionLogCollapseState(
+      manuallyExpandedRoot1,
+      hRound2,
+      new Set(['r2-master']),
+      2,
+      'MASTER',
     );
-    expect(afterSecondConcluded.collapsedIds.has('root-1')).toBe(false);
-    expect(afterSecondConcluded.collapsedIds.has('root-2')).toBe(true);
+    expect(sRound2.collapsedIds.has('round:1')).toBe(true);
+    expect(sRound2.collapsedIds.has('round:1:phase:MINION:0')).toBe(true);
+    expect(sRound2.collapsedIds.has('round:2')).toBe(false);
+    expect(sRound2.collapsedIds.has('round:2:phase:MASTER:0')).toBe(false);
+
+    // User manually re-expands Round 1 -> later update in Round 2 preserves manual expansion!
+    const manuallyExpandedR1 = {
+      ...sRound2,
+      collapsedIds: new Set(
+        [...sRound2.collapsedIds].filter((id) => id !== 'round:1'),
+      ),
+    };
+    const sRound2Done = reconcileActionLogCollapseState(
+      manuallyExpandedR1,
+      hRound2,
+      new Set(),
+      2,
+      'MINION',
+    );
+    expect(sRound2Done.collapsedIds.has('round:1')).toBe(false);
+    expect(sRound2Done.collapsedIds.has('round:2:phase:MASTER:0')).toBe(true);
+    expect(sRound2Done.collapsedIds.has('round:2')).toBe(false);
 
     // Resetting entries clears collapse tracking
-    const reset = reconcileActionLogCollapseState(afterSecondConcluded, [], new Set());
+    const reset = reconcileActionLogCollapseState(sRound2Done, [], new Set(), null, null);
     expect(reset.collapsedIds.size).toBe(0);
-    expect(reset.seenRootIds.size).toBe(0);
+    expect(reset.seenNodeIds.size).toBe(0);
   });
 });

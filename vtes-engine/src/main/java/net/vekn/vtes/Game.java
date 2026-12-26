@@ -560,10 +560,130 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     }
 
     /**
+     * Returns the normalized base name of a unique vampire card (stripping group and {@code ADV}
+     * suffixes such as {@code " (G2)"} or {@code " (G2 ADV)"}), so base, advanced, and multi-group
+     * printings of the same vampire share a single uniqueness identity per VTES Rulebook &sect;6.5.
+     *
+     * @param card card definition, may be {@code null}
+     * @return trimmed normalized base name, or {@code ""} when {@code card} is null or unnamed
+     */
+    public static String normalizedUniqueVampireName(Card card) {
+        if (card == null) {
+            return "";
+        }
+        String name = card.name();
+        if (name == null || name.isBlank()) {
+            return "";
+        }
+        return name.replaceAll("\\s*\\(G\\d+(?:\\s+ADV)?\\)\\s*$", "")
+                .replaceAll("\\s*\\(ADV\\)\\s*$", "")
+                .trim();
+    }
+
+    /**
+     * Tests whether {@code first} and {@code second} represent the same unique card under VTES
+     * contesting rules (both unique and sharing either the same card ID or, for vampires, the same
+     * normalized base vampire name across base/advanced and multi-group printings).
+     *
+     * @param first  first card definition, may be {@code null}
+     * @param second second card definition, may be {@code null}
+     * @return {@code true} if both cards represent the same unique card
+     */
+    public static boolean isSameUniqueCard(Card first, Card second) {
+        if (first == null || second == null || !first.isUnique() || !second.isUnique()) {
+            return false;
+        }
+        if (Objects.equals(first.id(), second.id())) {
+            return true;
+        }
+        if (first.isVampire() && second.isVampire()) {
+            String baseA = normalizedUniqueVampireName(first);
+            String baseB = normalizedUniqueVampireName(second);
+            return !baseA.isEmpty() && baseA.equalsIgnoreCase(baseB);
+        }
+        return false;
+    }
+
+    private static boolean isContestEligibleView(View view) {
+        return view.isInPlay()
+                || view.isAnyContested()
+                || (view.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                && view.optionalCard().map(Card::isAlly).orElse(false));
+    }
+
+    private static boolean isExcludedId(UUID id, UUID... excludedViewIds) {
+        if (excludedViewIds == null || excludedViewIds.length == 0) {
+            return false;
+        }
+        for (UUID excluded : excludedViewIds) {
+            if (id.equals(excluded)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if {@code controllerId} currently controls an in-play, contested, or
+     * uncontrolled-ally entity representing the same unique card as {@code card} (ignoring any
+     * non-contesting copies and any entity IDs listed in {@code excludedViewIds}).
+     *
+     * @param controllerId    Methuselah entity UUID, may be {@code null}
+     * @param card            unique card definition to test, may be {@code null}
+     * @param excludedViewIds optional entity UUIDs to exclude from the search
+     * @return {@code true} if {@code controllerId} already controls a copy of {@code card}
+     */
+    public boolean controlsUniqueCard(UUID controllerId, Card card, UUID... excludedViewIds) {
+        if (controllerId == null || card == null || !card.isUnique()) {
+            return false;
+        }
+        return views()
+                .filter(v -> !isExcludedId(v.id(), excludedViewIds))
+                .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
+                .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(Game::isContestEligibleView)
+                .anyMatch(v -> isSameUniqueCard(card, v.optionalCard().orElse(null)));
+    }
+
+    /**
+     * Returns {@code true} if putting {@code enteringView} into play (or transferring its control)
+     * under {@code controllerId} would cause {@code controllerId} to contest a unique card with
+     * themselves (prohibited by VTES Rulebook &sect;6.5).
+     *
+     * @param controllerId    Methuselah entity UUID gaining or keeping control, may be {@code null}
+     * @param enteringView    card/minion view entering play or changing control, may be {@code null}
+     * @param excludedViewIds optional additional entity UUIDs to ignore (e.g. a burning host)
+     * @return {@code true} if {@code enteringView} would self-contest under {@code controllerId}
+     */
+    public boolean wouldSelfContest(UUID controllerId, View enteringView, UUID... excludedViewIds) {
+        if (controllerId == null || enteringView == null
+                || enteringView.optionalBoolean(Attributes.NON_CONTESTING, false)) {
+            return false;
+        }
+        Card card = enteringView.optionalCard().orElse(null);
+        if (card == null || !card.isUnique() || "200705".equals(card.id())) {
+            // Jimmy Dunn (200705) cannot be contested and burns the first copy instead [RTR 20180303].
+            return false;
+        }
+        UUID[] allExcluded;
+        if (excludedViewIds == null || excludedViewIds.length == 0) {
+            allExcluded = new UUID[]{enteringView.id()};
+        } else {
+            allExcluded = Arrays.copyOf(excludedViewIds, excludedViewIds.length + 1);
+            allExcluded[excludedViewIds.length] = enteringView.id();
+        }
+        return controlsUniqueCard(controllerId, card, allExcluded);
+    }
+
+    /**
      * Checks if a unique card entering play causes a contest with existing in-play
      * or contested cards.
-     * If matches are found, marks both existing views and the entering view as
-     * contested.
+     * <p>
+     * A Methuselah can never contest a unique card with themselves (VTES Rulebook &sect;6.5):
+     * if {@code enteringView}'s controller already controls another copy of the same unique card,
+     * the incoming duplicate is burned to the ash heap instead of initiating a self-contest.
+     * If copies controlled by other Methuselahs are found, marks both existing views and the
+     * entering view as contested.
      *
      * @param enteringView the view of the card entering play, must not be null
      * @return {@code true} if a contest was initiated; {@code false} otherwise
@@ -584,21 +704,13 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         List<View> matches = views()
                 .filter(v -> !v.id().equals(enteringView.id()))
                 .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .filter(v -> v.isInPlay()
-                        || v.isAnyContested()
-                        || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                        && v.optionalCard().map(Card::isAlly).orElse(false)))
+                .filter(Game::isContestEligibleView)
+                .filter(v -> isSameUniqueCard(card, v.optionalCard().orElse(null)))
                 .toList();
 
         if (!matches.isEmpty()) {
-            // San Nicolás de los Servitas (101677): cannot be contested; burn incoming contesting copy.
-            if ("101677".equals(cardId)) {
-                net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(this, enteringView);
-                return context.leave(false);
-            }
-            // Jimmy Dunn (200705): cannot be contested; if a second Jimmy enters play,
-            // burn the first Jimmy in play instead of contesting him.
+            // Jimmy Dunn (200705): cannot be contested; if a second Jimmy enters play
+            // (even under the same controller per [RTR 20180303]), burn the first Jimmy instead.
             if ("200705".equals(cardId)) {
                 for (View match : matches) {
                     match.burn(Region.ASH_HEAP);
@@ -615,6 +727,21 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                     && enteringView.optionalBoolean(Attributes.ERLIK_ENTER_PLAY_PENDING, false))
                     || ("200632".equals(cardId)
                     && enteringView.optionalBoolean(Attributes.INEZ_ENTER_PLAY_PENDING, false))) {
+                return context.leave(false);
+            }
+            UUID enteringControllerId = enteringView.optionalId(Attributes.CONTROLLER).orElse(null);
+            boolean hasSameControllerMatch = enteringControllerId != null && matches.stream()
+                    .anyMatch(v -> enteringControllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+            if (hasSameControllerMatch) {
+                // VTES Rulebook §6.5: a Methuselah cannot contest a unique card with themselves.
+                // Burn the incoming duplicate copy instead of self-contesting.
+                net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(this, enteringView);
+                context.fine("Prevented self-contest by burning duplicate unique card " + cardId);
+                return context.leave(false);
+            }
+            // San Nicolás de los Servitas (101677): cannot be contested; burn incoming contesting copy.
+            if ("101677".equals(cardId)) {
+                net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(this, enteringView);
                 return context.leave(false);
             }
             boolean twoPlayerVampire = view().gameMode() == GameMode.TWO_PLAYER && card.isVampire();
@@ -638,11 +765,12 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     }
 
     /**
-     * Returns {@code true} if another permanent/uncontrolled-ally entity besides {@code contestedView}
-     * shares its card ID and is currently in play or contested.
+     * Returns {@code true} if another permanent/uncontrolled-ally entity controlled by a
+     * different Methuselah besides {@code contestedView} represents the same unique card and is
+     * currently in play or contested.
      *
      * @param contestedView the contested view to check, may be null
-     * @return {@code true} if at least one other contender exists
+     * @return {@code true} if at least one other Methuselah's contender exists
      */
     public boolean hasOtherPermanentContender(View contestedView) {
         if (contestedView == null) {
@@ -661,18 +789,18 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         if (proxyContestedByOther) {
             return true;
         }
-        String cardId = contestedView.optionalString(Attributes.CARD_ID).orElse(null);
-        if (cardId == null) {
+        Card card = contestedView.optionalCard().orElse(null);
+        if (card == null || !card.isUnique()) {
             return false;
         }
+        UUID controllerId = contestedView.optionalId(Attributes.CONTROLLER).orElse(null);
         return views()
                 .filter(v -> !v.id().equals(contestedView.id()))
                 .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .anyMatch(v -> v.isInPlay()
-                        || v.isAnyContested()
-                        || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                        && v.optionalCard().map(Card::isAlly).orElse(false)));
+                .filter(v -> controllerId == null
+                        || !controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(Game::isContestEligibleView)
+                .anyMatch(v -> isSameUniqueCard(card, v.optionalCard().orElse(null)));
     }
 
     /**

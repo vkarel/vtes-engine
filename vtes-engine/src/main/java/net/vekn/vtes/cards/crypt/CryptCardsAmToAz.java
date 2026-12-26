@@ -1845,7 +1845,8 @@ public final class CryptCardsAmToAz {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && provider.optionalBoolean(ANARCH_CONVERT_ENTER_PLAY_PENDING, false)
-                        && subject.id().equals(provider.controllerId()))
+                        && subject.id().equals(provider.controllerId())
+                        && !game.wouldSelfContest(subject.id(), provider))
                 .evaluate((game, av) -> av.provider().ifPresent(convert -> {
                     convert.set(ANARCH_CONVERT_ENTER_PLAY_PENDING, (String) null);
                     game.checkContest(convert);

@@ -657,12 +657,40 @@ button:disabled {
   color: #f0e6f8;
 }
 
+.card-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.card-hover-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
 .card-text {
   margin: 6px 0 0 0;
   font-size: 0.875rem;
   line-height: 1.4;
   color: #d6cbe3;
   white-space: pre-line;
+}
+
+.card-text-line {
+  padding-left: 0;
+}
+
+.card-text-line.is-tier-active {
+  border-left: 2px solid #d9a141;
+  padding-left: 6px;
+  color: #f3ecfc;
+}
+
+.card-text-line.is-tier-inactive {
+  opacity: 0.42;
 }
 
 .muted {
@@ -775,6 +803,30 @@ button:disabled {
   align-items: baseline;
   gap: 5px;
   line-height: 1.35;
+}
+
+.action-log-round-row {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: rgba(120, 92, 165, 0.14);
+}
+
+.action-log-round-label {
+  font-weight: 700;
+  color: #e9d8fd;
+  letter-spacing: 0.02em;
+}
+
+.action-log-phase-row {
+  padding: 1px 2px;
+}
+
+.action-log-phase-label {
+  font-weight: 600;
+  color: #b7a3d1;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .action-log-cancelled {

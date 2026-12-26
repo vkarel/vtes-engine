@@ -733,7 +733,8 @@ public final class ClientStateSerializer {
             }
             case READY, TORPOR, INCAPACITATED, IN_PLAY, CONTESTED -> {
                 boolean isMinion = CardRequirements.isMinion().test(game, view);
-                evaluatedAttrs = projectInPlayEvaluatedAttributes(view, isMinion);
+                boolean isVampire = isMinion && CardRequirements.isVampire().test(game, view);
+                evaluatedAttrs = projectInPlayEvaluatedAttributes(view, isMinion, isVampire);
                 if (isSelf && viewerCanAct) {
                     if (view.isInPlay() && !view.isContested() && isMinion) {
                         usableActions = collectMinionUsableActions(
@@ -1395,10 +1396,14 @@ public final class ClientStateSerializer {
         return result.isEmpty() ? null : result;
     }
 
-    private Map<String, ClientValue> projectInPlayEvaluatedAttributes(View view, boolean isMinion) {
+    private Map<String, ClientValue> projectInPlayEvaluatedAttributes(
+            View view, boolean isMinion, boolean isVampire) {
         Map<String, ClientValue> result = new LinkedHashMap<>();
         for (Map.Entry<String, String> entry : profile.inPlayAttributes().entrySet()) {
             String attr = entry.getKey();
+            if (Attributes.HUNT_AMOUNT.equals(attr) && !isVampire) {
+                continue;
+            }
             String defaultVal = isMinion && profile.minionEvaluatedDefaults().containsKey(attr)
                     ? profile.minionEvaluatedDefaults().get(attr)
                     : entry.getValue();
@@ -1410,6 +1415,9 @@ public final class ClientStateSerializer {
         if (isMinion) {
             for (Map.Entry<String, String> entry : profile.minionEvaluatedDefaults().entrySet()) {
                 String attr = entry.getKey();
+                if (Attributes.HUNT_AMOUNT.equals(attr) && !isVampire) {
+                    continue;
+                }
                 if (!profile.inPlayAttributes().containsKey(attr)) {
                     Value<String> val = view.value(attr, entry.getValue());
                     if (val.value() != null) {

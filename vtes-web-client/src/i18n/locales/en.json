@@ -553,6 +553,9 @@
   "actionLog": {
     "empty": "No game actions recorded yet.",
     "cancelled": "Cancelled",
+    "roundLabel": "Round {{round}}",
+    "expandGroup": "Expand log group",
+    "collapseGroup": "Collapse log group",
     "badges": {
       "MASTER": "MASTER",
       "ACTION": "ACTION",

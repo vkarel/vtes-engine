@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 
 import i18n from '../i18n';
 import type { ClientEntity } from '../types/protocol';
-import { buildEntityStats } from './entityStatsUtils';
+import {
+  buildEntityStats,
+  formatPixiEffectLevelBadge,
+  parseEntityEffectDisciplines,
+  splitCardTextByEffectLevel,
+} from './entityStatsUtils';
 
 describe('buildEntityStats', () => {
   it('attaches evaluated attribute explanations for modified stats and sect/path', async () => {
@@ -32,5 +37,129 @@ describe('buildEntityStats', () => {
     expect(byKey.strength?.explanations).toEqual(['+1 strength from Potence']);
     expect(byKey.intercept?.explanations).toEqual(['+1 intercept from Sport Bike']);
     expect(byKey.stealth).toBeUndefined();
+  });
+
+  it('displays huntAmount for vampires but omits it for allies', async () => {
+    await i18n.changeLanguage('en');
+    const vampire: ClientEntity = {
+      id: 'v1',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        capacity: { value: '6', explanations: [] },
+        blood: { value: '6', explanations: [] },
+        huntAmount: { value: '2', explanations: ['+1 hunt from Aaron\'s Feeding Razor'] },
+      },
+    };
+    const ally: ClientEntity = {
+      id: 'a1',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        life: { value: '4', explanations: [] },
+        strength: { value: '2', explanations: [] },
+        huntAmount: { value: '2', explanations: ['+1 hunt from Aaron\'s Feeding Razor'] },
+      },
+    };
+
+    const vampByKey = Object.fromEntries(buildEntityStats(vampire, i18n.t).map((s) => [s.key, s]));
+    const allyByKey = Object.fromEntries(buildEntityStats(ally, i18n.t).map((s) => [s.key, s]));
+
+    expect(vampByKey.huntAmount?.label).toBe('Hunt 2');
+    expect(allyByKey.huntAmount).toBeUndefined();
+    expect(allyByKey.life?.label).toBe('Life 4');
+  });
+});
+
+describe('ally/permanent effectLevel UI helpers', () => {
+  it('formats PixiJS tile badges for inferior and superior discipline levels', () => {
+    const supAlly: ClientEntity = {
+      id: 'a1',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: { effectLevel: { value: 'superior', explanations: [] } },
+    };
+    const infAlly: ClientEntity = {
+      id: 'a2',
+      type: 'CARD',
+      region: 'UNCONTROLLED',
+      attributes: { effectLevel: 'inferior' },
+    };
+    const multiDisc: ClientEntity = {
+      id: 'a3',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        effectLevel: { value: 'superior', explanations: [] },
+        effectDisciplines: { value: 'ani, pro', explanations: [] },
+      },
+    };
+    const plainAlly: ClientEntity = {
+      id: 'a4',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: { life: { value: '4', explanations: [] } },
+    };
+
+    expect(formatPixiEffectLevelBadge(supAlly, ['nec'])).toEqual({
+      label: 'NEC',
+      isSuperior: true,
+    });
+    expect(formatPixiEffectLevelBadge(infAlly, ['nec'])).toEqual({
+      label: 'nec',
+      isSuperior: false,
+    });
+    expect(formatPixiEffectLevelBadge(supAlly, ['ani', 'pro'])).toEqual({
+      label: 'SUP',
+      isSuperior: true,
+    });
+    expect(parseEntityEffectDisciplines(multiDisc)).toEqual(['ani', 'pro']);
+    expect(formatPixiEffectLevelBadge(multiDisc, ['ani', 'pro'])).toEqual({
+      label: 'ANI/PRO',
+      isSuperior: true,
+    });
+    expect(formatPixiEffectLevelBadge(plainAlly, ['nec'])).toBeNull();
+  });
+
+  it('highlights active tier and dims inactive tier in card text, preserving "As above" inheritance', () => {
+    const distinctText = [
+      'Wraith with 1 life. 1 strength, 0 bleed.',
+      '[nec] Puppeteer can take control of an ally.',
+      '[NEC] Puppeteer can take control of a vampire with capacity less than 4.',
+    ].join('\n');
+
+    expect(splitCardTextByEffectLevel(distinctText, 'inferior')).toEqual([
+      { text: 'Wraith with 1 life. 1 strength, 0 bleed.', tier: 'neutral' },
+      { text: '[nec] Puppeteer can take control of an ally.', tier: 'active' },
+      {
+        text: '[NEC] Puppeteer can take control of a vampire with capacity less than 4.',
+        tier: 'inactive',
+      },
+    ]);
+
+    expect(splitCardTextByEffectLevel(distinctText, 'superior')).toEqual([
+      { text: 'Wraith with 1 life. 1 strength, 0 bleed.', tier: 'neutral' },
+      { text: '[nec] Puppeteer can take control of an ally.', tier: 'inactive' },
+      {
+        text: '[NEC] Puppeteer can take control of a vampire with capacity less than 4.',
+        tier: 'active',
+      },
+    ]);
+
+    const additiveText = [
+      'Demon with 2 life. 1 strength, 1 bleed.',
+      '[dai] Once per combat, burn 1 life to prevent 2 damage.',
+      '[DAI] As above, and gets +1 stealth.',
+    ].join('\n');
+
+    expect(splitCardTextByEffectLevel(additiveText, 'superior')).toEqual([
+      { text: 'Demon with 2 life. 1 strength, 1 bleed.', tier: 'neutral' },
+      { text: '[dai] Once per combat, burn 1 life to prevent 2 damage.', tier: 'active' },
+      { text: '[DAI] As above, and gets +1 stealth.', tier: 'active' },
+    ]);
+
+    expect(splitCardTextByEffectLevel(additiveText, null).every((s) => s.tier === 'neutral')).toBe(
+      true,
+    );
   });
 });

@@ -1560,13 +1560,10 @@ public final class CryptCardsNtoO {
                 .argument(OptionChoiceArgument.builder(NEW_BLOOD_CIRCLE, ArgumentPromptSpec.OptionDomain.CUSTOM)
                         .description("Choose a circle for New Blood")
                         .options(av -> {
-                            List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>(List.of(
-                                    new ArgumentPromptSpec.OptionItem("Budapest", "Budapest Circle"),
-                                    new ArgumentPromptSpec.OptionItem("Chicago", "Chicago Circle"),
-                                    new ArgumentPromptSpec.OptionItem("Kiev", "Kiev Circle"),
-                                    new ArgumentPromptSpec.OptionItem("Mexico City", "Mexico City Circle"),
-                                    new ArgumentPromptSpec.OptionItem("Torrance", "Torrance Circle"),
-                                    new ArgumentPromptSpec.OptionItem("Unique", "Unique Circle of One")));
+                            List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>(
+                                    BloodBrotherCircle.standardOptionItems());
+                            items.add(new ArgumentPromptSpec.OptionItem(
+                                    BloodBrotherCircle.UNIQUE_TOKEN, "Unique Circle of One"));
                             UUID selfId = av.providerId().orElse(null);
                             av.game().views()
                                     .filter(View::isInPlay)
@@ -1576,7 +1573,8 @@ public final class CryptCardsNtoO {
                                     .forEach(v -> {
                                         String label = v.optionalCard().map(Card::name).orElse(v.id().toString());
                                         items.add(new ArgumentPromptSpec.OptionItem(
-                                                "unique:" + v.id(), "Circle of " + label));
+                                                BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX + v.id(),
+                                                "Circle of " + label));
                                     });
                             return items;
                         })
@@ -1585,9 +1583,9 @@ public final class CryptCardsNtoO {
                 .usable(providerAllOf(providerControlledBySubject(), providerNotAnyContested()))
                 .usable((game, provider, subject) -> provider.optionalBoolean(NEW_BLOOD_CIRCLE_PENDING, false))
                 .evaluate((game, av) -> av.provider().ifPresent(newBlood -> {
-                    String circle = av.optionalString(NEW_BLOOD_CIRCLE).orElse("Unique");
+                    String circle = av.optionalString(NEW_BLOOD_CIRCLE).orElse(BloodBrotherCircle.UNIQUE_TOKEN);
                     newBlood.set(NEW_BLOOD_CIRCLE, circle);
-                    if (!"Unique".equalsIgnoreCase(circle)) {
+                    if (!BloodBrotherCircle.UNIQUE_TOKEN.equalsIgnoreCase(circle)) {
                         newBlood.set(Card.SUBTYPE, circle);
                     }
                     newBlood.set(NEW_BLOOD_CIRCLE_PENDING, (String) null);

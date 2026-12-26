@@ -69,10 +69,12 @@ class ClientSerializationProfileTest {
                 .containsEntry(Attributes.HUNT_AMOUNT, "1");
         assertThat(standard.uncontrolledSelfAttributes()).containsExactly(
                 Attributes.INDEX, Attributes.BLOOD, Attributes.CAPACITY,
-                Attributes.LIFE, Attributes.STRENGTH, Attributes.BLEED_AMOUNT, Attributes.ATTACHED_TO);
+                Attributes.LIFE, Attributes.STRENGTH, Attributes.BLEED_AMOUNT, Attributes.ATTACHED_TO,
+                Attributes.EFFECT_LEVEL, Attributes.EFFECT_DISCIPLINES);
         assertThat(standard.uncontrolledOtherAttributes()).containsExactly(
                 Attributes.INDEX, Attributes.BLOOD,
-                Attributes.LIFE, Attributes.STRENGTH, Attributes.BLEED_AMOUNT, Attributes.ATTACHED_TO);
+                Attributes.LIFE, Attributes.STRENGTH, Attributes.BLEED_AMOUNT, Attributes.ATTACHED_TO,
+                Attributes.EFFECT_LEVEL, Attributes.EFFECT_DISCIPLINES);
         assertThat(standard.handAttributes()).isEmpty();
         assertThat(standard.ashHeapAttributes()).containsExactly(Attributes.INDEX);
         assertThat(standard.removedAttributes()).isEmpty();

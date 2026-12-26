@@ -2242,7 +2242,8 @@ public final class MasterLocationActions {
                         && !provider.isAnyContested()
                         && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                         && subject != null
-                        && !provider.controllerId().equals(subject.controllerId()));
+                        && !provider.controllerId().equals(subject.controllerId())
+                        && !game.wouldSelfContest(subject.controllerId(), provider));
     }
 
     /**

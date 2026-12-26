@@ -56,25 +56,11 @@ public final class MasterShard1StubHelpersA {
     private static final String CARD_ALVUSIA = "100041";
 
     private static final String PROMPT_CHOOSE_HAND_DISCARD = "Choose a card from your hand to discard";
-    private static final String UNIQUE_CIRCLE_PREFIX = "unique:";
     private static final String ALVUSIA_STRENGTH_KEY_PREFIX = "counterBuffStrength:" + CARD_ALVUSIA + ":";
     private static final String AYE_BURN_QUEUED_ATTR = "ayeBurnQueued";
 
     private static final Pattern VAMPIRE_SUFFIX_PATTERN =
             Pattern.compile("\\s*\\((?:ADV|G\\d+|GANY)\\)", Pattern.CASE_INSENSITIVE);
-
-    private static final List<ArgumentPromptSpec.OptionItem> STANDARD_BLOOD_BROTHER_CIRCLES = List.of(
-            new ArgumentPromptSpec.OptionItem("Atlanta", "Atlanta Circle"),
-            new ArgumentPromptSpec.OptionItem("Budapest", "Budapest Circle"),
-            new ArgumentPromptSpec.OptionItem("Chicago", "Chicago Circle"),
-            new ArgumentPromptSpec.OptionItem("Detroit", "Detroit Circle"),
-            new ArgumentPromptSpec.OptionItem("Kiev", "Kiev Circle"),
-            new ArgumentPromptSpec.OptionItem("Mexico City", "Mexico City Circle"),
-            new ArgumentPromptSpec.OptionItem("New Orleans", "New Orleans Circle"),
-            new ArgumentPromptSpec.OptionItem("New York", "New York Circle"),
-            new ArgumentPromptSpec.OptionItem("Pittsburgh", "Pittsburgh Circle"),
-            new ArgumentPromptSpec.OptionItem("Torrance", "Torrance Circle"),
-            new ArgumentPromptSpec.OptionItem("Washington", "Washington Circle"));
 
     private MasterShard1StubHelpersA() {
     }
@@ -2739,7 +2725,7 @@ public final class MasterShard1StubHelpersA {
     }
 
     private static List<ArgumentPromptSpec.OptionItem> buildBloodBrotherCircleOptions(Game game) {
-        List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>(STANDARD_BLOOD_BROTHER_CIRCLES);
+        List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>(BloodBrotherCircle.standardOptionItems());
         Set<String> seenValues = new HashSet<>();
         for (ArgumentPromptSpec.OptionItem item : items) {
             seenValues.add(item.value().toLowerCase(Locale.ROOT));
@@ -2751,12 +2737,14 @@ public final class MasterShard1StubHelpersA {
                         && hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .forEach(bb -> {
                     String explicit = explicitBloodBrotherCircle(bb);
-                    if (explicit != null && !explicit.regionMatches(true, 0, UNIQUE_CIRCLE_PREFIX, 0, 7)) {
+                    if (explicit != null && !explicit.regionMatches(
+                            true, 0, BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX, 0,
+                            BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX.length())) {
                         if (seenValues.add(explicit.toLowerCase(Locale.ROOT))) {
                             items.add(new ArgumentPromptSpec.OptionItem(explicit, explicit + " Circle"));
                         }
                     } else {
-                        String uniqueToken = UNIQUE_CIRCLE_PREFIX + bb.id();
+                        String uniqueToken = BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX + bb.id();
                         if (seenValues.add(uniqueToken.toLowerCase(Locale.ROOT))) {
                             String name = bb.optionalCard().map(Card::name).orElse(bb.id().toString());
                             items.add(new ArgumentPromptSpec.OptionItem(uniqueToken, "Circle of " + name));
@@ -2774,8 +2762,10 @@ public final class MasterShard1StubHelpersA {
             return true;
         }
         String trimmed = chosenCircle.trim();
-        if (trimmed.regionMatches(true, 0, UNIQUE_CIRCLE_PREFIX, 0, UNIQUE_CIRCLE_PREFIX.length())) {
-            String targetId = trimmed.substring(UNIQUE_CIRCLE_PREFIX.length()).trim();
+        if (trimmed.regionMatches(
+                true, 0, BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX, 0,
+                BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX.length())) {
+            String targetId = trimmed.substring(BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX.length()).trim();
             if (targetId.equalsIgnoreCase(bb.id().toString())) {
                 return true;
             }
@@ -2783,21 +2773,11 @@ public final class MasterShard1StubHelpersA {
             return trimmed.equalsIgnoreCase(assigned);
         }
         String explicit = explicitBloodBrotherCircle(bb);
-        if (explicit != null) {
-            return explicit.equalsIgnoreCase(trimmed);
-        }
-        boolean printedBloodBrother = bb.optionalCard()
-                .map(c -> Clan.BLOOD_BROTHER.displayName().equalsIgnoreCase(c.get(Card.CLAN)))
-                .orElse(false);
-        if (!printedBloodBrother) {
+        if (explicit == null) {
             return false;
         }
-        int expectedGroup = mapCircleNameToGroup(trimmed);
-        int actualGroup = bb.optionalCard()
-                .map(c -> c.get(Card.GROUP))
-                .map(MasterShard1StubHelpersA::parseGroupInt)
-                .orElse(-1);
-        return expectedGroup >= 0 && expectedGroup == actualGroup;
+        String normalizedChosen = BloodBrotherCircle.normalize(trimmed);
+        return explicit.equalsIgnoreCase(normalizedChosen);
     }
 
     private static String explicitBloodBrotherCircle(View v) {
@@ -2809,40 +2789,10 @@ public final class MasterShard1StubHelpersA {
             return null;
         }
         String trimmed = raw.trim();
-        if ("Unique".equalsIgnoreCase(trimmed)) {
-            return UNIQUE_CIRCLE_PREFIX + v.id();
+        if (BloodBrotherCircle.UNIQUE_TOKEN.equalsIgnoreCase(trimmed)) {
+            return BloodBrotherCircle.UNIQUE_CIRCLE_PREFIX + v.id();
         }
-        return trimmed;
-    }
-
-    private static int mapCircleNameToGroup(String circle) {
-        int parsed = parseGroupInt(circle);
-        if (parsed >= 0) {
-            return parsed;
-        }
-        String lower = circle.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("group ")) {
-            return parseGroupInt(lower.substring(6));
-        }
-        return switch (lower) {
-            case "torrance", "torrance circle", "chicago", "chicago circle" -> 2;
-            case "new york", "new york circle", "new orleans", "new orleans circle" -> 3;
-            case "washington", "washington circle", "atlanta", "atlanta circle", "budapest", "budapest circle" -> 4;
-            case "detroit", "detroit circle", "pittsburgh", "pittsburgh circle",
-                 "kiev", "kiev circle", "mexico city", "mexico city circle" -> 5;
-            default -> -1;
-        };
-    }
-
-    private static int parseGroupInt(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return -1;
-        }
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException ignored) {
-            return -1;
-        }
+        return BloodBrotherCircle.normalize(trimmed);
     }
 
     private static boolean controlsReadySabbat(Game game, UUID playerId) {

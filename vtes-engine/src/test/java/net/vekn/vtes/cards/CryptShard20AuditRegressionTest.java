@@ -533,18 +533,30 @@ class CryptShard20AuditRegressionTest {
         t.game().handleAllEvents();
         assertThat(goAnarch.region()).isEqualTo(Region.ASH_HEAP);
 
-        // Xipe Totec (201482): uses transferAllyControl (triggers checkContest on unique ally!) and costs 1 blood
+        // Xipe Totec (201482): cannot steal a unique ally if controller already controls one (no self-contesting);
+        // stealing an opponent's unique ally when a THIRD Methuselah controls a copy triggers cross-player contesting
         CardView aliceCarlton = t.spawnAlly(alice, CARD_CARLTON, 4);
         CardView bobCarlton = t.spawnAlly(bob, CARD_CARLTON, 4);
-        bobCarlton.set(Attributes.CONTESTED_IN_PLAY, false);
-        aliceCarlton.set(Attributes.CONTESTED_IN_PLAY, false);
-        int xipeBloodBefore = xipe.blood();
-        t.playAction(alice, "201482:steal_ally_or_retainer", xipe, xipe,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobCarlton));
-        t.resolveCurrentActionUnblocked();
-        assertThat(xipe.blood()).isEqualTo(xipeBloodBefore - 1);
-        assertThat(bobCarlton.controllerId()).isEqualTo(alice.id());
-        assertThat(bobCarlton.isContested()).isTrue();
+        assertThat(t.game().gameActionDefinitions().byId("201482:steal_ally_or_retainer")
+                .isUsable(t.game(), xipe, xipe)).isFalse();
+        aliceCarlton.moveTo(Region.ASH_HEAP);
+        t.game().reconcile();
+
+        CardTestHarness t3 = CardTestHarness.threePlayer();
+        CardView xipe3 = t3.spawnVampire(t3.alice(), "201482", 10);
+        CardView bobCarlton3 = t3.spawnAlly(t3.bob(), CARD_CARLTON, 4);
+        CardView carolCarlton3 = t3.spawnAlly(t3.carol(), CARD_CARLTON, 4);
+        bobCarlton3.set(Attributes.CONTESTED_IN_PLAY, false);
+        carolCarlton3.set(Attributes.CONTESTED_IN_PLAY, false);
+        t3.enterMinionPhase(t3.alice());
+        int xipeBloodBefore = xipe3.blood();
+        t3.playAction(t3.alice(), "201482:steal_ally_or_retainer", xipe3, xipe3,
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobCarlton3));
+        t3.resolveCurrentActionUnblocked();
+        assertThat(xipe3.blood()).isEqualTo(xipeBloodBefore - 1);
+        assertThat(bobCarlton3.controllerId()).isEqualTo(t3.alice().id());
+        assertThat(bobCarlton3.isContested()).isTrue();
+        assertThat(carolCarlton3.isContested()).isTrue();
     }
 
     // =========================================================================

@@ -835,6 +835,7 @@ public final class CryptCardsWtoZ {
                 .filter(View::isInPlay)
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> !game.wouldSelfContest(controllerId, v))
                 .filter(v -> (CardRequirements.isAlly().test(game, v)
                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
                         || v.optionalCard()
