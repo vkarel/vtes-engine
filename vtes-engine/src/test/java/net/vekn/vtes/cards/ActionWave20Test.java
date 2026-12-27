@@ -206,15 +206,16 @@ class ActionWave20Test {
         t13.resolveCurrentActionUnblocked();
         assertThat(cr.attachedToId()).contains(loc13.id());
 
-        // 14. Corruption (100430): Ministry adds corruption counter (and steals at threshold)
+        // 14. Corruption (100430): Ministry adds corruption counter (and optionally steals at threshold)
         CardTestHarness t14 = CardTestHarness.twoPlayer();
         CardView min14 = t14.spawnVampire(t14.alice(), VAMP_OBF, 5);
         CardView victim14 = t14.spawnVampire(t14.bob(), VAMP_YOUNG, 2);
-        victim14.set(Attributes.CORRUPTION_COUNTERS, 1);
+        net.vekn.vtes.effects.standard.MinionActionResolvers.addCorruptionCounter(victim14, t14.alice().id(), 1);
         CardView corr = t14.spawnHandCard(t14.alice(), "100430");
         t14.enterMinionPhase(t14.alice());
         t14.playCardAction(t14.alice(), corr, 0, min14, Arg.of(Attributes.TARGET_MINION, victim14.id()));
         t14.resolveCurrentActionUnblocked();
+        t14.provideArg(t14.alice(), Attributes.OPTION, "STEAL");
         assertThat(victim14.controllerId()).isEqualTo(t14.alice().id());
 
         // 15. Deep Cover Agent (100514): Seraph attaches to younger ready vampire
@@ -227,7 +228,7 @@ class ActionWave20Test {
         t15.resolveCurrentActionUnblocked();
         assertThat(dca.attachedToId()).contains(young15.id());
 
-        // 16. Destructive Secrets (100531): Nosferatu marks target cannot block Nosferatu
+        // 16. Destructive Secrets (100531): Nosferatu marks target cannot block Nosferatu until EOT
         CardTestHarness t16 = CardTestHarness.twoPlayer();
         CardView nos16 = t16.spawnVampire(t16.alice(), VAMP_NOS6, 5);
         CardView target16 = t16.spawnVampire(t16.bob(), VAMP_MALK, 4);
@@ -235,7 +236,7 @@ class ActionWave20Test {
         t16.enterMinionPhase(t16.alice());
         t16.playCardAction(t16.alice(), ds, 0, nos16, Arg.of(Attributes.TARGET_MINION, target16.id()));
         t16.resolveCurrentActionUnblocked();
-        assertThat(target16.optionalString(Attributes.CANNOT_BLOCK_CLAN)).contains("Nosferatu");
+        assertThat(target16.optionalString(Attributes.CANNOT_BLOCK_CLAN_EOT)).contains("Nosferatu");
 
         // 17. Dream World (100587) [PRE]: puts in play granting +1 bleed to all minions
         CardTestHarness t17 = CardTestHarness.twoPlayer();

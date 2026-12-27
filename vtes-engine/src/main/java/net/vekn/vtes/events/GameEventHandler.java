@@ -245,25 +245,29 @@ public class GameEventHandler {
             if (!net.vekn.vtes.cards.CardRequirements.isVampire().test(game, view)) {
                 continue;
             }
-            // Galaric's Legacy (100798) [LSJ 20100811]: "If this vampire changes sects, burn this card."
-            View galaric = view.attachedViews().stream()
+            // Galaric's Legacy (100798), Go Anarch (100840), Field Training (100725) [LSJ 20100811]:
+            // "If this vampire changes sects, burn this card."
+            List<View> anarchSectCards = view.attachedViews().stream()
                     .filter(att -> att.isInPlay()
                             && !att.isAnyContested()
                             && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                            && "100798".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
-                    .findFirst()
-                    .orElse(null);
-            if (galaric != null) {
-                boolean trackedBase = galaric.optionalString(Attributes.OPTION).isPresent();
+                            && ("100798".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                            || "100840".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                            || "100725".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                    .toList();
+            if (!anarchSectCards.isEmpty()) {
                 String baseSectRaw = view.optionalString(Attributes.SECT).orElse(null);
-                boolean baseChangedNonAnarch = trackedBase
-                        && baseSectRaw != null
-                        && !baseSectRaw.isBlank()
-                        && !net.vekn.vtes.enums.Sect.ANARCH.name().equalsIgnoreCase(baseSectRaw.trim());
                 net.vekn.vtes.enums.Sect evalSect = view.enumValue(Attributes.SECT, net.vekn.vtes.enums.Sect.class).value();
                 boolean evaluatedNonAnarch = evalSect != null && evalSect != net.vekn.vtes.enums.Sect.ANARCH;
-                if (baseChangedNonAnarch || evaluatedNonAnarch) {
-                    StandardGameActions.burnPermanentToAshHeap(game, galaric);
+                for (View sectCard : anarchSectCards) {
+                    boolean trackedBase = sectCard.optionalString(Attributes.OPTION).isPresent();
+                    boolean baseChangedNonAnarch = trackedBase
+                            && baseSectRaw != null
+                            && !baseSectRaw.isBlank()
+                            && !net.vekn.vtes.enums.Sect.ANARCH.name().equalsIgnoreCase(baseSectRaw.trim());
+                    if (baseChangedNonAnarch || evaluatedNonAnarch) {
+                        StandardGameActions.burnPermanentToAshHeap(game, sectCard);
+                    }
                 }
             }
             // [LSJ 20060904]: Sect-inappropriate titles retain their TITLE/CITY attributes while
@@ -282,6 +286,26 @@ public class GameEventHandler {
                     view.set(Attributes.CITY, (String) null);
                     view.set(Attributes.CONTESTED_TITLE, false);
                     game.checkTitleContest(rawTitle, oldCity, oldClan);
+                }
+            }
+        }
+        // Emergency Powers (100635): "If there are no Gehenna cards in play, burn this card."
+        List<View> emergencyPowers = game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && "100635".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList();
+        if (!emergencyPowers.isEmpty()) {
+            boolean anyGehenna = game.views()
+                    .anyMatch(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                            && v.optionalCard()
+                            .map(c -> Boolean.parseBoolean(c.get(Card.GEHENNA)))
+                            .orElse(false));
+            if (!anyGehenna) {
+                for (View ep : emergencyPowers) {
+                    StandardGameActions.burnPermanentToAshHeap(game, ep);
                 }
             }
         }
@@ -712,6 +736,16 @@ public class GameEventHandler {
                 maybeOpenPendingDiscardDown(game);
                 context.leave();
                 return;
+            }
+            if (effectiveTargetRegion == Region.ASH_HEAP
+                    && net.vekn.vtes.effects.standard.ActionModifierReactionHelpers
+                    .maybeInterceptConsumeTheDead(game, permanent, "BURN_EVENT")) {
+                context.leave();
+                return;
+            }
+            if (effectiveTargetRegion == Region.ASH_HEAP) {
+                net.vekn.vtes.effects.standard.ActionModifierReactionHelpers
+                        .recordBurnedFromPlayForSpiritTracking(game, permanent);
             }
         }
         TriggerContext burnContext = isBurnDestination
@@ -1908,6 +1942,16 @@ public class GameEventHandler {
             context.leave();
             return;
         }
+        if (targetRegion == Region.ASH_HEAP
+                && net.vekn.vtes.effects.standard.ActionModifierReactionHelpers
+                .maybeInterceptConsumeTheDead(game, minionView, "MINION_REGION")) {
+            context.leave();
+            return;
+        }
+        if (targetRegion == Region.ASH_HEAP && minionView.isInPlay()) {
+            net.vekn.vtes.effects.standard.ActionModifierReactionHelpers
+                    .recordBurnedFromPlayForSpiritTracking(game, minionView);
+        }
         if (currentRegion == Region.READY && targetRegion != Region.READY) {
             game.view().currentAction()
                     .filter(act -> minionView.id().equals(act.actingMinionId()))
@@ -1934,6 +1978,10 @@ public class GameEventHandler {
             List<Trigger> selfBurnTriggers = game.view().matchingTriggers(burnContext).stream()
                     .filter(t -> minionView.id().equals(t.sourceId()) && t.definition().matchSubject())
                     .toList();
+            if (targetRegion == Region.ASH_HEAP) {
+                net.vekn.vtes.cards.library.action.ActionShard2StubHelpersD
+                        .reattachDeathPactOnHostBurnIfApplicable(game, minionView);
+            }
             View reattachCharnas = targetRegion == Region.ASH_HEAP
                     ? maybeDetachAndPromptCharnasReattach(game, minionView)
                     : null;
@@ -2596,6 +2644,10 @@ public class GameEventHandler {
                                 && huntActor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
                             huntActor.set(Attributes.SKIP_NEXT_UNLOCK, true);
                         }
+                        if (action.optionalString(Attributes.CARD_ID).isPresent()) {
+                            // [RBK action-card-or-card-in-play]: special hunt action cards are non-repeatable.
+                            recordProhibitedActionThisTurn(action);
+                        }
                     }
                     StandardGameActions.burnLoupOnSuccessfulToreadorAction(game, action);
                     if (StandardGameActions.maybePromptFeverPitchAttach(game, action, effects)) {
@@ -2624,7 +2676,9 @@ public class GameEventHandler {
         if (outcome == ActionOutcome.FAILED) {
             if (action.optionalBoolean("failedByEffect", false)) {
                 ActionKind kind = action.actionKind();
-                boolean nraExempt = kind == ActionKind.HUNT
+                boolean isDefaultHunt = kind == ActionKind.HUNT
+                        && action.optionalString(Attributes.CARD_ID).isEmpty();
+                boolean nraExempt = isDefaultHunt
                         || kind == ActionKind.RESCUE
                         || kind == ActionKind.DIABLERIE;
                 if (!nraExempt
@@ -2785,7 +2839,10 @@ public class GameEventHandler {
                         StandardGameActions.payBlood(actorForAelswith, 1);
                     }
                 }
-                UUID combatActorId = action.optionalId(Attributes.IARA_REDIRECT_COMBAT)
+                UUID framingRedirectId = applyTheFramingOnBlocked(game, action, actorForAelswith, blocker);
+                UUID combatActorId = framingRedirectId != null
+                        ? framingRedirectId
+                        : action.optionalId(Attributes.IARA_REDIRECT_COMBAT)
                         .or(() -> action.optionalId(Attributes.SLAVE_INTERCEPTOR))
                         .orElse(actingMinionId);
                 boolean actorStillReady = game.getView(combatActorId)
@@ -2841,6 +2898,7 @@ public class GameEventHandler {
             }
         }
         applyForceOfWillResolutionDamage(game, action);
+        burnEnrageSuperiorAfterAction(game, action);
         net.vekn.vtes.cards.crypt.CryptCardsG.lockRecordedYoungerFailedBlockers(game, action);
         action.optionalId(Attributes.KAMIRI_BURN_BLOCKING_ALLY)
                 .filter(game::hasView)
@@ -2938,6 +2996,8 @@ public class GameEventHandler {
             net.vekn.vtes.cards.library.master.MasterShard2StubHelpersD
                     .applyPostActionDanseMacabre(game, action);
             StandardGameActions.applyPostActionForwardMomentum(game, action, outcome);
+            net.vekn.vtes.cards.library.action.ActionShard2StubHelpersC
+                    .applyPostActionChainOfCommand(game, action, outcome);
         }
         StandardGameActions.applyPostActionCappadocianCrypt(game, action, outcome);
         boolean ilonkaEligibleBleed = outcome == ActionOutcome.SUCCESSFUL
@@ -3660,7 +3720,8 @@ public class GameEventHandler {
             return;
         }
 
-        if (continueAction && actingReadyAndUncontested) {
+        if (continueAction && actingReadyAndUncontested
+                && !action.optionalBoolean(Attributes.ENSCONCED_FAILED_COMBAT, false)) {
             boolean canFinishContinuation = true;
             // [LSJ 20070808-1]: If a blocked Action card left the ash heap (or limbo) during
             // combat (e.g., removed from game or shuffled back to library/hand), it cannot continue.
@@ -3695,6 +3756,18 @@ public class GameEventHandler {
         }
 
         ActionOutcome outcome = action.outcome().orElse(ActionOutcome.FAILED);
+        if (action.optionalBoolean(Attributes.ENSCONCED_FAILED_COMBAT, false)) {
+            action.set(Attributes.ENSCONCED_FAILED_COMBAT, (String) null);
+            ActionKind kind = action.actionKind();
+            boolean isDefaultHunt = kind == ActionKind.HUNT
+                    && action.optionalString(Attributes.CARD_ID).isEmpty();
+            boolean nraExempt = isDefaultHunt
+                    || kind == ActionKind.RESCUE
+                    || kind == ActionKind.DIABLERIE;
+            if (!nraExempt) {
+                recordProhibitedActionThisTurn(action);
+            }
+        }
         if (outcome == ActionOutcome.BLOCKED && openPostBlockWindowIfApplicable(game, gameView, action)) {
             context.leave();
             return;
@@ -3721,6 +3794,7 @@ public class GameEventHandler {
             }
         }
         applyForceOfWillResolutionDamage(game, action);
+        burnEnrageSuperiorAfterAction(game, action);
         net.vekn.vtes.cards.crypt.CryptCardsG.lockRecordedYoungerFailedBlockers(game, action);
         action.optionalId(Attributes.KAMIRI_BURN_BLOCKING_ALLY)
                 .filter(game::hasView)
@@ -3817,6 +3891,8 @@ public class GameEventHandler {
             StandardGameActions.applyPostActionArchetypes(game, action);
             net.vekn.vtes.cards.library.master.MasterShard2StubHelpersD
                     .applyPostActionDanseMacabre(game, action);
+            net.vekn.vtes.cards.library.action.ActionShard2StubHelpersC
+                    .applyPostActionChainOfCommand(game, action, outcome);
         }
         if (action.id().equals(game.view().optionalId(Attributes.QUEUED_COMBAT_PARENT_ACTION).orElse(null))
                 && game.view().optionalBoolean("queuedCombatAfterAction", false)) {
@@ -4079,10 +4155,21 @@ public class GameEventHandler {
         boolean hasBlockedBlockerUseAction = false;
         if (blockerCtrl != null) {
             action.set(Attributes.IMPULSE_PLAYER, blockerCtrl.id());
+            View blockerView = action.blockingMinion().orElse(null);
             hasBlockedBlockerUseAction = blockerCtrl.gameActionEntries().stream()
                     .filter(e -> "201267:block_discard_action".equals(e.definition().id()))
                     .anyMatch(e -> e.definition().isUsable(
                             game, e.providerId() != null ? game.getView(e.providerId()) : null, blockerCtrl))
+                    || (blockerView != null && blockerView.gameActionEntries().stream()
+                    .filter(Objects::nonNull)
+                    .filter(e -> e.definition() != null && e.definition().type() == GameActionType.USE)
+                    .anyMatch(e -> {
+                        View ep = e.providerId() != null && game.hasView(e.providerId())
+                                ? game.getView(e.providerId())
+                                : blockerView;
+                        return e.definition().isAssignable(game, blockerView)
+                                && e.definition().isUsable(game, ep, blockerView);
+                    }))
                     || net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
                     .hasCanopicJarBlockedOption(game, action);
         }
@@ -4181,18 +4268,84 @@ public class GameEventHandler {
         if (action == null || !"100759".equals(action.optionalString(Attributes.CARD_ID).orElse(null))) {
             return;
         }
-        if (action.optionalBoolean("canceledBeforeResolution", false)) {
+        if (action.optionalBoolean(Attributes.FORCE_OF_WILL_DAMAGE_APPLIED, false)) {
             return;
         }
+        if (action.optionalBoolean("canceledBeforeResolution", false)
+                && !action.optionalBoolean(Attributes.ENDED_BEFORE_COMBAT, false)) {
+            return;
+        }
+        action.set(Attributes.FORCE_OF_WILL_DAMAGE_APPLIED, true);
         int damage = action.effectLevel()
                 .filter(level -> "SUPERIOR".equalsIgnoreCase(level))
                 .isPresent() ? 1 : 2;
         View actor = action.actingMinion();
-        if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+        Region actorRegion = actor.optionalEnum(Attributes.REGION, Region.class, null);
+        if ((actorRegion == Region.READY || actorRegion == Region.TORPOR) && !actor.isAnyContested()) {
             StandardGameActions.applyNonCombatAggravatedDamage(game, actor, damage);
             game.view().appendCurrentActionLogDetail(
                     "Force of Will deals " + damage + " unpreventable aggravated damage");
         }
+    }
+
+    private static void burnEnrageSuperiorAfterAction(Game game, ActionView action) {
+        if (action == null || action.optionalBoolean("canceledBeforeResolution", false)) {
+            return;
+        }
+        View actor = action.actingMinion();
+        if (actor == null) {
+            return;
+        }
+        actor.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "100647".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                        att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
+                .toList()
+                .forEach(att -> StandardGameActions.burnPermanentToAshHeap(game, att));
+    }
+
+    private static UUID applyTheFramingOnBlocked(
+            Game game, ActionView action, View actor, View blocker) {
+        if (actor == null || blocker == null || !CardRequirements.hasSect(Sect.ANARCH).test(game, actor)) {
+            return null;
+        }
+        View framing = actor.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "100786".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst()
+                .orElse(null);
+        if (framing == null) {
+            return null;
+        }
+        UUID chosenId = framing.optionalId(Attributes.FRAMING_CHOSEN_MINION).orElse(null);
+        StandardGameActions.burnPermanentToAshHeap(game, framing);
+        if (chosenId == null || !game.hasView(chosenId)) {
+            action.set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
+            return null;
+        }
+        View chosen = game.getView(chosenId);
+        PlayerView chosenCtrl = chosen.optionalId(Attributes.CONTROLLER)
+                .map(game.view()::player)
+                .orElse(null);
+        PlayerView blockerCtrl = blocker.optionalId(Attributes.CONTROLLER)
+                .map(game.view()::player)
+                .orElse(null);
+        boolean combatLegal = chosen.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !chosen.isAnyContested()
+                && !chosen.id().equals(blocker.id())
+                && chosenCtrl != null && !chosenCtrl.isOusted()
+                && blockerCtrl != null && !blockerCtrl.isOusted()
+                && !chosenCtrl.id().equals(blockerCtrl.id());
+        if (!combatLegal) {
+            action.set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
+            return null;
+        }
+        return chosen.id();
     }
 
     private static boolean openPostBlockWindowIfApplicable(Game game, GameView gameView, ActionView action) {

@@ -158,6 +158,37 @@ public interface CombatModifier {
     }
 
     /**
+     * Optionally resets {@code minion}'s base strength (before inherent and attached modifiers are
+     * added, per {@code [LSJ 19971211-2]} — e.g., {@code Erosion} {@code 100658} resets base
+     * strength to {@code 0}).
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param source uncontested in-play entity providing this modifier
+     * @param minion minion view whose base strength is evaluated
+     * @return optional base strength reset value
+     */
+    default Optional<Integer> baseStrengthReset(
+            Game game, CombatView combat, View source, View minion) {
+        return Optional.empty();
+    }
+
+    /**
+     * Tests whether {@code minion} is forbidden from using melee weapons (e.g., {@code Erosion}
+     * {@code 100658}).
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param source uncontested in-play entity providing this modifier
+     * @param minion minion view attempting to use a melee weapon
+     * @return {@code true} if melee weapons are forbidden
+     */
+    default boolean isMeleeWeaponForbidden(
+            Game game, CombatView combat, View source, View minion) {
+        return false;
+    }
+
+    /**
      * Tests whether {@code target} is completely immune to {@code packet}.
      *
      * @param game   current game instance
@@ -1174,5 +1205,62 @@ public interface CombatModifier {
             }
         }
         return total;
+    }
+
+    /**
+     * Evaluates any active persistent base-strength reset for {@code minion} (e.g., {@code Erosion}
+     * {@code 100658} resetting base strength to {@code 0} while preserving inherent and attached
+     * modifiers per {@code [LSJ 19971211-2]}).
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param minion minion view whose base strength is evaluated
+     * @return optional base strength reset value
+     */
+    static Optional<Integer> baseStrengthReset(Game game, CombatView combat, View minion) {
+        Objects.requireNonNull(game, "game is null");
+        if (minion == null) {
+            return Optional.empty();
+        }
+        Optional<Integer> reset = Optional.empty();
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                Optional<Integer> val = mod.baseStrengthReset(game, combat, source, minion);
+                if (val.isPresent()) {
+                    reset = val;
+                }
+            }
+        }
+        return reset;
+    }
+
+    /**
+     * Tests whether any active in-play {@link CombatModifier} forbids {@code minion} from using
+     * melee weapons (e.g., {@code Erosion} {@code 100658}).
+     *
+     * @param game   current game instance
+     * @param combat active combat view, may be null
+     * @param minion minion view attempting to use a melee weapon
+     * @return {@code true} if melee weapons are forbidden
+     */
+    static boolean isMeleeWeaponForbidden(Game game, CombatView combat, View minion) {
+        Objects.requireNonNull(game, "game is null");
+        if (minion == null) {
+            return false;
+        }
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            for (CombatModifier mod : modifiersOf(source)) {
+                if (mod.isMeleeWeaponForbidden(game, combat, source, minion)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

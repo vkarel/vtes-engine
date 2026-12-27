@@ -165,6 +165,16 @@ public class CombatView extends View {
             combat.setRange(CombatRange.LONG);
             combat.set(Attributes.RANGE_SET_THIS_ROUND, true);
         }
+        if (!fromBlock && action.optionalBoolean(Attributes.CHARGE_BUFFALO_CLOSE_RANGE, false)) {
+            if (!combat.optionalBoolean(Attributes.RANGE_SET_THIS_ROUND, false)) {
+                combat.setRange(CombatRange.CLOSE);
+                combat.set(Attributes.RANGE_SET_THIS_ROUND, true);
+            }
+            int buffaloBonus = action.optionalInteger(Attributes.CHARGE_BUFFALO_HAND_BONUS, 0);
+            if (buffaloBonus > 0) {
+                combat.set(Attributes.CHARGE_BUFFALO_HAND_BONUS, buffaloBonus);
+            }
+        }
         if (action.optionalBoolean(Attributes.PERFECT_CLARITY_NO_COMBAT_DOM_PRE, false)) {
             combat.set(Attributes.PERFECT_CLARITY_NO_COMBAT_DOM_PRE, true);
         }
@@ -328,6 +338,7 @@ public class CombatView extends View {
 
     private static void applyCombatEntryEffects(Game game, CombatView combat, boolean fromBlock) {
         CombatStateSupport.applyDeferredUndeadPersistenceOnStart(combat);
+        CombatStateSupport.applyShard2CombatEntryEffects(game, combat, fromBlock);
         game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.combatStart(
                 combat.id(), combat.actingMinionId(), combat.defendingMinionId(), fromBlock));
     }
@@ -1487,6 +1498,11 @@ public class CombatView extends View {
                 .map(Integer::parseInt)
                 .orElse(1);
         int baseStrength = Math.max(0, minion.integerValue(Attributes.STRENGTH, cardBase).value());
+        int attrStrengthDelta = baseStrength - cardBase;
+        Optional<Integer> modBaseReset = CombatModifier.baseStrengthReset(game(), this, minion);
+        if (modBaseReset.isPresent()) {
+            baseStrength = modBaseReset.get() + attrStrengthDelta;
+        }
         Integer baseOverride = null;
         int delta = 0;
         for (CombatEffectView effectView : attachedEffects()) {
@@ -2364,7 +2380,8 @@ public class CombatView extends View {
         boolean continuing = pressContinues();
         context.require(() -> direction.appliesTo(continuing),
                 "Press direction does not alter current press state");
-        context.require(() -> !isCannotPressThisRound(minionId),
+        context.require(() -> !isCannotPressThisRound(minionId)
+                        && !CombatStateSupport.isPressForbiddenByAttachment(this, minion),
                 "Minion cannot press this round");
         context.require(() -> direction != PressDirection.CONTINUE || !isPressToContinueForbidden(minionId),
                 "Minion cannot press to continue combat");
@@ -2390,14 +2407,19 @@ public class CombatView extends View {
                 "Press grant does not permit direction " + direction);
         context.require(() -> grant.isUsable(game(), this, minion, sourceView),
                 "Press grant is not currently usable");
-        if (grant.bloodCost() > 0) {
-            context.require(() -> minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost(),
-                    "Minion lacks blood required to activate press grant");
+        int pressExtraCost = CombatStateSupport.attachmentPressExtraCost(this, minion);
+        if (grant.bloodCost() > 0 || pressExtraCost > 0) {
+            context.require(() -> CombatStateSupport.canAffordAttachmentPressExtraCost(
+                            game(), minion, grant.bloodCost(), pressExtraCost),
+                    "Minion lacks blood or life required to activate press grant");
         }
 
         consumeGrant(grant.usage(), token, sourceView);
         if (grant.bloodCost() > 0) {
             net.vekn.vtes.effects.standard.StandardGameActions.payBlood(minion, grant.bloodCost());
+        }
+        if (pressExtraCost > 0) {
+            CombatStateSupport.payAttachmentPressExtraCost(game(), minion, pressExtraCost);
         }
         setPressContinues(targetContinues);
         if (direction == PressDirection.CONTINUE
@@ -2852,6 +2874,10 @@ public class CombatView extends View {
             return List.of();
         }
         View minion = game().getView(minionId);
+        if (CombatStateSupport.isPressForbiddenByAttachment(this, minion)) {
+            return List.of();
+        }
+        int pressExtraCost = CombatStateSupport.attachmentPressExtraCost(this, minion);
         boolean continuing = pressContinues();
         List<AvailablePress> result = new ArrayList<>();
         boolean cannotUseRangedWeapons = minion.booleanValue(
@@ -2868,7 +2894,8 @@ public class CombatView extends View {
             String token = usageToken(minionId, sourceView, grant.grantId());
             if (grant.appliesTo(continuing)
                     && isGrantUsageAvailable(grant.usage(), token)
-                    && (grant.bloodCost() <= 0 || minion.optionalInteger(Attributes.BLOOD, 0) >= grant.bloodCost())
+                    && CombatStateSupport.canAffordAttachmentPressExtraCost(
+                    game(), minion, grant.bloodCost(), pressExtraCost)
                     && grant.isUsable(game(), this, minion, sourceView)) {
                 PressDirection targetDir = grant.direction().resultingContinues(continuing)
                         ? PressDirection.CONTINUE
@@ -5779,6 +5806,9 @@ public class CombatView extends View {
     private void tagNewHandStrikePackets(UUID strikerId, int startIdx) {
         List<DamagePacket> after = new ArrayList<>(pendingDamagePackets());
         boolean changed = false;
+        int buffaloBonus = (round() == 1 && strikePass() == 0 && isActingMinion(strikerId))
+                ? optionalInteger(Attributes.CHARGE_BUFFALO_HAND_BONUS, 0)
+                : 0;
         for (int i = startIdx; i < after.size(); i++) {
             DamagePacket pkt = after.get(i);
             if (!pkt.fromHandStrike()
@@ -5786,7 +5816,11 @@ public class CombatView extends View {
                     && pkt.sourceKind() == DamageSourceKind.MINION
                     && strikerId.equals(pkt.sourceEntityId())
                     && !strikerId.equals(pkt.targetMinionId())) {
-                after.set(i, pkt.withFromHandStrike(true));
+                DamagePacket tagged = pkt.withFromHandStrike(true);
+                if (buffaloBonus > 0) {
+                    tagged = tagged.withInitialAmount(tagged.initialAmount() + buffaloBonus);
+                }
+                after.set(i, tagged);
                 changed = true;
             }
         }

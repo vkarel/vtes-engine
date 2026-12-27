@@ -362,16 +362,25 @@ public interface ActionModifier {
                 && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
             return Optional.of("Cry Wolf must enter combat with a minion controlled by another Methuselah");
         }
-        // XTC-Laced Blood (102198): attached vampire must hunt (even at full capacity) during its controller's minion phase.
+        // XTC-Laced Blood (102198) / Childe of the Revolution (102246): vampire must hunt this turn.
         if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
-                && actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && (actingMinion.optionalBoolean(Attributes.MANDATORY_HUNT_THIS_TURN, false)
+                || actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
                 && !att.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, att)
-                && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value())) {
+                && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value()))) {
             var actionDef = game.actionDefinitions().findById(actionDefId).orElse(null);
             if (!net.vekn.vtes.effects.standard.StandardGameActions.HUNT.equals(actionDefId)
                     && (actionDef == null || actionDef.actionKind() != ActionKind.HUNT)) {
-                return Optional.of("This vampire must hunt (XTC-Laced Blood)");
+                return Optional.of("This vampire must hunt");
+            }
+        }
+        // Chain of Command (100316): commanded vampires must bleed.
+        if (actingMinion.optionalString(Attributes.CHAIN_OF_COMMAND_GROUP).isPresent()) {
+            var actionDef = game.actionDefinitions().findById(actionDefId).orElse(null);
+            if (!net.vekn.vtes.effects.standard.StandardGameActions.BLEED.equals(actionDefId)
+                    && (actionDef == null || actionDef.actionKind() != ActionKind.BLEED)) {
+                return Optional.of("This vampire must bleed (Chain of Command)");
             }
         }
         for (View source : game.views().toList()) {
@@ -485,11 +494,16 @@ public interface ActionModifier {
         }
         if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
                 && action.actionKind() != ActionKind.HUNT
-                && actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && (actingMinion.optionalBoolean(Attributes.MANDATORY_HUNT_THIS_TURN, false)
+                || actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
                 && !att.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, att)
-                && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value())) {
-            return Optional.of("This vampire must hunt (XTC-Laced Blood)");
+                && att.booleanValue(Attributes.MANDATORY_HUNT_ATTACHED, false).value()))) {
+            return Optional.of("This vampire must hunt");
+        }
+        if (actingMinion.optionalString(Attributes.CHAIN_OF_COMMAND_GROUP).isPresent()
+                && action.actionKind() != ActionKind.BLEED) {
+            return Optional.of("This vampire must bleed (Chain of Command)");
         }
         for (View source : game.views().toList()) {
             if (!isActiveModifierSource(game, source)) {

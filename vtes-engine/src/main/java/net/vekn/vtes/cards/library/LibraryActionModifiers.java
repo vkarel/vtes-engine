@@ -530,8 +530,11 @@ public final class LibraryActionModifiers {
             @Override
             public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
                 if (!referendum.callingMinionId().map(minion.id()::equals).orElse(false)
+                        || source.isAnyContested()
+                        || minion.isAnyContested()
                         || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                        || !isAttachedTo(source, minion)) {
+                        || !isAttachedTo(source, minion)
+                        || !CardRequirements.hasSect(Sect.ANARCH).test(game, minion)) {
                     return 0;
                 }
                 return CardRequirements.hasAnyClan(requiredClans).test(game, minion) ? 1 : 0;

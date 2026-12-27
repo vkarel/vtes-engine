@@ -1428,7 +1428,7 @@ public final class StandardMinionLifecycleActions {
         }
         Region inPlayRegion = inPlay.optionalEnum(Attributes.REGION, Region.class, null);
         if ((inPlayRegion != Region.READY && inPlayRegion != Region.TORPOR)
-                || inPlay.isContested()
+                || inPlay.isAnyContested()
                 || inPlay.optionalBoolean(Attributes.MERGED, false)) {
             return false;
         }
@@ -1624,6 +1624,9 @@ public final class StandardMinionLifecycleActions {
     private static void resolveSearchAndMergeAction(Game game, ActionView action, Set<Region> searchRegions) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+            return;
+        }
         View actor = action.actingMinion();
         PlayerView player = action.actingPlayer();
         if (actor == null) {
@@ -1632,14 +1635,23 @@ public final class StandardMinionLifecycleActions {
         if (actor.isInPlay()) {
             actor.set(Attributes.LOCKED, false);
         }
-        View partner = game.views()
+        List<View> partners = game.views()
                 .filter(v -> isMergePartnerPair(game, v, actor, searchRegions))
-                .findFirst()
-                .orElse(null);
-        if (partner != null) {
-            performVampireMerge(game, actor, partner);
+                .toList();
+        if (partners.size() == 1) {
+            performVampireMerge(game, actor, partners.getFirst());
+            shuffleCrypt(player);
+        } else if (partners.size() > 1
+                && game.gameActionDefinitions() != null
+                && game.gameActionDefinitions().findById("100655:choose_partner").isPresent()) {
+            action.set("epiphanyCandidates", partners.stream()
+                    .map(v -> v.id().toString())
+                    .collect(java.util.stream.Collectors.joining(",")));
+            openFollowUpPrompt(game, "100655:choose_partner",
+                    action.actingPlayerId(), actor.id(), action.id());
+        } else {
+            shuffleCrypt(player);
         }
-        shuffleCrypt(player);
     }
 
     /**
@@ -1872,7 +1884,14 @@ public final class StandardMinionLifecycleActions {
                 .orElse(false);
     }
 
-    private static void resolveHuntAction(Game game, ActionView action) {
+    /**
+     * Resolves a standard or card-provided hunt action, honoring hunt amount modifiers, disease
+     * counters, blood-gain prohibitions, skip-unlock-after-hunt flags, and hunt lifecycle triggers.
+     *
+     * @param game   current game instance, must not be null
+     * @param action resolving hunt action view, must not be null
+     */
+    public static void resolveHuntAction(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
@@ -2185,6 +2204,15 @@ public final class StandardMinionLifecycleActions {
                 .argument(Attributes.TARGET_MINION, diablerist.id().toString())
                 .build();
         referendum.setBloodHunt(true);
+        game.view().currentAction()
+                .map(a -> a.optionalInteger(Attributes.BLOOD_HUNT_ACTOR_BONUS_VOTES, 0))
+                .filter(bonus -> bonus > 0)
+                .ifPresent(bonus -> {
+                    String existing = referendum.optionalString(Attributes.MINION_BONUS_VOTES).orElse("");
+                    String token = diablerist.id() + ":" + bonus;
+                    referendum.set(Attributes.MINION_BONUS_VOTES,
+                            existing.isBlank() ? token : existing + "," + token);
+                });
         TriggerContext bhContext = TriggerContext.bloodHuntStart(
                 referendum.id(), diablerist.id(), victim != null ? victim.id() : null);
         dispatchImmediateTriggers(game, bhContext);
@@ -2487,6 +2515,8 @@ public final class StandardMinionLifecycleActions {
             }
         }
         GameView.recordRecentDiablerie(game, diablerist.id());
+        CardRequirements.evaluatedClan(victim)
+                .ifPresent(c -> GameView.recordRecentDiablerieClan(game, diablerist.id(), c.displayName()));
         UUID victimPrevCtrlId = victim.controllerId();
         int victimCapacity = victim.integerValue(Attributes.CAPACITY, 0).value();
         dispatchImmediateTriggers(
@@ -2507,7 +2537,12 @@ public final class StandardMinionLifecycleActions {
             activeCombat.set(Attributes.BURNED_BY_MINION, diablerist.id());
             activeCombat.set(Attributes.DIABLERIZED_CAPACITY, victimCapacity);
         }
-        victim.burn(Region.ASH_HEAP);
+        victim.set("burningByDiablerie", true);
+        try {
+            victim.burn(Region.ASH_HEAP);
+        } finally {
+            victim.set("burningByDiablerie", (String) null);
+        }
         String diableristName = diablerist.optionalCard().map(Card::name).orElse("Vampire");
         String victimName = victim.optionalCard().map(Card::name).orElse("Vampire");
         String bloodSuffix = victimBlood > 0 ? " (+" + victimBlood + " blood)" : "";
@@ -2725,11 +2760,7 @@ public final class StandardMinionLifecycleActions {
             action.set(Attributes.RESOLVED_BLEED_AMOUNT, 0);
             PlayerView actor = action.actingPlayer();
             if (!actor.isOusted()) {
-                if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
-                    game.view().clearEdge();
-                } else {
-                    game.view().setEdgeHolder(actor.id());
-                }
+                awardEdgeAfterSuccessfulBleed(game, action, actor, target);
             }
             return 0;
         }
@@ -2780,13 +2811,33 @@ public final class StandardMinionLifecycleActions {
                         + " lost " + poolToBurn + " pool (bleed)");
         PlayerView actor = action.actingPlayer();
         if (!actor.isOusted()) {
-            if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
-                game.view().clearEdge();
-            } else {
-                game.view().setEdgeHolder(actor.id());
-            }
+            awardEdgeAfterSuccessfulBleed(game, action, actor, target);
         }
         return poolToBurn;
+    }
+
+    private static void awardEdgeAfterSuccessfulBleed(
+            Game game, ActionView action, PlayerView actor, PlayerView target) {
+        if (action.optionalBoolean(Attributes.BURN_EDGE_ON_GAIN_THIS_ACTION, false)) {
+            game.view().clearEdge();
+            return;
+        }
+        // Edge Vitiation [SER] (100614): "If your predator would get the Edge for successfully
+        // bleeding you, instead you get the Edge."
+        boolean targetPredatorIsActor = target != null
+                && !target.isOusted()
+                && target.predator() != null
+                && actor.id().equals(target.predator().id());
+        if (targetPredatorIsActor
+                && game.views().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                && target.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && "100614".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            game.view().setEdgeHolder(target.id());
+            return;
+        }
+        game.view().setEdgeHolder(actor.id());
     }
 
     /**

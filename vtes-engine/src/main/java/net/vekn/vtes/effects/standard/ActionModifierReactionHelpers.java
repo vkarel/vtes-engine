@@ -1074,6 +1074,14 @@ public final class ActionModifierReactionHelpers {
                 }
             }
         }
+        // Consume the Dead [REACTION] (100417): intercept non-diablerie burn of a minion or retainer.
+        if (wasInPlay
+                && maybeInterceptConsumeTheDead(game, permanent, "DIRECT")) {
+            return;
+        }
+        if (wasInPlay) {
+            recordBurnedFromPlayForSpiritTracking(game, permanent);
+        }
         boolean wasReadyMinion = permanent.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                 && !permanent.isAnyContested()
                 && isMinion().test(game, permanent);
@@ -1106,6 +1114,10 @@ public final class ActionModifierReactionHelpers {
         }
         Region burnDest = net.vekn.vtes.events.GameEventHandler.maybeExilePreyBurnedMinionForCharigger(
                 game, ctrlId, wasMinion, Region.ASH_HEAP);
+        if (burnDest == Region.ASH_HEAP) {
+            net.vekn.vtes.cards.library.action.ActionShard2StubHelpersD
+                    .reattachDeathPactOnHostBurnIfApplicable(game, permanent);
+        }
         View reattachCharnas = (wasMinion && burnDest == Region.ASH_HEAP)
                 ? net.vekn.vtes.events.GameEventHandler.maybeDetachAndPromptCharnasReattach(game, permanent)
                 : null;
@@ -1181,6 +1193,144 @@ public final class ActionModifierReactionHelpers {
         if (ctrlId != null && !ctrlId.equals(ownerId)) {
             game.view().player(ctrlId).reconcile();
         }
+    }
+
+    /**
+     * Records {@link Attributes#BURNED_FROM_PLAY} and {@link GameView#recordRecentBurnedFromPlay}
+     * when a genuine vampire, ally, or retainer card burns from play to {@link Region#ASH_HEAP}
+     * (excluding cards that represented something else in play, per {@code [LSJ 20071014]}).
+     *
+     * @param game   the current game instance
+     * @param entity the in-play entity burning to {@link Region#ASH_HEAP}
+     */
+    public static void recordBurnedFromPlayForSpiritTracking(Game game, View entity) {
+        if (game == null || entity == null || !game.hasView(game.id())) {
+            return;
+        }
+        if (entity.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
+                || entity.optionalBoolean(Attributes.PROGENY_VAMPIRE, false)
+                || entity.optionalBoolean(Attributes.SHOCK_TROOPS_VAMPIRE, false)) {
+            return;
+        }
+        boolean genuineVampire = isVampire().test(game, entity)
+                && entity.optionalCard().map(Card::isVampire).orElse(false);
+        boolean genuineAlly = isAlly().test(game, entity)
+                && entity.optionalCard().map(Card::isAlly).orElse(false);
+        boolean genuineRetainer = entity.optionalCard()
+                .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains("Retainer"))
+                .orElse(false)
+                && (entity.get(Card.TYPE) == null || entity.get(Card.TYPE).contains("Retainer"));
+        if (genuineVampire || genuineAlly || genuineRetainer) {
+            entity.set(Attributes.BURNED_FROM_PLAY, true);
+            UUID prevCtrlId = entity.optionalId(Attributes.CONTROLLER)
+                    .or(() -> entity.optionalId(Attributes.OWNER))
+                    .orElse(null);
+            GameView.recordRecentBurnedFromPlay(game, entity.id(), prevCtrlId);
+        }
+    }
+
+    /**
+     * Checks whether any non-ousted Methuselah holding {@code Consume the Dead} ({@code 100417})
+     * in hand controls a ready uncontested Nagaraja able to intercept a non-diablerie burn of
+     * {@code entity} (minion or retainer) outside combatant combat-burn windows, opening
+     * {@code 100417:burn_prompt} if so.
+     *
+     * @param game     the current game instance
+     * @param entity   the in-play minion or retainer being burned
+     * @param burnMode {@code "DIRECT"}, {@code "BURN_EVENT"}, or {@code "MINION_REGION"}
+     * @return {@code true} if {@code 100417:burn_prompt} was opened and normal burning is deferred
+     */
+    public static boolean maybeInterceptConsumeTheDead(Game game, View entity, String burnMode) {
+        if (game == null || entity == null || !game.hasView(game.id())
+                || game.gameActionDefinitions() == null
+                || game.gameActionDefinitions().findById("100417:burn_prompt").isEmpty()) {
+            return false;
+        }
+        if (!entity.isInPlay() || entity.isAnyContested()
+                || entity.optionalBoolean("burningByDiablerie", false)
+                || entity.optionalBoolean("consumeTheDeadResuming", false)) {
+            return false;
+        }
+        boolean minion = isMinion().test(game, entity);
+        boolean retainer = !minion && entity.optionalCard()
+                .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains("Retainer"))
+                .orElse(false);
+        if (!minion && !retainer) {
+            return false;
+        }
+        if (minion && game.view().currentCombat()
+                .map(c -> c.isCombatant(entity.id()) && c.step() != CombatStep.END_OF_COMBAT)
+                .orElse(false)) {
+            return false;
+        }
+        if (minion && game.view().currentCombat()
+                .map(c -> entity.id().equals(c.optionalId(Attributes.PENDING_COMBAT_DIABLERIE_VICTIM).orElse(null))
+                        || entity.id().equals(c.optionalId(Attributes.AMARANTH_BLOOD_HUNT_VICTIM).orElse(null)))
+                .orElse(false)) {
+            return false;
+        }
+        if (minion && game.view().currentAction()
+                .filter(a -> a.actionKind() == ActionKind.DIABLERIE
+                        && Optional.of(entity.id()).equals(a.targetMinionId())
+                        && !a.optionalBoolean(Attributes.DIABLERIE_CANCELED, false))
+                .isPresent()) {
+            return false;
+        }
+        Set<String> declined = new HashSet<>();
+        String declinedRaw = entity.optionalString("consumeTheDeadDeclinedBy").orElse("");
+        if (!declinedRaw.isBlank()) {
+            for (String tok : declinedRaw.split(",")) {
+                if (!tok.isBlank()) {
+                    declined.add(tok.trim());
+                }
+            }
+        }
+        List<PlayerView> players = game.view().players();
+        if (players == null || players.isEmpty()) {
+            return false;
+        }
+        UUID activeId = game.view().optionalId(Attributes.ACTIVE_PLAYER).orElse(null);
+        int startIdx = 0;
+        if (activeId != null) {
+            for (int i = 0; i < players.size(); i++) {
+                if (activeId.equals(players.get(i).id())) {
+                    startIdx = i;
+                    break;
+                }
+            }
+        }
+        for (int offset = 0; offset < players.size(); offset++) {
+            PlayerView pv = players.get((startIdx + offset) % players.size());
+            if (pv.isOusted() || declined.contains(pv.id().toString())) {
+                continue;
+            }
+            boolean hasCardInHand = pv.hand().stream()
+                    .anyMatch(c -> "100417".equals(c.optionalString(Attributes.CARD_ID).orElse(null)));
+            if (!hasCardInHand) {
+                continue;
+            }
+            boolean hasReadyNagaraja = game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !v.isAnyContested()
+                    && pv.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    && isVampire().test(game, v)
+                    && hasClan(Clan.NAGARAJA).test(game, v));
+            if (hasReadyNagaraja) {
+                if (entity.optionalString("consumeTheDeadBurnMode").isEmpty()) {
+                    entity.set("consumeTheDeadBurnMode", burnMode);
+                }
+                ActionView resolvingAction = game.view().currentAction()
+                        .filter(a -> a.state() == ActionState.RESOLVING)
+                        .orElse(null);
+                if (resolvingAction != null && !resolvingAction.optionalBoolean("actionBodyResolved", false)) {
+                    resolvingAction.set("actionBodyResolved", true);
+                }
+                StandardGameActions.openFollowUpPrompt(
+                        game, "100417:burn_prompt", pv.id(), entity.id(),
+                        resolvingAction != null ? resolvingAction.id() : null);
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -124,7 +124,9 @@ class ActionShard1AuditRegressionTest {
         t2.resolveCurrentActionUnblocked();
         assertThat(clots.region()).isEqualTo(Region.ASH_HEAP);
 
-        vamp.set(Attributes.LOCKED, false);
+        // Advance to next turn so NRA allows vamp to play a second Abactor action card ([RBK action-card-or-card-in-play])
+        t2.enterUnlockPhase(t2.alice());
+        t2.enterMinionPhase(t2.alice());
         CardView abactor2 = t2.spawnHandCard(t2.alice(), "100004");
         t2.playAction(t2.alice(), "100004", vamp, abactor2);
         t2.resolveCurrentActionUnblocked();

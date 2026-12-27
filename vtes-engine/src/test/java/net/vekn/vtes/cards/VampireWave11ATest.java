@@ -184,9 +184,9 @@ class VampireWave11ATest {
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 
-        // Andrea Giovanni (200082): +1 stealth during actions requiring Necromancy [nec]
-        t.playFirstUsableAction(t.alice(), andrea, aliceChill);
-        assertThat(t.currentAction().stealth()).isEqualTo(1);
+        // Andrea Giovanni (200082): +1 stealth during actions requiring Necromancy [nec] (Chill of Oblivion is +1 innate -> 2 total)
+        t.playCardAction(t.alice(), aliceChill, 0, andrea, CardTestHarness.Arg.of(Attributes.TARGET_MINION, andrea));
+        assertThat(t.currentAction().stealth()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
         // Amisa (200074): D action locks a ready vampire with capacity 8 or more

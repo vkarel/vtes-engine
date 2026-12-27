@@ -183,12 +183,23 @@ public final class TimedMinionRestrictions {
         if (minion == null || restriction == null) {
             return false;
         }
-        if (restriction == MinionRestriction.CANNOT_PLAY_REACTION_CARDS && !minion.isContested()) {
-            if (minion.booleanValue(Attributes.CANNOT_PLAY_REACTION_CARDS, false).value()) {
+        if (!minion.isAnyContested()) {
+            if (restriction == MinionRestriction.CANNOT_PLAY_REACTION_CARDS) {
+                if (minion.booleanValue(Attributes.CANNOT_PLAY_REACTION_CARDS, false).value()) {
+                    return true;
+                }
+                String cardId = minion.optionalString(Attributes.CARD_ID).orElse(null);
+                if ("200026".equals(cardId)) {
+                    return true;
+                }
+            } else if (restriction == MinionRestriction.CANNOT_CAST_VOTES_OR_BALLOTS
+                    && minion.booleanValue(Attributes.CANNOT_CAST_VOTES_OR_BALLOTS, false).value()) {
                 return true;
-            }
-            String cardId = minion.optionalString(Attributes.CARD_ID).orElse(null);
-            if ("200026".equals(cardId)) {
+            } else if (restriction == MinionRestriction.CANNOT_BLOCK
+                    && minion.booleanValue(Attributes.CANNOT_BLOCK, false).value()) {
+                return true;
+            } else if (restriction == MinionRestriction.CANNOT_PLAY_CARDS
+                    && minion.booleanValue(Attributes.CANNOT_PLAY_CARDS, false).value()) {
                 return true;
             }
         }

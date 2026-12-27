@@ -296,11 +296,14 @@ public final class StandardCardFollowUpActions {
         }
         View card = sourceOpt.get();
         View actor = action.actingMinion();
-        String actorClan = actor.get(Card.CLAN);
+        String actorClan = net.vekn.vtes.cards.CardRequirements.evaluatedClan(actor)
+                .map(Clan::displayName)
+                .orElseGet(() -> actor.get(Card.CLAN));
         card.set(Attributes.BECAME_VAMPIRE, true);
         card.set(Attributes.CAPACITY, 1);
         card.set(Attributes.BLOOD, 0);
         card.set(Attributes.LOCKED, false);
+        card.set(Attributes.MANDATORY_HUNT_THIS_TURN, true);
         card.set(Attributes.SECT, Sect.ANARCH.name());
         if (actorClan != null && !actorClan.isBlank()) {
             card.set(Attributes.CLAN, actorClan);
@@ -1207,7 +1210,11 @@ public final class StandardCardFollowUpActions {
                                     ? target.integerValue(Attributes.CAPACITY, 0).value()
                                     : allyPrintedCost(target);
                             if (count >= threshold && burnCorruptionCounters(target, player.id(), count)) {
-                                transferPermanentControl(game, target, player);
+                                if (isMinion().test(game, target)) {
+                                    net.vekn.vtes.cards.crypt.CryptCardHelpers.transferMinionControl(game, target, player);
+                                } else {
+                                    transferPermanentControl(game, target, player);
+                                }
                             }
                         }
                     }
@@ -1429,7 +1436,6 @@ public final class StandardCardFollowUpActions {
                                 && actor.optionalInteger(Attributes.BLOOD, 0) >= 2
                                 && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
                             payBlood(actor, 2);
-                            target.set(Attributes.LOCKED, false);
                             target.moveTo(Region.READY);
                             game.reconcile();
                             String name = target.optionalCard().map(Card::name).orElse("vampire");
@@ -1778,6 +1784,24 @@ public final class StandardCardFollowUpActions {
                     && provider.attachedToId().map(subject.id()::equals).orElse(false)
                     && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
                     && !subject.isContested()) {
+                return true;
+            }
+            // Gift of Proteus (100827) [PIB 20150428]: stored [pro] cards in REMOVED can be played
+            // as if from hand by the attached ready Gangrel while Gift of Proteus is active.
+            if (region == Region.REMOVED
+                    && provider.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
+                    && subject != null
+                    && game != null
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !subject.isAnyContested()
+                    && hasClan(Clan.GANGREL).test(game, subject)
+                    && provider.attachedTo()
+                    .filter(gift -> gift.isInPlay()
+                            && !gift.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, gift)
+                            && "100827".equals(gift.optionalString(Attributes.CARD_ID).orElse(null))
+                            && gift.attachedToId().map(subject.id()::equals).orElse(false))
+                    .isPresent()) {
                 return true;
             }
             // Hay Ride (100899): chosen Blood Brother may play the stored action card from ash heap as next action.
@@ -2452,9 +2476,14 @@ public final class StandardCardFollowUpActions {
             return;
         }
         UUID actingPlayerId = action.actingPlayerId();
+        View actor = action.actingMinion();
+        int actorCap = actor != null ? actor.integerValue(Attributes.CAPACITY, 0).value() : 0;
+        boolean requireYounger = !"101513".equals(action.optionalString(Attributes.CARD_ID).orElse(null));
         action.targetCard()
                 .filter(target -> target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                 .filter(target -> target.optionalId(Attributes.CONTROLLER).map(actingPlayerId::equals).orElse(false))
+                .filter(target -> !requireYounger || actorCap <= 0
+                        || target.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
                 .ifPresent(target -> gainBlood(target, amount));
     }
 

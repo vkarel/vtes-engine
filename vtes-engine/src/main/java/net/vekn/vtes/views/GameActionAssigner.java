@@ -27,8 +27,21 @@ final class GameActionAssigner {
             "100202:enter_combat",
             "100245:burn",
             "100299:stealth",
+            "100300:burn_directed",
+            "100346:steal",
+            "100355:enter_combat",
+            "100375:move_blood",
+            "100416:burn",
             "100420:enter_combat",
+            "100436:rush",
+            "100436:burn",
+            "100512:burn_self",
+            "100514:burn_directed",
+            "100527:unlock",
+            "100527:move",
             "100546:enter_combat",
+            "100562:burn_directed",
+            "100566:burn_directed",
             "100654:yield_title",
             "100676:steal_pool",
             "100676:burn",
@@ -209,6 +222,52 @@ final class GameActionAssigner {
                     .filter(def -> def.isAssignable(game, owner))
                     .ifPresent(def -> gameActions.add(ownerId, def));
         }
+        if (net.vekn.vtes.cards.CardRequirements.isVampire().test(game, owner)) {
+            Set<String> alreadyAssigned = new HashSet<>();
+            for (GameActionMap.GameActionEntry entry : gameActions.entries()) {
+                if (ownerId.equals(entry.providerId())) {
+                    alreadyAssigned.add(entry.definition().id());
+                }
+            }
+            for (String vampActionId : List.of(
+                    net.vekn.vtes.effects.standard.StandardGameActions.HUNT,
+                    net.vekn.vtes.effects.standard.StandardGameActions.GO_ANARCH,
+                    net.vekn.vtes.effects.standard.StandardGameActions.RESCUE,
+                    net.vekn.vtes.effects.standard.StandardGameActions.RESCUE_SELF,
+                    net.vekn.vtes.effects.standard.StandardGameActions.DIABLERIE,
+                    net.vekn.vtes.effects.standard.StandardGameActions.CAST_VOTES,
+                    net.vekn.vtes.effects.standard.StandardGameActions.CAST_BALLOT,
+                    net.vekn.vtes.effects.standard.StandardGameActions.PAY_TITLE_CONTEST,
+                    net.vekn.vtes.effects.standard.StandardGameActions.YIELD_TITLE_CONTEST)) {
+                if (alreadyAssigned.add(vampActionId)) {
+                    game.gameActionDefinitions()
+                            .findById(vampActionId)
+                            .filter(def -> def.isAssignable(game, owner))
+                            .ifPresent(def -> gameActions.add(ownerId, def));
+                }
+            }
+            if (owner.optionalInteger(Attributes.DUAL_FORM_EXTRA_UNLOCK, 0) > 0
+                    && alreadyAssigned.add(net.vekn.vtes.cards.library.action.ActionShard2StubHelpersD.DUAL_FORM_UNLOCK_AGAIN)) {
+                game.gameActionDefinitions()
+                        .findById(net.vekn.vtes.cards.library.action.ActionShard2StubHelpersD.DUAL_FORM_UNLOCK_AGAIN)
+                        .filter(def -> def.isAssignable(game, owner))
+                        .ifPresent(def -> gameActions.add(ownerId, def));
+            }
+            if (owner.optionalBoolean(Attributes.FIENDISH_TONGUE_UNLOCK_READY, false)
+                    && alreadyAssigned.add(StandardGameActions.FIENDISH_TONGUE_UNLOCK)) {
+                game.gameActionDefinitions()
+                        .findById(StandardGameActions.FIENDISH_TONGUE_UNLOCK)
+                        .filter(def -> def.isAssignable(game, owner))
+                        .ifPresent(def -> gameActions.add(ownerId, def));
+            }
+            if (net.vekn.vtes.cards.CardRequirements.isSlave().test(game, owner)
+                    && alreadyAssigned.add(net.vekn.vtes.effects.standard.StandardGameActions.SLAVE_INTERCEPT_COMBAT)) {
+                game.gameActionDefinitions()
+                        .findById(net.vekn.vtes.effects.standard.StandardGameActions.SLAVE_INTERCEPT_COMBAT)
+                        .filter(def -> def.isAssignable(game, owner))
+                        .ifPresent(def -> gameActions.add(ownerId, def));
+            }
+        }
     }
 
     /**
@@ -332,6 +391,12 @@ final class GameActionAssigner {
                             .ifPresent(def -> gameActions.add(provider.id(), def));
                 }
             }
+            if (owner.type() == EntityType.PLAYER
+                    && provider.optionalInteger(Attributes.GRASP_THE_GHOSTLY_PATHOS, 0) > 0) {
+                game.gameActionDefinitions().findById("100851:pathos_decay")
+                        .filter(def -> def.isAssignable(game, owner))
+                        .ifPresent(def -> gameActions.add(provider.id(), def));
+            }
         }
     }
 
@@ -429,7 +494,9 @@ final class GameActionAssigner {
         if (merged != null && !merged.providedGameActionIds().isEmpty()) {
             return true;
         }
-        return provider.isInPlay() && net.vekn.vtes.cards.CardRequirements.isRedList().test(game, provider);
+        return provider.isInPlay()
+                && (net.vekn.vtes.cards.CardRequirements.isRedList().test(game, provider)
+                || provider.optionalInteger(Attributes.GRASP_THE_GHOSTLY_PATHOS, 0) > 0);
     }
 
     private static boolean isProviderActiveInPlay(Game game, View provider) {
@@ -456,6 +523,8 @@ final class GameActionAssigner {
     }
 
     private static boolean isGlobalAttachedProvidedAction(String defId) {
-        return GLOBAL_ATTACHED_PROVIDED_ACTIONS.contains(defId);
+        return defId != null
+                && (GLOBAL_ATTACHED_PROVIDED_ACTIONS.contains(defId)
+                || defId.startsWith("fee_stake_burn:"));
     }
 }

@@ -726,6 +726,26 @@ public final class PoliticalReferendumActions {
         if (targetMinion == null || !isVampire().test(game, targetMinion)) {
             return;
         }
+        moveMinionToUncontrolledInternal(game, targetMinion);
+    }
+
+    /**
+     * Moves an in-play vampire or imbued to its owner's {@link Region#UNCONTROLLED} region, keeping
+     * counters and attached cards while clearing locked state and restoring controller to owner
+     * (used by {@code Exile [PRE]} {@code 100673}).
+     *
+     * @param game         the game state, must not be null
+     * @param targetMinion the vampire or imbued view to move, ignored if null
+     */
+    public static void moveVampireOrImbuedToUncontrolled(Game game, View targetMinion) {
+        Objects.requireNonNull(game, "Game is null");
+        if (targetMinion == null || (!isVampire().test(game, targetMinion) && !isImbued().test(game, targetMinion))) {
+            return;
+        }
+        moveMinionToUncontrolledInternal(game, targetMinion);
+    }
+
+    private static void moveMinionToUncontrolledInternal(Game game, View targetMinion) {
         UUID ownerId = targetMinion.ownerId();
         UUID previousControllerId = targetMinion.controllerId();
         PlayerView ownerPlayer = game.view().player(ownerId);

@@ -1,5 +1,6 @@
 package net.vekn.vtes.cards.library.action;
 
+import net.vekn.vtes.cards.CardSubtypes;
 import net.vekn.vtes.cards.CardTypes;
 
 import net.vekn.vtes.Game;
@@ -10,8 +11,11 @@ import net.vekn.vtes.cards.crypt.CryptCardHelpers;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CardCostCalculator;
+import net.vekn.vtes.effects.CombatModifier;
+import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.arguments.EntityChoiceArgument;
 import net.vekn.vtes.effects.arguments.NumberRangeArgument;
+import net.vekn.vtes.effects.arguments.OptionChoiceArgument;
 import net.vekn.vtes.effects.combat.*;
 import net.vekn.vtes.effects.definitions.ActionDefinition;
 import net.vekn.vtes.effects.definitions.ActionEffectDefinition;
@@ -50,15 +54,7 @@ public final class ActionCardsCtoD {
     public static void registerPart1(Map<String, Card> cards) {
         add(cards, theCall("100278"));
 
-        add(cards, CardBuilder.create("100280")
-                .name("Call the Great Beast")
-                .type("Action")
-                .clan("Baali")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan(Clan.BAALI))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersC.callTheGreatBeast("100280"));
 
         add(cards, carrionCoffin("100300"));
 
@@ -66,67 +62,22 @@ public final class ActionCardsCtoD {
 
         add(cards, celestialHarmony("100313"));
 
-        add(cards, CardBuilder.create("100316")
-                .name("Chain of Command")
-                .type("Action")
-                .disciplines("dom")
-                .bloodCost("X")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("dom"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("dom"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.chainOfCommand("100316"));
 
         add(cards, chairOfHades("100318"));
 
-        add(cards, CardBuilder.create("100320")
-                .name("Chameleon")
-                .type("Action")
-                .title(Title.BARON)
-                .bloodCost("X")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithTitle(Title.BARON))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.chameleon("100320"));
 
-        add(cards, CardBuilder.create("100330")
-                .name("Charge of the Buffalo")
-                .type("Action")
-                .disciplines("spi for")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("for"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("spi"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("spi"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.chargeOfTheBuffalo("100330"));
 
-        add(cards, CardBuilder.create("100334")
-                .name("Charming Lobby")
-                .type("Action")
-                .disciplines("pre")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("pre"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("pre"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.charmingLobby("100334"));
 
         add(cards, cheatTheFates("100336"));
 
         add(cards, CardBuilder.create("102246")
                 .name("Childe of the Revolution")
                 .type("Action")
+                .sect(Sect.ANARCH)
                 .title(Title.BARON)
                 .capacity(1)
                 .bloodCost(1)
@@ -140,35 +91,9 @@ public final class ActionCardsCtoD {
                         .usable(readyWithBlood(1))
                         .usable(StandardGameActions.handProviderUsable())));
 
-        add(cards, CardBuilder.create("100340")
-                .name("Children of Stone")
-                .type("Action")
-                .disciplines("vis tha")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("tha"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("vis"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("vis"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.childrenOfStone("100340"));
 
-        add(cards, CardBuilder.create("100341")
-                .name("Chill of Oblivion")
-                .type("Action")
-                .disciplines("nec")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("nec"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("nec"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.chillOfOblivion("100341"));
 
         add(cards, ActionCardHelpers.choir("100345"));
 
@@ -176,94 +101,25 @@ public final class ActionCardsCtoD {
 
         add(cards, clanImpersonation("100353"));
 
-        add(cards, CardBuilder.create("100355")
-                .name("Clandestine Contract")
-                .type("Action")
-                .subtype("Contract")
-                .clan("Banu Haqim")
-                .poolCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireOfClan(Clan.BANU_HAQIM), hasMinCapacity(5)))
-                        .usable(readyWithPool(1))));
+        add(cards, ActionShard2StubHelpersC.clandestineContract("100355"));
 
         add(cards, cleansingRitual("100357"));
 
-        add(cards, CardBuilder.create("100359")
-                .name("Clio's Kiss")
-                .type("Action")
-                .disciplines("tem dom")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("dom"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("tem"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("tem"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersC.cliosKiss("100359"));
 
-        add(cards, CardBuilder.create("100360")
-                .name("Cloak of Blood")
-                .type("Action")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(isVampire(), hasMinCapacity(6)))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.cloakOfBlood("100360"));
 
         add(cards, clothosGift("100365"));
 
-        add(cards, CardBuilder.create("100369")
-                .name("Coagulated Entity")
-                .type("Action")
-                .disciplines("san")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("san"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("san"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.coagulatedEntity("100369"));
 
-        add(cards, CardBuilder.create("100375")
-                .name("Cold Amber's Hold")
-                .type("Action")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(isVampire())
-                        .usable(readyWithBlood(2))));
+        add(cards, ActionShard2StubHelpersC.coldAmbersHold("100375"));
 
         add(cards, commandTheLegion("100384"));
 
-        add(cards, CardBuilder.create("100387")
-                .name("Community Justice")
-                .type("Action")
-                .sect(Sect.INDEPENDENT, Sect.ANARCH)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(isVampire(),
-                                hasAnySect(Sect.INDEPENDENT, Sect.ANARCH)))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.communityJustice("100387"));
 
-        add(cards, CardBuilder.create("100388")
-                .name("Compel the Spirit")
-                .type("Action")
-                .disciplines("nec")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("nec"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("nec"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersC.compelTheSpirit("100388"));
 
         add(cards, CardBuilder.create("100390")
                 .name("Computer Hacking")
@@ -330,76 +186,15 @@ public final class ActionCardsCtoD {
 
         add(cards, concertTour("100393"));
 
-        add(cards, CardBuilder.create("100395")
-                .name("Concordance")
-                .type("Action")
-                .disciplines("dai ser")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("ser"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWith("dai"), isInfernal()))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersC.concordance("100395"));
 
         add(cards, condemnTheSinsOfTheFather("100396"));
 
-        add(cards, CardBuilder.create("100397")
-                .name("Condemnation: Betrayed")
-                .type("Action")
-                .disciplines("dai ser")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("ser"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWith("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.condemnationBetrayed("100397"));
 
-        add(cards, CardBuilder.create("100398")
-                .name("Condemnation: Doomed")
-                .type("Action")
-                .disciplines("dai obf")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("obf"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWith("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.condemnationDoomed("100398"));
 
-        add(cards, CardBuilder.create("100399")
-                .name("Condemnation: Languid")
-                .type("Action")
-                .disciplines("dai pre")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("pre"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWith("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.condemnationLanguid("100399"));
     }
 
     /**
@@ -408,38 +203,11 @@ public final class ActionCardsCtoD {
      * @param cards destination map keyed by card ID
      */
     public static void registerPart2(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("100400")
-                .name("Condemnation: Mute")
-                .type("Action")
-                .disciplines("dai chi")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("chi"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWith("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.condemnationMute("100400"));
 
         add(cards, consecrationRites("100413"));
 
-        add(cards, CardBuilder.create("100415")
-                .name("Consignment to Duat")
-                .type("Action")
-                .disciplines("ser")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("ser"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("ser"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersC.consignmentToDuat("100415"));
 
         add(cards, CardBuilder.create("100416")
                 .name("Constant Revolution")
@@ -473,7 +241,8 @@ public final class ActionCardsCtoD {
                                         .currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && !provider.isUsedThisTurn()
                                 && subject instanceof PlayerView activePlayer
                                 && !activePlayer.isOusted()
@@ -501,7 +270,8 @@ public final class ActionCardsCtoD {
                                         .currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && !provider.isUsedThisTurn()
                                 && subject instanceof PlayerView activePlayer
                                 && !activePlayer.isOusted()
@@ -570,13 +340,18 @@ public final class ActionCardsCtoD {
                                     StandardGameActions.payPool(game, action.actingPlayer(), 1);
                                     action.sourceCard()
                                             .filter(View::isInPlay)
-                                            .ifPresent(card -> card.burn(
-                                                    Region.ASH_HEAP));
+                                            .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
                                 }))
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            av.set(Attributes.TARGET_CARD, src.id());
+                            if (src.controllerId() != null) {
+                                av.set(Attributes.TARGET_PLAYER, src.controllerId());
+                            }
+                        }))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
                                 && subject != null
                                 && isReadyAndUnlocked().test(game, subject)
                                 && inPhase(Phase.MINION).test(game, subject)
@@ -584,58 +359,15 @@ public final class ActionCardsCtoD {
 
         add(cards, consumeTheDead("100417"));
 
-        add(cards, CardBuilder.create("100418")
-                .name("Contagion")
-                .type("Action")
-                .disciplines("dai")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWith("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(vampireWithSuperior("dai"), isInfernal()))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersC.contagion("100418"));
 
         add(cards, corruption("100430"));
 
-        add(cards, CardBuilder.create("100436")
-                .name("Covenant of Blood")
-                .type("Action")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasNotSect(Sect.CAMARILLA),
-                                hasMinCapacity(8)))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersC.covenantOfBlood("100436"));
 
-        add(cards, CardBuilder.create("100440")
-                .name("Create Gargoyle")
-                .type("Action")
-                .clan("Tremere / Tremere antitribu")
-                .capacity(2)
-                .poolCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action(ActionDefinition.builder().putsVampireInPlay())
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU),
-                                isNonSterile()))
-                        .usable(readyWithPool(2))));
+        add(cards, ActionShard2StubHelpersC.createGargoyle("100440"));
 
-        add(cards, CardBuilder.create("100441")
-                .name("Creation Rites")
-                .type("Action")
-                .capacity(1)
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action(ActionDefinition.builder().putsVampireInPlay())
-                        .assignable(allOf(
-                                vampireWithTitle(Title.ARCHBISHOP, Title.CARDINAL, Title.PRISCUS, Title.REGENT),
-                                isNonSterile()))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersC.creationRites("100441"));
 
         add(cards, CardBuilder.create("102213")
                 .name("Creeping Sabotage")
@@ -676,7 +408,8 @@ public final class ActionCardsCtoD {
                                         .currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && !provider.isUsedThisTurn()
                                 && subject instanceof PlayerView ctrl
                                 && !ctrl.isOusted()
@@ -700,19 +433,7 @@ public final class ActionCardsCtoD {
 
         add(cards, cullTheHerd("100479"));
 
-        add(cards, CardBuilder.create("100486")
-                .name("Daemonic Possession")
-                .type("Action")
-                .disciplines("nec")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("nec"))
-                        .usable(readyWithBlood(2)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("nec"))
-                        .usable(readyWithBlood(2))));
+        add(cards, ActionShard2StubHelpersD.daemonicPossession("100486"));
 
         add(cards, CardBuilder.create("102314")
                 .name("Dance of the Dead")
@@ -769,7 +490,8 @@ public final class ActionCardsCtoD {
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && provider.controllerId()
                                 .equals(subject.controllerId())
                                 && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1
@@ -814,7 +536,8 @@ public final class ActionCardsCtoD {
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
                                 && provider.isInPlay()
-                                && !provider.isContested()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && provider.controllerId()
                                 .equals(subject.controllerId())
                                 && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1
@@ -835,32 +558,9 @@ public final class ActionCardsCtoD {
                 "100494", "Dark Mirror of the Mind", null,
                 allOf(isVampire(), hasMinCapacity(8)), 2));
 
-        add(cards, CardBuilder.create("100509")
-                .name("Death Pact")
-                .type("Action")
-                .disciplines("nec")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("nec"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("nec"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersD.deathPact("100509"));
 
-        add(cards, CardBuilder.create("100512")
-                .name("Decompose")
-                .type("Action")
-                .disciplines("thn")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("thn"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("thn"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersD.decompose("100512"));
 
         add(cards, deepCoverAgent("100514"));
 
@@ -889,30 +589,9 @@ public final class ActionCardsCtoD {
 
         add(cards, defenderOfTheHaven("100517"));
 
-        add(cards, CardBuilder.create("100527")
-                .name("Derange")
-                .type("Action")
-                .clan("Malkavian / Malkavian antitribu")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(allOf(
-                                isVampire(),
-                                hasAnyClan(Clan.MALKAVIAN, Clan.MALKAVIAN_ANTITRIBU)))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersD.derange("100527"));
 
-        add(cards, CardBuilder.create("100528")
-                .name("Descent into Darkness")
-                .type("Action")
-                .disciplines("obt")
-                .bloodCost(1)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("obt"))
-                        .usable(readyWithBlood(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("obt"))
-                        .usable(readyWithBlood(1))));
+        add(cards, ActionShard2StubHelpersD.descentIntoDarkness("100528"));
 
         add(cards, despiral("100530"));
 
@@ -922,48 +601,15 @@ public final class ActionCardsCtoD {
 
         add(cards, dismembermentOfOsiris("100556"));
 
-        add(cards, CardBuilder.create("100559")
-                .name("Distant Friend")
-                .type("Action")
-                .disciplines("dom pre")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithAll("dom", "pre"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithAllSuperior("dom", "pre"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersD.distantFriend("100559"));
 
         add(cards, distraction("100560"));
 
         add(cards, diveBomb("100561"));
 
-        add(cards, CardBuilder.create("100562")
-                .name("Dive into Madness")
-                .type("Action")
-                .disciplines("dem")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("dem"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("dem"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersD.diveIntoMadness("100562"));
 
-        add(cards, CardBuilder.create("100566")
-                .name("Divine Sign")
-                .type("Action")
-                .disciplines("nec")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("nec"))
-                        .usable(isReadyAndUnlocked()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("nec"))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersD.divineSign("100566"));
 
         add(cards, CardBuilder.create("100573")
                 .name("Dominate Kine")
@@ -983,18 +629,7 @@ public final class ActionCardsCtoD {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .directed(true)
-                                .resolveAction((game, action) -> {
-                                    action.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(id -> game.views()
-                                                    .filter(v -> id.equals(
-                                                            v.id()))
-                                                    .findFirst())
-                                            .ifPresent(loc -> StandardGameActions
-                                                    .transferPermanentControl(
-                                                            game,
-                                                            loc,
-                                                            action.actingPlayer()));
-                                }))
+                                .resolveAction(ActionCardsCtoD::resolveDominateKineStealLocation))
                         .argument(StandardGameActions.stealLocationTargetArgument())
                         .assignable(vampireWithSuperior("dom"))
                         .usable(allOf(
@@ -1005,7 +640,8 @@ public final class ActionCardsCtoD {
                                         (g, v) -> !subject
                                                 .controllerId()
                                                 .equals(v.controllerId())))
-                                        .test(game, subject)))));
+                                        .test(game, subject))))
+                .providedGameAction(dominateKineChooseBearerPrompt("100573")));
 
         add(cards, draba("100578"));
 
@@ -1018,35 +654,16 @@ public final class ActionCardsCtoD {
      * @param cards destination map keyed by card ID
      */
     public static void registerPart3(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("100589")
-                .name("Drink the Blood of Ahriman")
-                .type("Action")
-                .clan("Lasombra")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireOfClan(Clan.LASOMBRA))
-                        .usable(isReadyAndUnlocked())));
+        add(cards, ActionShard2StubHelpersD.drinkTheBloodOfAhriman("100589"));
 
-        add(cards, CardBuilder.create("100592")
-                .name("Dual Form")
-                .type("Action")
-                .disciplines("pro")
-                .bloodCost(2)
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWith("pro"))
-                        .usable(readyWithBlood(2)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(vampireWithSuperior("pro"))
-                        .usable(readyWithBlood(2))));
+        add(cards, ActionShard2StubHelpersD.dualForm("100592"));
     }
 
     private static int allyCost(View ally) {
         return ally.optionalCard()
-                .map(c -> Math.max(1, CardCostCalculator.parsePrintedCost(c, Card.POOL_COST)
+                .map(c -> Math.max(0, CardCostCalculator.parsePrintedCost(c, Card.POOL_COST)
                         + CardCostCalculator.parsePrintedCost(c, Card.BLOOD_COST)))
-                .orElse(1);
+                .orElse(0);
     }
 
     private static int allyOrRetainerCost(View view) {
@@ -1114,14 +731,23 @@ public final class ActionCardsCtoD {
                         .name("Carrion Coffin: Burn 1 Blood to Unlock")
                         .use()
                         .assignable(isVampire())
-                        .usable(allOf(isReady(), isLocked(), canPayBlood(1)))
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
+                        .usable(allOf(
+                                inPhase(Phase.DISCARD),
+                                inWindow(GameWindow.DISCARD_PHASE),
+                                isReady(),
+                                isLocked(),
+                                canPayBlood(1),
+                                (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && Objects.equals(provider.attachedToId().orElse(null), subject.id()))
                         .evaluate((game, av) -> av.subject().ifPresent(s -> {
                             StandardGameActions.payBlood(s, 1);
                             s.set(Attributes.LOCKED, false);
                         })))
-                .providedGameAction(ActionCardHelpers.burnCardAsDirectedAction(id, "Carrion Coffin"));
+                .providedGameAction(ActionCardHelpers.burnCardByVampireAsDirectedAction(id, "Carrion Coffin"));
     }
 
     /**
@@ -1173,24 +799,47 @@ public final class ActionCardsCtoD {
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_PLAYER)
                                         .map(pid -> game.view().player(pid))
-                                        .ifPresent(tp -> action.set(Attributes.OPTION,
-                                                "revealed:" + tp.id() + ":" + Math.max(0, tp.hand().size() - 1)))))
+                                        .filter(tp -> !tp.isOusted())
+                                        .ifPresent(tp -> {
+                                            int shown = revealAllButOneHandCard(tp, action.actingPlayerId());
+                                            action.set(Attributes.OPTION,
+                                                    "revealed:" + tp.id() + ":" + shown);
+                                        })))
                         .assignable(vampireWith("aus"))
                         .usable(isReadyAndUnlocked())
-                        .argument(ActionCardHelpers.otherPlayerArg()))
+                        .argument(EntityChoiceArgument.builder(Attributes.TARGET_PLAYER)
+                                .entityTypes(EntityType.PLAYER)
+                                .candidates(av -> av.game().view().players().stream()
+                                        .filter(p -> !p.isOusted())
+                                        .map(View::id)
+                                        .toList())
+                                .build()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    int total = game.view().players().stream()
-                                            .filter(p -> !p.isOusted())
-                                            .mapToInt(p -> Math.max(0, p.hand().size() - 1))
-                                            .sum();
+                                    int total = 0;
+                                    for (PlayerView pv : game.view().players()) {
+                                        if (!pv.isOusted()) {
+                                            total += revealAllButOneHandCard(pv, action.actingPlayerId());
+                                        }
+                                    }
                                     action.set(Attributes.OPTION, "revealedAll:" + total);
                                 }))
                         .assignable(vampireWithSuperior("aus"))
                         .usable(isReadyAndUnlocked()));
+    }
+
+    private static int revealAllButOneHandCard(PlayerView targetPlayer, UUID viewerPlayerId) {
+        List<CardView> hand = targetPlayer.hand();
+        int count = Math.max(0, hand.size() - 1);
+        for (int i = 0; i < count; i++) {
+            if (!targetPlayer.id().equals(viewerPlayerId)) {
+                hand.get(i).set(Attributes.PRIVATE_PEEK_VIEWER, viewerPlayerId);
+            }
+        }
+        return count;
     }
 
     /**
@@ -1227,7 +876,7 @@ public final class ActionCardsCtoD {
                                 (game, s) -> !chairOfHadesTargets(game, true).isEmpty()))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
-                                .regions(Region.READY, Region.IN_PLAY)
+                                .regions(Region.READY, Region.TORPOR, Region.IN_PLAY)
                                 .candidates(av -> chairOfHadesTargets(av.game(), true).stream()
                                         .map(View::id).toList())
                                 .build()));
@@ -1235,19 +884,27 @@ public final class ActionCardsCtoD {
 
     private static List<View> chairOfHadesTargets(Game game, boolean superior) {
         return game.views()
-                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.isInPlay() && !v.isAnyContested())
                 .filter(v -> {
-                    boolean wraith = v.optionalCard().map(c -> c.hasSubtype("Wraith")).orElse(false);
+                    boolean wraith = v.optionalCard().map(c -> c.hasSubtype(CardSubtypes.WRAITH)).orElse(false);
+                    boolean mortalOrGhoul = v.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false)
+                            || v.optionalCard()
+                            .map(c -> c.hasSubtype(CardSubtypes.MORTAL) || c.hasSubtype(CardSubtypes.GHOUL))
+                            .orElse(false);
                     if (isAlly().test(game, v)) {
-                        return !wraith;
+                        return superior ? !wraith : mortalOrGhoul;
                     }
                     boolean retainer = v.optionalCard()
                             .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(CardTypes.RETAINER))
                             .orElse(false);
                     if (retainer) {
-                        return !wraith;
+                        return superior ? !wraith : mortalOrGhoul;
                     }
-                    return superior && isReady().test(game, v) && isVampire().test(game, v) && ActionCardHelpers.capacityOf_Wave20(v) <= 2;
+                    Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                    return superior
+                            && (r == Region.READY || r == Region.TORPOR)
+                            && isVampire().test(game, v)
+                            && ActionCardHelpers.capacityOf_Wave20(v) <= 2;
                 })
                 .toList();
     }
@@ -1272,14 +929,24 @@ public final class ActionCardsCtoD {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .bleed()
-                                .directed(true)
+                                .directed((game, actionView) -> {
+                                    if (actionView != null) {
+                                        actionView.set(Attributes.CHEAT_THE_FATES_TEM_MODE, true);
+                                    }
+                                    return true;
+                                })
                                 .resolveAction(StandardGameActions::resolveBleedAction))
                         .assignable(vampireWith("tem"))
                         .usable(readyWithBlood(3)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .bleed()
-                                .directed(true)
+                                .directed((game, actionView) -> {
+                                    if (actionView != null) {
+                                        actionView.set(Attributes.CHEAT_THE_FATES_TEM_MODE, true);
+                                    }
+                                    return true;
+                                })
                                 .resolveAction((game, action) -> {
                                     StandardGameActions.resolveBleedAction(game, action);
                                     action.actingMinion().set(Attributes.LOCKED, false);
@@ -1300,6 +967,7 @@ public final class ActionCardsCtoD {
         return CardBuilder.create(id)
                 .name("Chronicle of the Lost Tribe")
                 .type(CardTypes.ACTION)
+                .blackHand()
                 .unique()
                 .attributeEffect(Attributes.HAND_SIZE, 1)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1311,20 +979,25 @@ public final class ActionCardsCtoD {
                         .usable(isReadyAndUnlocked()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":steal")
                         .name("Chronicle of the Lost Tribe: Steal")
-                        .action(ActionDefinition.builder()
+                        .action(ActionDefinition.builder(id + ":steal")
                                 .directed(true)
                                 .resolveAction((game, action) -> {
                                     PlayerView ctrl = action.actingPlayer();
-                                    game.views()
-                                            .filter(v -> v.isInPlay() && !v.isContested()
-                                                    && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                                            .findFirst()
+                                    ActionCardHelpers.findActionSource(game, action)
+                                            .filter(v -> v.isInPlay() && !v.isAnyContested())
                                             .ifPresent(card -> MinionActionResolvers.transferPermanentControl(game, card, ctrl));
                                 }))
+                        .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                            av.set(Attributes.TARGET_CARD, src.id());
+                            if (src.controllerId() != null) {
+                                av.set(Attributes.TARGET_PLAYER, src.controllerId());
+                            }
+                        }))
                         .assignable(allOf(isVampire(), (game, s) -> LibraryCardSupport.capacityOf(s) > 4))
                         .usable((game, provider, subject) -> game != null
-                                && provider != null && provider.isInPlay() && !provider.isContested()
-                                && subject != null && isReadyAndUnlocked().test(game, subject)
+                                && provider != null && provider.isInPlay() && !provider.isAnyContested()
+                                && subject != null && inPhase(Phase.MINION).test(game, subject)
+                                && isReadyAndUnlocked().test(game, subject)
                                 && !provider.controllerId().equals(subject.controllerId())));
     }
 
@@ -1354,13 +1027,19 @@ public final class ActionCardsCtoD {
                         if (host == null) {
                             return current;
                         }
-                        String override = host.attachedViews().stream()
-                                .filter(a -> a.isInPlay() && !a.isContested()
-                                        && id.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
-                                .map(a -> a.optionalString(Attributes.CLAN).orElse(null))
-                                .filter(Objects::nonNull)
-                                .findFirst()
+                        View winning = host.attachedViews().stream()
+                                .filter(a -> a.isInPlay()
+                                        && !a.isAnyContested()
+                                        && !CombatModifier.isPermanentSuppressed(host.game(), a)
+                                        && (id.equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                        || "100527".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        && a.optionalString(Attributes.CLAN).isPresent())
+                                .max(Comparator.comparingInt(a -> a.optionalInteger("clanOverrideSeq", 0)))
                                 .orElse(null);
+                        if (winning == null || !id.equals(winning.optionalString(Attributes.CARD_ID).orElse(null))) {
+                            return current;
+                        }
+                        String override = winning.optionalString(Attributes.CLAN).orElse(null);
                         return override != null
                                 ? current.alter(override, "Clan Impersonation (" + override + ")")
                                 : current;
@@ -1372,10 +1051,13 @@ public final class ActionCardsCtoD {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     String clan = action.optionalString(Attributes.CLAN).orElse(null);
+                                    int seq = game.view().optionalInteger("clanOverrideCounter", 0) + 1;
+                                    game.view().set("clanOverrideCounter", seq);
                                     action.sourceCard().ifPresent(card -> {
                                         if (clan != null) {
                                             card.set(Attributes.CLAN, clan);
                                         }
+                                        card.set("clanOverrideSeq", seq);
                                     });
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
                                 }))
@@ -1395,14 +1077,17 @@ public final class ActionCardsCtoD {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder cleansingRitual(String id) {
-        BiPredicate<View, View> ownReadyVamp = (actor, v) -> isVampire().test(actor.game(), v)
-                && isReady().test(actor.game(), v)
+        BiPredicate<View, View> ownControlledVamp = (actor, v) -> isVampire().test(actor.game(), v)
+                && !v.isAnyContested()
+                && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
                 && actor.controllerId().equals(v.controllerId());
         BiPredicate<View, View> cardOnOwnAllyOrYounger = (actor, card) -> card.isInPlay()
-                && !card.isContested()
+                && !card.isAnyContested()
                 && card.attachedToId()
                 .flatMap(hid -> LibraryCardSupport.findView_ActionWave14(actor.game(), hid))
                 .filter(host -> isReady().test(actor.game(), host)
+                        && !host.isAnyContested()
                         && actor.controllerId().equals(host.controllerId())
                         && (isAlly().test(actor.game(), host)
                         || (isVampire().test(actor.game(), host)
@@ -1414,10 +1099,11 @@ public final class ActionCardsCtoD {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> action.targetMinion()
+                                        .filter(v -> v.isInPlay() && !v.isAnyContested())
                                         .ifPresent(v -> StandardGameActions.gainBloodCapped(v, 1))))
-                        .argument(LibraryCardSupport.actorScopedMinionArgument(ownReadyVamp))
+                        .argument(ActionCardHelpers.actorScopedMinionArgument(ownControlledVamp))
                         .assignable(vampireWith("dom"))
-                        .usable(allOf(readyWithBlood(1), LibraryCardSupport.existsActorScopedView(ownReadyVamp))))
+                        .usable(allOf(readyWithBlood(1), LibraryCardSupport.existsActorScopedView(ownControlledVamp))))
                 .gameAction(cleansingRitualObeAction(cardOnOwnAllyOrYounger, false))
                 .gameAction(cleansingRitualObeAction(cardOnOwnAllyOrYounger, true));
     }
@@ -1460,23 +1146,28 @@ public final class ActionCardsCtoD {
                                 .resolveAction((game, action) -> {
                                     PlayerView ctrl = action.actingPlayer();
                                     if (!ctrl.crypt().isEmpty()) {
-                                        ctrl.crypt().getFirst().moveTo(Region.UNCONTROLLED);
+                                        CardView drawn = ctrl.crypt().getFirst();
+                                        int nextUncIdx = ctrl.uncontrolled().size();
+                                        drawn.set(Attributes.INDEX, nextUncIdx);
+                                        drawn.moveTo(Region.UNCONTROLLED);
                                         ctrl.reconcile();
                                     }
                                 }))
                         .assignable(vampireWith("obf"))
-                        .usable(allOf(readyWithBlood(1),
-                                (game, s) -> !game.view().player(s.controllerId()).crypt().isEmpty())))
+                        // [LSJ 20060620]: Can be played even when crypt is empty (draw as much as you can).
+                        .usable(readyWithBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
                                         .flatMap(cid -> ActionCardHelpers.findView(game, cid))
+                                        .filter(unc -> unc.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                                         .ifPresent(unc -> unc.set(Attributes.BLOOD,
                                                 unc.optionalInteger(Attributes.BLOOD, 0) + 2))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                                .entityTypes(EntityType.CARD)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.UNCONTROLLED)
                                 .candidates(av -> youngerUncontrolledIds(av.game(), av.subject().orElse(null), null))
                                 .build())
                         .assignable(vampireWith("tem"))
@@ -1497,7 +1188,12 @@ public final class ActionCardsCtoD {
                         .use()
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> ActionCardHelpers.isAttachedReadyBearer(game, provider, subject)
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && game.view().phase() == Phase.MINION
+                                && game.view().currentWindow() == GameWindow.MINION_PHASE_ACTION
+                                && game.view().currentGameAction().isEmpty()
+                                && game.view().currentAction().isEmpty()
+                                && game.view().currentCombat().isEmpty()
                                 && provider.controllerId().equals(game.view().activePlayerId())
                                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                                 && subject.optionalBoolean(Attributes.LOCKED, false)
@@ -1530,6 +1226,7 @@ public final class ActionCardsCtoD {
 
     private static GameActionDefinitionBuilder commandTheLegionAction(boolean superior) {
         BiPredicate<View, View> candidateFilter = (actor, v) -> isReady().test(actor.game(), v)
+                && !v.isAnyContested()
                 && !v.id().equals(actor.id())
                 && (isAlly().test(actor.game(), v)
                 || (isVampire().test(actor.game(), v)
@@ -1537,16 +1234,21 @@ public final class ActionCardsCtoD {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
                         .directed(false)
+                        .variableBloodCost((game, action) -> ActionCardHelpers
+                                .parseUuidCsv(action.optionalString(Attributes.TARGET_MINIONS).orElse(""))
+                                .size() + 1)
                         .resolveAction((game, action) -> {
-                            List<UUID> targets = ActionCardHelpers.parseUuidCsv(action.optionalString(Attributes.TARGET_MINIONS).orElse(""));
-                            int cost = targets.size() + 1;
-                            ActionCardHelpers.burnUpToBlood(action.actingMinion(), cost);
+                            List<UUID> targets = ActionCardHelpers.parseUuidCsv(
+                                    action.optionalString(Attributes.TARGET_MINIONS).orElse(""));
                             for (UUID tid : targets) {
-                                ActionCardHelpers.findView(game, tid).ifPresent(t -> t.set(Attributes.LOCKED, true));
+                                ActionCardHelpers.findView(game, tid)
+                                        .filter(t -> isReady().test(game, t) && !t.isAnyContested())
+                                        .ifPresent(t -> t.set(Attributes.LOCKED, true));
                             }
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINIONS)
-                        .entityTypes(EntityType.CARD)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY)
                         .selections(1, 10)
                         .maxSelections(av -> av.subject()
                                 .map(s -> Math.max(1, s.optionalInteger(Attributes.BLOOD, 0) - 1))
@@ -1572,7 +1274,8 @@ public final class ActionCardsCtoD {
                             long olderCount = chosen.stream()
                                     .map(tid -> ActionCardHelpers.findView(av.game(), tid).orElse(null))
                                     .filter(Objects::nonNull)
-                                    .filter(v -> isVampire().test(av.game(), v) && ActionCardHelpers.capacityOf(v) >= ActionCardHelpers.capacityOf(actor))
+                                    .filter(v -> isVampire().test(av.game(), v)
+                                            && ActionCardHelpers.capacityOf(v) >= ActionCardHelpers.capacityOf(actor))
                                     .count();
                             return olderCount <= 1;
                         })
@@ -1604,11 +1307,14 @@ public final class ActionCardsCtoD {
                         .onPhaseBegin(Phase.UNLOCK)
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay() && !src.isContested())
+                                .filter(src -> src.isInPlay()
+                                        && !src.isAnyContested()
+                                        && !CombatModifier.isPermanentSuppressed(game, src))
                                 .filter(src -> Objects.equals(context.subjectId(), src.controllerId()))
                                 .ifPresent(src -> {
                                     src.attachedToId()
                                             .flatMap(bid -> LibraryCardSupport.findView_ActionWave14(game, bid))
+                                            .filter(bearer -> bearer.isInPlay() && !bearer.isAnyContested())
                                             .ifPresent(bearer -> {
                                                 int cap = LibraryCardSupport.capacityOf(bearer);
                                                 if (cap > bearer.optionalInteger(Attributes.BLOOD, 0)) {
@@ -1619,30 +1325,55 @@ public final class ActionCardsCtoD {
                                 })));
     }
 
+    private static List<View> matchingCondemnSinsTargets(Game game, View actor, Clan chosenClan) {
+        if (game == null || actor == null || chosenClan == null) {
+            return List.of();
+        }
+        int actorCap = LibraryCardSupport.capacityOf(actor);
+        return game.views()
+                .filter(v -> !v.isAnyContested()
+                        && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                        && isVampire().test(game, v)
+                        && hasClan(chosenClan).test(game, v)
+                        && LibraryCardSupport.capacityOf(v) < actorCap)
+                .toList();
+    }
+
     private static GameActionDefinitionBuilder condemnSinsAction(boolean superior) {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
                         .baseStealth(1)
-                        .directed(true)
+                        .directed((game, actionView) -> {
+                            if (game == null || actionView == null) {
+                                return true;
+                            }
+                            // [RTR 20081119] [ANK 20180917]: Directed at all Methuselahs controlling a chosen target.
+                            Clan chosenClan = actionView.optionalString(Attributes.CLAN)
+                                    .flatMap(Clan::fromName)
+                                    .orElse(null);
+                            Set<String> targetControllers = new LinkedHashSet<>();
+                            for (View v : matchingCondemnSinsTargets(game, actionView.actingMinion(), chosenClan)) {
+                                v.optionalId(Attributes.CONTROLLER).ifPresent(cid -> targetControllers.add(cid.toString()));
+                            }
+                            if (!targetControllers.isEmpty()) {
+                                actionView.set(Attributes.TARGET_PLAYERS, String.join(",", targetControllers));
+                            } else {
+                                // Directed at 0 other Methuselahs -> self-targeted / undirected blocking order.
+                                actionView.set(Attributes.TARGET_PLAYERS, actionView.actingPlayerId().toString());
+                            }
+                            return true;
+                        })
                         .resolveAction((game, action) -> {
                             Clan chosenClan = action.optionalString(Attributes.CLAN)
                                     .flatMap(Clan::fromName)
                                     .orElse(null);
-                            int actorCap = LibraryCardSupport.capacityOf(action.actingMinion());
-                            if (chosenClan == null) {
-                                return;
+                            for (View v : matchingCondemnSinsTargets(game, action.actingMinion(), chosenClan)) {
+                                v.set(Attributes.LOCKED, true);
+                                if (superior && v.optionalInteger(Attributes.BLOOD, 0) > 0) {
+                                    StandardGameActions.payBlood(v, 1);
+                                }
                             }
-                            game.views()
-                                    .filter(v -> isVampire().test(game, v) && isReady().test(game, v)
-                                            && hasClan(chosenClan).test(game, v)
-                                            && LibraryCardSupport.capacityOf(v) < actorCap)
-                                    .toList()
-                                    .forEach(v -> {
-                                        v.set(Attributes.LOCKED, true);
-                                        if (superior && v.optionalInteger(Attributes.BLOOD, 0) > 0) {
-                                            StandardGameActions.payBlood(v, 1);
-                                        }
-                                    });
                         }))
                 .argument(PoliticalReferendumActions.clanArgument(Attributes.CLAN))
                 .assignable(superior ? vampireWithSuperior("qui") : vampireWith("qui"))
@@ -1701,12 +1432,22 @@ public final class ActionCardsCtoD {
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
                             if (provider == null || !provider.isInPlay()
+                                    || provider.isAnyContested()
+                                    || CombatModifier.isPermanentSuppressed(game, provider)
                                     || !Objects.equals(provider.controllerId(), subject.id())) {
                                 return false;
                             }
                             UUID locId = provider.attachedToId().orElse(null);
                             return locId != null && game.view().currentAction()
-                                    .map(a -> locId.equals(a.optionalId(Attributes.TARGET_CARD).orElse(null)))
+                                    // [ANK 20260316] [LSJ 20041022]: Cannot be used during BLOCK_ATTEMPT or after ACTION_BLOCKED.
+                                    .filter(a -> a.isDirected()
+                                            && (a.state() == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                                            || a.state() == ActionState.MODIFY_ACTION
+                                            || a.state() == ActionState.SELECT_BLOCKERS
+                                            || a.state() == ActionState.BLOCKS_DECLINED))
+                                    .map(a -> locId.equals(a.optionalId(Attributes.TARGET_CARD)
+                                            .or(() -> a.optionalId(Attributes.TARGET))
+                                            .orElse(null)))
                                     .orElse(false);
                         }));
     }
@@ -1722,9 +1463,14 @@ public final class ActionCardsCtoD {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder consumeTheDead(String id) {
-        BiPredicate<Game, View> isWraithTarget = (game, v) -> v != null && v.isInPlay()
+        BiPredicate<View, View> isWraithTargetForActor = (actor, v) -> v != null
+                && actor != null
+                && v.isInPlay()
+                && !v.isAnyContested()
                 && isWraithView(v)
-                && ((isAlly().test(game, v) && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                && ((isAlly().test(actor.game(), v)
+                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !actor.controllerId().equals(v.controllerId()))
                 || isRetainerCard(v));
 
         return CardBuilder.create(id)
@@ -1743,11 +1489,13 @@ public final class ActionCardsCtoD {
                                     View target = action.optionalId(Attributes.TARGET_CARD)
                                             .flatMap(tid -> LibraryCardSupport.findView_ReactionWave18(game, tid))
                                             .orElse(null);
-                                    if (actor == null || target == null || !target.isInPlay()) {
+                                    if (actor == null || target == null || !target.isInPlay() || target.isAnyContested()) {
                                         return;
                                     }
                                     if (isAlly().test(game, target)) {
-                                        CombatView.createStandalone(game, actor.id(), target.id());
+                                        if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                            CombatView.createFromAction(game, action, actor.id(), target.id(), false);
+                                        }
                                     } else {
                                         StandardGameActions.burnPermanentToAshHeap(game, target);
                                     }
@@ -1755,14 +1503,21 @@ public final class ActionCardsCtoD {
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY, Region.IN_PLAY)
-                                .candidates(av -> av.game().views()
-                                        .filter(v -> isWraithTarget.test(av.game(), v))
-                                        .map(View::id)
-                                        .toList())
+                                .candidates(av -> {
+                                    View actor = av.subject().orElse(null);
+                                    if (actor == null) {
+                                        return List.of();
+                                    }
+                                    return av.game().views()
+                                            .filter(v -> isWraithTargetForActor.test(actor, v))
+                                            .map(View::id)
+                                            .toList();
+                                })
                                 .build())
                         .assignable(allOf(isVampire(), hasClan(Clan.NAGARAJA)))
                         .usable(allOf(isReadyAndUnlocked(),
-                                (game, subject) -> game.views().anyMatch(v -> isWraithTarget.test(game, v)))))
+                                (game, subject) -> subject != null
+                                        && game.views().anyMatch(v -> isWraithTargetForActor.test(subject, v)))))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":reaction")
                         .name("Consume the Dead (Remove Burned Minion from Game, Gain Blood)")
                         .use()
@@ -1771,7 +1526,7 @@ public final class ActionCardsCtoD {
                                 .regions(Region.READY, Region.TORPOR)
                                 .candidates(av -> av.game().view().currentCombat()
                                         .map(c -> List.of(c.actingMinionId(), c.defendingMinionId()).stream()
-                                                .filter(c::isBeingBurned)
+                                                .filter(mid -> isCombatBurnableForConsumeTheDead(c, mid))
                                                 .toList())
                                         .orElse(List.of()))
                                 .build())
@@ -1781,8 +1536,8 @@ public final class ActionCardsCtoD {
                                         .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
                                                 || c.step() == CombatStep.END_OF_ROUND
                                                 || c.step() == CombatStep.END_OF_COMBAT)
-                                        .map(c -> c.isBeingBurned(c.actingMinionId())
-                                                || c.isBeingBurned(c.defendingMinionId()))
+                                        .map(c -> isCombatBurnableForConsumeTheDead(c, c.actingMinionId())
+                                                || isCombatBurnableForConsumeTheDead(c, c.defendingMinionId()))
                                         .orElse(false)))
                         .evaluate((game, av) -> {
                             CombatView combat = game.view().mandatoryCurrentCombat();
@@ -1799,13 +1554,128 @@ public final class ActionCardsCtoD {
                             int gain = isVampire().test(game, target)
                                     ? 1
                                     : Math.max(0, allyOrRetainerCost(target)) + 1;
-                            LibraryCardSupport.addBlood(reactor, gain);
+                            StandardGameActions.gainBloodCapped(reactor, gain);
                             av.provider().ifPresent(card -> GameEventHandler.movePlayedCardToAshHeap(game, card));
                             String targetName = target.optionalCard().map(Card::name).orElse("minion");
                             game.view().appendActionLogDetail(
                                     av.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
                                     "removed " + targetName + " from game (+" + gain + " blood)");
-                        }));
+                        }))
+                .providedGameAction(consumeTheDeadNonCombatPrompt(id));
+    }
+
+    private static boolean isCombatBurnableForConsumeTheDead(CombatView combat, UUID minionId) {
+        return minionId != null
+                && combat.isBeingBurned(minionId)
+                && !minionId.equals(combat.optionalId(Attributes.PENDING_COMBAT_DIABLERIE_VICTIM).orElse(null))
+                && !minionId.equals(combat.optionalId(Attributes.AMARANTH_BLOOD_HUNT_VICTIM).orElse(null));
+    }
+
+    private static GameActionDefinitionBuilder consumeTheDeadNonCombatPrompt(String id) {
+        return GameActionDefinitionBuilder.create(id + ":burn_prompt")
+                .name("Consume the Dead: Remove Burned Minion or Retainer from Game")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
+                        .description("Choose a ready Nagaraja to play Consume the Dead, or PASS")
+                        .options(av -> {
+                            List<ArgumentPromptSpec.OptionItem> opts = new ArrayList<>();
+                            UUID ctrlId = av.controllerId();
+                            av.game().views()
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && !v.isAnyContested()
+                                            && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && isVampire().test(av.game(), v)
+                                            && hasClan(Clan.NAGARAJA).test(av.game(), v))
+                                    .forEach(nag -> opts.add(new ArgumentPromptSpec.OptionItem(
+                                            nag.id().toString(),
+                                            nag.optionalCard().map(Card::name).orElse("Nagaraja"))));
+                            opts.add(new ArgumentPromptSpec.OptionItem("PASS", "Decline Consume the Dead"));
+                            return opts;
+                        })
+                        .build())
+                .evaluate(ActionCardsCtoD::resolveConsumeTheDeadNonCombatPrompt);
+    }
+
+    private static void resolveConsumeTheDeadNonCombatPrompt(Game game, GameActionView av) {
+        View target = av.subject().orElse(null);
+        String choice = av.optionalString(Attributes.OPTION).orElse("PASS").trim();
+        PlayerView player = game.view().player(av.controllerId());
+        if (target == null || !target.isInPlay()) {
+            resumeParentActionAfterConsumePrompt(game, av);
+            return;
+        }
+        if (!"PASS".equalsIgnoreCase(choice) && player != null && !player.isOusted()) {
+            UUID nagarajaId = null;
+            try {
+                nagarajaId = UUID.fromString(choice);
+            } catch (IllegalArgumentException ignored) {
+                // fall through to decline
+            }
+            CardView handCard = player.hand().stream()
+                    .filter(c -> "100417".equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .findFirst()
+                    .orElse(null);
+            View reactor = nagarajaId != null && game.hasView(nagarajaId) ? game.getView(nagarajaId) : null;
+            if (handCard != null && reactor != null
+                    && reactor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !reactor.isAnyContested()
+                    && player.id().equals(reactor.optionalId(Attributes.CONTROLLER).orElse(null))
+                    && hasClan(Clan.NAGARAJA).test(game, reactor)) {
+                int gain = isVampire().test(game, target)
+                        ? 1
+                        : Math.max(0, allyOrRetainerCost(target)) + 1;
+                StandardGameActions.gainBloodCapped(reactor, gain);
+                GameEventHandler.movePlayedCardToAshHeap(game, handCard);
+                target.set("consumeTheDeadDeclinedBy", (String) null);
+                target.set("consumeTheDeadBurnMode", (String) null);
+                target.burn(Region.REMOVED);
+                resumeParentActionAfterConsumePrompt(game, av);
+                game.reconcile();
+                return;
+            }
+        }
+        String prevDeclined = target.optionalString("consumeTheDeadDeclinedBy").orElse("");
+        String nextDeclined = prevDeclined.isBlank()
+                ? av.controllerId().toString()
+                : prevDeclined + "," + av.controllerId();
+        target.set("consumeTheDeadDeclinedBy", nextDeclined);
+        String burnMode = target.optionalString("consumeTheDeadBurnMode").orElse("DIRECT");
+        if (net.vekn.vtes.effects.standard.ActionModifierReactionHelpers
+                .maybeInterceptConsumeTheDead(game, target, burnMode)) {
+            return;
+        }
+        target.set("consumeTheDeadDeclinedBy", (String) null);
+        target.set("consumeTheDeadBurnMode", (String) null);
+        target.set("consumeTheDeadResuming", true);
+        try {
+            if ("MINION_REGION".equals(burnMode)) {
+                game.queue().pushFirst(Events.changeMinionRegion(
+                        target.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
+            } else if ("BURN_EVENT".equals(burnMode)) {
+                game.queue().pushFirst(Events.burnPermanent(target.id(), Region.ASH_HEAP));
+            } else {
+                StandardGameActions.burnPermanentToAshHeap(game, target);
+            }
+        } finally {
+            if ("DIRECT".equals(burnMode)) {
+                target.set("consumeTheDeadResuming", (String) null);
+            }
+        }
+        if (!"DIRECT".equals(burnMode)) {
+            // Clear consumeTheDeadResuming once the queued event pops; handleBurnPermanent/handleChangeMinionRegion
+            // checks consumeTheDeadResuming before moving target out of play, and transient attributes reset on burn.
+            game.queue().push(Events.checkGameState());
+        }
+        resumeParentActionAfterConsumePrompt(game, av);
+    }
+
+    private static void resumeParentActionAfterConsumePrompt(Game game, GameActionView av) {
+        av.optionalId(Attributes.ACTION)
+                .filter(game::hasView)
+                .map(id -> game.getView(id, ActionView.class))
+                .filter(act -> act.state() == ActionState.RESOLVING)
+                .ifPresent(act -> game.queue().push(Events.resolveAction(act.id())));
     }
 
     private static List<View> controlledLocations(Game game, UUID controllerId) {
@@ -1830,20 +1700,30 @@ public final class ActionCardsCtoD {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(true)
-                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
-                                        .ifPresent(target -> {
-                                            int now = target.optionalInteger(Attributes.CORRUPTION_COUNTERS, 0) + 1;
-                                            target.set(Attributes.CORRUPTION_COUNTERS, now);
-                                            int threshold = isVampire().test(game, target)
-                                                    ? ActionCardHelpers.capacityOf_Wave20(target)
-                                                    : allyCost(target);
-                                            if (threshold > 0 && now >= threshold) {
-                                                target.set(Attributes.CORRUPTION_COUNTERS, 0);
-                                                target.set(Attributes.CONTROLLER, action.actingPlayerId());
-                                                game.reconcile();
-                                            }
-                                        })))
+                                .resolveAction((game, action) -> {
+                                    if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+                                        return;
+                                    }
+                                    action.optionalId(Attributes.TARGET_MINION)
+                                            .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                            .filter(target -> target.isInPlay() && !target.isAnyContested())
+                                            .ifPresent(target -> {
+                                                UUID actorCtrlId = action.actingPlayerId();
+                                                MinionActionResolvers.addCorruptionCounter(target, actorCtrlId, 1);
+                                                int now = MinionActionResolvers.corruptionCounters(target, actorCtrlId);
+                                                int threshold = isVampire().test(game, target)
+                                                        ? ActionCardHelpers.capacityOf_Wave20(target)
+                                                        : allyCost(target);
+                                                if (now >= threshold && !actorCtrlId.equals(target.controllerId())) {
+                                                    StandardGameActions.openFollowUpPrompt(
+                                                            game,
+                                                            StandardGameActions.CAVE_OF_APPLES_STEAL,
+                                                            actorCtrlId,
+                                                            target.id(),
+                                                            action.id());
+                                                }
+                                            });
+                                }))
                         .assignable(vampireOfClan(Clan.MINISTRY))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> !preyMinions(game, s.controllerId()).isEmpty()))
@@ -1864,8 +1744,10 @@ public final class ActionCardsCtoD {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder crypticMission(String id) {
-        BiPredicate<Game, View> validTarget = (game, v) -> v.isInPlay() && !v.isContested()
-                && ((isVampire().test(game, v) && isReady().test(game, v))
+        BiPredicate<Game, View> validTarget = (game, v) -> v.isInPlay() && !v.isAnyContested()
+                && ((isVampire().test(game, v)
+                && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR))
                 || (isAlly().test(game, v) && isReady().test(game, v))
                 || ActionCardHelpers.isRetainer(v));
         return ActionCardHelpers.actionCard(id, "Cryptic Mission", "tha", null, 0, false, false)
@@ -1916,21 +1798,26 @@ public final class ActionCardsCtoD {
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_PLAYER)
                                         .map(pid -> game.view().player(pid))
+                                        .filter(target -> !target.isOusted())
                                         .ifPresent(target -> {
                                             int discarded = 0;
                                             for (CardView card : List.copyOf(target.hand())) {
                                                 boolean allyOrRet = card.optionalCard()
-                                                        .map(c -> c.isAlly() || CardTypes.RETAINER.equalsIgnoreCase(c.get(Card.TYPE)))
+                                                        .map(c -> c.isAlly()
+                                                                || (c.get(Card.TYPE) != null
+                                                                && c.get(Card.TYPE).contains(CardTypes.RETAINER)))
                                                         .orElse(false);
                                                 if (allyOrRet) {
-                                                    card.moveTo(Region.ASH_HEAP);
+                                                    target.discardCard(card);
                                                     discarded++;
+                                                } else {
+                                                    card.set(Attributes.PRIVATE_PEEK_VIEWER, action.actingPlayerId());
                                                 }
                                             }
                                             target.reconcile();
                                             if (discarded > 0) {
-                                                int gained = discarded;
-                                                StandardGameActions.gainBloodCapped(action.actingMinion(), gained);
+                                                GameEventHandler.enqueueDrawToHandSize(game, target.id());
+                                                StandardGameActions.gainBloodCapped(action.actingMinion(), discarded);
                                             }
                                         })))
                         .argument(ActionCardHelpers.otherActivePlayerArgument())
@@ -1948,12 +1835,14 @@ public final class ActionCardsCtoD {
      */
     private static CardBuilder deepCoverAgent(String id) {
         return ActionCardHelpers.actionCard(id, "Deep Cover Agent", null, null, 0, 0, true, true)
+                .seraph()
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
                                         .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                        .filter(target -> isReady().test(game, target) && !target.isAnyContested())
                                         .ifPresent(target -> ActionCardHelpers.attachActionCardToView(game, action, target,
                                                 card -> card.set(Attributes.CONTROLLER, action.actingPlayerId())))))
                         .assignable(allOf(isVampire(), isSeraph()))
@@ -1964,22 +1853,37 @@ public final class ActionCardsCtoD {
                         .name("Deep Cover Agent: Look at Controller's Hand")
                         .use()
                         .assignable(isPlayer())
-                        .usable(allOf(isPlayer(), isActivePlayer(), (g, s) -> g.view().phase() == Phase.UNLOCK))
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
+                        .usable(allOf(
+                                isPlayer(),
+                                isActivePlayer(),
+                                inPhase(Phase.UNLOCK),
+                                inWindow(GameWindow.UNLOCK_PHASE),
+                                (g, s) -> g != null && g.view().currentGameAction().isEmpty()))
+                        .usable((game, provider, subject) -> provider != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && !provider.isUsedThisTurn()
                                 && Objects.equals(provider.controllerId(), subject.id()))
-                        .evaluate((game, av) -> av.provider().flatMap(View::attachedToId)
-                                .flatMap(hid -> ActionCardHelpers.findView_Wave20(game, hid))
-                                .ifPresent(host -> {
-                                    PlayerView hostCtrl = game.view().player(host.controllerId());
-                                    av.provider().ifPresent(p -> p.set(Attributes.OPTION,
-                                            "peek:" + hostCtrl.id() + ":" + hostCtrl.hand().size()));
-                                })))
-                .providedGameAction(ActionCardHelpers.burnCardAsDirectedAction(id, "Deep Cover Agent"));
+                        .evaluate((game, av) -> av.provider().ifPresent(p -> {
+                            p.markUsedThisTurn();
+                            p.attachedToId()
+                                    .flatMap(hid -> ActionCardHelpers.findView_Wave20(game, hid))
+                                    .ifPresent(host -> {
+                                        PlayerView hostCtrl = game.view().player(host.controllerId());
+                                        for (CardView hc : hostCtrl.hand()) {
+                                            hc.set(Attributes.PRIVATE_PEEK_VIEWER, p.controllerId());
+                                        }
+                                        p.set(Attributes.OPTION,
+                                                "peek:" + hostCtrl.id() + ":" + hostCtrl.hand().size());
+                                    });
+                        })))
+                .providedGameAction(ActionCardHelpers.burnCardByHostVampireAsDirectedAction(id, "Deep Cover Agent"));
     }
 
     /**
      * Builds {@code Defender of the Haven} ({@code 100517}): Tremere / Tremere antitribu, 1 blood,
-     * +1 stealth, max 1 per Gargoyle; attach to a Gargoyle with capacity > 4 for {@code +2}
+     * +1 stealth, max 1 per Gargoyle; attach to a slave Gargoyle with capacity > 4 for {@code +2}
      * intercept against directed actions.
      *
      * @param id KRCG card identifier
@@ -1988,7 +1892,9 @@ public final class ActionCardsCtoD {
     private static CardBuilder defenderOfTheHaven(String id) {
         BiPredicate<Game, View> bigGargoyle = (game, v) -> isVampire().test(game, v)
                 && isReady().test(game, v)
+                && !v.isAnyContested()
                 && hasClan(Clan.GARGOYLE).test(game, v)
+                && isSlave().test(game, v)
                 && ActionCardHelpers.capacityOf(v) > 4
                 && notHasAttachedCard(id).test(game, v);
         return CardBuilder.create(id)
@@ -2005,10 +1911,12 @@ public final class ActionCardsCtoD {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> action.targetMinion()
+                                        .filter(garg -> bigGargoyle.test(game, garg))
                                         .ifPresent(garg -> action.sourceCard().ifPresent(card -> {
                                             card.moveTo(Region.IN_PLAY);
                                             garg.attachView(card);
                                             action.actingPlayer().reconcile();
+                                            game.reconcile();
                                         }))))
                         .argument(ActionCardHelpers.inPlayMinionArgument_Wave16(bigGargoyle))
                         .assignable(anyOf(vampireOfClan(Clan.TREMERE), vampireOfClan(Clan.TREMERE_ANTITRIBU)))
@@ -2037,19 +1945,18 @@ public final class ActionCardsCtoD {
                     }
 
                     @Override
-                    public Value<String> alter(View host, Value<String> current) {
-                        if (host == null) {
+                    public Value<String> alter(View provider, View host, Value<String> current) {
+                        if (provider == null || host == null || !provider.isInPlay()
+                                || provider.isAnyContested()
+                                || CombatModifier.isPermanentSuppressed(host.game(), provider)
+                                || !Optional.of(host.id()).equals(provider.attachedToId())) {
                             return current;
                         }
-                        int bonus = host.attachedViews().stream()
-                                .filter(a -> a.isInPlay() && !a.isContested()
-                                        && id.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
-                                .mapToInt(a -> a.optionalInteger(Attributes.BLOOD, 0))
-                                .sum();
+                        int bonus = provider.optionalInteger(Attributes.COUNTERS, 0);
                         if (bonus <= 0) {
                             return current;
                         }
-                        int base = Integer.parseInt(current.value());
+                        int base = ActionCardHelpers.parseInt(current.value(), 0);
                         return current.alter(String.valueOf(base + bonus), "Despiral (+" + bonus + " bleed)");
                     }
                 })
@@ -2059,34 +1966,27 @@ public final class ActionCardsCtoD {
                                 .directed(false)
                                 .resolveAction((game, action) -> {
                                     ActionCardHelpers.attachPlayedActionToActor(game, action);
-                                    action.sourceCard().ifPresent(card -> card.set(Attributes.BLOOD, 1));
+                                    action.sourceCard().ifPresent(card -> card.set(Attributes.COUNTERS, 1));
                                 }))
                         .assignable(vampireOfClan(Clan.ISHTARRI))
                         .usable(readyWithBlood(1)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":add_counter")
                         .name("Despiral: Add Counter")
-                        .action(ActionDefinition.builder()
+                        .action(ActionDefinition.builder(id + ":add_counter")
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> {
-                                    View actor = action.actingMinion();
-                                    actor
-                                            .attachedViews().stream()
-                                            .filter(a -> a.isInPlay() && !a.isContested()
-                                                    && id.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
-                                            .findFirst()
-                                            .ifPresent(card -> {
-                                                int x = card.optionalInteger(Attributes.BLOOD, 0);
-                                                if (actor.optionalInteger(Attributes.BLOOD, 0) >= x) {
-                                                    ActionCardHelpers.burnUpToBlood(actor, x);
-                                                    card.set(Attributes.BLOOD, x + 1);
-                                                }
-                                            });
-                                }))
+                                .variableBloodCost((game, action) -> action.sourceCard()
+                                        .map(card -> card.optionalInteger(Attributes.COUNTERS, 0))
+                                        .orElse(0))
+                                .resolveAction((game, action) -> action.sourceCard()
+                                        .filter(card -> card.isInPlay() && !card.isAnyContested())
+                                        .ifPresent(card -> card.set(Attributes.COUNTERS,
+                                                card.optionalInteger(Attributes.COUNTERS, 0) + 1))))
                         .assignable(vampireOfClan(Clan.ISHTARRI))
                         .usable((game, provider, subject) -> isAttachedReadyUnlockedBearer(game, provider, subject)
-                                && subject.optionalInteger(Attributes.BLOOD, 0)
-                                >= provider.optionalInteger(Attributes.BLOOD, 0)));
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && inPhase(Phase.MINION).test(game, subject)
+                                && canPayBlood(provider.optionalInteger(Attributes.COUNTERS, 0)).test(game, subject)));
     }
 
     /**
@@ -2104,7 +2004,17 @@ public final class ActionCardsCtoD {
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
                                         .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
-                                        .ifPresent(target -> target.set(Attributes.CANNOT_BLOCK_CLAN, "Nosferatu"))))
+                                        .filter(target -> target.isInPlay() && !target.isAnyContested())
+                                        .ifPresent(target -> {
+                                            String existing = target.optionalString(Attributes.CANNOT_BLOCK_CLAN_EOT).orElse("");
+                                            if (existing.isBlank()) {
+                                                target.set(Attributes.CANNOT_BLOCK_CLAN_EOT, "Nosferatu");
+                                            } else if (Arrays.stream(existing.split(","))
+                                                    .map(String::trim)
+                                                    .noneMatch("Nosferatu"::equalsIgnoreCase)) {
+                                                target.set(Attributes.CANNOT_BLOCK_CLAN_EOT, existing + ",Nosferatu");
+                                            }
+                                        })))
                         .assignable(vampireOfClan(Clan.NOSFERATU))
                         .usable(readyWithBlood(1))
                         .argument(ActionCardHelpers.anyReadyMinionArg()));
@@ -2113,7 +2023,7 @@ public final class ActionCardsCtoD {
     /**
      * Builds {@code Disciple of Lazarus} ({@code 100552}): Harbinger of Skulls, +1 stealth; add 2
      * blood to a younger Harbinger of Skulls in uncontrolled region OR search crypt for a
-     * Harbinger of Skulls and move them to uncontrolled region.
+     * Harbinger of Skulls, reveal them, and move them to uncontrolled region (shuffle afterward).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -2126,10 +2036,12 @@ public final class ActionCardsCtoD {
                                 .directed(false)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
                                         .flatMap(cid -> ActionCardHelpers.findView(game, cid))
+                                        .filter(unc -> unc.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                                         .ifPresent(unc -> unc.set(Attributes.BLOOD,
                                                 unc.optionalInteger(Attributes.BLOOD, 0) + 2))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                                .entityTypes(EntityType.CARD)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
+                                .regions(Region.UNCONTROLLED)
                                 .candidates(av -> youngerUncontrolledIds(
                                         av.game(), av.subject().orElse(null), "Harbinger of Skulls"))
                                 .build())
@@ -2140,21 +2052,65 @@ public final class ActionCardsCtoD {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(false)
-                                .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
-                                        .flatMap(cid -> ActionCardHelpers.findView(game, cid))
-                                        .ifPresent(card -> {
-                                            card.moveTo(Region.UNCONTROLLED);
-                                            action.actingPlayer().reconcile();
-                                        })))
+                                .resolveAction((game, action) -> {
+                                    if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+                                        return;
+                                    }
+                                    PlayerView ctrl = action.actingPlayer();
+                                    List<UUID> matches = ActionCardHelpers.cryptMatchingIds(game, ctrl.id(),
+                                            c -> "Harbinger of Skulls".equalsIgnoreCase(c.get(Card.CLAN)));
+                                    if (matches.isEmpty()) {
+                                        shufflePlayerCrypt(ctrl);
+                                        return;
+                                    }
+                                    StandardGameActions.openFollowUpPrompt(
+                                            game, id + ":crypt_search", ctrl.id(), ctrl.id(), action.id());
+                                }))
+                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
+                        .usable(isReadyAndUnlocked()))
+                .providedGameAction(GameActionDefinitionBuilder.create(id + ":crypt_search")
+                        .name("Disciple of Lazarus: Choose Harbinger of Skulls from Crypt")
+                        .use()
+                        .usable((game, subject) -> false)
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .entityTypes(EntityType.CARD)
+                                .regions(Region.CRYPT)
                                 .candidates(av -> ActionCardHelpers.cryptMatchingIds(av.game(), av.controllerId(),
                                         c -> "Harbinger of Skulls".equalsIgnoreCase(c.get(Card.CLAN))))
                                 .build())
-                        .assignable(vampireOfClan(Clan.HARBINGER_OF_SKULLS))
-                        .usable(allOf(isReadyAndUnlocked(),
-                                (game, s) -> !ActionCardHelpers.cryptMatchingIds(game, s.controllerId(),
-                                        c -> "Harbinger of Skulls".equalsIgnoreCase(c.get(Card.CLAN))).isEmpty())));
+                        .evaluate((game, av) -> {
+                            PlayerView ctrl = game.view().player(av.controllerId());
+                            av.optionalId(Attributes.TARGET_CARD)
+                                    .flatMap(cid -> ActionCardHelpers.findView(game, cid))
+                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.CRYPT
+                                            && ctrl.id().equals(c.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .ifPresent(card -> {
+                                        game.view().set(Attributes.LAST_REVEALED_CARD, card.id());
+                                        card.set(Attributes.INDEX, ctrl.uncontrolled().size());
+                                        card.moveTo(Region.UNCONTROLLED);
+                                    });
+                            shufflePlayerCrypt(ctrl);
+                            av.optionalId(Attributes.ACTION)
+                                    .filter(game::hasView)
+                                    .map(aid -> game.getView(aid, ActionView.class))
+                                    .ifPresent(act -> {
+                                        act.set(Attributes.FOLLOWUP_DONE, true);
+                                        game.queue().push(Events.resolveAction(act.id()));
+                                    });
+                        }));
+    }
+
+    private static void shufflePlayerCrypt(PlayerView player) {
+        if (player == null) {
+            return;
+        }
+        player.reconcile();
+        List<CardView> crypt = new ArrayList<>(player.crypt());
+        Collections.shuffle(crypt);
+        for (int i = 0; i < crypt.size(); i++) {
+            crypt.get(i).set(Attributes.INDEX, i);
+        }
+        player.reconcile();
     }
 
     private static GameActionDefinitionBuilder dismembermentMode(
@@ -2162,36 +2118,39 @@ public final class ActionCardsCtoD {
         return GameActionDefinitionBuilder.create()
                 .action(ActionDefinition.builder()
                         .directed(true)
-                        .resolveAction((game, action) -> action.targetMinion().ifPresent(victim -> {
-                            Clan victimClan = evaluatedClan(victim).orElse(null);
-                            UUID victimCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
-                            game.queue().push(Events.changeMinionRegion(
-                                    victim.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
-                            if (victimClan != null) {
-                                game.views()
-                                        .filter(v -> v.isInPlay() && !v.isContested())
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                                        .filter(v -> isVampire().test(game, v) && hasClan(victimClan).test(game, v))
-                                        .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
-                                        .forEach(v -> StandardGameActions.payBlood(v, 1));
-                            }
-                            if (burnPool && victimCtrlId != null) {
-                                PlayerView ctrl = game.view().player(victimCtrlId);
-                                if (!ctrl.isOusted()) {
-                                    StandardGameActions.payPool(game, ctrl, 1);
-                                }
-                            }
-                        })))
+                        .resolveAction((game, action) -> action.targetMinion()
+                                // [ANK 20210124]: Fizzles with no effect if target is no longer a titled vampire in torpor.
+                                .filter(victim -> titledInTorpor.test(game, victim) && !victim.isAnyContested())
+                                .ifPresent(victim -> {
+                                    Clan victimClan = evaluatedClan(victim).orElse(null);
+                                    UUID victimCtrlId = victim.optionalId(Attributes.CONTROLLER).orElse(null);
+                                    game.queue().push(Events.changeMinionRegion(
+                                            victim.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
+                                    if (victimClan != null) {
+                                        game.views()
+                                                .filter(v -> v.isInPlay() && !v.isAnyContested())
+                                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                                .filter(v -> isVampire().test(game, v) && hasClan(victimClan).test(game, v))
+                                                .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
+                                                .forEach(v -> StandardGameActions.payBlood(v, 1));
+                                    }
+                                    if (burnPool && victimCtrlId != null) {
+                                        PlayerView ctrl = game.view().player(victimCtrlId);
+                                        if (!ctrl.isOusted()) {
+                                            StandardGameActions.payPool(game, ctrl, 1);
+                                        }
+                                    }
+                                })))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.TORPOR)
                         .candidates(av -> av.game().views()
-                                .filter(v -> titledInTorpor.test(av.game(), v))
+                                .filter(v -> titledInTorpor.test(av.game(), v) && !v.isAnyContested())
                                 .map(View::id)
                                 .toList())
                         .build())
                 .assignable(assignable)
-                .usable(allOf(readyWithBlood(1), existsViewMatching(titledInTorpor)));
+                .usable(allOf(readyWithBlood(1), existsViewMatching(allOf(titledInTorpor, notAnyContested()))));
     }
 
     /**
@@ -2279,10 +2238,119 @@ public final class ActionCardsCtoD {
                                 .combatCarryover(CombatCarryoverSpec.onBlocked(
                                         CombatCarryoverSpec.Target.DEFENDING_MINION, id + ":blocker_press"))
                                 .resolveAction(StandardGameActions::resolveEnterCombatAction))
-                        .argument(ActionCardHelpers.otherReadyMinionArgument((actor, target) -> isMinion().test(actor.game(), target)))
+                        .argument(ActionCardHelpers.otherReadyMinionArgument((actor, target) ->
+                                isMinion().test(actor.game(), target)
+                                        && !actor.controllerId().equals(target.controllerId())))
                         .assignable(allOf(isMinion(), hasFlight))
                         .usable(allOf(isReadyAndUnlocked(),
-                                ActionCardHelpers.existsOtherReadyMinion((actor, target) -> isMinion().test(actor.game(), target)))));
+                                ActionCardHelpers.existsOtherReadyMinion((actor, target) ->
+                                        isMinion().test(actor.game(), target)
+                                                && !actor.controllerId().equals(target.controllerId())))));
+    }
+
+    private static List<View> eligibleEquipmentLocationBearers(Game game, UUID controllerId, View location) {
+        String locCardId = location != null ? location.optionalString(Attributes.CARD_ID).orElse(null) : null;
+        boolean maxOneLivingManse = "101114".equals(locCardId);
+        return game.views()
+                .filter(v -> !v.isAnyContested()
+                        && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && isMinion().test(game, v)
+                        && !v.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+                        && !v.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                        && (!maxOneLivingManse || notHasAttachedCard("101114").test(game, v)))
+                .toList();
+    }
+
+    private static void attachStolenEquipmentLocationToBearer(
+            Game game, View loc, PlayerView newController, View newBearer) {
+        UUID prevCtrlId = loc.optionalId(Attributes.CONTROLLER).orElse(null);
+        loc.attachedTo().ifPresent(oldHost -> {
+            oldHost.detachView(loc);
+            oldHost.reconcile();
+        });
+        if (prevCtrlId != null && game.hasView(prevCtrlId)) {
+            game.view().player(prevCtrlId).detachView(loc);
+        }
+        loc.set(Attributes.CONTROLLER, newController.id());
+        if (loc.optionalEnum(Attributes.REGION, Region.class, null) != Region.IN_PLAY) {
+            loc.moveTo(Region.IN_PLAY);
+        }
+        newBearer.attachView(loc);
+        game.checkContest(loc);
+        loc.syncProvidedGameActions();
+        if (prevCtrlId != null && !prevCtrlId.equals(newController.id()) && game.hasView(prevCtrlId)) {
+            game.view().player(prevCtrlId).reconcile();
+        }
+        newBearer.reconcile();
+        newController.reconcile();
+    }
+
+    private static void resolveDominateKineStealLocation(Game game, ActionView action) {
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+            return;
+        }
+        View loc = action.optionalId(Attributes.TARGET_CARD)
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(v -> v.isInPlay() && !v.isAnyContested() && isLocationPermanent().test(game, v))
+                .orElse(null);
+        if (loc == null) {
+            return;
+        }
+        PlayerView newCtrl = action.actingPlayer();
+        boolean isEquipmentLoc = loc.optionalCard()
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)) && c.isLocation())
+                .orElse(false);
+        if (!isEquipmentLoc) {
+            StandardGameActions.transferPermanentControl(game, loc, newCtrl);
+            return;
+        }
+        // [RTR 19960112] [RTR 19980623]: Equipment representing a location is placed on any minion
+        // controlled by the new controller.
+        List<View> bearers = eligibleEquipmentLocationBearers(game, newCtrl.id(), loc);
+        if (bearers.isEmpty()) {
+            StandardGameActions.transferPermanentControl(game, loc, newCtrl);
+        } else if (bearers.size() == 1) {
+            attachStolenEquipmentLocationToBearer(game, loc, newCtrl, bearers.getFirst());
+        } else {
+            StandardGameActions.openFollowUpPrompt(
+                    game, "100573:choose_bearer", newCtrl.id(), loc.id(), action.id());
+        }
+    }
+
+    private static GameActionDefinitionBuilder dominateKineChooseBearerPrompt(String id) {
+        return GameActionDefinitionBuilder.create(id + ":choose_bearer")
+                .name("Dominate Kine: Choose Minion for Stolen Equipment Location")
+                .use()
+                .usable((game, subject) -> false)
+                .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .entityTypes(EntityType.MINION, EntityType.CARD)
+                        .regions(Region.READY, Region.TORPOR)
+                        .candidates(av -> eligibleEquipmentLocationBearers(
+                                av.game(), av.controllerId(), av.subject().orElse(null)).stream()
+                                .map(View::id)
+                                .toList())
+                        .build())
+                .evaluate((game, av) -> {
+                    View loc = av.subject().orElse(null);
+                    PlayerView newCtrl = game.view().player(av.controllerId());
+                    View bearer = av.optionalId(Attributes.TARGET_MINION)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .orElse(null);
+                    if (loc != null && loc.isInPlay() && newCtrl != null && !newCtrl.isOusted() && bearer != null) {
+                        attachStolenEquipmentLocationToBearer(game, loc, newCtrl, bearer);
+                    }
+                    av.optionalId(Attributes.ACTION)
+                            .filter(game::hasView)
+                            .map(aid -> game.getView(aid, ActionView.class))
+                            .ifPresent(act -> {
+                                act.set(Attributes.FOLLOWUP_DONE, true);
+                                game.queue().push(Events.resolveAction(act.id()));
+                            });
+                });
     }
 
     /**
@@ -2303,18 +2371,22 @@ public final class ActionCardsCtoD {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(true)
-                                .resolveAction((game, action) -> action.targetMinion().ifPresent(target ->
-                                        action.sourceCard().ifPresent(card -> {
+                                .resolveAction((game, action) -> action.targetMinion()
+                                        .filter(target -> isReady().test(game, target) && !target.isAnyContested())
+                                        .ifPresent(target -> action.sourceCard().ifPresent(card -> {
+                                            card.set(Attributes.CONTROLLER, action.actingPlayerId());
                                             card.moveTo(Region.IN_PLAY);
                                             target.attachView(card);
                                             card.syncProvidedGameActions();
                                             game.reconcile();
                                         }))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                                .entityTypes(EntityType.MINION)
+                                .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
-                                        .filter(v -> isMinion().test(av.game(), v) && isReady().test(av.game(), v))
+                                        .filter(v -> isMinion().test(av.game(), v)
+                                                && isReady().test(av.game(), v)
+                                                && !v.isAnyContested())
                                         .map(View::id)
                                         .toList())
                                 .build())
@@ -2327,8 +2399,13 @@ public final class ActionCardsCtoD {
                         .assignable(isPlayer())
                         .usable(allOf(isPlayer(), hasActiveAction()))
                         .usable((game, provider, subject) -> provider != null && subject != null
+                                && provider.isInPlay()
+                                && !provider.isAnyContested()
+                                && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && providerControlledBySubject().test(game, provider, subject)
                                 && game.view().currentAction()
+                                .filter(a -> isPreResolutionActionWindow(a)
+                                        && Optional.of(subject.id()).equals(a.impulsePlayerId()))
                                 .map(a -> Optional.of(a.actingMinionId())
                                         .equals(provider.optionalId(Attributes.ATTACHED_TO)))
                                 .orElse(false))
@@ -2338,13 +2415,29 @@ public final class ActionCardsCtoD {
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> reduceActionStealthToZero(action)))
                         .assignable(vampireWithSuperior("chi"))
-                        .usable(allOf(readyToReactWithBlood(1), hasActiveAction())));
+                        .usable(allOf(
+                                readyToReactWithBlood(1),
+                                hasActiveAction(),
+                                (game, subject) -> game.view().currentAction()
+                                        .map(a -> isPreResolutionActionWindow(a)
+                                                && !subject.controllerId().equals(a.actingPlayerId()))
+                                        .orElse(false))));
+    }
+
+    private static boolean isPreResolutionActionWindow(ActionView action) {
+        ActionState s = action.state();
+        return s == ActionState.AS_THE_ACTION_IS_ANNOUNCED
+                || s == ActionState.MODIFY_ACTION
+                || s == ActionState.SELECT_BLOCKERS
+                || s == ActionState.BLOCK_ATTEMPT
+                || s == ActionState.ACTION_BLOCKED
+                || s == ActionState.BLOCKS_DECLINED;
     }
 
     /**
      * Builds {@code Dream World} ({@code 100587}): {@code [pre]} D bleed at +1 bleed;
-     * {@code [PRE]} +1 stealth: each of your minions gets +1 bleed for remainder of turn (once
-     * per turn at superior).
+     * {@code [PRE]} +1 stealth: each of your minions gets +1 bleed for remainder of turn or until
+     * a bleed action is blocked (only one Dream World can be played at superior each turn).
      *
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
@@ -2370,6 +2463,8 @@ public final class ActionCardsCtoD {
                     @Override
                     public Value<String> alter(View provider, View host, Value<String> current) {
                         if (provider == null || host == null || !provider.isInPlay()
+                                || provider.isAnyContested()
+                                || CombatModifier.isPermanentSuppressed(provider.game(), provider)
                                 || !Objects.equals(provider.controllerId(), host.controllerId())
                                 || !isMinion().test(provider.game(), host)) {
                             return current;
@@ -2390,8 +2485,18 @@ public final class ActionCardsCtoD {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> ActionCardHelpers.putActionCardInPlayOnController(game, action, null)))
+                        .evaluate((game, av) -> game.view().set(Attributes.DREAM_WORLD_SUPERIOR_PLAYED_TURN, true))
                         .assignable(vampireWithSuperior("pre"))
-                        .usable(isReadyAndUnlocked()))
+                        .usable(allOf(
+                                isReadyAndUnlocked(),
+                                (game, subject) -> game != null
+                                        && !game.view().optionalBoolean(Attributes.DREAM_WORLD_SUPERIOR_PLAYED_TURN, false))))
+                .trigger(TriggerDefinitionBuilder.create(id + ":burn_discard_end")
+                        .onPhaseEnd(Phase.DISCARD)
+                        .matchSubject(false)
+                        .effect((game, trigger, context) -> trigger.source(game)
+                                .filter(View::isInPlay)
+                                .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
                 .trigger(TriggerDefinitionBuilder.create(id + ":burn_eot")
                         .onPhaseBegin(Phase.UNLOCK)
                         .matchSubject(false)
@@ -2439,12 +2544,8 @@ public final class ActionCardsCtoD {
     private static void removeTargetFromGame(Game game, ActionView action) {
         action.optionalId(Attributes.TARGET_CARD)
                 .flatMap(cid -> ActionCardHelpers.findView_Wave20(game, cid))
-                .ifPresent(v -> {
-                    if (v instanceof CardView cv) {
-                        cv.moveTo(Region.REMOVED);
-                        game.reconcile();
-                    }
-                });
+                .filter(v -> v.isInPlay() && !v.isAnyContested())
+                .ifPresent(v -> v.burn(Region.REMOVED));
     }
 
     /**

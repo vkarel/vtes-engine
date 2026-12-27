@@ -309,6 +309,27 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns {@code true} if this action intentionally targets a card in {@link Region#ASH_HEAP}
+     * (so asynchronous participant validation does not fail the action when the target resides in
+     * an ash heap).
+     *
+     * @return {@code true} if ash-heap targets are valid
+     */
+    default boolean allowsAshHeapTarget() {
+        return false;
+    }
+
+    /**
+     * Returns the minimum vampire capacity explicitly required by this action
+     * ({@code [LSJ 20080604]}), or {@code 0} if none.
+     *
+     * @return minimum required capacity, or {@code 0}
+     */
+    default int requiredMinCapacity() {
+        return 0;
+    }
+
+    /**
      * Callback invoked immediately after a minion action is successfully blocked, before combat
      * starts (or before skipped combat completes).
      */
@@ -405,6 +426,8 @@ public interface ActionDefinition {
         private Sect requiredSect;
         private Set<Sect> requiredSects = Set.of();
         private boolean requiresTitled;
+        private int requiredMinCapacity;
+        private boolean allowsAshHeapTarget;
         private Region requiredActorRegion = Region.READY;
         private boolean skipsCombatOnBlock;
         private String referendumDefinitionId;
@@ -913,6 +936,28 @@ public interface ActionDefinition {
         }
 
         /**
+         * Tags this action as explicitly requiring at least the specified vampire capacity
+         * ({@code [LSJ 20080604]}).
+         *
+         * @param minCapacity minimum capacity required ({@code <= 0} clears)
+         * @return this builder
+         */
+        public Builder requiredMinCapacity(int minCapacity) {
+            this.requiredMinCapacity = Math.max(0, minCapacity);
+            return this;
+        }
+
+        /**
+         * Marks this action as intentionally targeting a card in {@link Region#ASH_HEAP}.
+         *
+         * @return this builder
+         */
+        public Builder allowsAshHeapTarget() {
+            this.allowsAshHeapTarget = true;
+            return this;
+        }
+
+        /**
          * Builds and returns a new immutable {@link ActionDefinition} instance.
          *
          * @return the constructed action definition
@@ -934,6 +979,8 @@ public interface ActionDefinition {
             final Sect reqSect = this.requiredSect;
             final Set<Sect> reqSects = this.requiredSects;
             final boolean reqTitled = this.requiresTitled;
+            final int reqMinCap = this.requiredMinCapacity;
+            final boolean ashHeapTargetAllowed = this.allowsAshHeapTarget;
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
             final ToIntBiFunction<Game, ActionView> dynamicStealth = this.baseStealthFn;
@@ -1121,6 +1168,16 @@ public interface ActionDefinition {
                 @Override
                 public Region requiredActorRegion() {
                     return actorRegion;
+                }
+
+                @Override
+                public boolean allowsAshHeapTarget() {
+                    return ashHeapTargetAllowed;
+                }
+
+                @Override
+                public int requiredMinCapacity() {
+                    return reqMinCap;
                 }
 
                 @Override

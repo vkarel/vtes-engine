@@ -132,10 +132,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             }
         }
         if (Attributes.BLOOD.equals(attribute) && current != null && value != null
-                && isInPlay() && !isContested()
-                && attachedViews.stream().anyMatch(v -> v.isInPlay()
-                && !v.isContested()
-                && "101518".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                && isInPlay() && !isAnyContested()
+                && (attachedViews.stream().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                && "101518".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                || booleanValue(Attributes.CANNOT_GAIN_BLOOD, false).value())) {
             try {
                 if (Integer.parseInt(value) > Integer.parseInt(current)) {
                     return;
@@ -544,6 +546,44 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 && optionalInteger(Attributes.CAPACITY, 0) <= 0) {
             set(Attributes.CAPACITY, 1);
         }
+        if (currentRegion == Region.ASH_HEAP && region != Region.ASH_HEAP
+                && optionalBoolean(Attributes.BURNED_FROM_PLAY, false)) {
+            set(Attributes.BURNED_FROM_PLAY, (String) null);
+        }
+        // Consignment to Duat [SER] (100415): burn if the acting minion leaves the ready region.
+        // Dual Form [PRO] (100592) [LSJ 20050117]: if any member of the Dual Form chain leaves
+        // the ready region, burn all other members without recursive burning.
+        if (currentRegion == Region.READY && region != Region.READY && region != Region.CONTESTED
+                && game() != null) {
+            game().views()
+                    .filter(v -> v.isInPlay()
+                            && "100415".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && Optional.of(id()).equals(v.optionalId(Attributes.ACTING_MINION)))
+                    .toList()
+                    .forEach(duat -> net.vekn.vtes.effects.standard.StandardGameActions
+                            .burnPermanentToAshHeap(game(), duat));
+            String dualFormGroup = optionalString(Attributes.DUAL_FORM_GROUP).orElse("");
+            if (!dualFormGroup.isBlank() && !optionalBoolean("dualFormBurning", false)) {
+                set(Attributes.DUAL_FORM_GROUP, (String) null);
+                List<View> chainPeers = game().views()
+                        .filter(v -> !v.id().equals(id())
+                                && v.isInPlay()
+                                && dualFormGroup.equals(v.optionalString(Attributes.DUAL_FORM_GROUP).orElse(null)))
+                        .toList();
+                for (View peer : chainPeers) {
+                    peer.set("dualFormBurning", true);
+                    peer.set(Attributes.DUAL_FORM_GROUP, (String) null);
+                }
+                for (View peer : chainPeers) {
+                    try {
+                        net.vekn.vtes.effects.standard.StandardGameActions
+                                .burnPermanentToAshHeap(game(), peer);
+                    } finally {
+                        peer.set("dualFormBurning", (String) null);
+                    }
+                }
+            }
+        }
         // Bauble (100142): record when the equipped minion leaves the controlled region.
         if ((currentRegion == Region.READY || currentRegion == Region.TORPOR)
                 && region != Region.READY && region != Region.TORPOR && region != Region.CONTESTED
@@ -554,8 +594,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                             && Optional.of(id()).equals(v.optionalId(Attributes.BAUBLE_EQUIPPED_MINION)))
                     .forEach(bauble -> bauble.set(Attributes.BAUBLE_LEFT_CONTROLLED, true));
         }
-        if (region == Region.ASH_HEAP || region == Region.REMOVED
-                || region == Region.HAND || region == Region.LIBRARY) {
+        if ((region == Region.ASH_HEAP || region == Region.REMOVED
+                || region == Region.HAND || region == Region.LIBRARY)
+                && optionalString(Attributes.DESCENT_PRIOR_REGION).isEmpty()) {
             if (optionalBoolean(Attributes.PROGENY_VAMPIRE, false)) {
                 set(Attributes.PROGENY_VAMPIRE, (String) null);
             }
@@ -565,6 +606,19 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             }
             if (optionalBoolean(Attributes.BECAME_VAMPIRE, false)) {
                 set(Attributes.BECAME_VAMPIRE, (String) null);
+            }
+            if (optionalString(Attributes.CHAIN_OF_COMMAND_GROUP).isPresent()) {
+                set(Attributes.CHAIN_OF_COMMAND_GROUP, (String) null);
+                set(Attributes.CHAIN_OF_COMMAND_BLED, (String) null);
+            }
+            if (optionalString(Attributes.DUAL_FORM_GROUP).isPresent()) {
+                set(Attributes.DUAL_FORM_GROUP, (String) null);
+            }
+            if (optionalInteger(Attributes.GRASP_THE_GHOSTLY_PATHOS).isPresent()) {
+                set(Attributes.GRASP_THE_GHOSTLY_PATHOS, (String) null);
+            }
+            if (optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false) && region != Region.REMOVED) {
+                set(Attributes.GIFT_OF_PROTEUS_STORED, (String) null);
             }
         }
         if (region == Region.ASH_HEAP && currentRegion != Region.ASH_HEAP && game() != null) {
@@ -608,12 +662,16 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     attached.moveTo(Region.UNCONTROLLED);
                 }
             }
-        } else if (currentRegion == Region.UNCONTROLLED && isInPlay() && game() != null) {
-            List<View> attachedToRestore = game().views()
+        } else if (currentRegion == Region.UNCONTROLLED && region != Region.UNCONTROLLED && game() != null) {
+            List<View> attachedLeavingUncontrolled = game().views()
                     .filter(v -> Optional.of(id()).equals(v.optionalId(Attributes.ATTACHED_TO)))
                     .toList();
-            for (View attached : attachedToRestore) {
-                if (attached.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED) {
+            for (View attached : attachedLeavingUncontrolled) {
+                if ("100780".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(game(), attached);
+                    continue;
+                }
+                if (isInPlay() && attached.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED) {
                     attached.moveTo(Region.IN_PLAY);
                 }
             }
@@ -623,8 +681,22 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (!wasInPlay && isInPlay() && currentRegion != Region.CONTESTED
                 && game() != null && game().hasView(game().id())) {
             set(Attributes.ENTERED_PLAY_TURN, game().view().turnNumber());
+            if ((region == Region.READY || region == Region.TORPOR)
+                    && optionalString(Attributes.DESCENT_PRIOR_REGION).isEmpty()
+                    && net.vekn.vtes.cards.CardRequirements.isVampire().test(game(), this)) {
+                GameView.recordVampireEnteredPlaySinceMinionPhase(game(), id());
+            }
         }
-        if (wasInPlay && !isInPlay() && region != Region.CONTESTED && game() != null) {
+        if (wasInPlay && !isInPlay() && region != Region.CONTESTED
+                && optionalString(Attributes.DESCENT_PRIOR_REGION).isEmpty()
+                && game() != null) {
+            // The Eternal Mask [SER] (100665) [LSJ 20040726] [ANK 20191031]: once the brought-back
+            // vampire leaves play, the optional unlock-phase burn link is permanently severed.
+            game().views()
+                    .filter(v -> v.isInPlay()
+                            && "100665".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && Optional.of(id()).equals(v.optionalId(Attributes.ETERNAL_MASK_TARGET_VAMPIRE)))
+                    .forEach(mask -> mask.set(Attributes.ETERNAL_MASK_TARGET_VAMPIRE, (UUID) null));
             List<View> storedRemoved = game().views()
                     .filter(v -> Optional.of(id()).equals(v.optionalId(Attributes.ATTACHED_TO))
                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED)
@@ -787,6 +859,10 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         UUID pendingPromptSubjectId = game().hasView(game().id())
                 ? game().view().currentGameAction().flatMap(GameActionView::subjectId).orElse(null)
                 : null;
+        if (targetRegion == Region.ASH_HEAP && game() != null) {
+            net.vekn.vtes.cards.library.action.ActionShard2StubHelpersD
+                    .reattachDeathPactOnHostBurnIfApplicable(game(), this);
+        }
         for (View attached : List.copyOf(attachedViews())) {
             if (attached.id().equals(pendingPromptSubjectId)) {
                 // Attached card opened a leave-ready/leave-play prompt (e.g. Priority Contract 101487);
@@ -1269,6 +1345,13 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      */
     public Value<Integer> integerValue(String attribute, int defaultValue) {
         Value<Integer> evaluated = attributeEffectPipeline.evaluateInteger(attribute, defaultValue);
+        if (Attributes.CAPACITY.equals(attribute)) {
+            int permDelta = optionalInteger(Attributes.PERMANENT_CAPACITY_DELTA, 0);
+            if (permDelta != 0 && evaluated.value() > 0) {
+                return evaluated.alter(Math.max(1, evaluated.value() + permDelta),
+                        "Permanent capacity modifier (" + permDelta + ")");
+            }
+        }
         if (Attributes.STRENGTH.equals(attribute)) {
             int alvusiaBonus = game() != null && game().hasView(game().id())
                     ? net.vekn.vtes.cards.library.master.MasterShard1StubHelpersA

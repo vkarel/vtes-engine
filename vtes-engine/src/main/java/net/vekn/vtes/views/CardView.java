@@ -162,11 +162,55 @@ public class CardView extends View {
 
     @Override
     protected List<AttributeEffect> extraAttributeEffects() {
-        if (game() == null || !isInPlay() || isContested()) {
+        if (game() == null || !isInPlay() || isAnyContested()) {
             return List.of();
         }
-        List<AttributeEffect> vialEffects = net.vekn.vtes.cards.library.equipment
-                .EquipmentShard2StubHelpersTtoZ.vialOfElderVitaeExtraEffects(this);
+        List<AttributeEffect> combined = new java.util.ArrayList<>(
+                net.vekn.vtes.cards.library.equipment
+                        .EquipmentShard2StubHelpersTtoZ.vialOfElderVitaeExtraEffects(this));
+        // Field Training (100725): attached vampire gets +1 level of the chosen Discipline.
+        for (View att : attachedViews()) {
+            if (att.isInPlay()
+                    && !att.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                    && "100725".equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+                att.optionalString(Attributes.FIELD_TRAINING_DISCIPLINE)
+                        .filter(d -> !d.isBlank())
+                        .ifPresent(disc -> combined.add(new AttributeEffect() {
+                            @Override
+                            public String attribute() {
+                                return disc;
+                            }
+
+                            @Override
+                            public Value<String> alter(Value<String> current) {
+                                String cur = current.value();
+                                if (cur == null || cur.isBlank()
+                                        || net.vekn.vtes.enums.DisciplineLevel.NONE.name().equalsIgnoreCase(cur)) {
+                                    return current.alter(
+                                            net.vekn.vtes.enums.DisciplineLevel.INFERIOR.name(),
+                                            "+1 level of " + disc + " from Field Training");
+                                }
+                                if (net.vekn.vtes.enums.DisciplineLevel.INFERIOR.name().equalsIgnoreCase(cur)) {
+                                    return current.alter(
+                                            net.vekn.vtes.enums.DisciplineLevel.SUPERIOR.name(),
+                                            "+1 level of " + disc + " from Field Training");
+                                }
+                                return current;
+                            }
+                        }));
+            }
+        }
+        int gearUpStealth = optionalInteger(Attributes.GEAR_UP_STEALTH_TURN, 0);
+        if (gearUpStealth != 0) {
+            combined.add(new NumericAttributeEffect(
+                    Attributes.STEALTH, v -> v + gearUpStealth, "+1 stealth from Gear Up [pre]", null, null));
+        }
+        int gearUpStrength = optionalInteger(Attributes.GEAR_UP_STRENGTH_UNTIL_UNLOCK, 0);
+        if (gearUpStrength != 0) {
+            combined.add(new NumericAttributeEffect(
+                    Attributes.STRENGTH, v -> v + gearUpStrength, "+1 strength from Gear Up [vic]", null, null));
+        }
         boolean isRavnosVampire = optionalCard().map(Card::isVampire).orElse(false)
                 && optionalString(Attributes.CLAN)
                 .or(() -> optionalCard().map(c -> c.get(Card.CLAN)))
@@ -177,25 +221,23 @@ public class CardView extends View {
                 && !v.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
                 && "102166".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
-        if (!weekOfNightmaresInPlay) {
-            return vialEffects;
-        }
-        List<AttributeEffect> combined = new java.util.ArrayList<>(vialEffects);
-        combined.add(new NumericAttributeEffect(
-                Attributes.BLEED_AMOUNT, v -> v + 1, "+1 bleed from Week of Nightmares", null, null));
-        combined.add(new NumericAttributeEffect(
-                Attributes.STRENGTH, v -> v + 1, "+1 strength from Week of Nightmares", null, null));
-        combined.add(new AttributeEffect() {
-            @Override
-            public String attribute() {
-                return Attributes.CANNOT_HUNT;
-            }
+        if (weekOfNightmaresInPlay) {
+            combined.add(new NumericAttributeEffect(
+                    Attributes.BLEED_AMOUNT, v -> v + 1, "+1 bleed from Week of Nightmares", null, null));
+            combined.add(new NumericAttributeEffect(
+                    Attributes.STRENGTH, v -> v + 1, "+1 strength from Week of Nightmares", null, null));
+            combined.add(new AttributeEffect() {
+                @Override
+                public String attribute() {
+                    return Attributes.CANNOT_HUNT;
+                }
 
-            @Override
-            public Value<String> alter(Value<String> current) {
-                return current.alter("true", "Cannot hunt normally during Week of Nightmares");
-            }
-        });
-        return List.copyOf(combined);
+                @Override
+                public Value<String> alter(Value<String> current) {
+                    return current.alter("true", "Cannot hunt normally during Week of Nightmares");
+                }
+            });
+        }
+        return combined.isEmpty() ? List.of() : List.copyOf(combined);
     }
 }

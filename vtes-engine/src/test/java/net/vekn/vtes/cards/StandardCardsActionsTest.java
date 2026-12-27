@@ -54,7 +54,7 @@ class StandardCardsActionsTest {
         GameActionDefinitions defs = t.env().gameActionDefinitions();
         CardView madison = t.spawnVampire(t.alice(), "201557", 6); // cap 6, DOM FOR PRE
         CardView alan = t.spawnVampire(t.alice(), "200040", 6); // cap 6, pre dom AUS
-        CardView accorri = t.spawnVampire(t.alice(), "200010", 6); // cap 6, DOM nec
+        CardView accorri = t.spawnVampire(t.alice(), "200010", 5); // cap 6, DOM nec (5 blood so +1 caps cleanly at 6)
         CardView aaron = t.spawnVampire(t.alice(), "200003", 2); // cap 2
 
         CardView compHacking = t.spawnHandCard(t.alice(), "100390");
@@ -123,12 +123,12 @@ class StandardCardsActionsTest {
         assertThat(t.bob().pool()).isEqualTo(3);
         assertThat(t.alice().pool()).isEqualTo(22);
 
-        // 5. Forgery (bleed 1, actor gains 1 blood on success)
+        // 5. Forgery (bleed 1, actor gains 1 blood on success, capped at capacity)
         accorri.set(Attributes.LOCKED, false);
         assertThat(startPreyBleedCard(t, accorri, "100768", forgeryCard).bleedAmount()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(t.bob().pool()).isEqualTo(2);
-        assertThat(accorri.blood()).isEqualTo(7);
+        assertThat(accorri.blood()).isEqualTo(6);
 
         // Reset Bob pool for Govern, Enchant Kindred, Scouting Mission, Public Trust, Media Influence
         t.bob().set(Attributes.POOL, 20);

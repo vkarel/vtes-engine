@@ -1089,8 +1089,9 @@ class RetainerAuditRegressionTest {
         // Does NOT add counter on OR-discipline card played with own discipline (Cheat the Fates [pre] vs own [tha],
         // or Pandora's Whisper? Wait: Algirdas has THA; use Children of Stone "100340" [tha]/[vis]!)
         vamp.set(Attributes.LOCKED, false);
+        CardView stoneEquip = t3.spawnHandCard(t3.alice(), "100001"); // .44 Magnum for Children of Stone [tha]
         CardView cos = t3.spawnHandCard(t3.alice(), "100340"); // Children of Stone ([tha] index 0, [vis] index 1)
-        t3.playCardAction(t3.alice(), cos, 0, vamp); // played with own [tha] -> no counter!
+        t3.playCardAction(t3.alice(), cos, 0, vamp, CardTestHarness.Arg.of(Attributes.TARGET_CARD, stoneEquip)); // played with own [tha] -> no counter!
         t3.resolveCurrentActionUnblocked();
         assertThat(fam1.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
 

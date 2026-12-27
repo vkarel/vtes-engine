@@ -34,7 +34,7 @@ class V5SalubriTest {
         CardView feast = t.spawnHandCard(t.alice(), "102248");
         int bobPoolBefore = t.bob().pool();
 
-        t.playAction(t.alice(), "102248_2", salubri, feast, Arg.of(Attributes.TARGET_MINION, younger));
+        t.playAction(t.alice(), "102248_2", salubri, feast, Arg.of(Attributes.TARGET_CARD, younger));
         t.passAllActionImpulse();
 
         assertThat(salubri.blood()).isEqualTo(6);

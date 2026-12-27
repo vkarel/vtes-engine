@@ -47,6 +47,12 @@ final class GameActionUsabilityGuards {
                 && TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_ACT)) {
             return false;
         }
+        if (subject != null
+                && config.cardId().isPresent()
+                && !config.inPlayProvidedAbility()
+                && TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_CARDS)) {
+            return false;
+        }
         if (isBannedByDarkInfluences(config, game)) {
             return false;
         }
@@ -65,7 +71,7 @@ final class GameActionUsabilityGuards {
         }
         if (config.usability() != null) {
             return CardRequirements.evaluateWithPlayAsVampire(
-                    game, subject, config.rawCardId(), config.type(),
+                    game, subject, config.rawCardId(), config.type(), config.id(),
                     () -> config.usability().test(game, subject));
         }
         return true;

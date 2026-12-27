@@ -150,8 +150,10 @@ public final class LibraryActionHelpers {
                 .orElse(null);
         if (card != null) {
             card.setEffectLevel(level);
+            card.set(Attributes.CONTROLLER, actor.controllerId());
             card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
             actor.attachView(card);
+            card.syncProvidedGameActions();
             game.reconcile();
         }
     }

@@ -194,9 +194,16 @@ public class ReferendumView extends View {
                 : 0;
         boolean malkavianAutoPass = callerIsControlledVampire && autoPassNext > 0;
         boolean turnAutoPass = callerIsControlledVampire && autoPassThisTurn > 0;
-        if (diaAutoPass || turnAutoPass || malkavianAutoPass) {
+        boolean charmingLobbyAutoPass = callingMinionId != null
+                && game.hasView(callingMinionId)
+                && !referendum.isBloodHunt()
+                && CardRequirements.isVampire().test(game, game.getView(callingMinionId))
+                && game.view().optionalBoolean(Attributes.CHARMING_LOBBY_AUTO_PASS_NEXT, false);
+        if (diaAutoPass || turnAutoPass || malkavianAutoPass || charmingLobbyAutoPass) {
             if (diaAutoPass) {
                 callerPlayer.set(Attributes.DIA_DE_LOS_MUERTOS_ROUND, (String) null);
+            } else if (charmingLobbyAutoPass) {
+                game.view().set(Attributes.CHARMING_LOBBY_AUTO_PASS_NEXT, (String) null);
             } else if (turnAutoPass) {
                 callerPlayer.set(Attributes.AUTO_PASS_NEXT_REFERENDUM_THIS_TURN,
                         autoPassThisTurn > 1 ? String.valueOf(autoPassThisTurn - 1) : null);
@@ -574,7 +581,11 @@ public class ReferendumView extends View {
             Title title = minion.enumValue(Attributes.TITLE, Title.class, null).value();
             if (title != null) {
                 titleVotes = title.votes();
-                if (definition().id().startsWith("fee_stake_burn:") && title != Title.BARON && titleVotes > 0) {
+                if (definition().id().startsWith("fee_stake_burn:")
+                        && title != Title.BARON
+                        && title != Title.VOTES_1
+                        && title != Title.VOTES_2
+                        && titleVotes > 0) {
                     titleVotes = Math.max(0, titleVotes - 1);
                 }
             }
@@ -627,12 +638,19 @@ public class ReferendumView extends View {
                 .filter(a -> "100265".equals(a.optionalCardId().orElse(null))
                         && minion.id().equals(a.actingMinionId()))
                 .isPresent() ? 3 : 0;
+        int charmingLobbyBonus = action()
+                .filter(a -> "100334".equals(a.optionalCardId().orElse(null))
+                        && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                        a.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                        && minion.id().equals(a.actingMinionId()))
+                .isPresent() ? 2 : 0;
         int camarillaConclavePenalty = camarillaConclavePenaltyForMinion(minion.id());
         return Math.max(0,
                 titleVotes + minionVotes + bonusVotes + minionBonusVotes(minion.id())
                         + edgeBurnedBonus + clanJusticarBonus
                         + versaillesBonus + modifierVoteBonus
                         + unexpectedCoalitionBonus + auraBonus + thoseWhoEndureBonus + bujoBonus
+                        + charmingLobbyBonus
                         - nonPathPenalty - camarillaConclavePenalty);
     }
 
@@ -2281,6 +2299,26 @@ public class ReferendumView extends View {
         Optional<ActionView> parentAction = action();
         boolean refPassed = outcome().orElse(null) == ReferendumOutcome.PASSED;
         int refPassedBy = passedBy();
+        if (refPassed) {
+            if (parentAction.filter(a -> "100334".equals(a.optionalCardId().orElse(null))).isPresent()) {
+                game().view().set(Attributes.CHARMING_LOBBY_AUTO_PASS_NEXT, true);
+            }
+            // Condemnation: Mute [DAI] (100400): attached vampire burns 1 blood after a referendum passes.
+            game().views()
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                            && "100400".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                            v.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
+                    .toList()
+                    .forEach(mute -> mute.attachedTo()
+                            .filter(host -> (host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    || host.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                                    && !host.isAnyContested()
+                                    && host.optionalInteger(Attributes.BLOOD, 0) > 0)
+                            .ifPresent(host -> StandardGameActions.payBlood(host, 1)));
+        }
         cleanupReferendumEntity();
         if (parentAction.isPresent()) {
             ActionView parent = parentAction.get();

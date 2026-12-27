@@ -141,7 +141,7 @@ class StandardCardsTest {
             "102385, 3", // Meia Lua: [cel][pot] dodge / hand+1, [CEL][POT]
             "102381, 2", // Hálito Negro: [obl] or [tha], [OBL] or [THA]
             "100575, 3", // Donate: modifier/reaction/combat
-            "100395, 3", // Concordance: [ser], [dai]+infernal, [DAI]+infernal
+            "100395, 4", // Concordance: [ser], [dai]+infernal, [DAI]+infernal, + provided influence unlock
             "100878, 5", // Hall of Hades' Court: [dom], [tem] cancel mod/react, [TEM] mod/react multiplier
             "100022, 3", // Adhocracy: ani / chi / pot
             "102247, 1"  // Break the Bonds: single multi-discipline action (ani/obf/pre)
@@ -484,13 +484,14 @@ class StandardCardsTest {
                 .contains("102218", "100320", "102246", "100638", "101324",
                         "102230", "101377", "101631", "101915");
 
-        // Exactly 5 library cards make a vampire Anarch (for Powerbase: Los Angeles)
+        // Exactly 6 library cards make a vampire Anarch (for Powerbase: Los Angeles)
         List<String> makesAnarchIds = standardCards.all().stream()
                 .filter(Card::makesAnarch)
                 .map(Card::id)
                 .toList();
         assertThat(makesAnarchIds).containsExactlyInAnyOrder(
                 "100057", // Anarch Secession
+                "100725", // Field Training
                 "100798", // Galaric's Legacy
                 "100840", // Go Anarch
                 "101704", // Seattle Committee

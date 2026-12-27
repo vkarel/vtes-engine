@@ -155,7 +155,7 @@ public final class ActionCardHelpers {
 
     static EntityChoiceArgument actorScopedCardArgument_ActionWave14(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                .entityTypes(EntityType.CARD)
+                .entityTypes(EntityType.MINION, EntityType.CARD, EntityType.PERMANENT)
                 .candidates(av -> {
                     View actor = av.subject().orElse(null);
                     if (actor == null) {
@@ -171,7 +171,7 @@ public final class ActionCardHelpers {
 
     static EntityChoiceArgument actorScopedMinionArgument(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .entityTypes(EntityType.CARD)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
                 .candidates(av -> {
                     View actor = av.subject().orElse(null);
                     if (actor == null) {
@@ -388,15 +388,40 @@ public final class ActionCardHelpers {
     }
 
     static GameActionDefinitionBuilder burnCardAsDirectedAction(String cardId, String cardName) {
+        return burnCardAsDirectedAction(cardId, cardName, isMinion(), false);
+    }
+
+    static GameActionDefinitionBuilder burnCardByVampireAsDirectedAction(String cardId, String cardName) {
+        return burnCardAsDirectedAction(cardId, cardName, isVampire(), false);
+    }
+
+    static GameActionDefinitionBuilder burnCardByHostVampireAsDirectedAction(String cardId, String cardName) {
+        return burnCardAsDirectedAction(cardId, cardName, isVampire(), true);
+    }
+
+    private static GameActionDefinitionBuilder burnCardAsDirectedAction(
+            String cardId, String cardName, BiPredicate<Game, View> assignable, boolean hostOnly) {
         return GameActionDefinitionBuilder.create(cardId + ":burn_directed")
                 .name("Burn " + cardName)
-                .action(ActionDefinition.builder()
+                .action(ActionDefinition.builder(cardId + ":burn_directed")
                         .directed(true)
                         .resolveAction((game, action) -> findActionSource(game, action)
+                                .filter(View::isInPlay)
                                 .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
-                .assignable(isMinion())
-                .usable(isReadyAndUnlocked())
-                .usable((game, provider, subject) -> provider != null && provider.isInPlay());
+                .evaluate((game, av) -> av.provider().ifPresent(src -> {
+                    av.set(Attributes.TARGET_CARD, src.id());
+                    UUID targetCtrlId = src.optionalId(Attributes.CONTROLLER).orElse(null);
+                    if (targetCtrlId != null) {
+                        av.set(Attributes.TARGET_PLAYER, targetCtrlId);
+                    }
+                }))
+                .assignable(assignable)
+                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
+                .usable((game, provider, subject) -> provider != null
+                        && provider.isInPlay()
+                        && !provider.isAnyContested()
+                        && subject != null
+                        && (!hostOnly || Objects.equals(provider.attachedToId().orElse(null), subject.id())));
     }
 
     static void burnChoirsForPreyPoolLoss(Game game, ActionView action, int poolPerChoir) {
@@ -476,6 +501,12 @@ public final class ActionCardHelpers {
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> burnChoirsForPreyPoolLoss(game, action, 2)))
+                        .evaluate((game, av) -> {
+                            PlayerView prey = game.view().player(av.controllerId()).prey();
+                            if (prey != null && !prey.isOusted()) {
+                                av.set(Attributes.TARGET_PLAYER, prey.id());
+                            }
+                        })
                         .assignable(vampireWithSuperior("mel"))
                         .usable(isReadyAndUnlocked()))
                 .trigger(TriggerDefinitionBuilder.create()
@@ -504,6 +535,7 @@ public final class ActionCardHelpers {
     static int countUnlockedOrun(View subject) {
         return (int) subject.attachedViews().stream()
                 .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
                         && WellKnownCards.ORUN.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                         && !v.optionalBoolean(Attributes.LOCKED, false))
                 .count();
@@ -656,7 +688,7 @@ public final class ActionCardHelpers {
 
     static EntityChoiceArgument inPlayCardArgument_Wave16(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                .entityTypes(EntityType.CARD)
+                .entityTypes(EntityType.MINION, EntityType.CARD, EntityType.PERMANENT)
                 .candidates(av -> av.game().views()
                         .filter(v -> filter.test(av.game(), v))
                         .map(View::id)
@@ -678,7 +710,7 @@ public final class ActionCardHelpers {
 
     static EntityChoiceArgument inPlayMinionArgument_Wave16(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .entityTypes(EntityType.CARD)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
                 .candidates(av -> av.game().views()
                         .filter(v -> filter.test(av.game(), v))
                         .map(View::id)
@@ -687,23 +719,11 @@ public final class ActionCardHelpers {
     }
 
     static void inflictDamage(Game game, View target, int amount) {
-        if (isAlly().test(game, target)) {
-            int life = Math.max(0, target.optionalInteger(Attributes.LIFE, 0) - amount);
-            target.set(Attributes.LIFE, life);
-            if (life <= 0) {
-                game.queue().push(Events.changeMinionRegion(
-                        target.id(), Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
-            }
-        } else {
-            int blood = target.optionalInteger(Attributes.BLOOD, 0);
-            if (blood >= amount) {
-                StandardGameActions.payBlood(target, amount);
-            } else {
-                target.set(Attributes.BLOOD, 0);
-                game.queue().push(Events.changeMinionRegion(
-                        target.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
-            }
+        if (game == null || target == null || amount <= 0) {
+            return;
         }
+        net.vekn.vtes.effects.standard.MinionActionResolvers.inflictNonCombatDamage(
+                game, null, target, amount, false);
     }
 
     static boolean isActionDirectedAtControlledMinion(Game game, View subject) {
@@ -751,10 +771,21 @@ public final class ActionCardHelpers {
                 && v.optionalCard().map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE))).orElse(false);
     }
 
+    static boolean isNonLocationEquipment(View v) {
+        if (v == null || !v.isInPlay() || v.isAnyContested()) {
+            return false;
+        }
+        if (v.optionalBoolean(Attributes.ACTS_AS_EQUIPMENT_IN_PLAY, false)) {
+            return true;
+        }
+        return v.optionalCard()
+                .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE))
+                        && !c.isLocation())
+                .orElse(false);
+    }
+
     static boolean isEquipment_ActionWave14(View v) {
-        return v != null && v.isInPlay() && !v.isAnyContested()
-                && v.optionalCard().map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE))
-                && !Boolean.parseBoolean(c.get(Card.LOCATION))).orElse(false);
+        return isNonLocationEquipment(v);
     }
 
     static boolean isRetainer(View v) {
@@ -763,9 +794,17 @@ public final class ActionCardHelpers {
     }
 
     static int lockAllUnlockedOrun(View subject) {
+        return lockUnlockedOrun(subject, Integer.MAX_VALUE);
+    }
+
+    static int lockUnlockedOrun(View subject, int maxToLock) {
         int count = 0;
         for (View v : subject.attachedViews()) {
+            if (count >= maxToLock) {
+                break;
+            }
             if (v.isInPlay()
+                    && !v.isAnyContested()
                     && WellKnownCards.ORUN.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
                     && !v.optionalBoolean(Attributes.LOCKED, false)) {
                 v.set(Attributes.LOCKED, true);

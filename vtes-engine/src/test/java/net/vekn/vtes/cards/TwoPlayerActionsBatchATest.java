@@ -164,15 +164,19 @@ class TwoPlayerActionsBatchATest {
         // Superior [CEL]: requires locked target, grants maneuver carryover
         CardView marcos = t.spawnVampire(t.alice(), "201702", 4);
         CardView fl2 = t.spawnHandCard(t.alice(), "100747");
+        // Without a locked minion controlled by another Methuselah, only [cel] bleed is usable
+        assertThat(t.usableActions(fl2, marcos)).hasSize(1);
+
+        CardView bobUnlocked = t.spawnVampire(t.bob(), "200015", 4);
+        s.bobVamp().set(Attributes.LOCKED, true);
         GameActionDefinition supDef = t.usableActions(fl2, marcos).get(1);
 
         t.chooseAction(t.alice(), supDef.id(), marcos, fl2);
 
-        // Unlocked bobVamp must be rejected
-        assertThatThrownBy(() -> t.provideArg(t.alice(), Attributes.TARGET_MINION, s.bobVamp()))
+        // Unlocked minion must be rejected
+        assertThatThrownBy(() -> t.provideArg(t.alice(), Attributes.TARGET_MINION, bobUnlocked))
                 .isInstanceOf(RuntimeException.class);
 
-        s.bobVamp().set(Attributes.LOCKED, true);
         t.provideArg(t.alice(), Attributes.TARGET_MINION, s.bobVamp())
                 .passCancelWindow()
                 .passAllActionImpulse();

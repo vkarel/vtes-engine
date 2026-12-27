@@ -140,7 +140,8 @@ public class GameActionView extends View {
                     boolean fromHand = card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND;
                     boolean fromSatyr = card.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false);
                     boolean fromErciyesOrFleshforge = card.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
-                            || card.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false);
+                            || card.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false)
+                            || card.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false);
                     if (fromErciyesOrFleshforge) {
                         card.attachedToId()
                                 .filter(game()::hasView)
@@ -151,6 +152,7 @@ public class GameActionView extends View {
                                 });
                         card.set(Attributes.ERCIYES_STORED_CARD, (String) null);
                         card.set(Attributes.FLESHFORGE_STORED_CARD, (String) null);
+                        card.set(Attributes.GIFT_OF_PROTEUS_STORED, (String) null);
                     }
                     if (fromSatyr) {
                         // [LSJ 20010716] [ANK 20221011]: Shadow Court Satyr's stored combat card stays on
@@ -328,6 +330,7 @@ public class GameActionView extends View {
                 && (card.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)
                 || card.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
                 || card.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false)
+                || card.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
                 || card.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false)
                 || card.optionalBoolean(
                 net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB.BLESSING_OF_THE_BEAST_STORED_FLAG,

@@ -697,6 +697,7 @@ public final class ClientStateSerializer {
             case REMOVED -> {
                 if ((view.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)
                         || view.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
+                        || view.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
                         || view.optionalBoolean(
                         net.vekn.vtes.cards.library.master.MasterShard1StubHelpersB.BLESSING_OF_THE_BEAST_STORED_FLAG,
                         false))
@@ -1520,12 +1521,15 @@ public final class ClientStateSerializer {
             game.views()
                     .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED)
                     .filter(v -> v.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false)
-                            || v.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false))
+                            || v.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
+                            || v.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false))
                     .filter(v -> v.attachedTo()
                             .filter(host -> host.isInPlay()
                                     && !host.isAnyContested()
                                     && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, host)
-                                    && minionCtrlId.equals(host.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    && minionCtrlId.equals(host.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && (!v.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
+                                    || host.attachedToId().map(minion.id()::equals).orElse(false)))
                             .isPresent())
                     .forEach(stored -> stored.optionalCard().ifPresent(card -> card.gameActions(game)
                             .filter(def -> isActionAllowedNow(def, hasOngoingAction))

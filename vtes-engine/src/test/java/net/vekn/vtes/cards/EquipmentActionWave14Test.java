@@ -431,7 +431,9 @@ class EquipmentActionWave14Test {
         assertThat(aaron.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
         assertThat(banjoko.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
 
-        // 9. Feline Saboteur (100718) [ANI][OBF]: random discard + burn top 4 library
+        // 9. Feline Saboteur (100718) [ANI][OBF]: random discard + burn top 4 library.
+        // Bob holds Chronicle of the Lost Tribe (+1 hand size -> 8), so after discarding 1 card
+        // (8 -> 7) and burning the top 4 library cards, Bob replaces the discarded card ([ANK 20180725]).
         for (int i = 0; i < 8; i++) {
             t.spawnHandCard(t.bob(), BLOOD_DOLL);
         }
@@ -444,8 +446,8 @@ class EquipmentActionWave14Test {
         t.playCardAction(t.alice(), feline, 1, alonso,
                 Arg.of(Attributes.TARGET_PLAYER, t.bob().id().toString()));
         t.resolveCurrentActionUnblocked();
-        assertThat(t.bob().hand().size()).isEqualTo(bobHand - 1);
-        assertThat(t.bob().library().size()).isEqualTo(bobLib - 4);
+        assertThat(t.bob().hand().size()).isEqualTo(bobHand);
+        assertThat(t.bob().library().size()).isEqualTo(bobLib - 5);
     }
 
     @Test

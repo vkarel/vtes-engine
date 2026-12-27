@@ -676,6 +676,36 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     }
 
     /**
+     * Returns {@code true} if putting {@code enteringView} into play would contest any existing
+     * in-play or contested unique card table-wide (regardless of controller, e.g., {@code Gather}
+     * {@code 100812}).
+     *
+     * @param enteringView    card/minion view entering play, may be {@code null}
+     * @param excludedViewIds optional additional entity UUIDs to ignore
+     * @return {@code true} if another copy is currently in play or contested anywhere on the table
+     */
+    public boolean wouldContestAnyInPlay(View enteringView, UUID... excludedViewIds) {
+        if (enteringView == null || enteringView.optionalBoolean(Attributes.NON_CONTESTING, false)) {
+            return false;
+        }
+        Card card = enteringView.optionalCard().orElse(null);
+        if (card == null || !card.isUnique() || "200705".equals(card.id())) {
+            return false;
+        }
+        UUID[] allExcluded = (excludedViewIds == null || excludedViewIds.length == 0)
+                ? new UUID[]{enteringView.id()}
+                : Arrays.copyOf(excludedViewIds, excludedViewIds.length + 1);
+        if (excludedViewIds != null && excludedViewIds.length > 0) {
+            allExcluded[excludedViewIds.length] = enteringView.id();
+        }
+        return views()
+                .filter(v -> !isExcludedId(v.id(), allExcluded))
+                .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
+                .filter(Game::isContestEligibleView)
+                .anyMatch(v -> isSameUniqueCard(card, v.optionalCard().orElse(null)));
+    }
+
+    /**
      * Checks if a unique card entering play causes a contest with existing in-play
      * or contested cards.
      * <p>

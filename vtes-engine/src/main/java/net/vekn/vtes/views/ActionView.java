@@ -229,6 +229,21 @@ public class ActionView extends View {
                 }
             }
         }
+        // Enrage [PRE] (100647) [ANK 20180327] [LSJ 20090208]: when attempting any action other than
+        // hunt or enter combat, burn 2 blood after CANCEL_WINDOW closes.
+        if (actionDef.actionKind() != ActionKind.HUNT
+                && actionDef.actionKind() != ActionKind.ENTER_COMBAT) {
+            boolean hasEnrageSuperior = actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                    && !att.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                    && "100647".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                    && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                    att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)));
+            if (hasEnrageSuperior) {
+                int currentBlood = actingMinion.optionalInteger(Attributes.BLOOD, 0);
+                actingMinion.set(Attributes.BLOOD, Math.max(0, currentBlood - 2));
+            }
+        }
         boolean directed = actionDef.isDirected(game, actionView);
         actionView.set(Attributes.DIRECTED, directed);
         if (directed) {
@@ -392,8 +407,11 @@ public class ActionView extends View {
                     actionView.optionalInteger(Attributes.BLEED_AMOUNT, 0) + dynamicBleedDelta);
         }
 
+        List<UUID> multiTargetIds = actionView.targetPlayerIds();
         UUID targetPlayerId = actionView.effectiveTargetPlayerId().orElse(null);
-        List<UUID> order = computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);
+        List<UUID> order = !multiTargetIds.isEmpty()
+                ? computeMultiTargetBlockingOrder(game, actingPlayerId, directed, multiTargetIds)
+                : computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);
         actionView.setUuidCsv(Attributes.BLOCKING_ORDER, order);
         game.view().set(Attributes.CURRENT_ACTION, actionView.id());
         if (game.view().phase() == net.vekn.vtes.enums.Phase.MINION) {
@@ -561,6 +579,32 @@ public class ActionView extends View {
                     .ifPresent(p -> order.add(p.id()));
         });
         return order;
+    }
+
+    private static List<UUID> computeMultiTargetBlockingOrder(
+            Game game,
+            UUID actingPlayerId,
+            boolean directed,
+            List<UUID> multiTargetIds) {
+        if (directed && multiTargetIds != null && !multiTargetIds.isEmpty()) {
+            List<UUID> order = new ArrayList<>();
+            PlayerView cursor = findPlayerView(game, actingPlayerId).orElse(null);
+            while (cursor != null) {
+                UUID nextId = cursor.optionalId(Attributes.PREY).orElse(null);
+                if (nextId == null || nextId.equals(actingPlayerId) || order.contains(nextId)) {
+                    break;
+                }
+                PlayerView next = findPlayerView(game, nextId).orElse(null);
+                if (next != null && !next.isOusted() && multiTargetIds.contains(next.id())) {
+                    order.add(next.id());
+                }
+                cursor = next;
+            }
+            if (!order.isEmpty()) {
+                return order;
+            }
+        }
+        return computeBlockingOrder(game, actingPlayerId, false, null);
     }
 
     @Override
@@ -799,6 +843,15 @@ public class ActionView extends View {
     }
 
     /**
+     * Returns the list of targeted Methuselah UUIDs stored in {@link Attributes#TARGET_PLAYERS}, if any.
+     *
+     * @return unmodifiable list of targeted Methuselah UUIDs
+     */
+    public List<UUID> targetPlayerIds() {
+        return parseUuidCsv(optionalString(Attributes.TARGET_PLAYERS).orElse(null));
+    }
+
+    /**
      * Returns {@code true} if this action is directed at another Methuselah.
      * Per VTES rules ({@code [ANK 20180917]}), an action targeting your own card, minion, or
      * yourself is undirected even if declared from a {@code Ⓓ} action definition.
@@ -808,6 +861,10 @@ public class ActionView extends View {
     public boolean isDirected() {
         if (!optionalBoolean(Attributes.DIRECTED, false)) {
             return false;
+        }
+        List<UUID> multiTargets = targetPlayerIds();
+        if (!multiTargets.isEmpty()) {
+            return multiTargets.stream().anyMatch(id -> !id.equals(actingPlayerId()));
         }
         Optional<UUID> targetPlayer = effectiveTargetPlayerId();
         return targetPlayer.isEmpty() || !targetPlayer.get().equals(actingPlayerId());
@@ -1136,7 +1193,16 @@ public class ActionView extends View {
         } else {
             addIfActive(order, actorId);
             if (isDirected()) {
-                effectiveTargetPlayerId().ifPresent(id -> addIfActive(order, id));
+                List<UUID> multiTargets = targetPlayerIds();
+                if (!multiTargets.isEmpty()) {
+                    for (UUID activeId : activePlayersClockwiseFrom(actorId)) {
+                        if (!activeId.equals(actorId) && multiTargets.contains(activeId)) {
+                            addIfActive(order, activeId);
+                        }
+                    }
+                } else {
+                    effectiveTargetPlayerId().ifPresent(id -> addIfActive(order, id));
+                }
             } else {
                 findPlayerView(game(), actorId).ifPresent(actor -> {
                     actor.optionalId(Attributes.PREY).ifPresent(id -> addIfActive(order, id));
@@ -1804,6 +1870,10 @@ public class ActionView extends View {
                 && !CardRequirements.isTitled().test(game(), candidateMinion)) {
             return true;
         }
+        if (optionalBoolean(Attributes.CHEAT_THE_FATES_TEM_MODE, false)
+                && !CardRequirements.hasDiscipline("tem").test(game(), candidateMinion)) {
+            return true;
+        }
         View actor = actingMinion();
         if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
                 && !att.isContested()
@@ -1836,6 +1906,16 @@ public class ActionView extends View {
                 && !candidateMinion.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), candidateMinion)) {
             for (String token : excludedClans.split(",")) {
+                if (Clan.fromName(token)
+                        .map(c -> CardRequirements.hasClan(c).test(game(), actor))
+                        .orElse(false)) {
+                    return true;
+                }
+            }
+        }
+        String eotExcludedClans = candidateMinion.optionalString(Attributes.CANNOT_BLOCK_CLAN_EOT).orElse("");
+        if (!eotExcludedClans.isBlank()) {
+            for (String token : eotExcludedClans.split(",")) {
                 if (Clan.fromName(token)
                         .map(c -> CardRequirements.hasClan(c).test(game(), actor))
                         .orElse(false)) {
@@ -2500,6 +2580,33 @@ public class ActionView extends View {
         View actor = actingMinion();
         applyTerrifyingVisageIfBlocked(blockingPlayerId);
         applyHierophantIfBlocked();
+        // Condemnation: Doomed [DAI] (100398) [ANK 20220116]: if attached minion is blocked,
+        // its controller burns 1 pool before block resolution.
+        if (!optionalBoolean("condemnationDoomedPaid", false)) {
+            long doomedCount = actor.attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                            && "100398".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                            && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                            att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
+                    .count();
+            if (doomedCount > 0) {
+                set("condemnationDoomedPaid", true);
+                PlayerView actorCtrl = actingPlayer();
+                if (!actorCtrl.isOusted()) {
+                    StandardGameActions.payPool(game(), actorCtrl, (int) doomedCount);
+                }
+            }
+        }
+        // Dream World [PRE] (100587): +1 bleed lasts for remainder of turn or until a bleed action is blocked.
+        if (actionKind() == ActionKind.BLEED) {
+            game().views()
+                    .filter(v -> v.isInPlay()
+                            && "100587".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .toList()
+                    .forEach(dw -> StandardGameActions.burnPermanentToAshHeap(game(), dw));
+        }
         // Dónal O'Connor (200364): [RTR 19960530] burn 1 blood from blocking vampire immediately
         // when the block succeeds, before ACTION_BLOCKED reactions can spend that blood.
         if (!actor.isContested()
@@ -3123,7 +3230,8 @@ public class ActionView extends View {
             return;
         }
         if (oustedPlayerId.equals(actingPlayerId())
-                || (isDirected() && Optional.of(oustedPlayerId).equals(effectiveTargetPlayerId()))) {
+                || (isDirected() && targetPlayerIds().isEmpty()
+                && Optional.of(oustedPlayerId).equals(effectiveTargetPlayerId()))) {
             enterResolving(ActionOutcome.FAILED);
             return;
         }
@@ -3189,21 +3297,22 @@ public class ActionView extends View {
             enterResolving(ActionOutcome.FAILED);
             return;
         }
-        if (isDirected() && effectiveTargetPlayerId()
+        if (isDirected() && targetPlayerIds().isEmpty() && effectiveTargetPlayerId()
                 .map(id -> findPlayerView(game(), id).map(PlayerView::isOusted).orElse(true))
                 .orElse(false)) {
             enterResolving(ActionOutcome.FAILED);
             return;
         }
-        if (isInvalidTargetEntity(targetMinionId(), targetMinion())
-                || isInvalidTargetEntity(targetCardId(), targetCard())) {
+        if (isInvalidTargetEntity(targetMinionId(), targetMinion(), false)
+                || isInvalidTargetEntity(targetCardId(), targetCard(), definition().allowsAshHeapTarget())) {
             enterResolving(ActionOutcome.FAILED);
             return;
         }
         enforceBlockRestrictions();
     }
 
-    private static boolean isInvalidTargetEntity(Optional<UUID> idOpt, Optional<View> viewOpt) {
+    private static boolean isInvalidTargetEntity(
+            Optional<UUID> idOpt, Optional<View> viewOpt, boolean allowAshHeap) {
         if (idOpt.isEmpty()) {
             return false;
         }
@@ -3212,7 +3321,7 @@ public class ActionView extends View {
                 .orElse(null);
         return viewOpt.isEmpty()
                 || targetRegion == null
-                || targetRegion == Region.ASH_HEAP
+                || (!allowAshHeap && targetRegion == Region.ASH_HEAP)
                 || targetRegion == Region.REMOVED;
     }
 
@@ -3258,6 +3367,31 @@ public class ActionView extends View {
     }
 
     /**
+     * Fails this ongoing action via an intercept-combat effect (e.g., {@code Ensconced} {@code 100648})
+     * and immediately starts non-block combat between the acting minion and {@code opponentMinionId},
+     * keeping this {@link ActionView} alive through combat ({@code [LSJ 20070217]},
+     * {@code [LSJ 20070219]}), preventing continuation from un-failing the action
+     * ({@code [LSJ 20070214-2]}), and opening {@code POST_ACTION} after combat ({@code [ANK 20221205]}).
+     *
+     * @param opponentMinionId UUID of the minion entering combat with the acting minion
+     */
+    public void failAndEnterCombat(UUID opponentMinionId) {
+        set("failedByEffect", true);
+        set(Attributes.ENSCONCED_FAILED_COMBAT, true);
+        set(Attributes.ACTION_OUTCOME, ActionOutcome.FAILED);
+        UUID actorId = actingMinionId();
+        if (opponentMinionId != null
+                && game().hasView(opponentMinionId)
+                && game().hasView(actorId)
+                && game().getView(opponentMinionId).optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && game().getView(actorId).optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+            CombatView.createFromAction(game(), this, actorId, opponentMinionId, false);
+        } else {
+            enterResolving(ActionOutcome.FAILED);
+        }
+    }
+
+    /**
      * Ends this ongoing action unsuccessfully immediately with no further action modifiers,
      * reactions, combat, or post-action window ({@code [RTR 20180719]}), while still applying
      * Non-Repeatable Action (NRA) rules ({@code [ANK 20211015]} — e.g., {@code Bind the Night-Walker}).
@@ -3278,6 +3412,10 @@ public class ActionView extends View {
     public void endImmediatelyUnsuccessfully() {
         set("failedByEffect", true);
         set("canceledBeforeResolution", true);
+        ActionState current = state();
+        if (current == ActionState.ACTION_BLOCKED || current == ActionState.RESOLVING) {
+            set(Attributes.ENDED_BEFORE_COMBAT, true);
+        }
         set(Attributes.POST_ACTION_DONE, true);
         set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
         enterResolving(ActionOutcome.FAILED);
@@ -3693,6 +3831,10 @@ public class ActionView extends View {
             net.vekn.vtes.cards.library.action.ActionShard1StubHelpers.startBujoReferendum(game(), this);
             return;
         }
+        if ("100334".equals(optionalCardId().orElse(null))) {
+            net.vekn.vtes.cards.library.action.ActionShard2StubHelpersC.startCharmingLobbyReferendum(game(), this);
+            return;
+        }
         String refDefId = definition().referendumDefinitionId().orElse(actionDefinitionId());
         ReferendumDefinition refDef = game().referendumDefinitions().byId(refDefId);
         set(Attributes.ACTION_OUTCOME, ActionOutcome.SUCCESSFUL);
@@ -3916,7 +4058,13 @@ public class ActionView extends View {
                             .anyMatch(e -> e.definition().isUsable(
                                     game(),
                                     e.providerId() != null ? game().getView(e.providerId()) : null,
-                                    v)));
+                                    v)))
+                    || player.gameActionEntries().stream()
+                    .filter(e -> e.definition().isPostActionUse())
+                    .anyMatch(e -> e.definition().isUsable(
+                            game(),
+                            e.providerId() != null ? game().getView(e.providerId()) : null,
+                            player));
             if (hasInPlayPostActionUse) {
                 return true;
             }

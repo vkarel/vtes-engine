@@ -218,6 +218,38 @@ public interface CostModifier {
             }
             return false;
         }
+
+        /**
+         * Returns {@code true} if this cost context represents a Bleed action (either innate
+         * {@code standard_bleed} or a bleed action card / provided bleed action, e.g. for
+         * {@code Greater Curse} {@code 100854}).
+         *
+         * @return {@code true} for bleed actions
+         */
+        public boolean isBleedAction() {
+            if (actionType != null && actionType != GameActionType.ACTION) {
+                return false;
+            }
+            if (gameActionDefinition != null) {
+                if (net.vekn.vtes.effects.standard.StandardGameActions.BLEED.equals(gameActionDefinition.id())) {
+                    return true;
+                }
+                if (game != null) {
+                    boolean defBleed = game.actionDefinitions().findById(gameActionDefinition.id())
+                            .map(d -> d.actionKind() == net.vekn.vtes.enums.ActionKind.BLEED)
+                            .orElse(false);
+                    if (defBleed) {
+                        return true;
+                    }
+                }
+            }
+            if (game != null && actionType == GameActionType.ACTION) {
+                return game.view().currentAction()
+                        .map(a -> a.actionKind() == net.vekn.vtes.enums.ActionKind.BLEED)
+                        .orElse(false);
+            }
+            return false;
+        }
     }
 
     /**

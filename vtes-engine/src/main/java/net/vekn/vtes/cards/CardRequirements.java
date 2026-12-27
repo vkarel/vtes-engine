@@ -31,6 +31,7 @@ public final class CardRequirements {
 
     private static final ThreadLocal<PlayAsVampireContext> PLAY_AS_VAMPIRE_CONTEXT = new ThreadLocal<>();
     private static final ThreadLocal<CardPlayClanMatcher.CardPlayContext> ACTIVE_CARD_PLAY = new ThreadLocal<>();
+    private static final ThreadLocal<String> ACTIVE_GAME_ACTION_DEF_ID = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> SUPPRESS_PLAY_AS_ALIASES = new ThreadLocal<>();
 
     /**
@@ -190,6 +191,78 @@ public final class CardRequirements {
     }
 
     /**
+     * Resolution-time {@link ActionView} overload of {@link #isBlockedByTargetingImmunity(net.vekn.vtes.views.GameActionView, View)}
+     * for multi-target actions (such as {@code Edged Illusion [CHI]} {@code [RTR 20080808]}) that
+     * must have no effect on untargetable minions.
+     *
+     * @param action resolving minion action view, may be {@code null}
+     * @param target candidate affected minion view, may be {@code null}
+     * @return {@code true} if {@code target} cannot be targeted by {@code action}
+     */
+    public static boolean isBlockedByTargetingImmunity(
+            net.vekn.vtes.views.ActionView action,
+            View target) {
+        if (action == null || target == null || !target.isInPlay() || target.isAnyContested()) {
+            return false;
+        }
+        Game game = action.game();
+        if (isMinionImmuneToOtherPlayerAction(action.actingPlayerId(), target)) {
+            return true;
+        }
+        java.util.List<String> requiredDiscs = action.effectDisciplines();
+        if (requiredDiscs.isEmpty() && game.gameActionDefinitions() != null) {
+            requiredDiscs = game.gameActionDefinitions()
+                    .findById(action.definition().id())
+                    .map(net.vekn.vtes.effects.definitions.GameActionDefinition::requiredDisciplines)
+                    .orElse(java.util.List.of());
+        }
+        if ("100579".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)
+                && requiresChimerstry(requiredDiscs)) {
+            return true;
+        }
+        if ("102103".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, target)
+                && action.isDirected()) {
+            View actor = action.actingMinion();
+            if (actor != null && (isAlly().test(game, actor)
+                    || (isVampire().test(game, actor) && hasMaxCapacity(6).test(game, actor)))) {
+                return true;
+            }
+        }
+        String immuneRaw = target.get(Attributes.UNTARGETABLE_BY_DIRECTED_DISCIPLINES);
+        boolean hasTrueFaith = target.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                && "102040".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (((immuneRaw == null || immuneRaw.isBlank()) && !hasTrueFaith)
+                || !action.isDirected()
+                || requiredDiscs.isEmpty()) {
+            return false;
+        }
+        Set<String> immuneCodes = new HashSet<>();
+        if (immuneRaw != null && !immuneRaw.isBlank()) {
+            for (String token : immuneRaw.split("[,\\s]+")) {
+                if (!token.isBlank()) {
+                    immuneCodes.add(token.trim().toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        if (hasTrueFaith) {
+            immuneCodes.add("dom");
+            immuneCodes.add("pre");
+            immuneCodes.add(Disciplines.DOMINATE.toLowerCase(java.util.Locale.ROOT));
+            immuneCodes.add(Disciplines.PRESENCE.toLowerCase(java.util.Locale.ROOT));
+        }
+        for (String req : requiredDiscs) {
+            if (req != null && immuneCodes.contains(req.trim().toLowerCase(java.util.Locale.ROOT))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Returns {@code true} if {@code requiredDisciplines} includes Chimerstry ({@code chi}).
      *
      * @param requiredDisciplines list of required discipline codes, may be null
@@ -301,6 +374,41 @@ public final class CardRequirements {
      * @param evaluator  predicate evaluation to run, must not be null
      * @return evaluation result
      */
+    /**
+     * Evaluates {@code evaluator} within the active card-play and game-action-definition context
+     * (used by {@link #canPayBlood(int)} and {@link #canPayPool(int)} so mode-aware alternate
+     * cost sources such as {@code Fatuus Mastery} inspect the exact played discipline mode).
+     *
+     * @param game              current game instance
+     * @param subject           acting subject view
+     * @param cardId            raw card ID being played, or {@code null}
+     * @param actionType        action type being evaluated, or {@code null}
+     * @param gameActionDefId   game action definition ID being evaluated, or {@code null}
+     * @param evaluator         predicate evaluation to run, must not be null
+     * @return evaluation result
+     */
+    public static boolean evaluateWithPlayAsVampire(
+            Game game,
+            View subject,
+            String cardId,
+            net.vekn.vtes.enums.GameActionType actionType,
+            String gameActionDefId,
+            BooleanSupplier evaluator) {
+        String prevDefId = ACTIVE_GAME_ACTION_DEF_ID.get();
+        if (gameActionDefId != null && !gameActionDefId.isBlank()) {
+            ACTIVE_GAME_ACTION_DEF_ID.set(gameActionDefId);
+        }
+        try {
+            return evaluateWithPlayAsVampire(game, subject, cardId, actionType, evaluator);
+        } finally {
+            if (prevDefId == null) {
+                ACTIVE_GAME_ACTION_DEF_ID.remove();
+            } else {
+                ACTIVE_GAME_ACTION_DEF_ID.set(prevDefId);
+            }
+        }
+    }
+
     public static boolean evaluateWithPlayAsVampire(
             Game game,
             View subject,
@@ -631,6 +739,10 @@ public final class CardRequirements {
             }
         }
         DisciplineLevel base = subject.enumValue(key, DisciplineLevel.class, DisciplineLevel.NONE).value();
+        if (Disciplines.DEMENTATION.equals(key)
+                && subject.optionalBoolean(Attributes.DIVE_INTO_MADNESS_DEM_EOT, false)) {
+            return DisciplineLevel.SUPERIOR;
+        }
         if (base == DisciplineLevel.INFERIOR
                 && csvContainsIgnoreCase(
                 subject.optionalString(Attributes.VITAE_SLAVE_BOOSTED_DISCIPLINE).orElse(null), key)) {
@@ -2655,9 +2767,14 @@ public final class CardRequirements {
                     && subject.id().equals(activePlay.subjectId())
                     ? activePlay.actionType()
                     : null;
+            String activeDefId = ACTIVE_GAME_ACTION_DEF_ID.get();
+            net.vekn.vtes.effects.definitions.GameActionDefinition activeDef =
+                    activeDefId != null && game.gameActionDefinitions() != null
+                            ? game.gameActionDefinitions().findById(activeDefId).orElse(null)
+                            : null;
             CostContext ctx = new CostContext(
                     game, activeCard, null, activeType, subject, payingPlayer, null,
-                    cost, 0, 0, 0);
+                    cost, 0, 0, 0, 0, 0, activeDef);
             return CardCostCalculator.canPayEffectiveCost(ctx);
         };
     }

@@ -189,7 +189,8 @@ class VampireWave8ETest {
         assertThat(bobCard.region()).isEqualTo(Region.ASH_HEAP);
 
         // Keegan unlocks optionally during POST_ACTION of a successful Gangrel action (once per turn)
-        t.playCardAction(t.alice(), gangrelAct, 0, keegan);
+        t.playCardAction(t.alice(), gangrelAct, 0, keegan,
+                CardTestHarness.Arg.of(Attributes.AMOUNT, "0"));
         t.advanceActionTo(ActionState.POST_ACTION);
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.POST_ACTION);
         assertThat(keegan.optionalBoolean(Attributes.LOCKED, false)).isTrue();

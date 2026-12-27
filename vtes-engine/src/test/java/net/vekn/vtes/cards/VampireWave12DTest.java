@@ -102,6 +102,11 @@ class VampireWave12DTest {
         t.playAction(alice, "200811:merged_post_action_unlock", alice, lambachAdv);
         assertThat(lambachAdv.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         t.passActionImpulse(alice);
+        // Satisfy the newly Embraced 0-blood vampire's mandatory hunt before continuing
+        t.playAction(alice, StandardGameActions.HUNT, embrace, embrace);
+        t.resolveCurrentActionUnblocked();
+        // The Embrace prevents bleeding for the rest of that turn; clear for unrelated subsequent Marciana bleed test
+        alice.set(Attributes.PLAYER_CANNOT_BLEED_THIS_TURN, (String) null);
 
         // Le Dinh Tho (200824): -1 stealth when hunting; +1 stealth D discard 1 card from Bob's hand & Bob draws back
         leDinhTho.set(Attributes.BLOOD, 3);

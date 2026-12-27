@@ -1077,6 +1077,19 @@ final class CombatStateSupport {
     static DamagePacket normalizeAndFilterPendingDamagePacket(CombatView combat, DamagePacket packet) {
         Game game = combat.game();
         View target = combat.findViewById(packet.targetMinionId()).orElse(null);
+        // Drink the Blood of Ahriman (100589) [ANK 20210324-2]: burn if ranged aggravated damage is
+        // inflicted on bearer, even if prevented or bearer is immune to it.
+        if (target != null
+                && packet.damageType() == DamageType.AGGRAVATED
+                && packet.initialAmount() > 0
+                && isRangedDamagePacket(combat, packet)) {
+            target.attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && "100589".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .toList()
+                    .forEach(att -> StandardGameActions.burnPermanentToAshHeap(game, att));
+        }
         if (target != null && CombatModifier.isImmuneToDamage(game, combat, packet, target)) {
             return null;
         }
@@ -1094,16 +1107,14 @@ final class CombatStateSupport {
                 && target.attachedToId().map(packet.sourceEntityId()::equals).orElse(false)) {
             return null;
         }
-        // [LSJ 20010627]: Retainers immune to non-aggravated damage (e.g., Masquer, Spiritual Protector)
-        // take no non-aggravated damage (no spurious DAMAGE_RESOLUTION window opens).
+        // [LSJ 20010627]: Minions and retainers immune to non-aggravated damage (e.g., Masquer,
+        // Spiritual Protector, Ex Nihilo) take no non-aggravated damage (no spurious DAMAGE_RESOLUTION).
         if (target != null
-                && target.type() != EntityType.MINION
-                && !combat.isCombatant(packet.targetMinionId())
                 && packet.damageType() != DamageType.AGGRAVATED
                 && !packet.ignoresNonAggravatedImmunity()
                 && !target.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, target)
-                && (target.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
+                && (target.booleanValue(Attributes.IMMUNE_TO_NON_AGGRAVATED, false).value()
                 || target.optionalCard()
                 .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
                 .orElse(false))) {
@@ -2364,6 +2375,10 @@ final class CombatStateSupport {
                         if (!weapon.isUsableBy(game, striker)) {
                             return;
                         }
+                        if (weapon.weaponType() == WeaponDefinition.WeaponType.MELEE
+                                && CombatModifier.isMeleeWeaponForbidden(game, combat, striker)) {
+                            return;
+                        }
                         if (striker.booleanValue(Attributes.CANNOT_HAVE_OR_USE_RANGED_WEAPONS, false).value()
                                 && attached.optionalCard()
                                 .map(net.vekn.vtes.effects.standard.StandardCardFollowUpActions::isRangedWeaponOtherThanIvoryBow)
@@ -2557,6 +2572,14 @@ final class CombatStateSupport {
             context.require(() -> !oppHasTrueFaith,
                     "Infernal minions cannot strike a minion with True Faith");
         }
+        if (combat.round() == 1
+                && combat.strikePass() == 0
+                && combat.isActingMinion(minionId)
+                && combat.optionalInteger(Attributes.CHARGE_BUFFALO_HAND_BONUS, 0) > 0
+                && kind != StrikeKind.NONE) {
+            context.require(() -> kind == StrikeKind.HAND_STRIKE,
+                    "Charge of the Buffalo requires acting vampire's round-1 initial strike to be hand strike");
+        }
         if (combat.strikePass() == 0 && kind != StrikeKind.NONE) {
             UUID committedSourceId = combat.committedStrikeSource(minionId).orElse(null);
             if (committedSourceId != null) {
@@ -2630,6 +2653,10 @@ final class CombatStateSupport {
                         .orElseThrow(() -> context.invalidArgument("Attached card has no WeaponDefinition").build());
                 context.require(() -> weaponDef.isUsableBy(game, striker),
                         "Minion cannot use this weapon");
+                if (weaponDef.weaponType() == WeaponDefinition.WeaponType.MELEE) {
+                    context.require(() -> !CombatModifier.isMeleeWeaponForbidden(game, combat, striker),
+                            "Minion cannot use melee weapons");
+                }
                 if ("101235".equals(weaponView.optionalString(Attributes.CARD_ID).orElse(null))) {
                     context.require(
                             () -> weaponView.optionalInteger(Attributes.MOLOTOV_EQUIPPED_ROUND, 0) != combat.round(),
@@ -3153,7 +3180,7 @@ final class CombatStateSupport {
             boolean retainerActive = !targetView.isAnyContested()
                     && !CombatModifier.isPermanentSuppressed(game, targetView);
             boolean immuneNonAgg = retainerActive
-                    && (targetView.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
+                    && (targetView.booleanValue(Attributes.IMMUNE_TO_NON_AGGRAVATED, false).value()
                     || targetView.optionalCard()
                     .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
                     .orElse(false));
@@ -3233,7 +3260,7 @@ final class CombatStateSupport {
         }
         if (!targetView.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, targetView)
-                && (targetView.optionalBoolean(Attributes.IMMUNE_TO_NON_AGGRAVATED, false)
+                && (targetView.booleanValue(Attributes.IMMUNE_TO_NON_AGGRAVATED, false).value()
                 || targetView.optionalCard()
                 .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
                 .orElse(false))) {
@@ -3329,6 +3356,24 @@ final class CombatStateSupport {
 
         int effectiveNormal = treatAggAsNormal ? normalTotal + aggTotal : normalTotal;
         int effectiveAgg = treatAggAsNormal ? 0 : aggTotal;
+        if (effectiveAgg > 0) {
+            int converted = consumeDeathPactConversion(combat, vampireId, effectiveAgg);
+            if (converted > 0) {
+                effectiveAgg -= converted;
+                effectiveNormal += converted;
+            }
+        }
+        // [LSJ 20040120]: If a minion immune to non-aggravated damage (e.g., Ex Nihilo) treats
+        // aggravated damage as normal, it is also immune to the converted damage.
+        if (effectiveNormal > 0
+                && !vampireView.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(combat.game(), vampireView)
+                && (vampireView.booleanValue(Attributes.IMMUNE_TO_NON_AGGRAVATED, false).value()
+                || vampireView.optionalCard()
+                .map(c -> Boolean.parseBoolean(c.get(Attributes.IMMUNE_TO_NON_AGGRAVATED)))
+                .orElse(false))) {
+            effectiveNormal = 0;
+        }
         int blood = vampireView.optionalInteger(Attributes.BLOOD, 0);
         int brothersBlood = combat.consumeBrothersBloodMendBudget(vampireId);
         int bloodBurned = 0;
@@ -3456,6 +3501,153 @@ final class CombatStateSupport {
                 } else {
                     StandardGameActions.burnPermanentToAshHeap(game, host);
                 }
+            }
+        }
+    }
+
+    static boolean isRangedDamagePacket(CombatView combat, DamagePacket packet) {
+        return combat.range() == CombatRange.LONG
+                || (packet.sourceEntityId() != null
+                && combat.isCombatant(packet.sourceEntityId())
+                && combat.isDeclaredRangedStrike(packet.sourceEntityId()))
+                || (packet.weaponEntityId() != null
+                && combat.findViewById(packet.weaponEntityId())
+                .flatMap(View::optionalCard)
+                .flatMap(Card::weaponDefinition)
+                .map(w -> w.weaponType() == WeaponDefinition.WeaponType.RANGED
+                        || w.strike().allowedRanges().contains(CombatRange.LONG))
+                .orElse(false))
+                || (packet.sourceKind() == DamageSourceKind.MINION
+                && !packet.fromHandStrike()
+                && packet.sourceCardId() != null
+                && combat.game().combatEffectDefinitions() != null
+                && combat.game().combatEffectDefinitions().findById(packet.sourceCardId())
+                .flatMap(CombatEffectDefinition::strikeDefinition)
+                .map(sd -> sd.allowedRanges().contains(CombatRange.LONG))
+                .orElse(false));
+    }
+
+    static int consumeDeathPactConversion(CombatView combat, UUID vampireId, int maxToConvert) {
+        if (combat == null || vampireId == null || maxToConvert <= 0) {
+            return 0;
+        }
+        String raw = combat.optionalString(Attributes.DEATH_PACT_AGG_TO_NORMAL).orElse("");
+        if (raw.isBlank()) {
+            return 0;
+        }
+        String prefix = vampireId + ":";
+        List<String> updated = new ArrayList<>();
+        int converted = 0;
+        for (String entry : raw.split(",")) {
+            String trimmed = entry.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (trimmed.startsWith(prefix) && converted < maxToConvert) {
+                int avail = 0;
+                try {
+                    avail = Integer.parseInt(trimmed.substring(prefix.length()).trim());
+                } catch (NumberFormatException ignored) {
+                    // ignore malformed token
+                }
+                int use = Math.min(avail, maxToConvert - converted);
+                converted += use;
+                int rem = avail - use;
+                if (rem > 0) {
+                    updated.add(prefix + rem);
+                }
+            } else {
+                updated.add(trimmed);
+            }
+        }
+        combat.set(Attributes.DEATH_PACT_AGG_TO_NORMAL, updated.isEmpty() ? null : String.join(",", updated));
+        return converted;
+    }
+
+    static boolean isPressForbiddenByAttachment(CombatView combat, View minion) {
+        if (combat == null || minion == null) {
+            return false;
+        }
+        Game game = combat.game();
+        return minion.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "100399".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                        att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)));
+    }
+
+    static int attachmentPressExtraCost(CombatView combat, View minion) {
+        if (combat == null || minion == null) {
+            return 0;
+        }
+        Game game = combat.game();
+        return (int) minion.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "100512".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                        att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
+                .count();
+    }
+
+    static boolean canAffordAttachmentPressExtraCost(
+            Game game, View minion, int grantBloodCost, int attachmentExtraCost) {
+        if (minion == null) {
+            return false;
+        }
+        if (CardRequirements.isVampire().test(game, minion)) {
+            return minion.optionalInteger(Attributes.BLOOD, 0) >= grantBloodCost + attachmentExtraCost;
+        }
+        if (grantBloodCost > 0) {
+            return false;
+        }
+        return attachmentExtraCost <= 0 || minion.optionalInteger(Attributes.LIFE, 0) >= attachmentExtraCost;
+    }
+
+    static void payAttachmentPressExtraCost(Game game, View minion, int attachmentExtraCost) {
+        if (minion == null || attachmentExtraCost <= 0) {
+            return;
+        }
+        if (CardRequirements.isVampire().test(game, minion)) {
+            StandardGameActions.payBlood(minion, attachmentExtraCost);
+        } else {
+            int rem = Math.max(0, minion.optionalInteger(Attributes.LIFE, 0) - attachmentExtraCost);
+            minion.set(Attributes.LIFE, rem);
+            if (rem <= 0) {
+                StandardGameActions.burnPermanentToAshHeap(game, minion);
+            }
+        }
+    }
+
+    static void applyShard2CombatEntryEffects(Game game, CombatView combat, boolean fromBlock) {
+        // Consignment to Duat [SER] (100415): burn after its acting minion enters combat.
+        UUID cAct = combat.actingMinionId();
+        UUID cDef = combat.defendingMinionId();
+        game.views()
+                .filter(v -> v.isInPlay()
+                        && "100415".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.optionalId(Attributes.ACTING_MINION)
+                        .map(id -> id.equals(cAct) || id.equals(cDef))
+                        .orElse(false))
+                .toList()
+                .forEach(duat -> StandardGameActions.burnPermanentToAshHeap(game, duat));
+        // Divine Sign [NEC] (100566): if bearer blocks the chosen minion, chosen minion's
+        // controller plays with an open hand during the resulting combat.
+        if (fromBlock && cDef != null && cAct != null && game.hasView(cDef)) {
+            View blocker = game.getView(cDef);
+            boolean hasSupDivineSign = blocker.attachedViews().stream()
+                    .anyMatch(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, att)
+                            && "100566".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                            && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                            att.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                            && Optional.of(cAct).equals(att.optionalId(Attributes.TARGET_MINION)));
+            if (hasSupDivineSign) {
+                combat.markHandOpenForPlayer(combat.actingPlayerId());
             }
         }
     }

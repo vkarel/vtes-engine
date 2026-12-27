@@ -182,9 +182,37 @@ final class GameActionBaselineUsability {
                 (game, subject) -> ActionModifier.actionDefinitionProhibitionReason(game, subject, actionId).isEmpty());
         if ((actionDef != null && actionDef.actionKind() == ActionKind.BLEED)
                 || StandardGameActions.BLEED.equals(actionId)) {
-            base = base.and((game, subject) -> subject == null
-                    || (!subject.optionalCard().map(Card::cannotBleed).orElse(false)
-                    && !subject.booleanValue(Attributes.CANNOT_BLEED, false).value()));
+            base = base.and((game, subject) -> {
+                if (subject == null) {
+                    return true;
+                }
+                if (subject.optionalCard().map(Card::cannotBleed).orElse(false)
+                        || subject.booleanValue(Attributes.CANNOT_BLEED, false).value()) {
+                    return false;
+                }
+                if (game != null && subject.optionalId(Attributes.CONTROLLER).isPresent()) {
+                    UUID ctrlId = subject.controllerId();
+                    if (game.hasView(ctrlId)
+                            && game.getView(ctrlId).optionalBoolean(Attributes.PLAYER_CANNOT_BLEED_THIS_TURN, false)) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+        }
+        if ((actionDef != null && actionDef.actionKind() == ActionKind.HUNT)
+                || StandardGameActions.HUNT.equals(actionId)) {
+            if ("102166:hunt".equals(actionId)) {
+                // Week of Nightmares (102166) blocks normal hunts while providing 102166:hunt;
+                // only cards forbidding ALL hunts (e.g. Earth-Feeder 100603) block 102166:hunt.
+                base = base.and((game, subject) -> subject == null
+                        || subject.attachedViews().stream().noneMatch(att -> att.isInPlay()
+                                && !att.isAnyContested()
+                                && "100603".equals(att.optionalString(Attributes.CARD_ID).orElse(null))));
+            } else {
+                base = base.and((game, subject) -> subject == null
+                        || !subject.booleanValue(Attributes.CANNOT_HUNT, false).value());
+            }
         }
         if (StandardGameActions.RESCUE_SELF.equals(actionId)) {
             base = base.and((game, subject) -> subject == null
@@ -255,6 +283,7 @@ final class GameActionBaselineUsability {
                     || game.view().currentAction().isEmpty()
                     || (!game.view().currentAction().get().optionalBoolean(Attributes.NO_ACTION_MODIFIERS, false)
                     && !isForbiddenByBlessingOfChaosModifier(game, subject, cardId)
+                    && !isForbiddenByCheatTheFates(game, subject, cardId)
                     && CardRequirements.notPlayedModifierInAction(cardId).test(game, subject)));
             base = base.and((game, subject) -> !isForbiddenByHidingInTheOpen(game, cardId));
         }
@@ -262,6 +291,29 @@ final class GameActionBaselineUsability {
             base = base.and(CardRequirements.notPlayedLimitedBleedModifier());
         }
         return base;
+    }
+
+    private static boolean requiresAnyDiscipline(Card card) {
+        if (card == null || card.isCrypt()) {
+            return false;
+        }
+        return Disciplines.VAMPIRE_DISCIPLINES.stream().anyMatch(d -> card.get(d) != null);
+    }
+
+    private static boolean isForbiddenByCheatTheFates(Game game, View subject, String cardId) {
+        if (game == null || subject == null || cardId == null || cardId.isBlank()) {
+            return false;
+        }
+        ActionView action = game.view().currentAction().orElse(null);
+        if (action == null || !action.optionalBoolean(Attributes.CHEAT_THE_FATES_TEM_MODE, false)
+                || !subject.id().equals(action.actingMinionId())) {
+            return false;
+        }
+        try {
+            return requiresAnyDiscipline(game.cards().byId(cardId));
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     private static boolean requiresBlessingOfChaosDiscipline(Card card) {
@@ -639,6 +691,18 @@ final class GameActionBaselineUsability {
             }
             try {
                 Card c = game.cards().byId(cardId);
+                if (isForbiddenByCheatTheFates(game, subject, cardId)) {
+                    return false;
+                }
+                if (c != null
+                        && game.view().currentCombat()
+                        .map(cb -> cb.isAdditionalStrikesForbidden(subject.id()))
+                        .orElse(false)
+                        && c.definedCombatEffectDefinitions().stream()
+                        .anyMatch(d -> d.limitedAdditionalStrike() || d.additionalStrikes() > 0)) {
+                    // [LSJ 20011214-5]: Cannot play a card that provides an additional strike (e.g. Acrobatics).
+                    return false;
+                }
                 if (c != null && c.isGrapple()
                         && game.view().currentCombat()
                         .map(cb -> cb.isGrappleCardForbidden(subject.id()))

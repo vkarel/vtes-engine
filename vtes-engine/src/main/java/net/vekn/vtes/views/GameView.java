@@ -323,6 +323,9 @@ public class GameView extends View {
                     active.set(Attributes.NEXT_TURN_MASTER_ACTION_PENALTY, (String) null);
                 }
             }
+            if (previous == Phase.MINION && phase != Phase.MINION) {
+                active.set(Attributes.RECENT_ENTERED_PLAY_MINIONS, (String) null);
+            }
             if (phase == Phase.INFLUENCE && previous != Phase.INFLUENCE) {
                 game().views()
                         .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
@@ -337,9 +340,13 @@ public class GameView extends View {
             if (phase == Phase.DISCARD) {
                 active.set(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0);
                 game().views()
-                        .filter(v -> v.optionalBoolean(Attributes.UNLOCK_NEXT_DISCARD_PHASE, false))
+                        .filter(v -> v.optionalBoolean(Attributes.UNLOCK_NEXT_DISCARD_PHASE, false)
+                                || active.id().equals(v.optionalId(Attributes.UNLOCK_YOUR_NEXT_DISCARD_PHASE).orElse(null)))
                         .forEach(v -> {
                             v.set(Attributes.UNLOCK_NEXT_DISCARD_PHASE, (String) null);
+                            if (active.id().equals(v.optionalId(Attributes.UNLOCK_YOUR_NEXT_DISCARD_PHASE).orElse(null))) {
+                                v.set(Attributes.UNLOCK_YOUR_NEXT_DISCARD_PHASE, (UUID) null);
+                            }
                             if (v.region() == Region.READY && v.optionalBoolean(Attributes.LOCKED, false)) {
                                 v.set(Attributes.LOCKED, false);
                             }
@@ -456,6 +463,8 @@ public class GameView extends View {
         outgoing.set(Attributes.RECENT_BLEEDERS, (String) null);
         outgoing.set(Attributes.RECENT_BLEED_GT1_MINIONS, (String) null);
         outgoing.set(Attributes.RECENT_DIABLERIE_VAMPIRES, (String) null);
+        outgoing.set(Attributes.RECENT_DIABLERIE_CLANS, (String) null);
+        outgoing.set(Attributes.RECENT_BURNED_FROM_PLAY, (String) null);
         outgoing.set(Attributes.POWERBASE_LA_DISCARD_USES, (String) null);
         outgoing.set(Attributes.POWERBASE_LA_UNLOCK_PENDING, (String) null);
         int temptationDebt = outgoing.optionalInteger(Attributes.TEMPTATION_DEBT, 0);
@@ -596,6 +605,91 @@ public class GameView extends View {
                 appendUniqueUuidCsv(pv, Attributes.RECENT_DIABLERIE_VAMPIRES, vampireId);
             }
         }
+    }
+
+    /**
+     * Records that {@code vampireId} diablerized a victim of {@code victimClanName} since each
+     * active Methuselah's last turn ({@code Community Justice} {@code 100387}, {@code [LSJ 20020429]}).
+     *
+     * @param game           active game
+     * @param vampireId      diablerizing vampire UUID
+     * @param victimClanName evaluated clan name of the diablerized victim, may be {@code null}
+     */
+    public static void recordRecentDiablerieClan(Game game, UUID vampireId, String victimClanName) {
+        if (game == null || vampireId == null || victimClanName == null || victimClanName.isBlank()) {
+            return;
+        }
+        String token = vampireId + ":" + victimClanName.trim();
+        List<PlayerView> all = game.view().players();
+        if (all == null) {
+            return;
+        }
+        for (PlayerView pv : all) {
+            if (!pv.isOusted()) {
+                appendUniqueTokenCsv(pv, Attributes.RECENT_DIABLERIE_CLANS, token);
+            }
+        }
+    }
+
+    /**
+     * Records that {@code entityId} (controlled by {@code previousControllerId}) was burned from
+     * play since each active Methuselah's last turn ({@code Compel the Spirit} {@code 100388},
+     * {@code Daemonic Possession} {@code 100486}, {@code [LSJ 20020429]}).
+     *
+     * @param game                 active game
+     * @param entityId             burned minion or retainer UUID
+     * @param previousControllerId controller UUID right before being burned
+     */
+    public static void recordRecentBurnedFromPlay(Game game, UUID entityId, UUID previousControllerId) {
+        if (game == null || entityId == null || previousControllerId == null) {
+            return;
+        }
+        String token = entityId + ":" + previousControllerId;
+        List<PlayerView> all = game.view().players();
+        if (all == null) {
+            return;
+        }
+        for (PlayerView pv : all) {
+            if (!pv.isOusted()) {
+                appendUniqueTokenCsv(pv, Attributes.RECENT_BURNED_FROM_PLAY, token);
+            }
+        }
+    }
+
+    /**
+     * Records that {@code vampireId} entered play since each active Methuselah's last minion phase
+     * ({@code Chameleon} {@code 100320}, excluding merges per {@code [PIB 20150728]}).
+     *
+     * @param game      active game
+     * @param vampireId vampire UUID entering play
+     */
+    public static void recordVampireEnteredPlaySinceMinionPhase(Game game, UUID vampireId) {
+        if (game == null || vampireId == null || !game.hasView(game.id())) {
+            return;
+        }
+        List<PlayerView> all = game.view().players();
+        if (all == null) {
+            return;
+        }
+        for (PlayerView pv : all) {
+            if (!pv.isOusted()) {
+                appendUniqueUuidCsv(pv, Attributes.RECENT_ENTERED_PLAY_MINIONS, vampireId);
+            }
+        }
+    }
+
+    private static void appendUniqueTokenCsv(View target, String attribute, String token) {
+        String existing = target.optionalString(attribute).orElse("");
+        if (existing.isBlank()) {
+            target.set(attribute, token);
+            return;
+        }
+        for (String part : existing.split(",")) {
+            if (token.equalsIgnoreCase(part.trim())) {
+                return;
+            }
+        }
+        target.set(attribute, existing + "," + token);
     }
 
     private static void appendUniqueUuidCsv(View target, String attribute, UUID id) {
@@ -1664,6 +1758,39 @@ public class GameView extends View {
                                     .subjectId(ctrlId)
                                     .build());
                         }
+                    }
+                });
+        // Form of Corruption (100770): "If your prey gets the Edge anew, you can add 1 counter to this card."
+        game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && "100770".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .toList()
+                .forEach(foc -> {
+                    UUID ctrlId = foc.controllerId();
+                    if (ctrlId == null) {
+                        return;
+                    }
+                    PlayerView ctrl = player(ctrlId);
+                    if (ctrl == null || ctrl.isOusted()) {
+                        return;
+                    }
+                    PlayerView prey = ctrl.prey();
+                    if (prey == null || !newHolderId.equals(prey.id())) {
+                        return;
+                    }
+                    foc.set("formOfCorruptionPendingCounter", true);
+                    if (currentGameAction().isEmpty()
+                            && currentWindow() != GameWindow.CANCEL_WINDOW
+                            && game().gameActionDefinitions().findById("100770:edge_counter").isPresent()) {
+                        newGameAction(net.vekn.vtes.messages.ChooseGameAction.builder()
+                                .gameId(game().id())
+                                .playerId(ctrlId)
+                                .actionId("100770:edge_counter")
+                                .providerId(foc.id())
+                                .subjectId(ctrlId)
+                                .build());
                     }
                 });
     }

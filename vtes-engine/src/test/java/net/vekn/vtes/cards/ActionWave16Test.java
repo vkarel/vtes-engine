@@ -236,7 +236,7 @@ class ActionWave16Test {
         CardTestHarness t = CardTestHarness.threePlayer();
         CardView appius = t.spawnVampire(t.alice(), APPIUS, 6);          // OBT Seraph
         CardView aidan = t.spawnVampire(t.alice(), AIDAN, 5);            // Tremere
-        CardView garg = t.spawnVampire(t.alice(), ALABASTROM, 5);        // Gargoyle 7
+        CardView garg = t.spawnVampire(t.alice(), "200486", 5);           // Fustuk (slave Gargoyle 6)
         CardView agru = t.spawnVampire(t.alice(), AGRU, 5);              // Ishtarri 6
         CardView alcoan = t.spawnVampire(t.alice(), ALCOAN, 5);          // Harbinger of Skulls 7
         CardView alMuntaqim = t.spawnVampire(t.alice(), AL_MUNTAQIM, 5); // TEM
@@ -279,19 +279,20 @@ class ActionWave16Test {
         CardView desp = t.spawnHandCard(t.alice(), DESPIRAL);
         t.playAction(t.alice(), DESPIRAL, agru, desp);
         t.resolveCurrentActionUnblocked();
-        assertThat(desp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
+        assertThat(desp.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(1);
         assertThat(agru.integerValue(Attributes.BLEED_AMOUNT, 0).value()).isEqualTo(baseBleed + 1);
         agru.set(Attributes.LOCKED, false);
         t.playAction(t.alice(), DESPIRAL + ":add_counter", agru, desp);
         t.resolveCurrentActionUnblocked();
-        assertThat(desp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2);
+        assertThat(desp.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
         assertThat(agru.integerValue(Attributes.BLEED_AMOUNT, 0).value()).isEqualTo(baseBleed + 2);
 
         // 6. Disciple of Lazarus (100552): search crypt for Harbinger of Skulls -> uncontrolled
         CardView cryptHarb = t.spawnCryptCard(t.alice(), AGAITAS);
         CardView dol = t.spawnHandCard(t.alice(), DISCIPLE_LAZ);
-        t.playCardAction(t.alice(), dol, 1, alcoan, Arg.of(Attributes.TARGET_CARD, cryptHarb.id().toString()));
+        t.playCardAction(t.alice(), dol, 1, alcoan);
         t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, cryptHarb.id().toString());
         assertThat(cryptHarb.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.UNCONTROLLED);
 
         // 7. Emergency Powers (100635): attach to Seraph -> +X votes for Gehenna in play
@@ -482,6 +483,11 @@ class ActionWave16Test {
         assertThat(embrace.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.READY);
         assertThat(embrace.optionalBoolean(Attributes.BECAME_VAMPIRE, false)).isTrue();
         assertThat(embrace.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(1);
+        // Satisfy the newly Embraced 0-blood vampire's mandatory hunt before continuing
+        t.playAction(t.alice(), StandardGameActions.HUNT, embrace, embrace);
+        t.resolveCurrentActionUnblocked();
+        // The Embrace prevents bleeding for the rest of that turn; clear for unrelated subsequent wave steps
+        t.alice().set(Attributes.PLAYER_CANNOT_BLEED_THIS_TURN, (String) null);
 
         // 2. The Haunting (100894) [DEM]: +1 stealth, attach -> burns 1 blood at victim's unlock
         CardView haunting = t.spawnHandCard(t.alice(), THE_HAUNTING);

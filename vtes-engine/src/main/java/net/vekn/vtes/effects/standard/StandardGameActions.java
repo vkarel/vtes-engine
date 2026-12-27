@@ -2102,6 +2102,9 @@ public final class StandardGameActions {
                 .action(bleedActionDefinition())
                 .assignable(isMinion())
                 .usable(READY_MINION_ACTION)
+                .mandatory((game, subject) -> subject != null
+                        && subject.optionalString(Attributes.CHAIN_OF_COMMAND_GROUP).isPresent()
+                        && !subject.optionalBoolean(Attributes.CHAIN_OF_COMMAND_BLED, false))
                 .build();
     }
 
@@ -2118,7 +2121,10 @@ public final class StandardGameActions {
                 .assignable(isVampire())
                 .usable(READY_MINION_ACTION.and((game, subject) -> subject != null
                         && !"true".equalsIgnoreCase(subject.value(Attributes.CANNOT_HUNT).value())))
-                .mandatory((game, subject) -> subject != null && subject.optionalInteger(Attributes.BLOOD, 0) <= 0)
+                .mandatory((game, subject) -> subject != null
+                        && (subject.optionalInteger(Attributes.BLOOD, 0) <= 0
+                        || (!subject.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
+                        && subject.optionalBoolean(Attributes.MANDATORY_HUNT_THIS_TURN, false))))
                 .build();
     }
 
@@ -3759,6 +3765,7 @@ public final class StandardGameActions {
                 payCostDefinition(),
                 payRemainingCostDefinition(),
                 fiendishTongueUnlock(),
+                net.vekn.vtes.cards.library.action.ActionShard2StubHelpersD.dualFormExtraUnlock(),
                 propagandaLockMinion(),
                 huntingTheBeastAddBlood(),
                 platinumProtocolCorrupt(),
@@ -4350,6 +4357,27 @@ public final class StandardGameActions {
      */
     public static void moveVampireToUncontrolled(Game game, View targetMinion) {
         PoliticalReferendumActions.moveVampireToUncontrolled(game, targetMinion);
+    }
+
+    /**
+     * Moves an in-play vampire or imbued to its owner's {@link Region#UNCONTROLLED} region, keeping
+     * counters and attached cards while clearing locked state and restoring controller to owner.
+     *
+     * @param game         the game state, must not be null
+     * @param targetMinion the vampire or imbued view to move, ignored if null
+     */
+    public static void moveVampireOrImbuedToUncontrolled(Game game, View targetMinion) {
+        PoliticalReferendumActions.moveVampireOrImbuedToUncontrolled(game, targetMinion);
+    }
+
+    /**
+     * Resolves a standard or card-provided hunt action via the unified hunt lifecycle pipeline.
+     *
+     * @param game   current game instance, must not be null
+     * @param action resolving hunt action view, must not be null
+     */
+    public static void resolveHuntAction(Game game, ActionView action) {
+        StandardMinionLifecycleActions.resolveHuntAction(game, action);
     }
 
     /**

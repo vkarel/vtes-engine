@@ -60,6 +60,7 @@ public final class LibraryMiscHelpers {
         return CardBuilder.create(id)
                 .name("Fee Stake: " + city)
                 .type("Action")
+                .subtype("Title")
                 .sect(Sect.ANARCH)
                 .city(city)
                 .attributeEffect(Attributes.TITLE, Title.BARON)
@@ -70,6 +71,7 @@ public final class LibraryMiscHelpers {
                                 .directed(false)
                                 .resolveAction(StandardGameActions::resolveAttachFeeStakeAction))
                         .assignable(allOf(vampireOfSect(Sect.ANARCH), hasMinCapacity(5)))
+                        .usable(StandardGameActions.handProviderUsable())
                         .usable(isReadyAndUnlocked()))
                 .providedGameAction(StandardGameActions.feeStakeBurnPoliticalAction(id, city));
     }

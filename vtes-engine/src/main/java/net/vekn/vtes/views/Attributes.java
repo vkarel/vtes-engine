@@ -1178,7 +1178,7 @@ public interface Attributes {
     /**
      * Attribute key on a Tzimisce vampire marking eligibility to burn 1 blood in discard phase to unlock ({@code Fiendish Tongue}).
      */
-    String FIENDISH_TONGUE_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("fiendishTongueUnlockReady");
+    String FIENDISH_TONGUE_UNLOCK_READY = MarkerLifetime.DISCARD_PHASE_END_OWNER.key("fiendishTongueUnlockReady");
     /**
      * Attribute key on an {@code ActionView} marking that {@code Propaganda [PRE]} already prompted/locked a minion.
      */
@@ -4666,4 +4666,252 @@ public interface Attributes {
      * Card-level UUID of the chosen beneficiary minion on {@code Anima Gathering} ({@code 100068}).
      */
     String ANIMA_GATHERING_TARGET = "animaGatheringTarget";
+
+    /**
+     * Turn-scoped comma-separated clan names that a minion cannot block until end of turn
+     * ({@code Destructive Secrets} {@code 100531}).
+     */
+    String CANNOT_BLOCK_CLAN_EOT = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("cannotBlockClanEot");
+
+    /**
+     * Action-scoped boolean flag set by {@code Cheat the Fates [tem]/[TEM]} ({@code 100336})
+     * forbidding non-Temporis blockers and forbidding the acting vampire from playing other cards
+     * requiring 1 or more Disciplines during this action.
+     */
+    String CHEAT_THE_FATES_TEM_MODE = MarkerLifetime.ACTION_END.key("cheatTheFatesTemMode");
+
+    /**
+     * Turn-scoped boolean flag on {@link GameView} recording that {@code Dream World [PRE]}
+     * ({@code 100587}) has already been played at superior this turn (including if canceled).
+     */
+    String DREAM_WORLD_SUPERIOR_PLAYED_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("dreamWorldSuperiorPlayedTurn");
+
+    /**
+     * Player-scoped comma-separated {@code <vampireId>:<victimClan>} records of diableries committed
+     * since this Methuselah's last turn ({@code Community Justice} {@code 100387}, {@code [LSJ 20020429]}).
+     */
+    String RECENT_DIABLERIE_CLANS = "recentDiablerieClans";
+
+    /**
+     * Player-scoped comma-separated {@code <entityId>:<prevControllerId>} records of minions and
+     * retainers burned from play since this Methuselah's last turn ({@code Compel the Spirit}
+     * {@code 100388}, {@code Daemonic Possession} {@code 100486}, {@code [LSJ 20020429]}).
+     */
+    String RECENT_BURNED_FROM_PLAY = "recentBurnedFromPlay";
+
+    /**
+     * Player-scoped comma-separated vampire UUIDs that entered play since this Methuselah's last
+     * minion phase ({@code Chameleon} {@code 100320}, excluding merges per {@code [PIB 20150728]}).
+     */
+    String RECENT_ENTERED_PLAY_MINIONS = "recentEnteredPlayMinions";
+
+    /**
+     * Game-level boolean flag set when a {@code Charming Lobby} ({@code 100334}) referendum passes,
+     * causing the next referendum called by any vampire to pass automatically
+     * ({@code [LSJ 19980107]}, {@code [PIB 20110719]}, {@code [TOM 19950921]}).
+     */
+    String CHARMING_LOBBY_AUTO_PASS_NEXT = "charmingLobbyAutoPassNext";
+
+    /**
+     * Turn-scoped boolean marker on a newly created vampire requiring it to hunt during this turn
+     * ({@code Childe of the Revolution} {@code 102246}).
+     */
+    String MANDATORY_HUNT_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("mandatoryHuntThisTurn");
+
+    /**
+     * Group identifier on vampires brought into play by {@code Chain of Command} ({@code 100316})
+     * marking that they must bleed and tracking group return to the bottom of the crypt.
+     */
+    String CHAIN_OF_COMMAND_GROUP = "chainOfCommandGroup";
+
+    /**
+     * Boolean flag on a {@code Chain of Command} ({@code 100316}) vampire recording that it has
+     * attempted a bleed action since being commanded into play.
+     */
+    String CHAIN_OF_COMMAND_BLED = "chainOfCommandBled";
+
+    /**
+     * Combat-scoped integer hand-strike damage bonus ({@code +1} or {@code +2}) on the acting
+     * vampire's round-1 initial hand strike from {@code Charge of the Buffalo [spi]/[SPI]}
+     * ({@code 100330}, {@code [TOM 19960225]}).
+     */
+    String CHARGE_BUFFALO_HAND_BONUS = MarkerLifetime.COMBAT_END.key("chargeBuffaloHandBonus");
+
+    /**
+     * Action-scoped boolean flag set by {@code Charge of the Buffalo [spi]/[SPI]} ({@code 100330})
+     * locking round-1 combat range to close and skipping {@code DETERMINE_RANGE} unless already set
+     * ({@code [RTR 19970630]}, {@code [PIB 20120214]}).
+     */
+    String CHARGE_BUFFALO_CLOSE_RANGE = MarkerLifetime.ACTION_END.key("chargeBuffaloCloseRange");
+
+    /**
+     * Permanent game-long capacity delta (e.g., {@code -1} from {@code Dual Form [PRO]} {@code 100592},
+     * floored at capacity {@code 1} per {@code [RTR 19990712]} and persisting across regions per
+     * {@code [LSJ 20051103]}).
+     */
+    String PERMANENT_CAPACITY_DELTA = "permanentCapacityDelta";
+
+    /**
+     * Shared group UUID linking a vampire and its {@code Dual Form [PRO]} ({@code 100592}) copy/chain
+     * so when any member leaves {@link net.vekn.vtes.enums.Region#READY} all other members burn
+     * ({@code [LSJ 20050117]}).
+     */
+    String DUAL_FORM_GROUP = "dualFormGroup";
+
+    /**
+     * Turn-scoped boolean marker granting a vampire one additional minion-phase unlock from
+     * {@code Dual Form [pro]} ({@code 100592}).
+     */
+    String DUAL_FORM_EXTRA_UNLOCK = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("dualFormExtraUnlock");
+
+    /**
+     * Card-level UUID of the ash-heap action card moved onto {@code Cold Amber's Hold} ({@code 100375}).
+     */
+    String COLD_AMBER_STORED_CARD = "coldAmberStoredCard";
+
+    /**
+     * Card-level printed card ID of the action card stored on {@code Cold Amber's Hold} ({@code 100375})
+     * incurring {@code +1} blood cost for that Methuselah's vampires.
+     */
+    String COLD_AMBER_SURCHARGE_CARD_ID = "coldAmberSurchargeCardId";
+
+    /**
+     * Player-UUID marker on a minion to unlock it during that specific Methuselah's next discard
+     * phase ({@code Chill of Oblivion [NEC]} {@code 100341}).
+     */
+    String UNLOCK_YOUR_NEXT_DISCARD_PHASE = "unlockYourNextDiscardPhase";
+
+    /**
+     * Turn-scoped boolean marker granting superior Dementation {@code [DEM]} until end of turn
+     * ({@code Dive into Madness [dem]} {@code 100562}).
+     */
+    String DIVE_INTO_MADNESS_DEM_EOT = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("diveIntoMadnessDemEot");
+
+    /**
+     * UUID of the vampire stored out of play by {@code Descent into Darkness} ({@code 100528}).
+     */
+    String DESCENT_OUT_OF_PLAY_HOST = "descentOutOfPlayHost";
+
+    /**
+     * Name of the prior {@link net.vekn.vtes.enums.Region} ({@code READY} or {@code TORPOR}) of a
+     * vampire stored out of play by {@code Descent into Darkness} ({@code 100528}).
+     */
+    String DESCENT_PRIOR_REGION = "descentPriorRegion";
+
+    /**
+     * Combat-scoped {@code <vampireId>:<count>} records of aggravated damage points converted to
+     * normal damage by {@code Death Pact} ({@code 100509}).
+     */
+    String DEATH_PACT_AGG_TO_NORMAL = MarkerLifetime.COMBAT_END.key("deathPactAggToNormal");
+
+    /**
+     * Action-scoped boolean flag marking a specific action mode as a Frenzy (e.g.,
+     * {@code Deep Song [ANI]} {@code 100515} without marking {@code [ani]} bleed as Frenzy).
+     */
+    String ACTION_IS_FRENZY = MarkerLifetime.ACTION_END.key("actionIsFrenzy");
+
+    /**
+     * Turn-scoped boolean marker on a {@link PlayerView} prohibiting all controlled minions from
+     * attempting bleed actions for the remainder of the turn ({@code Enticement} {@code 100650},
+     * {@code [LSJ 20100527]}).
+     */
+    String PLAYER_CANNOT_BLEED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("playerCannotBleedThisTurn");
+
+    /**
+     * Boolean attribute evaluated via {@link View#booleanValue} preventing a minion from playing
+     * cards from hand (or as-if-from-hand) while still allowing innate/in-play abilities
+     * ({@code Fantasy World} {@code 100701}).
+     */
+    String CANNOT_PLAY_CARDS = "cannotPlayCards";
+
+    /**
+     * Boolean attribute evaluated via {@link View#booleanValue} preventing an in-play vampire from
+     * gaining blood from any source (redirected to the blood bank; {@code Ex Nihilo} {@code 100669},
+     * {@code [ANK 20221019-2]}).
+     */
+    String CANNOT_GAIN_BLOOD = "cannotGainBlood";
+
+    /**
+     * Action-scoped integer bonus votes granted to the acting vampire in the resulting blood hunt
+     * referendum ({@code Fire on the Mountain} {@code 100735}).
+     */
+    String BLOOD_HUNT_ACTOR_BONUS_VOTES = "bloodHuntActorBonusVotes";
+
+    /**
+     * Integer pathos counter count on an equipment stolen from an ash heap by
+     * {@code Grasp the Ghostly} ({@code 100851}); decremented during controller's unlock phase
+     * and removed from the game at {@code 0} ({@code [LSJ 20060209]}).
+     */
+    String GRASP_THE_GHOSTLY_PATHOS = "graspTheGhostlyPathos";
+
+    /**
+     * Boolean marker on face-down Protean cards stored in {@link net.vekn.vtes.enums.Region#REMOVED}
+     * on {@code Gift of Proteus} ({@code 100827}) playable as if from hand ({@code [PIB 20150428]}).
+     */
+    String GIFT_OF_PROTEUS_STORED = "giftOfProteusStored";
+
+    /**
+     * Turn-scoped integer stealth bonus granted by {@code Gear Up [pre]} ({@code 100813}).
+     */
+    String GEAR_UP_STEALTH_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("gearUpStealthTurn");
+
+    /**
+     * Integer strength bonus on a minion lasting until the controller's next unlock phase
+     * ({@code Gear Up [vic]} {@code 100813}).
+     */
+    String GEAR_UP_STRENGTH_UNTIL_UNLOCK =
+            MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("gearUpStrengthUntilUnlock");
+
+    /**
+     * Action-scoped boolean flag marking that {@code Force of Will} ({@code 100759}) resolution
+     * damage has already been applied (supporting {@code [LSJ 20010715]} ordering during
+     * {@code POST_ACTION}).
+     */
+    String FORCE_OF_WILL_DAMAGE_APPLIED = "forceOfWillDamageApplied";
+
+    /**
+     * Action-scoped boolean flag marking an {@code Ensconced} ({@code 100648}) failed action that
+     * entered non-block combat while keeping the action alive ({@code [LSJ 20070217]},
+     * {@code [LSJ 20070214-2]}).
+     */
+    String ENSCONCED_FAILED_COMBAT = "ensconcedFailedCombat";
+
+    /**
+     * Action-scoped boolean flag marking an action ended before combat by a blocked-action effect
+     * (e.g., {@code Mirror Walk [THA]}, {@code Red Herring}), distinguishing it from true
+     * pre-resolution cancellation ({@code [ANK 20220331]}).
+     */
+    String ENDED_BEFORE_COMBAT = "endedBeforeCombat";
+
+    /**
+     * Lowercase discipline key chosen when playing {@code Field Training} ({@code 100725}).
+     */
+    String FIELD_TRAINING_DISCIPLINE = "fieldTrainingDiscipline";
+
+    /**
+     * UUID of the unique vampire brought back from an ash heap by {@code The Eternal Mask [SER]}
+     * ({@code 100665}); cleared permanently if that vampire ever leaves play ({@code [LSJ 20040726]}).
+     */
+    String ETERNAL_MASK_TARGET_VAMPIRE = "eternalMaskTargetVampire";
+
+    /**
+     * UUID of the uncontrolled Gangrel tracked by {@code Gather} ({@code 100812}).
+     */
+    String GATHER_TARGET_VAMPIRE = "gatherTargetVampire";
+
+    /**
+     * UUID of the in-play location guarded by {@code Guard Duty} ({@code 100864}).
+     */
+    String GUARD_DUTY_LOCATION = "guardDutyLocation";
+
+    /**
+     * UUID of the ready minion chosen to intercept combat for {@code The Framing} ({@code 100786}).
+     */
+    String FRAMING_CHOSEN_MINION = "framingChosenMinion";
+
+    /**
+     * Action-scoped integer count of {@code [pro]} cards declared when playing
+     * {@code Gift of Proteus} ({@code 100827}, {@code [PIB 20150428]}).
+     */
+    String GIFT_OF_PROTEUS_DECLARED_COUNT = "giftOfProteusDeclaredCount";
 }
