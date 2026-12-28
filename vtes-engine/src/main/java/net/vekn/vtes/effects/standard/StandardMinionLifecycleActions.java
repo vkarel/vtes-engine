@@ -1644,7 +1644,7 @@ public final class StandardMinionLifecycleActions {
         } else if (partners.size() > 1
                 && game.gameActionDefinitions() != null
                 && game.gameActionDefinitions().findById("100655:choose_partner").isPresent()) {
-            action.set("epiphanyCandidates", partners.stream()
+            action.set(Attributes.MERGE_CANDIDATES, partners.stream()
                     .map(v -> v.id().toString())
                     .collect(java.util.stream.Collectors.joining(",")));
             openFollowUpPrompt(game, "100655:choose_partner",
@@ -1897,25 +1897,68 @@ public final class StandardMinionLifecycleActions {
         if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
+        // Triole's Revenge (102025) [TOM 19951212-3]: if an attached Ventrue resolves a hunt while
+        // already at full capacity (checked BEFORE hunt blood gain), burn the Ventrue.
         View actor = action.actingMinion();
-        int amount = actor.optionalInteger(Attributes.DISEASE_COUNTERS, 0) > 0
-                ? 0
-                : action.huntAmount();
-        if (amount > 0) {
-            actor.set(Attributes.BLOOD, actor.optionalInteger(Attributes.BLOOD, 0) + amount);
-            String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
-            game.view().appendCurrentActionLogDetail(actorName + " gained " + amount + " blood (hunt)");
-            if (CardRequirements.isVampire().test(game, actor)) {
-                game.view().set(Attributes.XTC_HUNT_WINDOW_VAMP, actor.id());
+        if (actor != null && actor.isInPlay() && !actor.isAnyContested()
+                && CardRequirements.hasClan(Clan.VENTRUE).test(game, actor)) {
+            boolean hasTrioles = actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                    && !att.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                    && "102025".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            int cap = actor.integerValue(Attributes.CAPACITY, 0).value();
+            if (hasTrioles && cap > 0 && actor.optionalInteger(Attributes.BLOOD, 0) >= cap) {
+                game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
+                        actor.id(), Region.ASH_HEAP, RegionChangeCause.CARD_EFFECT));
+                game.view().appendCurrentActionLogDetail("Triole's Revenge burned hunting Ventrue at full capacity");
+                return;
             }
-            game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
-                    actor.id(), action.id(), amount));
+        }
+        resolveHuntBloodGain(game, action, action.huntAmount());
+    }
+
+    /**
+     * Applies hunt blood gain for {@code action} using {@code baseAmount} (adjusted by disease
+     * counters, blood-gain prohibitions such as {@code Punish} per {@code [ANK 20221019-2]},
+     * {@link Attributes#PREVENT_HUNT_BLOOD_GAIN}, skip-unlock-after-hunt flags, and hunt
+     * lifecycle triggers).
+     *
+     * @param game       current game instance, must not be null
+     * @param action     resolving hunt action view, must not be null
+     * @param baseAmount requested hunt blood amount before disease/prohibition checks
+     * @return actual blood counters gained ({@code 0} if prevented or capped)
+     */
+    public static int resolveHuntBloodGain(Game game, ActionView action, int baseAmount) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        View actor = action.actingMinion();
+        int amount = (actor.optionalInteger(Attributes.DISEASE_COUNTERS, 0) > 0
+                || action.optionalBoolean(Attributes.PREVENT_HUNT_BLOOD_GAIN, false))
+                ? 0
+                : Math.max(0, baseAmount);
+        int gained = 0;
+        if (amount > 0) {
+            int bloodBefore = actor.optionalInteger(Attributes.BLOOD, 0);
+            actor.set(Attributes.BLOOD, bloodBefore + amount);
+            int bloodAfter = actor.optionalInteger(Attributes.BLOOD, 0);
+            gained = Math.max(0, bloodAfter - bloodBefore);
+            if (gained > 0) {
+                String actorName = actor.optionalCard().map(Card::name).orElse("Minion");
+                game.view().appendCurrentActionLogDetail(actorName + " gained " + gained + " blood (hunt)");
+                if (CardRequirements.isVampire().test(game, actor)) {
+                    game.view().set(Attributes.XTC_HUNT_WINDOW_VAMP, actor.id());
+                    GameView.recordRecentSuccessfulHunt(game, actor.id());
+                }
+                game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
+                        actor.id(), action.id(), gained));
+            }
         }
         if (!actor.isContested()
                 && actor.integerValue(Attributes.SKIP_UNLOCK_AFTER_HUNT, 0).value() > 0) {
             actor.set(Attributes.SKIP_NEXT_UNLOCK, true);
         }
-        game.view().fireTriggersNow(TriggerContext.huntResolved(actor.id(), action.id(), amount));
+        game.view().fireTriggersNow(TriggerContext.huntResolved(actor.id(), action.id(), gained));
+        return gained;
     }
 
     /**
@@ -1998,7 +2041,15 @@ public final class StandardMinionLifecycleActions {
                 .ifPresent(View::reconcile));
     }
 
-    private static void completeRescueToReady(Game game, View actor, View target) {
+    /**
+     * Completes a rescue of {@code target} from torpor to ready, applying {@code Saulot's Healing
+     * Touch} and clearing {@link Attributes#CLOT_COUNTERS} when an older vampire rescues.
+     *
+     * @param game   the current game instance
+     * @param actor  the rescuing vampire (may be {@code null} for self-rescue/non-minion)
+     * @param target the rescued vampire moving to {@link Region#READY}
+     */
+    public static void completeRescueToReady(Game game, View actor, View target) {
         moveRescuedVampireToReady(game, target);
         if (actor != null
                 && hasAttachedCard(actor, ARCHETYPE_SAULOTS_HEALING_TOUCH)
@@ -2204,6 +2255,9 @@ public final class StandardMinionLifecycleActions {
                 .argument(Attributes.TARGET_MINION, diablerist.id().toString())
                 .build();
         referendum.setBloodHunt(true);
+        game.view().currentAction()
+                .filter(a -> a.optionalBoolean(Attributes.STEALING_YEARS_ANARCH_BONUS_VOTE, false))
+                .ifPresent(a -> referendum.set(Attributes.STEALING_YEARS_ANARCH_BONUS_VOTE, true));
         game.view().currentAction()
                 .map(a -> a.optionalInteger(Attributes.BLOOD_HUNT_ACTOR_BONUS_VOTES, 0))
                 .filter(bonus -> bonus > 0)
@@ -2758,6 +2812,7 @@ public final class StandardMinionLifecycleActions {
         PlayerView target = targetOpt.get();
         if (action.optionalBoolean(Attributes.BLEED_BURNS_NO_POOL_STILL_SUCCESSFUL, false)) {
             action.set(Attributes.RESOLVED_BLEED_AMOUNT, 0);
+            action.actingMinion().set(Attributes.SUCCESSFULLY_BLED_THIS_TURN, true);
             PlayerView actor = action.actingPlayer();
             if (!actor.isOusted()) {
                 awardEdgeAfterSuccessfulBleed(game, action, actor, target);
@@ -2795,15 +2850,44 @@ public final class StandardMinionLifecycleActions {
                 && target.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                 && "101500".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
         int poolToBurn = hasProtectedResources ? Math.min(2, amount) : amount;
+        // Night Moves (101283): cap maximum pool burned by this bleed after all bleed bonuses
+        // (including Spying Mission [OBF]) without mutating action.bleedAmount().
+        int maxBleedPool = action.optionalInteger(Attributes.MAX_BLEED_POOL_BURN, 0);
+        if (maxBleedPool > 0) {
+            poolToBurn = Math.min(poolToBurn, maxBleedPool);
+        }
         int targetPoolBefore = target.pool();
         payPool(game, target, poolToBurn);
         int poolLost = Math.min(targetPoolBefore, poolToBurn);
         if (poolLost > 0) {
+            action.actingMinion().set(Attributes.SUCCESSFULLY_BLED_THIS_TURN, true);
             GameView.recordRecentBleeder(target, action.actingMinionId());
             game.view().fireTriggersNow(TriggerContext.bleedResolved(action.id(), action.actingMinionId(), poolLost));
         }
         if (poolLost > 1) {
             GameView.recordRecentBleedGt1(target, action.actingMinionId());
+        }
+        // Public Enemy (101512) [LSJ 20020429]: record minions who bled for >= 3 pool for every
+        // non-ousted player (cleared at the end of each player's own turn).
+        if (poolLost >= 3 && action.actingMinionId() != null) {
+            String bleederId = action.actingMinionId().toString();
+            for (PlayerView pv : game.view().players()) {
+                if (pv.isOusted()) {
+                    continue;
+                }
+                String existing = pv.optionalString(Attributes.BLED_FOR_3_SINCE_LAST_TURN).orElse("");
+                java.util.Set<String> ids = new java.util.LinkedHashSet<>();
+                if (!existing.isBlank()) {
+                    for (String tok : existing.split(",")) {
+                        if (!tok.isBlank()) {
+                            ids.add(tok.trim());
+                        }
+                    }
+                }
+                if (ids.add(bleederId)) {
+                    pv.set(Attributes.BLED_FOR_3_SINCE_LAST_TURN, String.join(",", ids));
+                }
+            }
         }
         action.set(Attributes.RESOLVED_BLEED_AMOUNT, poolToBurn);
         game.view().appendCurrentActionLogDetail(

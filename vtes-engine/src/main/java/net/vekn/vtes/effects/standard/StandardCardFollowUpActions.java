@@ -431,16 +431,42 @@ public final class StandardCardFollowUpActions {
                 new net.vekn.vtes.effects.CostModifier.CostContext(
                         game, staticCard, card, GameActionType.MASTER, anarch, player, null,
                         printedBlood, printedPool, 0, 0));
-        if (anarch.optionalInteger(Attributes.BLOOD, 0) < eff.bloodCost()
-                || player.pool() < eff.poolCost()) {
+        int bloodToPay = eff.bloodCost();
+        int poolToPay = eff.poolCost();
+        // Soul of the Earth (101833) [ANK 20210928]: slave Gargoyle may burn attached Soul of the Earth
+        // to reduce the cost of a Gargoyle ally or retainer by up to 3 blood/pool (including Piper).
+        if ((bloodToPay > 0 || poolToPay > 0)
+                && "Gargoyle".equalsIgnoreCase(staticCard.get(Card.CLAN))
+                && (staticCard.isAlly() || "Retainer".equalsIgnoreCase(staticCard.get(Card.TYPE)))) {
+            View soulOfEarth = anarch.attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                            && "101833".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .findFirst()
+                    .orElse(null);
+            if (soulOfEarth != null
+                    && (anarch.optionalInteger(Attributes.BLOOD, 0) < bloodToPay
+                    || player.pool() < poolToPay)) {
+                int budget = 3;
+                int bReduce = Math.min(budget, bloodToPay);
+                bloodToPay -= bReduce;
+                budget -= bReduce;
+                int pReduce = Math.min(budget, poolToPay);
+                poolToPay -= pReduce;
+                burnPermanentToAshHeap(game, soulOfEarth);
+            }
+        }
+        if (anarch.optionalInteger(Attributes.BLOOD, 0) < bloodToPay
+                || player.pool() < poolToPay) {
             return;
         }
         anarch.set(Attributes.LOCKED, true);
-        if (eff.bloodCost() > 0) {
-            payBlood(anarch, eff.bloodCost());
+        if (bloodToPay > 0) {
+            payBlood(anarch, bloodToPay);
         }
-        if (eff.poolCost() > 0) {
-            payPool(game, player, eff.poolCost());
+        if (poolToPay > 0) {
+            payPool(game, player, poolToPay);
         }
         String chosenLevel = actionView.optionalString(Attributes.EFFECT_LEVEL)
                 .filter(s -> !s.isBlank())
@@ -678,6 +704,7 @@ public final class StandardCardFollowUpActions {
                                     .filter(v -> v.optionalCard()
                                             .map(c -> c.isAlly() && isWraithOrZombieCard(c))
                                             .orElse(false))
+                                    .filter(v -> !av.game().wouldSelfContest(player.id(), v))
                                     .map(View::id)
                                     .toList();
                         })
@@ -1804,6 +1831,24 @@ public final class StandardCardFollowUpActions {
                     .isPresent()) {
                 return true;
             }
+            // Persistent Echo (101392): stored [mel] card in REMOVED can be played as if from hand
+            // while Persistent Echo's play-stored ability is evaluating/invoking for a controller vampire.
+            if (region == Region.REMOVED
+                    && provider.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
+                    && subject != null
+                    && game != null
+                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && !subject.isAnyContested()
+                    && subject.optionalString(Attributes.PERSISTENT_ECHO_PLAY_LEVEL).isPresent()
+                    && provider.attachedTo()
+                    .filter(echo -> echo.isInPlay()
+                            && !echo.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, echo)
+                            && "101392".equals(echo.optionalString(Attributes.CARD_ID).orElse(null))
+                            && Objects.equals(echo.controllerId(), subject.controllerId()))
+                    .isPresent()) {
+                return true;
+            }
             // Hay Ride (100899): chosen Blood Brother may play the stored action card from ash heap as next action.
             if (region == Region.ASH_HEAP
                     && subject != null
@@ -2478,10 +2523,14 @@ public final class StandardCardFollowUpActions {
         UUID actingPlayerId = action.actingPlayerId();
         View actor = action.actingMinion();
         int actorCap = actor != null ? actor.integerValue(Attributes.CAPACITY, 0).value() : 0;
-        boolean requireYounger = !"101513".equals(action.optionalString(Attributes.CARD_ID).orElse(null));
+        String cid = action.optionalString(Attributes.CARD_ID).orElse(null);
+        boolean requireYounger = !"101513".equals(cid) && !"101972".equals(cid);
+        boolean requireGangrel = "101972".equals(cid);
         action.targetCard()
                 .filter(target -> target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
                 .filter(target -> target.optionalId(Attributes.CONTROLLER).map(actingPlayerId::equals).orElse(false))
+                .filter(target -> !requireGangrel
+                        || CardRequirements.hasClan(Clan.GANGREL).test(action.game(), target))
                 .filter(target -> !requireYounger || actorCap <= 0
                         || target.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
                 .ifPresent(target -> gainBlood(target, amount));

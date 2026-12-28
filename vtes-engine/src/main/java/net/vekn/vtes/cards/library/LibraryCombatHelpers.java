@@ -263,7 +263,8 @@ public final class LibraryCombatHelpers {
     public static boolean hasPreternaturalStrength(net.vekn.vtes.views.View subject) {
         return subject != null && subject.attachedViews().stream()
                 .anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(subject.game(), v)
                         && "101483".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 

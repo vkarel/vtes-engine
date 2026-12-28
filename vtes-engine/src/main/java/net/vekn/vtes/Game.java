@@ -604,6 +604,54 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         return false;
     }
 
+    /**
+     * Returns {@code true} if {@code view} is effectively unique in play — either its underlying
+     * {@link Card#isUnique()} is {@code true} or it was animated as a unique Mummy ally via
+     * {@code Spell of Life} ({@code 101845}, per {@code [LSJ 20070928-2]}, {@code [LSJ 20071001-2]}).
+     *
+     * @param view entity view to inspect, may be {@code null}
+     * @return {@code true} if the view is effectively unique
+     */
+    public static boolean isEffectivelyUniqueView(View view) {
+        if (view == null || view.optionalBoolean(Attributes.NON_CONTESTING, false)) {
+            return false;
+        }
+        if (view.optionalBoolean(Attributes.SPELL_OF_LIFE_MUMMY_ALLY, false)) {
+            return true;
+        }
+        return view.optionalCard().map(Card::isUnique).orElse(false);
+    }
+
+    /**
+     * Returns {@code true} if {@code first} and {@code second} represent the same effectively unique
+     * entity for contesting rules (including {@code Spell of Life} unique Mummy allies contesting
+     * unique vampires of the same name and other Mummies of the same name, while NOT contesting
+     * non-unique vampires such as {@code Aabbt Kindred} per {@code [LSJ 20070928-2]}).
+     *
+     * @param first  first view, may be {@code null}
+     * @param second second view, may be {@code null}
+     * @return {@code true} if they contest one another
+     */
+    public static boolean isSameUniqueView(View first, View second) {
+        if (!isEffectivelyUniqueView(first) || !isEffectivelyUniqueView(second)) {
+            return false;
+        }
+        Card c1 = first.optionalCard().orElse(null);
+        Card c2 = second.optionalCard().orElse(null);
+        if (c1 == null || c2 == null) {
+            return false;
+        }
+        if (c1.isUnique() && c2.isUnique()) {
+            return isSameUniqueCard(c1, c2);
+        }
+        if (c1.isVampire() && c2.isVampire()) {
+            String baseA = normalizedUniqueVampireName(c1);
+            String baseB = normalizedUniqueVampireName(c2);
+            return !baseA.isEmpty() && baseA.equalsIgnoreCase(baseB);
+        }
+        return Objects.equals(c1.id(), c2.id());
+    }
+
     private static boolean isContestEligibleView(View view) {
         return view.isInPlay()
                 || view.isAnyContested()
@@ -656,12 +704,11 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @return {@code true} if {@code enteringView} would self-contest under {@code controllerId}
      */
     public boolean wouldSelfContest(UUID controllerId, View enteringView, UUID... excludedViewIds) {
-        if (controllerId == null || enteringView == null
-                || enteringView.optionalBoolean(Attributes.NON_CONTESTING, false)) {
+        if (controllerId == null || !isEffectivelyUniqueView(enteringView)) {
             return false;
         }
         Card card = enteringView.optionalCard().orElse(null);
-        if (card == null || !card.isUnique() || "200705".equals(card.id())) {
+        if (card == null || "200705".equals(card.id())) {
             // Jimmy Dunn (200705) cannot be contested and burns the first copy instead [RTR 20180303].
             return false;
         }
@@ -672,7 +719,11 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             allExcluded = Arrays.copyOf(excludedViewIds, excludedViewIds.length + 1);
             allExcluded[excludedViewIds.length] = enteringView.id();
         }
-        return controlsUniqueCard(controllerId, card, allExcluded);
+        return views()
+                .filter(v -> !isExcludedId(v.id(), allExcluded))
+                .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(Game::isContestEligibleView)
+                .anyMatch(v -> isSameUniqueView(enteringView, v));
     }
 
     /**
@@ -685,11 +736,11 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @return {@code true} if another copy is currently in play or contested anywhere on the table
      */
     public boolean wouldContestAnyInPlay(View enteringView, UUID... excludedViewIds) {
-        if (enteringView == null || enteringView.optionalBoolean(Attributes.NON_CONTESTING, false)) {
+        if (!isEffectivelyUniqueView(enteringView)) {
             return false;
         }
         Card card = enteringView.optionalCard().orElse(null);
-        if (card == null || !card.isUnique() || "200705".equals(card.id())) {
+        if (card == null || "200705".equals(card.id())) {
             return false;
         }
         UUID[] allExcluded = (excludedViewIds == null || excludedViewIds.length == 0)
@@ -700,9 +751,8 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         }
         return views()
                 .filter(v -> !isExcludedId(v.id(), allExcluded))
-                .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
                 .filter(Game::isContestEligibleView)
-                .anyMatch(v -> isSameUniqueCard(card, v.optionalCard().orElse(null)));
+                .anyMatch(v -> isSameUniqueView(enteringView, v));
     }
 
     /**
@@ -725,17 +775,15 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                 .requireNonNull(enteringView, "enteringView is null")
                 .enter();
         Card card = enteringView.card();
-        if (card == null || !card.isUnique()
-                || enteringView.optionalBoolean(Attributes.NON_CONTESTING, false)) {
+        if (card == null || !isEffectivelyUniqueView(enteringView)) {
             return context.leave(false);
         }
 
         String cardId = enteringView.cardId();
         List<View> matches = views()
                 .filter(v -> !v.id().equals(enteringView.id()))
-                .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
                 .filter(Game::isContestEligibleView)
-                .filter(v -> isSameUniqueCard(card, v.optionalCard().orElse(null)))
+                .filter(v -> isSameUniqueView(enteringView, v))
                 .toList();
 
         if (!matches.isEmpty()) {
@@ -820,17 +868,16 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             return true;
         }
         Card card = contestedView.optionalCard().orElse(null);
-        if (card == null || !card.isUnique()) {
+        if (card == null || !isEffectivelyUniqueView(contestedView)) {
             return false;
         }
         UUID controllerId = contestedView.optionalId(Attributes.CONTROLLER).orElse(null);
         return views()
                 .filter(v -> !v.id().equals(contestedView.id()))
-                .filter(v -> !v.optionalBoolean(Attributes.NON_CONTESTING, false))
                 .filter(v -> controllerId == null
                         || !controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
                 .filter(Game::isContestEligibleView)
-                .anyMatch(v -> isSameUniqueCard(card, v.optionalCard().orElse(null)));
+                .anyMatch(v -> isSameUniqueView(contestedView, v));
     }
 
     /**

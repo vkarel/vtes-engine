@@ -47,41 +47,60 @@ final class GameActionAssigner {
             "100676:burn",
             "100880:enter_combat",
             "100884:enter_combat",
+            "100894:burn",
+            "burn_in_play:100894",
             "100897:enter_combat",
+            "100902:burn",
+            "burn_in_play:100902",
             "100940:move",
             "101054:unlock_choice",
             "101069:burn_ref",
             "101076:burn",
             "101084:burn_next_unlock",
             "101091:burn",
+            "101105:burn",
+            "101123:burn",
+            "101132:burn",
+            "101138:burn",
             "101152:burn",
             "101183:burn_next_unlock",
             "101195:bleed",
+            "101212:burn",
             "101308:burn",
             "101311:unlock_choice",
             "101369:burn",
             "101372:unlock_upkeep",
             "101384:burn",
+            "101418:enter_combat",
             "101487:enter_combat",
+            "101489:chip_burn",
             "101587:enter_combat",
+            "101627:burn",
             "101647:enter_combat",
             "101654:burn_on_unlock",
             "101666:burn_ref",
             "101710:cancel_action",
+            "101713:burn",
             "101732:steal",
             "101733:burn",
+            "101747:burn",
             "101749:enter_combat",
+            "101757:burn",
+            "101789:steal",
             "101822:unlock_choice",
+            "101865:burn",
             "101872:burn",
             "101915:peek_libraries",
             "101933:burn_master",
             "101952:burn_ref",
+            "burn_in_play:101984",
             "100084:burn_referendum",
             "101191:destroy",
             "102003:enter_combat",
             "102006:burn_edge",
             "102006:transfer",
             "102009:unlock_gain_blood",
+            "102025:burn",
             "102042:burn_ref",
             "102055:enter_combat",
             "102101:enter_combat",
@@ -89,7 +108,8 @@ final class GameActionAssigner {
             "102145:enter_combat",
             "102148:rush",
             "102158:cancel_gehenna",
-            "102198:burn");
+            "102198:burn",
+            "burn_in_play:102358");
 
     private final View owner;
     private final GameActionMap gameActions = GameActionMap.create();
@@ -260,6 +280,13 @@ final class GameActionAssigner {
                         .filter(def -> def.isAssignable(game, owner))
                         .ifPresent(def -> gameActions.add(ownerId, def));
             }
+            if (owner.optionalBoolean(Attributes.PORTRAIT_BLEED_PENDING, false)
+                    && alreadyAssigned.add(net.vekn.vtes.cards.library.action.ActionShard6StubHelpersPaToPo.PORTRAIT_BLEED)) {
+                game.gameActionDefinitions()
+                        .findById(net.vekn.vtes.cards.library.action.ActionShard6StubHelpersPaToPo.PORTRAIT_BLEED)
+                        .filter(def -> def.isAssignable(game, owner))
+                        .ifPresent(def -> gameActions.add(ownerId, def));
+            }
             if (net.vekn.vtes.cards.CardRequirements.isSlave().test(game, owner)
                     && alreadyAssigned.add(net.vekn.vtes.effects.standard.StandardGameActions.SLAVE_INTERCEPT_COMBAT)) {
                 game.gameActionDefinitions()
@@ -267,6 +294,12 @@ final class GameActionAssigner {
                         .filter(def -> def.isAssignable(game, owner))
                         .ifPresent(def -> gameActions.add(ownerId, def));
             }
+        }
+        if (owner.optionalBoolean(Attributes.SPELL_OF_LIFE_MUMMY_ALLY, false)) {
+            game.gameActionDefinitions()
+                    .findById("101845:mummy_rush")
+                    .filter(def -> def.isAssignable(game, owner))
+                    .ifPresent(def -> gameActions.add(ownerId, def));
         }
     }
 

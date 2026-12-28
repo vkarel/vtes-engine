@@ -187,8 +187,12 @@ public final class OptionChoiceArgument implements GameActionArgument {
             var subject = av.subject().orElse(null);
             List<String> owned = new ArrayList<>();
             for (String code : normalizedCodes) {
+                String discKey = net.vekn.vtes.cards.DisciplineHelper.toDiscipline(code);
                 if (subject != null
-                        && net.vekn.vtes.cards.CardRequirements.hasDiscipline(code).test(av.game(), subject)) {
+                        && net.vekn.vtes.cards.CardRequirements.hasDiscipline(code).test(av.game(), subject)
+                        && (discKey == null
+                                || !net.vekn.vtes.cards.CardRequirements.isDisciplineUsageForbidden(
+                                        av.game(), subject, discKey))) {
                     owned.add(code);
                 }
             }

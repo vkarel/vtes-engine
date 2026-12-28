@@ -122,7 +122,7 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (Attributes.LIFE.equals(attribute) && current != null && value != null
                 && isInPlay() && !isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), this)
-                && "true".equalsIgnoreCase(get(Attributes.CANNOT_GAIN_LIFE))) {
+                && booleanValue(Attributes.CANNOT_GAIN_LIFE, false).value()) {
             try {
                 if (Integer.parseInt(value) > Integer.parseInt(current)) {
                     return;
@@ -171,6 +171,16 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                     int newBlood = Integer.parseInt(value);
                     if (newBlood > oldBlood) {
                         set(Attributes.LAST_BLOOD_GAINED, newBlood - oldBlood);
+                    } else if (newBlood < oldBlood) {
+                        // The Return to Innocence (101620): burn if attached vampire loses any blood.
+                        attachedViews.stream()
+                                .filter(att -> att.isInPlay()
+                                        && !att.isAnyContested()
+                                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                                        && "101620".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .toList()
+                                .forEach(rti -> net.vekn.vtes.effects.standard.StandardGameActions
+                                        .burnPermanentToAshHeap(game, rti));
                     }
                 } catch (NumberFormatException ignored) {
                     // Non-numeric blood values are ignored.
@@ -607,6 +617,46 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
             if (optionalBoolean(Attributes.BECAME_VAMPIRE, false)) {
                 set(Attributes.BECAME_VAMPIRE, (String) null);
             }
+            if (optionalBoolean(Attributes.NON_CONTESTING, false)) {
+                set(Attributes.NON_CONTESTING, (String) null);
+            }
+            if (optionalId(Attributes.LEGION_CREATOR_ID).isPresent()) {
+                set(Attributes.LEGION_CREATOR_ID, (String) null);
+            }
+            if (optionalBoolean(Attributes.KHAZAR_WRAITH_ALLY, false)) {
+                set(Attributes.KHAZAR_WRAITH_ALLY, (String) null);
+                set(Attributes.STRENGTH, (String) null);
+                set(Attributes.BLEED_AMOUNT, (String) null);
+                set(Attributes.LIFE, (String) null);
+                set(Attributes.STARTING_LIFE, (String) null);
+            }
+            if (optionalBoolean(Attributes.SETS_CURSE_ALLY, false)) {
+                set(Attributes.SETS_CURSE_ALLY, (String) null);
+                set(Attributes.STRENGTH, (String) null);
+                set(Attributes.BLEED_AMOUNT, (String) null);
+                set(Attributes.LIFE, (String) null);
+                set(Attributes.STARTING_LIFE, (String) null);
+                set(Card.SUBTYPE, (String) null);
+            }
+            if (optionalBoolean(Attributes.SPELL_OF_LIFE_MUMMY_ALLY, false)) {
+                set(Attributes.SPELL_OF_LIFE_MUMMY_ALLY, (String) null);
+                set(Attributes.STRENGTH, (String) null);
+                set(Attributes.BLEED_AMOUNT, (String) null);
+                set(Attributes.LIFE, (String) null);
+                set(Attributes.STARTING_LIFE, (String) null);
+                set(Card.SUBTYPE, (String) null);
+            }
+            if (optionalId(Attributes.SPIRIT_MARIONETTE_RETURN_TO).isPresent()
+                    || optionalId(Attributes.SPIRIT_MARIONETTE_STEALER).isPresent()
+                    || optionalBoolean(Attributes.SPIRIT_MARIONETTE_MANDATORY_BLEED, false)) {
+                set(Attributes.SPIRIT_MARIONETTE_RETURN_TO, (UUID) null);
+                set(Attributes.SPIRIT_MARIONETTE_STEALER, (UUID) null);
+                set(Attributes.SPIRIT_MARIONETTE_MANDATORY_BLEED, (String) null);
+            }
+            if (optionalId(Attributes.PRIVATE_PEEK_VIEWER).isPresent()
+                    && region != Region.HAND && region != Region.LIBRARY) {
+                set(Attributes.PRIVATE_PEEK_VIEWER, (UUID) null);
+            }
             if (optionalString(Attributes.CHAIN_OF_COMMAND_GROUP).isPresent()) {
                 set(Attributes.CHAIN_OF_COMMAND_GROUP, (String) null);
                 set(Attributes.CHAIN_OF_COMMAND_BLED, (String) null);
@@ -846,6 +896,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         }
         if (targetRegion == Region.ASH_HEAP && optionalBoolean(Attributes.REMOVE_FROM_GAME_WHEN_BURNED, false)) {
             targetRegion = Region.REMOVED;
+        }
+        // The Name Forgotten (101263) [LSJ 20050611]: if attached vampire is burned, remove it from
+        // the game instead and purge all same-name copies from all players' crypt/uncontrolled/ash heap.
+        if (targetRegion == Region.ASH_HEAP && game() != null && hasActiveNameForgottenAttached(game(), this)) {
+            targetRegion = Region.REMOVED;
+            purgeSameNameCopiesForNameForgotten(game(), this);
         }
         Region currentRegion = optionalEnum(Attributes.REGION, Region.class, null);
         if (currentRegion == Region.ASH_HEAP || currentRegion == Region.REMOVED || currentRegion == targetRegion) {
@@ -1337,6 +1393,62 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
+     * Checks whether {@code vampire} has an active, uncontested, unsuppressed
+     * {@code The Name Forgotten} ({@code 101263}) attached.
+     *
+     * @param game    current game instance
+     * @param vampire candidate vampire view
+     * @return {@code true} if active {@code The Name Forgotten} is attached
+     */
+    public static boolean hasActiveNameForgottenAttached(Game game, View vampire) {
+        if (game == null || vampire == null || !vampire.isInPlay()) {
+            return false;
+        }
+        return vampire.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "101263".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    /**
+     * Executes the mandatory table-wide purge of {@code The Name Forgotten} ({@code 101263},
+     * {@code [LSJ 20050611]}): removes all other vampires with the same name as {@code victim}
+     * from every Methuselah's crypt, uncontrolled region, and ash heap, and shuffles all crypts.
+     *
+     * @param game   current game instance
+     * @param victim vampire being removed from the game by {@code The Name Forgotten}
+     */
+    public static void purgeSameNameCopiesForNameForgotten(Game game, View victim) {
+        if (game == null || victim == null) {
+            return;
+        }
+        Card victimCard = victim.optionalCard().orElse(null);
+        if (victimCard == null) {
+            return;
+        }
+        for (View candidate : game.views().toList()) {
+            if (candidate.id().equals(victim.id())) {
+                continue;
+            }
+            Region region = candidate.optionalEnum(Attributes.REGION, Region.class, null);
+            if (region != Region.CRYPT && region != Region.UNCONTROLLED && region != Region.ASH_HEAP) {
+                continue;
+            }
+            Card candCard = candidate.optionalCard().orElse(null);
+            if (candCard != null && Game.isSameUniqueCard(victimCard, candCard)) {
+                candidate.set(Attributes.BLOOD, 0);
+                candidate.moveTo(Region.REMOVED);
+            }
+        }
+        for (PlayerView player : game.view().players()) {
+            player.reconcile();
+            player.shuffle(player.crypt());
+        }
+        game.reconcile();
+    }
+
+    /**
      * Evaluates an integer attribute through the modifier pipeline.
      *
      * @param attribute    the attribute name
@@ -1347,9 +1459,26 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         Value<Integer> evaluated = attributeEffectPipeline.evaluateInteger(attribute, defaultValue);
         if (Attributes.CAPACITY.equals(attribute)) {
             int permDelta = optionalInteger(Attributes.PERMANENT_CAPACITY_DELTA, 0);
+            int baseCap = optionalInteger(Attributes.CAPACITY, 0);
+            if (baseCap == 0) {
+                baseCap = optionalCard().map(c -> {
+                    String raw = c.get(Card.CAPACITY);
+                    if (raw == null || raw.isBlank()) {
+                        return 0;
+                    }
+                    try {
+                        return Integer.parseInt(raw.trim());
+                    } catch (NumberFormatException ignored) {
+                        return 0;
+                    }
+                }).orElse(0);
+            }
             if (permDelta != 0 && evaluated.value() > 0) {
                 return evaluated.alter(Math.max(1, evaluated.value() + permDelta),
                         "Permanent capacity modifier (" + permDelta + ")");
+            }
+            if (baseCap > 0 && evaluated.value() < 1) {
+                return evaluated.alter(1, "Minimum capacity 1");
             }
         }
         if (Attributes.STRENGTH.equals(attribute)) {

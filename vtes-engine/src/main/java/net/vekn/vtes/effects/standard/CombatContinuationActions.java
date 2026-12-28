@@ -583,6 +583,7 @@ public final class CombatContinuationActions {
                         (game, subject) -> game != null && subject != null && game.view().currentCombat()
                                 .filter(c -> c.step() == CombatStep.BEFORE_RANGE
                                         && c.round() == 1
+                                        && c.isCombatant(subject.id())
                                         && !c.isUsedInCombat("101772"))
                                 .flatMap(CombatView::parentAction)
                                 .filter(a -> "101772".equals(a.optionalString(Attributes.CARD_ID).orElse(null))
@@ -879,13 +880,20 @@ public final class CombatContinuationActions {
         Objects.requireNonNull(action, "action is null");
         View actor = action.actingMinion();
         View card = action.sourceCard().orElse(null);
-        if (actor == null || card == null) {
+        if (actor == null || card == null || !actor.isInPlay() || actor.isAnyContested()
+                || !CardRequirements.isReady().test(game, actor)
+                || !CardRequirements.notHasAttachedCard("101664").test(game, actor)) {
             return;
         }
+        card.set(Attributes.CONTROLLER, actor.controllerId());
         card.set(Attributes.LOCKED, true);
         card.moveTo(Region.IN_PLAY);
         actor.attachView(card);
+        game.checkContest(card);
         card.syncProvidedGameActions();
+        game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.of(
+                net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
+        game.view().appendCurrentActionLogDetail("Attached Rutor's Hand (locked)");
         actor.reconcile();
         action.actingPlayer().reconcile();
         game.reconcile();
@@ -933,6 +941,14 @@ public final class CombatContinuationActions {
                     } else {
                         applyNonCombatAggravatedDamage(game, actor, 1);
                     }
+                    actionView.optionalId(Attributes.ACTION)
+                            .filter(game::hasView)
+                            .map(id -> game.getView(id, ActionView.class))
+                            .filter(parent -> parent.state() == ActionState.RESOLVING)
+                            .ifPresent(parent -> {
+                                parent.set("actionBodyResolved", true);
+                                game.queue().push(net.vekn.vtes.events.Events.resolveAction(parent.id()));
+                            });
                     game.reconcile();
                 })
                 .build();

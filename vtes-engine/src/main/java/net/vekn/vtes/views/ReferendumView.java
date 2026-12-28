@@ -588,6 +588,17 @@ public class ReferendumView extends View {
                         && titleVotes > 0) {
                     titleVotes = Math.max(0, titleVotes - 1);
                 }
+                // Rastacourere (101546) [LSJ 20041202] [ANK 20180307-1]: title is worth 1 less vote
+                // during referendums (does not affect Prisci sub-referendum or Priscii votes).
+                if (title != Title.PRISCUS && titleVotes > 0) {
+                    int rastaPenalty = (int) minion.attachedViews().stream()
+                            .filter(att -> att.isInPlay()
+                                    && !att.isAnyContested()
+                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                                    && "101546".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .count();
+                    titleVotes = Math.max(0, titleVotes - rastaPenalty);
+                }
             }
         }
         int minionVotes = minion.integerValue(Attributes.VOTES, 0).value();
@@ -619,6 +630,13 @@ public class ReferendumView extends View {
             }
         }
         int modifierVoteBonus = net.vekn.vtes.effects.ReferendumModifier.minionVoteBonus(game(), this, minion);
+        int stealingYearsBonus = (isBloodHunt()
+                && optionalBoolean(Attributes.STEALING_YEARS_ANARCH_BONUS_VOTE, false)
+                && CardRequirements.isReady().test(game(), minion)
+                && CardRequirements.hasSect(Sect.ANARCH).test(game(), minion))
+                ? 1
+                : 0;
+        modifierVoteBonus += stealingYearsBonus;
         int unexpectedCoalitionBonus = CardRequirements.hasClan(Clan.BRUJAH_ANTITRIBU).test(game(), minion)
                 ? unexpectedCoalitionSubjects().size()
                 : 0;
@@ -846,6 +864,13 @@ public class ReferendumView extends View {
             return false;
         }
         if (minion.booleanValue(Attributes.CANNOT_CAST_VOTES_OR_BALLOTS, false).value()) {
+            return false;
+        }
+        // Reality [chi] (101560): attached vampire cannot cast votes or ballots.
+        if (minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                && "101560".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
             return false;
         }
         if (optionalBoolean(Attributes.CORRUPTED_CANNOT_VOTE, false)
@@ -1099,6 +1124,13 @@ public class ReferendumView extends View {
             return false;
         }
         if (minion.booleanValue(Attributes.CANNOT_CAST_VOTES_OR_BALLOTS, false).value()) {
+            return false;
+        }
+        // Reality [chi] (101560): attached vampire cannot cast votes or ballots.
+        if (minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                && "101560".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
             return false;
         }
         if (optionalBoolean(Attributes.CORRUPTED_CANNOT_VOTE, false)

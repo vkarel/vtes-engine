@@ -93,9 +93,14 @@ public final class LibraryActionHelpers {
         if (eqCard == null || !"Equipment".equals(eqCard.get(Card.TYPE))) {
             return false;
         }
+        if (game.wouldSelfContest(subject.controllerId(), eqView)
+                || !LibraryCardSupport.canReceiveEquipmentOrRetainer(game, eqView, subject)) {
+            return false;
+        }
         int bloodCost = net.vekn.vtes.effects.CardCostCalculator.parsePrintedCost(eqCard, Card.BLOOD_COST);
         int poolCost = net.vekn.vtes.effects.CardCostCalculator.parsePrintedCost(eqCard, Card.POOL_COST);
-        if (bloodCost > 0 && !canPayBlood(bloodCost).test(game, subject)) {
+        // Account for Magic of the Smith's own 1-blood cost when checking affordability at announcement.
+        if (bloodCost > 0 && !canPayBlood(bloodCost + 1).test(game, subject)) {
             return false;
         }
         if (poolCost > 0 && !canPayPool(poolCost).test(game, subject)) {
@@ -112,9 +117,12 @@ public final class LibraryActionHelpers {
         net.vekn.vtes.views.View actor = action.actingMinion();
         net.vekn.vtes.views.PlayerView actorPlayer = action.actingPlayer();
         action.optionalId(Attributes.TARGET_CARD)
+                .filter(game::hasView)
                 .map(game::getView)
                 .filter(v -> v.optionalEnum(Attributes.REGION, net.vekn.vtes.enums.Region.class,
-                        null) == net.vekn.vtes.enums.Region.LIBRARY)
+                        null) == net.vekn.vtes.enums.Region.LIBRARY
+                        && !game.wouldSelfContest(actorPlayer.id(), v)
+                        && LibraryCardSupport.canReceiveEquipmentOrRetainer(game, v, actor))
                 .ifPresent(eq -> {
                     Card eqCard = eq.optionalCard().orElse(null);
                     if (eqCard != null) {
@@ -122,22 +130,45 @@ public final class LibraryActionHelpers {
                                 .parsePrintedCost(eqCard, Card.BLOOD_COST);
                         int poolCost = net.vekn.vtes.effects.CardCostCalculator
                                 .parsePrintedCost(eqCard, Card.POOL_COST);
+                        if (bloodCost > actor.optionalInteger(Attributes.BLOOD, 0)
+                                || poolCost > actorPlayer.pool()) {
+                            return;
+                        }
                         if (bloodCost > 0) {
                             StandardGameActions.payBlood(actor, bloodCost);
                         }
                         if (poolCost > 0) {
                             StandardGameActions.payPool(game, actorPlayer, poolCost);
                         }
+                        // [LSJ 20080803]: set discipline effect level based on actor's disciplines
+                        boolean hasSupMode = eqCard.gameActions(game)
+                                .anyMatch(def -> !def.requiredDisciplines().isEmpty()
+                                        && def.requiredDisciplines().stream()
+                                        .anyMatch(d -> d.equals(d.toUpperCase(java.util.Locale.ROOT)))
+                                        && def.isAssignable(game, actor));
+                        boolean hasDiscMode = eqCard.gameActions(game)
+                                .anyMatch(def -> !def.requiredDisciplines().isEmpty());
+                        if (hasDiscMode) {
+                            eq.setEffectLevel(hasSupMode
+                                    ? Attributes.EFFECT_LEVEL_SUPERIOR
+                                    : Attributes.EFFECT_LEVEL_INFERIOR);
+                        }
                     }
-                    eq.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
-                    actor.attachView(eq);
+                    eq.set(Attributes.CONTROLLER, actorPlayer.id());
                     net.vekn.vtes.effects.standard.StandardCardFollowUpActions
                             .applyPreContestEquipEffects(game, actorPlayer, eq);
+                    eq.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
+                    actor.attachView(eq);
                     game.checkContest(eq);
+                    eq.syncProvidedGameActions();
                     actorPlayer.reconcile();
-                    actorPlayer.shuffle(actorPlayer.library());
                     game.reconcile();
+                    game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.of(
+                            net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, eq.id()));
                 });
+        // Always shuffle library after search even on fail-to-find or fizzle
+        actorPlayer.shuffle(actorPlayer.library());
+        game.reconcile();
     }
 
     public static void resolvePreternaturalStrength(
@@ -148,13 +179,15 @@ public final class LibraryActionHelpers {
         net.vekn.vtes.views.View card = action.optionalId(Attributes.SOURCE_CARD)
                 .map(game::getView)
                 .orElse(null);
-        if (card != null) {
+        if (card != null && isReady().test(game, actor) && !hasAttachedCardId(actor, "101483")) {
             card.setEffectLevel(level);
             card.set(Attributes.CONTROLLER, actor.controllerId());
             card.moveTo(net.vekn.vtes.enums.Region.IN_PLAY);
             actor.attachView(card);
             card.syncProvidedGameActions();
             game.reconcile();
+            game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.of(
+                    net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
         }
     }
 
@@ -211,7 +244,7 @@ public final class LibraryActionHelpers {
         java.util.Objects.requireNonNull(controllerId, "controllerId is null");
         return game.views()
                 .filter(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
                         && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && isVampire().test(game, v)
                         && !hasSect(Sect.CAMARILLA).test(game, v))
@@ -222,7 +255,7 @@ public final class LibraryActionHelpers {
     public static boolean hasAttachedCardId(net.vekn.vtes.views.View subject, String cardId) {
         return subject != null && subject.attachedViews().stream()
                 .anyMatch(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
                         && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 

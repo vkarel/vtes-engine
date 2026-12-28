@@ -74,6 +74,8 @@ public final class StandardTriggers {
                         .map(v -> v.as(PlayerView.class))
                         .ifPresent(player -> {
                             unlockControlledPermanents(player);
+                            burnSheepdogAfterNormalUnlock(game, player);
+                            applyShatteredCountersUnlockBurn(game, player);
                             resolveCobraFangsUnlockTorpor(game, player);
                             StandardGameActions.returnTemporaryControlMinions(game);
                             clearTurnStartFlags(game, player);
@@ -81,6 +83,34 @@ public final class StandardTriggers {
                             resolveUncontestedPermanentsAndTitles(game, player);
                         }))
                 .build();
+    }
+
+    /**
+     * Burns attached {@code Sheepdog} ({@code 101762}) cards after {@link #unlockControlledPermanents}
+     * has run so their continuous {@link Attributes#DOES_NOT_UNLOCK} prevented normal unlock first.
+     */
+    private static void burnSheepdogAfterNormalUnlock(Game game, PlayerView player) {
+        game.views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                        && "101762".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.attachedTo()
+                                .map(host -> player.id().equals(host.controllerId()))
+                                .orElse(false))
+                .toList()
+                .forEach(sheepdog -> StandardGameActions.burnPermanentToAshHeap(game, sheepdog));
+    }
+
+    /**
+     * Burns 3 pool per shattered counter placed on {@code player} by {@code Shatter the Gate}
+     * ({@code 101757}); persists even if the original caster's controller was ousted ({@code [LSJ 20100206-2]}).
+     */
+    private static void applyShatteredCountersUnlockBurn(Game game, PlayerView player) {
+        int counters = player.optionalInteger(Attributes.SHATTERED_COUNTERS, 0);
+        if (counters > 0 && !player.isOusted()) {
+            StandardGameActions.payPool(game, player, 3 * counters);
+        }
     }
 
     private static void decayAmbrosiusPathosCounters(Game game, PlayerView player) {
@@ -130,6 +160,12 @@ public final class StandardTriggers {
     }
 
     private static void attemptNormalUnlock(View v) {
+        int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
+        if (stuns > 0) {
+            // [LSJ 20050114]: Clear STUN_COUNTERS unconditionally during controller's unlock phase
+            // so Infernal / SKIP_NEXT_UNLOCK / NO_UNLOCK_IN_TORPOR vampires don't leak stuns to future turns.
+            v.set(Attributes.STUN_COUNTERS, (String) null);
+        }
         if (v.booleanValue(Card.INFERNAL, false).value()
                 || v.integerValue(Attributes.DOES_NOT_UNLOCK, 0).value() > 0
                 || v.booleanValue(Attributes.SKIP_NORMAL_UNLOCK, false).value()
@@ -143,13 +179,31 @@ public final class StandardTriggers {
         if (v.region() == Region.TORPOR && v.integerValue(Attributes.NO_UNLOCK_IN_TORPOR, 0).value() > 0) {
             return;
         }
-        int stuns = v.optionalInteger(Attributes.STUN_COUNTERS, 0);
-        if (stuns > 0) {
-            v.set(Attributes.STUN_COUNTERS, (String) null);
-        } else {
+        if (stuns <= 0) {
+            Game g = v.game();
+            // Riddle Phantastique (101634): minion burns 1 riddle counter instead of unlocking;
+            // burn Riddle Phantastique when it has no counters.
+            if (g != null) {
+                View riddle = v.attachedViews().stream()
+                        .filter(att -> att.isInPlay()
+                                && !att.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(g, att)
+                                && "101634".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .findFirst()
+                        .orElse(null);
+                if (riddle != null) {
+                    int remaining = riddle.optionalInteger(Attributes.COUNTERS, 0) - 1;
+                    if (remaining <= 0) {
+                        riddle.set(Attributes.COUNTERS, 0);
+                        StandardGameActions.burnPermanentToAshHeap(g, riddle);
+                    } else {
+                        riddle.set(Attributes.COUNTERS, remaining);
+                    }
+                    return;
+                }
+            }
             // Whispers of the Nictuku (102176): every Nosferatu burns 1 additional blood to unlock
             // during its controller's unlock phase (stays locked if unable to pay).
-            Game g = v.game();
             if (g != null && CardRequirements.isVampire().test(g, v)
                     && CardRequirements.hasClan(Clan.NOSFERATU).test(g, v)) {
                 int whispersTax = (int) g.views()

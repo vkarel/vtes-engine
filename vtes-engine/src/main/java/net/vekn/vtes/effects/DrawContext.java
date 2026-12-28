@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
  * @param usedDisciplines      optional comma-separated discipline codes actually required by the played mode
  * @param playedByActingMinion {@code true} if the card being replaced was played by the acting minion
  *                             of an action (preserved across delayed replacement windows per {@code [PIB 20110718]})
+ * @param cancelled            {@code true} if the card play being replaced was canceled before resolution
+ *                             (used to suppress self-redraw effects such as {@code Steely Tenacity} per {@code [LSJ 20080630]})
  */
 public record DrawContext(
         DrawCause cause,
@@ -26,7 +28,8 @@ public record DrawContext(
         UUID playingMinionId,
         boolean delayed,
         String usedDisciplines,
-        boolean playedByActingMinion) {
+        boolean playedByActingMinion,
+        boolean cancelled) {
 
     /**
      * Validates non-null {@link DrawCause}.
@@ -34,6 +37,28 @@ public record DrawContext(
     public DrawContext {
         Objects.requireNonNull(cause, "DrawCause is null");
         usedDisciplines = (usedDisciplines == null || usedDisciplines.isBlank()) ? null : usedDisciplines.trim();
+    }
+
+    /**
+     * Creates a {@link DrawContext} defaulting {@code cancelled} to {@code false}.
+     *
+     * @param cause                reason the draw is occurring, must not be null
+     * @param sourceCardId         optional entity UUID of the played or discarded card being replaced
+     * @param sourceCardDefId      optional KRCG card definition ID of the card being replaced
+     * @param playingMinionId      optional entity UUID of the minion that played the card being replaced
+     * @param delayed              whether this replacement was promoted from a delayed replacement window
+     * @param usedDisciplines      optional comma-separated discipline codes actually required by the played mode
+     * @param playedByActingMinion {@code true} if played by the acting minion of an action
+     */
+    public DrawContext(
+            DrawCause cause,
+            UUID sourceCardId,
+            String sourceCardDefId,
+            UUID playingMinionId,
+            boolean delayed,
+            String usedDisciplines,
+            boolean playedByActingMinion) {
+        this(cause, sourceCardId, sourceCardDefId, playingMinionId, delayed, usedDisciplines, playedByActingMinion, false);
     }
 
     /**
@@ -88,7 +113,17 @@ public record DrawContext(
      */
     public DrawContext asDelayed() {
         return delayed ? this : new DrawContext(
-                cause, sourceCardId, sourceCardDefId, playingMinionId, true, usedDisciplines, playedByActingMinion);
+                cause, sourceCardId, sourceCardDefId, playingMinionId, true, usedDisciplines, playedByActingMinion, cancelled);
+    }
+
+    /**
+     * Returns a copy of this context marked as replacing a canceled card play.
+     *
+     * @return canceled {@link DrawContext}
+     */
+    public DrawContext asCancelled() {
+        return cancelled ? this : new DrawContext(
+                cause, sourceCardId, sourceCardDefId, playingMinionId, delayed, usedDisciplines, playedByActingMinion, true);
     }
 
     /**
@@ -196,6 +231,10 @@ public record DrawContext(
         String minionIdStr = playingMinionId != null ? playingMinionId.toString() : "";
         String delayedStr = delayed ? "1" : "";
         String discStr = usedDisciplines != null ? usedDisciplines.replace("|", "").replace(";", "") : "";
+        if (cancelled) {
+            return cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr + "|" + delayedStr + "|" + discStr
+                    + "|" + (playedByActingMinion ? "1" : "") + "|1";
+        }
         if (playedByActingMinion) {
             return cause.name() + "|" + cardIdStr + "|" + defIdStr + "|" + minionIdStr + "|" + delayedStr + "|" + discStr + "|1";
         }
@@ -229,7 +268,8 @@ public record DrawContext(
             boolean isDelayed = parts.length > 4 && "1".equals(parts[4].trim());
             String discs = parts.length > 5 && !parts[5].isBlank() ? parts[5].trim() : null;
             boolean acting = parts.length > 6 && "1".equals(parts[6].trim());
-            return Optional.of(new DrawContext(parsedCause, cardId, defId, minionId, isDelayed, discs, acting));
+            boolean isCancelled = parts.length > 7 && "1".equals(parts[7].trim());
+            return Optional.of(new DrawContext(parsedCause, cardId, defId, minionId, isDelayed, discs, acting, isCancelled));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

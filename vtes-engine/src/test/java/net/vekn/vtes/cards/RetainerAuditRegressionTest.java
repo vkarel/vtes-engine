@@ -887,17 +887,21 @@ class RetainerAuditRegressionTest {
         attachRetainer(t2, t2.alice(), mytNec, RET_GIUSEPPE, 1);
         attachRetainer(t2, t2.alice(), temPre, RET_MARIJAVA_GHOUL, 2);
 
-        // Pandora's Whisper ([nec] index 0 vs [myt] index 1): Giuseppe grants +1 stealth ONLY on [nec]!
+        // Pandora's Whisper (+1 base stealth; [nec] index 0 vs [myt] index 1): Giuseppe grants +1 stealth ONLY on [nec]!
         t2.enterMinionPhase(t2.alice());
+        CardView ashCard = t2.spawnAshHeapCard(t2.alice(), CARD_CHEAT_THE_FATES);
         CardView pandora1 = t2.spawnHandCard(t2.alice(), CARD_PANDORAS_WHISPER);
-        t2.playCardAction(t2.alice(), pandora1, 1, mytNec); // [myt] mode
-        assertThat(t2.currentAction().stealth()).isEqualTo(0); // NO false positive!
+        t2.playCardAction(t2.alice(), pandora1, 1, mytNec); // [myt] mode (+1 base stealth, NO Giuseppe bonus)
+        assertThat(t2.currentAction().stealth()).isEqualTo(1);
         t2.resolveCurrentActionUnblocked();
+        if (t2.game().view().currentGameAction().isPresent()) {
+            t2.provideArg(t2.bob(), Attributes.OPTION, "DECLINE");
+        }
 
         mytNec.set(Attributes.LOCKED, false);
         CardView pandora2 = t2.spawnHandCard(t2.alice(), CARD_PANDORAS_WHISPER);
-        t2.playCardAction(t2.alice(), pandora2, 0, mytNec); // [nec] mode
-        assertThat(t2.currentAction().stealth()).isEqualTo(1); // +1 stealth from Giuseppe!
+        t2.playCardAction(t2.alice(), pandora2, 0, mytNec, Arg.of(Attributes.TARGET_CARD, ashCard.id())); // [nec] mode
+        assertThat(t2.currentAction().stealth()).isEqualTo(2); // +1 base + +1 from Giuseppe!
         t2.resolveCurrentActionUnblocked();
 
         // Cheat the Fates ([pre] index 0 vs [tem] index 1): Marijava Ghoul grants +1 stealth ONLY on [pre]!

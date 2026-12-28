@@ -244,10 +244,8 @@ class TwoPlayerActionsBatchATest {
 
         t.chooseAction(t.alice(), defs.getFirst().id(), s.aliceVamp(), rewilding);
 
-        // Own location must be rejected
-        assertThatThrownBy(() -> t.provideArg(t.alice(), Attributes.TARGET_CARD, aliceLoc))
-                .isInstanceOf(RuntimeException.class);
-
+        // [LSJ 20090324]: Rewilding can target any location (including own); burn Bob's location here.
+        assertThat(aliceLoc.region()).isEqualTo(Region.IN_PLAY);
         t.provideArg(t.alice(), Attributes.TARGET_CARD, bobLoc)
                 .passCancelWindow()
                 .passAllActionImpulse();

@@ -144,6 +144,8 @@ public class CombatView extends View {
         game.view().setCurrentCombat(combat.id());
         game.view().setWindow(GameWindow.COMBAT_BEFORE_RANGE);
         action.set(Attributes.ACTION_STEP, ActionState.IN_COMBAT);
+        game.getView(actingMinionId).set(Attributes.ENTERED_COMBAT_THIS_TURN, true);
+        game.getView(defendingMinionId).set(Attributes.ENTERED_COMBAT_THIS_TURN, true);
         if (fromBlock && action.optionalBoolean(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, false)) {
             combat.set(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, true);
         }
@@ -1424,6 +1426,7 @@ public class CombatView extends View {
         UUID inflictorId = isActingMinion(minionId) ? defendingMinionId() : actingMinionId();
         View target = findViewById(minionId).orElse(null);
         if (target != null) {
+            addMasochismRushCounters(game(), target, amount);
             TriggerContext dmgCtx = TriggerContext.combatDamageInflicted(
                     id(), inflictorId, target.id(), amount, handDamage);
             for (Trigger trigger : game().view().matchingTriggers(dmgCtx)) {
@@ -2068,7 +2071,8 @@ public class CombatView extends View {
         View minion = game().views().filter(v -> minionId.equals(v.id())).findFirst().orElse(null);
         if (minion != null && !minion.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game(), minion)
-                && minion.booleanValue(Attributes.AGGRAVATED_HAND_DAMAGE, false).value()) {
+                && (minion.booleanValue(Attributes.AGGRAVATED_HAND_DAMAGE, false).value()
+                || minion.optionalBoolean(Attributes.MANTLE_BESTIAL_AGG_UNTIL_UNLOCK, false))) {
             return DamageType.AGGRAVATED;
         }
         return DamageType.NORMAL;
@@ -2676,6 +2680,11 @@ public class CombatView extends View {
             }
         }
         View striker = game().getView(strikerId);
+        if (candidate.kind() != StrikeKind.NONE
+                && striker.booleanValue(Attributes.CANNOT_USE_RANGED_STRIKES, false).value()
+                && candidate.allowedRanges().contains(CombatRange.LONG)) {
+            return Optional.of("Minion cannot use ranged strikes");
+        }
         if (candidate.kind() != StrikeKind.NONE
                 && net.vekn.vtes.cards.CardRequirements.isInfernal().test(game(), striker)) {
             UUID oppId = isCombatant(strikerId) ? opposingMinionId(strikerId) : null;
@@ -4536,6 +4545,7 @@ public class CombatView extends View {
                 cleanupStrikePassState();
             }
         }
+        awardMasochismSuperiorEndOfRoundCounters();
         boolean cardPlayed = optionalBoolean(Attributes.CARD_PLAYED_THIS_ROUND, false);
         int dryRounds = cardPlayed ? 0 : optionalInteger(Attributes.ROUNDS_WITHOUT_CARD_PLAYED, 0) + 1;
         set(Attributes.ROUNDS_WITHOUT_CARD_PLAYED, dryRounds);
@@ -4562,6 +4572,56 @@ public class CombatView extends View {
         }
     }
 
+    /**
+     * Adds {@code amount} rush counters (capped at the attached vampire's capacity) to every
+     * active attached {@code Masochism} ({@code 101180}) on {@code victim}.
+     *
+     * @param game   current game instance
+     * @param victim damaged vampire view
+     * @param amount positive damage inflicted
+     */
+    public static void addMasochismRushCounters(Game game, View victim, int amount) {
+        if (game == null || victim == null || amount <= 0 || !victim.isInPlay()) {
+            return;
+        }
+        int cap = victim.integerValue(Attributes.CAPACITY, 0).value();
+        for (View att : victim.attachedViews()) {
+            if (att.isInPlay() && !att.isAnyContested()
+                    && !CombatModifier.isPermanentSuppressed(game, att)
+                    && "101180".equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+                int next = Math.min(Math.max(0, cap), att.optionalInteger(Attributes.COUNTERS, 0) + amount);
+                att.set(Attributes.COUNTERS, next);
+            }
+        }
+    }
+
+    /**
+     * Awards the {@code Masochism [FOR]} ({@code 101180}, {@code [RTR 20030519]}) extra rush
+     * counter at the end of a combat round (after presses or on premature round end) if the
+     * attached vampire took damage during this round.
+     */
+    void awardMasochismSuperiorEndOfRoundCounters() {
+        for (UUID cid : List.of(actingMinionId(), defendingMinionId())) {
+            if (cid == null || !game().hasView(cid) || damageInflictedThisRound(cid) <= 0) {
+                continue;
+            }
+            View vamp = game().getView(cid);
+            int cap = vamp.integerValue(Attributes.CAPACITY, 0).value();
+            for (View att : vamp.attachedViews()) {
+                if (att.isInPlay() && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game(), att)
+                        && "101180".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                        att.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                        && !att.isUsedInCombatRound("101180:for_round")) {
+                    att.markUsedInCombatRound("101180:for_round");
+                    int next = Math.min(Math.max(0, cap), att.optionalInteger(Attributes.COUNTERS, 0) + 1);
+                    att.set(Attributes.COUNTERS, next);
+                }
+            }
+        }
+    }
+
     private void fireOnNewRoundStart() {
         for (CombatEffectView effect : List.copyOf(attachedEffects())) {
             if (game().hasView(effect.id())) {
@@ -4571,6 +4631,7 @@ public class CombatView extends View {
     }
 
     private void finishCombat() {
+        awardMasochismSuperiorEndOfRoundCounters();
         parentAction().ifPresent(a -> a.set(
                 Attributes.ACTION_COMBAT_ROUNDS,
                 a.optionalInteger(Attributes.ACTION_COMBAT_ROUNDS, 0) + round()));
@@ -4742,10 +4803,28 @@ public class CombatView extends View {
     }
 
     private List<GrantSource<PressGrant>> activePressGrants(UUID minionId) {
-        return collectActiveGrants(
+        List<GrantSource<PressGrant>> grants = collectActiveGrants(
                 minionId,
                 CombatEffectDefinition::pressGrants,
                 WeaponDefinition::pressGrants);
+        // Mark of Damnation (101166): opposing minions get 1 optional press to continue combat.
+        UUID oppId = opposingMinionId(minionId);
+        if (oppId != null && game().hasView(oppId)) {
+            View opp = game().getView(oppId);
+            for (View att : opp.attachedViews()) {
+                if (att.isInPlay() && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game(), att)
+                        && "101166".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && !att.isUsedInCombat("101166:press:" + minionId)) {
+                    PressGrant press = PressGrant.builder("101166:press")
+                            .direction(PressDirection.CONTINUE)
+                            .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                            .build();
+                    grants.add(new GrantSource<>(att, press));
+                }
+            }
+        }
+        return grants;
     }
 
     private <G> List<GrantSource<G>> collectActiveGrants(
@@ -4795,6 +4874,28 @@ public class CombatView extends View {
                                     grants.add(new GrantSource<>(attached, grant));
                                 }
                             });
+                }
+            }
+        }
+        // Mark of Damnation (101166): opposing minions get 1 optional press to continue combat.
+        UUID oppId = opposingMinionId(minionId);
+        if (oppId != null && game().hasView(oppId)) {
+            View opp = game().getView(oppId);
+            for (View att : opp.attachedViews()) {
+                if (att.isInPlay() && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game(), att)
+                        && "101166".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && !att.isUsedInCombat("101166:press:" + minionId)) {
+                    PressGrant press = PressGrant.builder("101166:press")
+                            .direction(PressDirection.CONTINUE)
+                            .usage(CombatGrantUsage.ONCE_PER_COMBAT)
+                            .build();
+                    @SuppressWarnings("unchecked")
+                    G typed = (G) press;
+                    if (effectExtractor.apply(CombatEffectDefinition.builder("probe")
+                            .pressGrant(press).build()).size() == 1) {
+                        grants.add(new GrantSource<>(att, typed));
+                    }
                 }
             }
         }

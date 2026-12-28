@@ -506,6 +506,11 @@ class TwoPlayerActionsBatchBTest {
         f.bobVamp().moveTo(Region.TORPOR);
         f.game().queue().push(Events.resumeActionAfterCombat(combat.id(), null));
         drain(f.game());
+        // Pillars Fall offers an optional post-combat follow-up prompt to attach.
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .argumentName(Attributes.OPTION).value("ATTACH").build());
+        drain(f.game());
 
         assertThat(pf.region()).isEqualTo(Region.IN_PLAY);
         assertThat(pf.attachedToId()).contains(f.aliceVamp().id());

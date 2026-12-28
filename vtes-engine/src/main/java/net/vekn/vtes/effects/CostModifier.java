@@ -35,6 +35,19 @@ public interface CostModifier {
     }
 
     /**
+     * Optional pre-addition blood cost multiplier evaluated before additive/subtractive
+     * {@link #delta(View, CostContext)} modifiers (e.g., {@code Thin-Blooded Seer} {@code 101971}
+     * per {@code [PIB 20150917]} / {@code [RTR 20070707]}). Values {@code <= 1} have no effect.
+     *
+     * @param source  the in-play entity view providing this cost modifier, may be null
+     * @param context the cost evaluation context, must not be null
+     * @return integer multiplier ({@code 1} for no change, {@code 2} to double blood cost)
+     */
+    default int bloodMultiplier(View source, CostContext context) {
+        return 1;
+    }
+
+    /**
      * Optional post-reduction adjustment evaluated after primary cost reductions have been applied
      * and clamped at {@code 0}. Used for conditional surcharges such as {@code Jenna Cross}
      * ({@code 200688}, {@code [ANK 20200709]}) that only apply when a card still costs blood after

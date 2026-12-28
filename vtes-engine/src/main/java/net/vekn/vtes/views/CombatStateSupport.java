@@ -19,7 +19,7 @@ import java.util.*;
  * damage-packet/ammo helpers, and effect bookkeeping out of {@link CombatView} to keep
  * {@code CombatView} well below the 300 KB source-file limit.
  */
-final class CombatStateSupport {
+public final class CombatStateSupport {
 
     private CombatStateSupport() {
     }
@@ -1435,6 +1435,28 @@ final class CombatStateSupport {
             if (combatantId != null && game.hasView(combatantId)) {
                 View c = game.getView(combatantId);
                 c.set(Attributes.WARNING_SIRENS_DODGE_ROUND, (String) null);
+            }
+        }
+        // Mind of a Killer (101213): burn after combat involving attached minion ends;
+        // at [DEM] lock the attached minion afterward.
+        for (UUID combatantId : List.of(combat.actingMinionId(), combat.defendingMinionId())) {
+            if (combatantId == null || !game.hasView(combatantId)) {
+                continue;
+            }
+            View host = game.getView(combatantId);
+            List<View> killers = host.attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, att)
+                            && "101213".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .toList();
+            for (View killer : killers) {
+                boolean superior = Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                        killer.optionalString(Attributes.EFFECT_LEVEL).orElse(null));
+                StandardGameActions.burnPermanentToAshHeap(game, killer);
+                if (superior && host.isInPlay()) {
+                    host.set(Attributes.LOCKED, true);
+                }
             }
         }
         // Vicissitude Poisoning (102117): burn any in-play vampire with poison counters > capacity at end of combat.
@@ -3211,9 +3233,11 @@ final class CombatStateSupport {
         }
 
         Optional<Card> optCard = targetView.optionalCard();
-        boolean isImbued = optCard.map(Card::isImbued).orElse(false);
+        boolean isImbued = optCard.map(Card::isImbued).orElse(false)
+                && !targetView.optionalBoolean(Attributes.IMBUED_CONVERTED_TO_ALLY, false);
         boolean isMortalAllyTrick = targetView.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false);
         boolean isAlly = targetView.optionalBoolean(Attributes.TEMP_COMBAT_ALLY, false)
+                || targetView.optionalBoolean(Attributes.IMBUED_CONVERTED_TO_ALLY, false)
                 || optCard.map(card -> "Ally".equals(card.get(Card.TYPE))).orElse(false);
         if (isMortalAllyTrick) {
             int currentBlood = targetView.optionalInteger(Attributes.BLOOD, 0);
@@ -3303,9 +3327,11 @@ final class CombatStateSupport {
             return;
         }
         Optional<Card> optCard = targetView.optionalCard();
-        boolean isImbued = optCard.map(Card::isImbued).orElse(false);
+        boolean isImbued = optCard.map(Card::isImbued).orElse(false)
+                && !targetView.optionalBoolean(Attributes.IMBUED_CONVERTED_TO_ALLY, false);
         boolean isMortalAllyTrick = targetView.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false);
         boolean isAlly = targetView.optionalBoolean(Attributes.TEMP_COMBAT_ALLY, false)
+                || targetView.optionalBoolean(Attributes.IMBUED_CONVERTED_TO_ALLY, false)
                 || optCard.map(card -> "Ally".equals(card.get(Card.TYPE))).orElse(false);
         if (isMortalAllyTrick) {
             int currentBlood = targetView.optionalInteger(Attributes.BLOOD, 0);
@@ -3337,6 +3363,9 @@ final class CombatStateSupport {
             boolean handDamage,
             boolean burnIfSentToTorpor) {
         UUID vampireId = vampireView.id();
+        if (hasActivePotioMartyrium(combat.game(), vampireView)) {
+            burnIfSentToTorpor = true;
+        }
         boolean treatAggAsNormal = false;
         boolean mendingForbidden = false;
         int costPerPoint = 1;
@@ -3456,6 +3485,11 @@ final class CombatStateSupport {
 
         vampireView.set(Attributes.BLOOD, blood);
         if (combat.isCombatant(vampireId)) {
+            PendingRegionChange pending = combat.pendingRegionChange(vampireId).orElse(null);
+            if (pending != null
+                    && (pending.targetRegion() == Region.TORPOR || pending.targetRegion() == Region.ASH_HEAP)) {
+                triggerPotioMartyriumIfApplicable(combat, vampireView);
+            }
             combat.recordBloodLostToDamage(vampireId, bloodBurned);
             combat.recordDamageInflicted(vampireId, effectiveNormal + effectiveAgg, handDamage);
             if (bloodBurned > 0) {
@@ -3470,6 +3504,89 @@ final class CombatStateSupport {
                                 combat.optionalInteger(Attributes.OSSIAN_BLOOD_SPENT_ROUND, 0) + bloodBurned);
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Tests whether {@code minion} currently has an active, uncontested, unsuppressed
+     * {@code Potio Martyrium} ({@code 101425}) attached.
+     *
+     * @param game   current game instance
+     * @param minion minion view to inspect
+     * @return {@code true} if {@code Potio Martyrium} is active on {@code minion}
+     */
+    public static boolean hasActivePotioMartyrium(Game game, View minion) {
+        if (game == null || minion == null || !minion.isInPlay() || minion.isAnyContested()) {
+            return false;
+        }
+        return minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !CombatModifier.isPermanentSuppressed(game, att)
+                && "101425".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+    }
+
+    /**
+     * Triggers {@code Potio Martyrium} ({@code 101425}) when the attached Gargoyle is burned or
+     * would be sent to torpor during combat ({@code [LSJ 20100205]}, {@code [ANK 20181024]}):
+     * upgrades any pending torpor transition to burn and enqueues 3 aggravated environmental
+     * {@link DamagePacket}s onto the opposing minion and each of its in-play retainers regardless
+     * of range, allowing reactive combat prevention.
+     *
+     * @param combat   active combat view
+     * @param gargoyle Gargoyle combatant being burned or sent to torpor
+     */
+    public static void triggerPotioMartyriumIfApplicable(CombatView combat, View gargoyle) {
+        if (combat == null || gargoyle == null || !hasActivePotioMartyrium(combat.game(), gargoyle)) {
+            return;
+        }
+        UUID gargoyleId = gargoyle.id();
+        String firedKey = Attributes.POTIO_MARTYRIUM_TRIGGERED + ":" + gargoyleId;
+        if (combat.optionalBoolean(firedKey, false)) {
+            return;
+        }
+        combat.set(firedKey, true);
+        PendingRegionChange existing = combat.pendingRegionChange(gargoyleId).orElse(null);
+        if (existing != null && existing.targetRegion() == Region.TORPOR) {
+            combat.recordPendingRegionChange(
+                    new PendingRegionChange(gargoyleId, Region.ASH_HEAP, existing.cause()));
+        }
+        UUID oppId = combat.opposingMinionId(gargoyleId);
+        if (oppId == null || !combat.game().hasView(oppId)) {
+            return;
+        }
+        View opp = combat.game().getView(oppId);
+        View potio = gargoyle.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(combat.game(), att)
+                        && "101425".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst()
+                .orElse(gargoyle);
+        combat.addPendingDamagePacket(DamagePacket.builder()
+                .packetId(combat.nextDamageSequence())
+                .sourceKind(DamageSourceKind.CARD)
+                .sourceEntityId(potio.id())
+                .sourceCardId("101425")
+                .targetMinionId(oppId)
+                .damageType(DamageType.AGGRAVATED)
+                .initialAmount(3)
+                .build());
+        for (View att : opp.attachedViews()) {
+            if (att.isInPlay()
+                    && !att.isAnyContested()
+                    && att.optionalCard()
+                            .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains("Retainer"))
+                            .orElse(false)) {
+                combat.addPendingDamagePacket(DamagePacket.builder()
+                        .packetId(combat.nextDamageSequence())
+                        .sourceKind(DamageSourceKind.CARD)
+                        .sourceEntityId(potio.id())
+                        .sourceCardId("101425")
+                        .targetMinionId(att.id())
+                        .damageType(DamageType.AGGRAVATED)
+                        .initialAmount(3)
+                        .build());
             }
         }
     }

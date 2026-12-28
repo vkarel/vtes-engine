@@ -60,11 +60,13 @@ public class MinionView extends View {
                 .isPresent()) {
             return 0;
         }
-        if (game() != null && isInPlay() && attachedViews().stream()
+        if (game() != null && isInPlay() && (attachedViews().stream()
                 .anyMatch(att -> att.isInPlay()
                         && !att.isAnyContested()
                         && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
-                        && "100197".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        && ("100197".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "101518".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                || (!isAnyContested() && booleanValue(Attributes.CANNOT_GAIN_BLOOD, false).value()))) {
             return 0;
         }
         int currentBlood = blood();

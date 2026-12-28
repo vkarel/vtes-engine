@@ -197,11 +197,17 @@ public final class ActionCardHelpers {
                 .action(ActionDefinition.builder()
                         .baseStealth(1)
                         .directed(false)
-                        .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
-                                .map(game::getView)
-                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
-                                .ifPresent(v -> StandardGameActions.gainBlood(v, bloodAmount))))
+                        .resolveAction((game, action) -> {
+                            View actor = action.actingMinion();
+                            action.optionalId(Attributes.TARGET_CARD)
+                                    .filter(game::hasView)
+                                    .map(game::getView)
+                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                            && targetFilter.test(actor, v))
+                                    .ifPresent(v -> StandardGameActions.gainBlood(v, bloodAmount));
+                        }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose an eligible vampire in your uncontrolled region")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.UNCONTROLLED)
                         .candidates(av -> {
@@ -217,7 +223,8 @@ public final class ActionCardHelpers {
                         .build())
                 .assignable(assignable)
                 .usable(allOf(isReadyAndUnlocked(), (game, subject) -> subject != null
-                        && game.views().anyMatch(v -> targetFilter.test(subject, v))));
+                        && game.views().anyMatch(v -> targetFilter.test(subject, v))))
+                .usable(StandardGameActions.handProviderUsable());
     }
 
     static void addBloodUpToCapacity(View minion, int amount) {
@@ -231,6 +238,9 @@ public final class ActionCardHelpers {
     }
 
     static List<View> allyOrYoungerReadyMinions(Game game, View subject) {
+        if (game == null || subject == null) {
+            return List.of();
+        }
         int cap = capacityOf_Wave20(subject);
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested()
@@ -264,6 +274,8 @@ public final class ActionCardHelpers {
                 }
                 card.syncProvidedGameActions();
                 game.checkContest(card);
+                game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.of(
+                        net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
                 game.reconcile();
             }
         });
@@ -276,11 +288,22 @@ public final class ActionCardHelpers {
         }
         View card = sourceOpt.get();
         View actor = action.actingMinion();
+        if (actor == null || !actor.isInPlay() || actor.isAnyContested()
+                || !isReady().test(game, actor)) {
+            return;
+        }
+        String cid = card.optionalString(Attributes.CARD_ID).orElse(null);
+        if (cid != null && card.optionalCard().map(c -> "true".equals(c.get(Card.MAX_ONE_PER_MINION))).orElse(false)
+                && !notHasAttachedCard(cid).test(game, actor)) {
+            return;
+        }
         card.set(Attributes.CONTROLLER, actor.controllerId());
         card.moveTo(Region.IN_PLAY);
         actor.attachView(card);
-        card.syncProvidedGameActions();
         game.checkContest(card);
+        card.syncProvidedGameActions();
+        game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.of(
+                net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
         action.actingPlayer().reconcile();
         game.reconcile();
     }
@@ -420,6 +443,7 @@ public final class ActionCardHelpers {
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
                         && !provider.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                         && subject != null
                         && (!hostOnly || Objects.equals(provider.attachedToId().orElse(null), subject.id())));
     }
@@ -444,7 +468,9 @@ public final class ActionCardHelpers {
 
     static void burnTargetCard(Game game, ActionView action) {
         action.optionalId(Attributes.TARGET_CARD)
+                .filter(game::hasView)
                 .map(game::getView)
+                .filter(target -> target.isInPlay() && !target.isAnyContested())
                 .ifPresent(target -> {
                     if (isMinion().test(game, target)) {
                         game.queue().push(Events.changeMinionRegion(
@@ -560,25 +586,78 @@ public final class ActionCardHelpers {
 
     static void equipOrEmployFromHand(Game game, ActionView action, int poolDiscount, int bloodDiscount) {
         View actor = action.actingMinion();
-        View target = action.optionalId(Attributes.TARGET_CARD).flatMap(cid -> findView_Wave20(game, cid)).orElse(null);
+        View target = action.optionalId(Attributes.TARGET_CARD)
+                .filter(game::hasView)
+                .map(game::getView)
+                .orElse(null);
         if (actor == null || !(target instanceof CardView card) || card.region() != Region.HAND) {
             return;
         }
+        if (game.wouldSelfContest(actor.controllerId(), card)
+                || !LibraryCardSupport.canReceiveEquipmentOrRetainer(game, card, actor)) {
+            return;
+        }
         Card def = card.optionalCard().orElse(null);
+        PlayerView ctrl = game.view().player(actor.controllerId());
         if (def != null) {
-            int pCost = Math.max(0, CardCostCalculator.parsePrintedCost(def, Card.POOL_COST) - poolDiscount);
-            int bCost = Math.max(0, CardCostCalculator.parsePrintedCost(def, Card.BLOOD_COST) - bloodDiscount);
+            int rawPool = CardCostCalculator.parsePrintedCost(def, Card.POOL_COST);
+            int rawBlood = CardCostCalculator.parsePrintedCost(def, Card.BLOOD_COST);
+            // Exclusive pool-OR-blood discount when both poolDiscount and bloodDiscount are positive
+            int pCost;
+            int bCost;
+            if (poolDiscount > 0 && bloodDiscount > 0) {
+                if (rawPool > 0 && rawBlood > 0) {
+                    // Prefer whichever reduces more (or pool if blood cannot be reduced more than pool)
+                    if (Math.min(rawBlood, bloodDiscount) > Math.min(rawPool, poolDiscount)) {
+                        pCost = rawPool;
+                        bCost = Math.max(0, rawBlood - bloodDiscount);
+                    } else {
+                        pCost = Math.max(0, rawPool - poolDiscount);
+                        bCost = rawBlood;
+                    }
+                } else if (rawPool > 0) {
+                    pCost = Math.max(0, rawPool - poolDiscount);
+                    bCost = rawBlood;
+                } else {
+                    pCost = rawPool;
+                    bCost = Math.max(0, rawBlood - bloodDiscount);
+                }
+            } else {
+                pCost = Math.max(0, rawPool - poolDiscount);
+                bCost = Math.max(0, rawBlood - bloodDiscount);
+            }
+            if (pCost > ctrl.pool() || bCost > actor.optionalInteger(Attributes.BLOOD, 0)) {
+                return;
+            }
             if (pCost > 0) {
-                StandardGameActions.payPool(game, game.view().player(actor.controllerId()), pCost);
+                StandardGameActions.payPool(game, ctrl, pCost);
             }
             if (bCost > 0) {
                 StandardGameActions.payBlood(actor, bCost);
             }
+            String type = def.get(Card.TYPE);
+            if (type != null && type.contains(CardTypes.RETAINER)) {
+                int life = CardCostCalculator.parsePrintedCost(def, Card.LIFE);
+                if (life > 0) {
+                    card.set(Attributes.LIFE, life);
+                    card.set(Attributes.STARTING_LIFE, life);
+                }
+            }
         }
-        card.moveTo(Region.IN_PLAY);
         card.set(Attributes.CONTROLLER, actor.controllerId());
+        net.vekn.vtes.effects.standard.StandardCardFollowUpActions.applyPreContestEquipEffects(game, ctrl, card);
+        card.moveTo(Region.IN_PLAY);
         actor.attachView(card);
+        game.checkContest(card);
+        card.syncProvidedGameActions();
+        ctrl.reconcile();
         game.reconcile();
+        game.view().fireTriggersNow(
+                net.vekn.vtes.triggers.TriggerContext.of(
+                        net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
+        if (ctrl.hand().size() < ctrl.effectiveHandSize()) {
+            game.queue().push(Events.drawToHandsize(actor.controllerId()));
+        }
     }
 
     static BiPredicate<Game, View> existsActorScopedView(BiPredicate<View, View> filter) {
@@ -658,7 +737,24 @@ public final class ActionCardHelpers {
     }
 
     static void healAllyLife(View ally, int amount) {
-        int starting = ally.optionalCard()
+        if (ally == null || amount <= 0
+                || ally.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || ally.isAnyContested()) {
+            return;
+        }
+        int starting = allyStartingLife(ally);
+        int current = ally.optionalInteger(Attributes.LIFE, 0);
+        if (starting > current) {
+            ally.set(Attributes.LIFE, Math.min(starting, current + amount));
+        }
+    }
+
+    static int allyStartingLife(View ally) {
+        int persisted = ally.optionalInteger(Attributes.STARTING_LIFE, 0);
+        if (persisted > 0) {
+            return persisted;
+        }
+        return ally.optionalCard()
                 .map(c -> c.get(Card.LIFE))
                 .map(s -> {
                     try {
@@ -668,10 +764,6 @@ public final class ActionCardHelpers {
                     }
                 })
                 .orElse(0);
-        int current = ally.optionalInteger(Attributes.LIFE, 0);
-        if (starting > current) {
-            ally.set(Attributes.LIFE, Math.min(starting, current + amount));
-        }
     }
 
     static EntityChoiceArgument inPlayCardArgument(BiPredicate<Game, View> filter) {
@@ -728,7 +820,9 @@ public final class ActionCardHelpers {
 
     static boolean isActionDirectedAtControlledMinion(Game game, View subject) {
         return game.view().currentAction()
-                .flatMap(ActionView::targetMinion)
+                .filter(ActionView::isDirected)
+                .flatMap(a -> a.targetMinion()
+                        .or(() -> a.targetCard().filter(v -> isMinion().test(game, v))))
                 .map(t -> subject.controllerId().equals(t.controllerId()))
                 .orElse(false);
     }
@@ -746,29 +840,22 @@ public final class ActionCardHelpers {
         }
         PlayerView ctrl = actor.game().view().player(actor.controllerId());
         PlayerView prey = ctrl.prey();
-        return prey != null && prey.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null));
+        return prey != null && !prey.isOusted() && !prey.id().equals(ctrl.id())
+                && prey.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null));
     }
 
     static boolean isDamagedAlly(Game game, View v) {
-        if (v == null || !isAlly().test(game, v) || !isReady().test(game, v)) {
+        if (v == null || v.isAnyContested() || !isAlly().test(game, v) || !isReady().test(game, v)) {
             return false;
         }
-        int starting = v.optionalCard()
-                .map(c -> c.get(Card.LIFE))
-                .map(s -> {
-                    try {
-                        return Integer.parseInt(s);
-                    } catch (NumberFormatException e) {
-                        return 0;
-                    }
-                })
-                .orElse(0);
-        return v.optionalInteger(Attributes.LIFE, 0) < starting;
+        int starting = allyStartingLife(v);
+        return starting > 0 && v.optionalInteger(Attributes.LIFE, 0) < starting;
     }
 
     static boolean isEquipment(View v) {
         return v != null && v.isInPlay() && !v.isAnyContested()
-                && v.optionalCard().map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE))).orElse(false);
+                && (v.optionalBoolean(Attributes.ACTS_AS_EQUIPMENT_IN_PLAY, false)
+                || v.optionalCard().map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE))).orElse(false));
     }
 
     static boolean isNonLocationEquipment(View v) {
@@ -893,6 +980,20 @@ public final class ActionCardHelpers {
         return result;
     }
 
+    static void moveCardToTopOfLibrary(PlayerView player, CardView card) {
+        if (player == null || card == null) {
+            return;
+        }
+        int minIdx = player.library().stream()
+                .filter(c -> !c.id().equals(card.id()))
+                .mapToInt(c -> c.optionalInteger(Attributes.INDEX, 0))
+                .min()
+                .orElse(1);
+        card.set(Attributes.INDEX, minIdx - 1);
+        card.moveTo(Region.LIBRARY);
+        player.reconcile();
+    }
+
     static void putActionCardInPlayOnController(
             Game game, ActionView action, java.util.function.Consumer<CardView> customizer) {
         findActionSource(game, action).ifPresent(v -> {
@@ -906,6 +1007,8 @@ public final class ActionCardHelpers {
                 }
                 card.syncProvidedGameActions();
                 game.checkContest(card);
+                game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.of(
+                        net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
                 game.reconcile();
             }
         });
@@ -929,16 +1032,21 @@ public final class ActionCardHelpers {
                 .action(ActionDefinition.builder()
                         .rescue()
                         .baseStealth(1)
-                        .directed(false)
+                        .directed((game, action) -> action != null
+                                && StandardGameActions.isTargetControlledByOtherPlayer(
+                                        game, action, Attributes.TARGET_MINION))
                         .resolveAction((game, action) -> action.targetMinion()
-                                .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                                .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                                        && !t.isAnyContested())
                                 .ifPresent(target -> {
-                                    StandardGameActions.moveRescuedVampireToReady(game, target);
+                                    net.vekn.vtes.effects.standard.StandardMinionLifecycleActions
+                                            .completeRescueToReady(game, action.actingMinion(), target);
                                     if (bonusBlood > 0) {
                                         StandardGameActions.gainBloodCapped(target, bonusBlood);
                                     }
                                 })))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
+                        .description("Choose a vampire in torpor to rescue")
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.TORPOR)
                         .candidates(av -> av.game().views()
@@ -949,7 +1057,8 @@ public final class ActionCardHelpers {
                 .assignable(assignable)
                 .usable(allOf(
                         bloodCost > 0 ? readyWithBlood(bloodCost) : isReadyAndUnlocked(),
-                        existsViewMatching(torporFilter)));
+                        existsViewMatching(torporFilter)))
+                .usable(StandardGameActions.handProviderUsable());
     }
 
     static EntityChoiceArgument youngerReadyVampireArg() {

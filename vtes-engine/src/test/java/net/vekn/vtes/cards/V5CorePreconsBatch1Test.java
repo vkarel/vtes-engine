@@ -141,6 +141,7 @@ class V5CorePreconsBatch1Test {
                 .filter(a -> a.state() != net.vekn.vtes.enums.ActionState.IN_COMBAT
                         && a.state() != net.vekn.vtes.enums.ActionState.POST_ACTION)
                 .isPresent()
+                && t.game().view().currentGameAction().isEmpty()
                 && t.game().view().currentWindow() != GameWindow.POST_ACTION
                 && t.game().view().currentWindow() != GameWindow.REFERENDUM_TERMS
                 && guard++ < 10) {
@@ -197,9 +198,9 @@ class V5CorePreconsBatch1Test {
         CardView rev1 = spawnLibraryCard(t, t.alice(), "101627", Region.HAND, 3);
         String infRevId = t.env().cards().byId("101627").gameActions(t.game()).toList().get(0).id();
         chooseAction(t, t.aliceExt(), t.alice(), infRevId, maila.id(), rev1.id());
-        provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_CARD, bobHandCard.id().toString());
         passCancelWindow(t);
         passAllActionImpulses(t);
+        provideArg(t, t.aliceExt(), t.alice(), Attributes.TARGET_CARD, bobHandCard.id().toString());
         assertThat(bobHandCard.region()).isEqualTo(Region.ASH_HEAP);
 
         maila.set(Attributes.LOCKED, false);
@@ -209,7 +210,8 @@ class V5CorePreconsBatch1Test {
         passCancelWindow(t);
         passAllActionImpulses(t);
         assertThat(rev2.region()).isEqualTo(Region.IN_PLAY);
-        assertThat(rev2.attachedToId()).contains(t.bob().id());
+        assertThat(rev2.attachedToId()).isEmpty();
+        assertThat(rev2.controllerId()).isEqualTo(t.alice().id());
     }
 
     @Test

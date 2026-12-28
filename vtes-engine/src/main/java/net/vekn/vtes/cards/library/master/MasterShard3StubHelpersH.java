@@ -1013,7 +1013,8 @@ public final class MasterShard3StubHelpersH {
                             return 0;
                         }
                         if (action.actionKind() != ActionKind.RESCUE
-                                || StandardGameActions.RESCUE_SELF.equals(action.definition().id())) {
+                                || StandardGameActions.RESCUE_SELF.equals(action.definition().id())
+                                || action.definition().requiredActorRegion() == Region.TORPOR) {
                             return 0;
                         }
                         return isReady().test(game, actingMinion)

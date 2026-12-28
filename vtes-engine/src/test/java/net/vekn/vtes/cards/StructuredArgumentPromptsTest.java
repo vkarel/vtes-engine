@@ -262,7 +262,9 @@ class StructuredArgumentPromptsTest {
         CardView rave = t.spawnHandCard(t.alice(), "101549");
         t.enterMinionPhase(t.alice());
 
-        t.chooseAction(t.alice(), "101549", actor, rave);
+        t.playCardAction(t.alice(), rave, 0, actor);
+        t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.OPTION, "MOVE_BLOOD");
         t.provideArg(t.alice(), Attributes.TARGET_MINION, ally.id());
 
         ClientArgumentPrompt prompt = currentPrompt(t, t.alice());
@@ -272,7 +274,7 @@ class StructuredArgumentPromptsTest {
         ArgumentPromptSpec.NumberRangeSpec spec = (ArgumentPromptSpec.NumberRangeSpec) prompt.spec();
         assertThat(spec.min()).isEqualTo(0);
         assertThat(spec.max()).isEqualTo(5);
-        assertThat(spec.unit()).isEqualTo("blood");
+        assertThat(spec.unit()).isEqualTo("blood/life");
     }
 
     @Test

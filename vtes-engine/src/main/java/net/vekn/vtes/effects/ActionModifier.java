@@ -270,7 +270,8 @@ public interface ActionModifier {
     private static boolean isActiveModifierSource(Game game, View source) {
         if (!source.isInPlay()
                 || source.isAnyContested()
-                || CombatModifier.isPermanentSuppressed(game, source)) {
+                || CombatModifier.isPermanentSuppressed(game, source)
+                || CardRequirements.isMinionSpecialAbilitiesSuppressed(game, source)) {
             return false;
         }
         boolean isNonLocationEquipment = source.optionalCard()
@@ -361,6 +362,13 @@ public interface ActionModifier {
                 && net.vekn.vtes.cards.CardRequirements.isMinion().test(game, v)
                 && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
             return Optional.of("Cry Wolf must enter combat with a minion controlled by another Methuselah");
+        }
+        // Lunatic Eruption (101132) [LSJ 20001127] [LSJ 20041103] [LSJ 20090226]:
+        // Must enter combat with prey's minion unless hunting; >= 2 active copies deadlocks non-hunt actions.
+        Optional<String> lunaticReason = lunaticEruptionProhibitionReason(
+                game, actingMinion, actionDefId, game.actionDefinitions().findById(actionDefId).orElse(null));
+        if (lunaticReason.isPresent()) {
+            return lunaticReason;
         }
         // XTC-Laced Blood (102198) / Childe of the Revolution (102246): vampire must hunt this turn.
         if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
@@ -492,6 +500,11 @@ public interface ActionModifier {
                 && !actingMinion.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))) {
             return Optional.of("Cry Wolf must enter combat with a minion controlled by another Methuselah");
         }
+        Optional<String> lunaticAnnounceReason = lunaticEruptionProhibitionReason(
+                game, actingMinion, action.actionDefinitionId(), action.definition());
+        if (lunaticAnnounceReason.isPresent()) {
+            return lunaticAnnounceReason;
+        }
         if (!actingMinion.optionalBoolean(Attributes.ATTEMPTED_ACTION_THIS_TURN, false)
                 && action.actionKind() != ActionKind.HUNT
                 && (actingMinion.optionalBoolean(Attributes.MANDATORY_HUNT_THIS_TURN, false)
@@ -560,6 +573,50 @@ public interface ActionModifier {
      * @param actingMinion acting minion view
      * @return {@code true} if {@code actingMinion} does not lock
      */
+    private static Optional<String> lunaticEruptionProhibitionReason(
+            Game game, View actingMinion, String actionDefId,
+            net.vekn.vtes.effects.definitions.ActionDefinition actionDef) {
+        if (game == null || actingMinion == null
+                || actingMinion.optionalBoolean(Attributes.ENTERED_COMBAT_THIS_TURN, false)) {
+            return Optional.empty();
+        }
+        long activeCopies = actingMinion.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "101132".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+        if (activeCopies == 0) {
+            return Optional.empty();
+        }
+        boolean isHunt = net.vekn.vtes.effects.standard.StandardGameActions.HUNT.equals(actionDefId)
+                || (actionDef != null && actionDef.actionKind() == ActionKind.HUNT);
+        if (isHunt) {
+            return Optional.empty();
+        }
+        net.vekn.vtes.views.PlayerView ctrl = actingMinion.optionalId(Attributes.CONTROLLER)
+                .map(game.view()::player)
+                .orElse(null);
+        net.vekn.vtes.views.PlayerView prey = ctrl != null ? ctrl.prey() : null;
+        if (prey == null || prey.isOusted()) {
+            return Optional.empty();
+        }
+        boolean preyHasReadyMinion = game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && !v.isAnyContested()
+                && net.vekn.vtes.cards.CardRequirements.isMinion().test(game, v)
+                && prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+        if (!preyHasReadyMinion) {
+            return Optional.empty();
+        }
+        if (activeCopies >= 2) {
+            return Optional.of("Multiple Lunatic Eruption cards prevent non-hunt actions");
+        }
+        if (!"101132:enter_combat".equals(actionDefId)) {
+            return Optional.of("Lunatic Eruption requires entering combat with a prey's minion first");
+        }
+        return Optional.empty();
+    }
+
     static boolean shouldSkipActorLock(Game game, ActionView action, View actingMinion) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
@@ -680,6 +737,9 @@ public interface ActionModifier {
             Game game, ActionView action, View actor, View candidateBlocker) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(candidateBlocker, "candidateBlocker is null");
+        if (action != null && action.optionalBoolean(Attributes.ACTION_UNBLOCKABLE, false)) {
+            return true;
+        }
         for (View source : game.views().toList()) {
             if (!isActiveModifierSource(game, source)) {
                 continue;
@@ -896,6 +956,12 @@ public interface ActionModifier {
                 total += mod.bleedDelta(game, action, source, actingMinion, targetPlayer);
             }
         }
+        View actionSource = action.sourceCard().orElse(null);
+        if (actionSource != null) {
+            for (ActionModifier mod : actionCardModifiers(game, action, actionSource)) {
+                total += mod.bleedDelta(game, action, actionSource, actingMinion, targetPlayer);
+            }
+        }
         // Annabelle Triabell (200103): turn-long +1 bleed for all Toreador (persists even if Annabelle leaves play)
         if (CardRequirements.isVampire().test(game, actingMinion)
                 && CardRequirements.hasClan(Clan.TOREADOR).test(game, actingMinion)) {
@@ -924,6 +990,12 @@ public interface ActionModifier {
             }
             for (ActionModifier mod : modifiersOf(source)) {
                 total += mod.stealthDelta(game, action, source, actingMinion);
+            }
+        }
+        View actionSource = action.sourceCard().orElse(null);
+        if (actionSource != null) {
+            for (ActionModifier mod : actionCardModifiers(game, action, actionSource)) {
+                total += mod.stealthDelta(game, action, actionSource, actingMinion);
             }
         }
         // Dr. Morrow, The Skindoctor (200381): graft counters on an ally impose -1 stealth (persists on ally)

@@ -460,6 +460,12 @@ class TwoPlayerActionsBatchCTest {
         passAllCancel(f.game());
         drain(f.game());
         passAllActionImpulse(f.game(), f.alice(), f.bob());
+        // [LSJ 20090710]: Shroud of Decay [OBL] opens a 7-card ash-heap choice prompt at resolution
+        String sevenIds = String.join(",", f.bob().ashHeap().stream().map(v -> v.id().toString()).toList());
+        f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
+                .gameId(f.game().id()).playerId(f.alice().id())
+                .argumentName(Attributes.TARGET_CARD).value(sevenIds).build());
+        drain(f.game());
 
         assertThat(f.bob().ashHeap()).isEmpty();
         assertThat(f.bob().optionalInteger(Attributes.POOL, 0)).isEqualTo(25);
@@ -506,14 +512,14 @@ class TwoPlayerActionsBatchCTest {
         View zombie = createCard(f.game(), f.alice(), "102293", Region.READY);
         zombie.set(Attributes.LIFE, 1);
 
-        // [OBL]: remove ashAlly1 to gain 3 blood on Abderrahim (2 -> 5)
+        // [OBL]: remove ashAlly1 to gain 3 blood on Abderrahim (2 -> 5); Abderrahim has [obl], [tha], [OBL]
         View ps1 = createCard(f.game(), f.alice(), "102335", Region.HAND);
         List<GameActionDefinition> defs = usableDefinitions(f.game(), ps1, f.aliceVamp());
-        assertThat(defs).hasSize(2);
+        assertThat(defs).hasSize(3);
 
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
-                .actionId(defs.get(1).id())
+                .actionId(defs.get(2).id())
                 .subjectId(f.aliceVamp().id()).providerId(ps1.id()).build());
         drain(f.game());
         f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()
@@ -536,7 +542,7 @@ class TwoPlayerActionsBatchCTest {
         View ps2 = createCard(f.game(), f.alice(), "102335", Region.HAND);
         f.game().input().receive(f.aliceExtId(), ChooseGameAction.builder()
                 .gameId(f.game().id()).playerId(f.alice().id())
-                .actionId(usableDefinitions(f.game(), ps2, f.aliceVamp()).get(1).id())
+                .actionId(usableDefinitions(f.game(), ps2, f.aliceVamp()).get(2).id())
                 .subjectId(f.aliceVamp().id()).providerId(ps2.id()).build());
         drain(f.game());
         f.game().input().receive(f.aliceExtId(), ProvideGameActionArgument.builder()

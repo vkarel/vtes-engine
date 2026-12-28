@@ -491,8 +491,7 @@ class EquipmentActionWave14Test {
         t.game().view().setEdgeHolder(t.alice().id());
         int bobPool = t.bob().pool();
         CardView inside = t.spawnHandCard(t.alice(), INSIDE_DIRT);
-        t.playAction(t.alice(), INSIDE_DIRT, aaron, inside,
-                Arg.of(Attributes.TARGET_MINION, t.bob().id().toString()));
+        t.playCardAction(t.alice(), inside, 1, aaron);
         t.resolveCurrentActionUnblocked();
         assertThat(t.game().view().edgeHolderId()).isEmpty();
         assertThat(t.bob().pool()).isEqualTo(bobPool - 3);
@@ -578,9 +577,9 @@ class EquipmentActionWave14Test {
 
         baron.set(Attributes.LOCKED, false);
         CardView ok2 = t.spawnHandCard(t.alice(), OFF_KILTER);
-        t.playCardAction(t.alice(), ok2, 1, baron,
-                Arg.of(Attributes.OPTION, "burn"));
+        t.playCardAction(t.alice(), ok2, 0, baron);
         t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.OPTION, "burn");
         assertThat(t.alice().pool()).isEqualTo(pool1 + 3);
         assertThat(t.game().view().edgeHolderId()).isEmpty();
 

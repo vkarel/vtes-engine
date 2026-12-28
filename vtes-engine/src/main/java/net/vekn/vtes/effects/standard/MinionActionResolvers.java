@@ -87,6 +87,11 @@ public final class MinionActionResolvers {
         PlayerView previousController = previousControllerId != null
                 ? game.view().player(previousControllerId)
                 : null;
+        boolean wasAttachedToMinion = permanent.attachedTo()
+                .filter(oldHost -> !oldHost.id().equals(previousControllerId)
+                        && isMinion().test(game, oldHost))
+                .isPresent();
+        boolean isLocationPerm = isLocationPermanent().test(game, permanent);
         permanent.attachedTo().ifPresent(oldHost -> {
             oldHost.detachView(permanent);
             if (!oldHost.id().equals(previousControllerId)) {
@@ -120,7 +125,28 @@ public final class MinionActionResolvers {
         if (!isMinionCard || (currentRegion != Region.READY && currentRegion != Region.TORPOR)) {
             permanent.moveTo(isMinionCard ? Region.READY : Region.IN_PLAY);
         }
-        newController.attachView(permanent);
+        if (wasAttachedToMinion && isLocationPerm) {
+            // [RTR 19980623]: A location attached to a minion (e.g., Secure Haven) must be relocated
+            // onto a ready minion controlled by the new controller, or burned if none exist.
+            Optional<View> newHost = game.views()
+                    .filter(v -> newController.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && isMinion().test(game, v)
+                            && isReady().test(game, v)
+                            && !v.isAnyContested())
+                    .findFirst();
+            if (newHost.isPresent()) {
+                newHost.get().attachView(permanent);
+            } else {
+                StandardGameActions.burnPermanentToAshHeap(game, permanent);
+                if (previousController != null) {
+                    previousController.reconcile();
+                }
+                newController.reconcile();
+                return;
+            }
+        } else {
+            newController.attachView(permanent);
+        }
         game.checkContest(permanent);
         if (isMinionCard) {
             game.checkTitleContest(permanent);
@@ -192,28 +218,26 @@ public final class MinionActionResolvers {
         Objects.requireNonNull(cardId, "CardId is null");
         return GameActionDefinitionBuilder.create("burn_in_play:" + cardId)
                 .name("Burn In-Play Card")
+                .inPlayProvidedAbility()
                 .action(ActionDefinition.builder()
-                        .directed((game, action) -> true)
+                        .directed((game, action) -> action != null
+                                && StandardGameActions.isTargetControlledByOtherPlayer(
+                                        game, action, Attributes.TARGET_CARD))
                         .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
+                                .or(() -> action.sourceCardId())
+                                .filter(game::hasView)
                                 .map(game::getView)
-                                .ifPresent(target -> {
-                                    UUID ownerId = target.optionalId(Attributes.OWNER).orElse(null);
-                                    UUID ctrlId = target.optionalId(Attributes.CONTROLLER).orElse(null);
-                                    target.moveTo(Region.ASH_HEAP);
-                                    if (ownerId != null) {
-                                        game.view().player(ownerId).reconcile();
-                                    }
-                                    if (ctrlId != null && !ctrlId.equals(ownerId)) {
-                                        game.view().player(ctrlId).reconcile();
-                                    }
-                                })))
+                                .filter(target -> target.isInPlay() && !target.isAnyContested())
+                                .ifPresent(target -> StandardGameActions.burnPermanentToAshHeap(game, target))))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose an uncontested card in play to burn")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.IN_PLAY)
                         .candidates(actionView -> actionView.game().views()
                                 .filter(v -> v.isInPlay()
-                                        && !v.isContested()
+                                        && !v.isAnyContested()
+                                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(
+                                        actionView.game(), v)
                                         && Optional.of(cardId).equals(v.optionalString(Attributes.CARD_ID)))
                                 .map(View::id)
                                 .toList())
@@ -222,7 +246,8 @@ public final class MinionActionResolvers {
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
                         && provider.isInPlay()
-                        && !provider.isContested()
+                        && !provider.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                         && Optional.of(cardId).equals(provider.optionalString(Attributes.CARD_ID)));
     }
 
@@ -418,13 +443,15 @@ public final class MinionActionResolvers {
      */
     public static EntityChoiceArgument attachToAnyMinionTargetArgument() {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
-                .description("Choose a minion in play")
+                .description("Choose a ready minion in play")
                 .entityTypes(EntityType.MINION, EntityType.CARD)
-                .regions(Region.READY, Region.TORPOR)
+                .regions(Region.READY)
                 .candidates(actionView -> {
                     Game game = actionView.game();
                     return game.views()
-                            .filter(v -> v.isInPlay() && !v.isContested() && isMinion().test(game, v))
+                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !v.isAnyContested()
+                                    && isMinion().test(game, v))
                             .map(View::id)
                             .toList();
                 })
@@ -470,11 +497,10 @@ public final class MinionActionResolvers {
                     return game.views()
                             .filter(v -> v.id().equals(subjectId)
                                     || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !v.isAnyContested()
                                     && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                     && isAlly().test(game, v)
-                                    && v.optionalCard()
-                                    .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
-                                    .orElse(false)))
+                                    && isZombieSubtype(v)))
                             .map(View::id)
                             .toList();
                 })
@@ -762,27 +788,50 @@ public final class MinionActionResolvers {
      * @param game   the game instance, may be {@code null}
      * @param action the ongoing action view, must not be {@code null}
      */
+    /**
+     * Returns an argument selecting any in-play uncontested location permanent to burn
+     * (including locations controlled by the acting player per {@code [LSJ 20090324]}).
+     *
+     * @return location-burn {@link EntityChoiceArgument}
+     */
+    public static EntityChoiceArgument burnAnyLocationTargetArgument() {
+        return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                .description("Choose an in-play location to burn")
+                .entityTypes(EntityType.CARD)
+                .regions(Region.IN_PLAY, Region.READY)
+                .candidates(av -> av.game().views()
+                        .filter(v -> CardRequirements.isLocationPermanent().test(av.game(), v))
+                        .map(View::id)
+                        .toList())
+                .build();
+    }
+
+    /**
+     * Resolves {@code Rewilding}: revalidates the targeted location permanent, burns it via
+     * {@link StandardGameActions#burnPermanentToAshHeap}, and burns 2 pool from its controller.
+     *
+     * @param game   the game instance, must not be {@code null}
+     * @param action the ongoing action view, must not be {@code null}
+     */
     public static void resolveRewildingAction(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         action.optionalId(Attributes.TARGET_CARD)
+                .filter(game::hasView)
                 .map(game::getView)
+                .filter(loc -> CardRequirements.isLocationPermanent().test(game, loc))
                 .ifPresent(loc -> {
-                    UUID ownerId = loc.optionalId(Attributes.OWNER).orElse(null);
                     UUID ctrlId = loc.optionalId(Attributes.CONTROLLER).orElse(null);
-                    loc.moveTo(Region.ASH_HEAP);
-                    if (ownerId != null) {
-                        game.view().player(ownerId).reconcile();
-                    }
+                    String locName = loc.optionalCard().map(Card::name).orElse("location");
+                    StandardGameActions.burnPermanentToAshHeap(game, loc);
                     if (ctrlId != null) {
                         PlayerView ctrl = game.view().player(ctrlId);
-                        if (!ctrlId.equals(ownerId)) {
-                            ctrl.reconcile();
-                        }
-                        if (!ctrl.isOusted()) {
+                        if (ctrl != null && !ctrl.isOusted()) {
                             payPool(game, ctrl, 2);
                         }
                     }
+                    game.view().appendCurrentActionLogDetail("Burned " + locName + " and 2 pool from controller");
+                    game.reconcile();
                 });
     }
 
@@ -972,6 +1021,16 @@ public final class MinionActionResolvers {
         if (region != Region.READY && region != Region.TORPOR) {
             return;
         }
+        // Heart of Darkness (100902) converts non-combat aggravated damage into normal damage.
+        boolean treatsAggAsNormal = !vampire.isAnyContested()
+                && vampire.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                && "100902".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (treatsAggAsNormal) {
+            inflictNonCombatDamage(game, damageSource, vampire, amount, false);
+            return;
+        }
         int blood = vampire.optionalInteger(Attributes.BLOOD, 0);
         boolean wounded = (region == Region.TORPOR);
         for (int i = 0; i < amount; i++) {
@@ -993,6 +1052,7 @@ public final class MinionActionResolvers {
                 return;
             }
         }
+        CombatView.addMasochismRushCounters(game, vampire, amount);
     }
 
     /**
@@ -1092,13 +1152,18 @@ public final class MinionActionResolvers {
             } else {
                 payBlood(target, amount);
             }
+            CombatView.addMasochismRushCounters(game, target, amount);
         } else {
             int life = Math.max(0, target.optionalInteger(Attributes.LIFE, 0) - amount);
             target.set(Attributes.LIFE, life);
             if (life <= 0) {
-                boolean isImbued = target.optionalCard().map(Card::isImbued).orElse(false);
-                game.queue().push(Events.changeMinionRegion(
-                        target.id(), isImbued ? Region.INCAPACITATED : Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
+                if (!CardRequirements.isMinion().test(game, target)) {
+                    StandardGameActions.burnPermanentToAshHeap(game, target);
+                } else {
+                    boolean isImbued = target.optionalCard().map(Card::isImbued).orElse(false);
+                    game.queue().push(Events.changeMinionRegion(
+                            target.id(), isImbued ? Region.INCAPACITATED : Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
+                }
             }
         }
     }
@@ -1358,6 +1423,7 @@ public final class MinionActionResolvers {
                             return actionView.game().views()
                                     .filter(v -> choosingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && !v.isAnyContested()
                                             && !v.optionalBoolean(Attributes.LOCKED, false)
                                             && isMinion().test(actionView.game(), v))
                                     .map(View::id)
@@ -1403,6 +1469,7 @@ public final class MinionActionResolvers {
         boolean hasReadyUnlocked = game.views()
                 .anyMatch(v -> target.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isAnyContested()
                         && !v.optionalBoolean(Attributes.LOCKED, false)
                         && isMinion().test(game, v));
         if (hasReadyUnlocked) {
@@ -1424,8 +1491,14 @@ public final class MinionActionResolvers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         View actor = action.actingMinion();
+        PlayerView prey = action.actingPlayer().prey();
         Optional<View> targetOpt = action.optionalId(Attributes.TARGET_MINION)
-                .map(game::getView);
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !t.isAnyContested()
+                        && prey != null && !prey.isOusted()
+                        && prey.id().equals(t.optionalId(Attributes.CONTROLLER).orElse(null)));
         if (targetOpt.isEmpty()) {
             return;
         }
@@ -1444,23 +1517,26 @@ public final class MinionActionResolvers {
                 target.set(Attributes.LIFE, remaining);
                 stole = true;
                 if (remaining <= 0) {
-                    UUID ownerId = target.optionalId(Attributes.OWNER).orElse(null);
-                    target.moveTo(Region.ASH_HEAP);
-                    if (ownerId != null) {
-                        game.view().player(ownerId).reconcile();
-                    }
+                    game.queue().push(Events.changeMinionRegion(
+                            target.id(), Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
                 }
             }
         }
-        if (stole) {
+        if (stole && actor.isInPlay() && !actor.isAnyContested()) {
             gainBloodCapped(actor, 1);
         }
-        if (superior && !hasAttachedCard(actor, CARD_TIER_OF_SOULS)) {
+        if (superior && actor.isInPlay() && !actor.isAnyContested()
+                && !hasAttachedCard(actor, CARD_TIER_OF_SOULS)) {
             action.sourceCard().ifPresent(card -> {
+                card.set(Attributes.CONTROLLER, actor.controllerId());
                 card.moveTo(Region.IN_PLAY);
                 actor.attachView(card);
                 game.checkContest(card);
+                card.syncProvidedGameActions();
+                game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.of(
+                        net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
                 action.actingPlayer().reconcile();
+                game.reconcile();
             });
         }
     }
@@ -1633,36 +1709,44 @@ public final class MinionActionResolvers {
     public static BiPredicate<Game, View> hasAnyReadyMinion() {
         return (game, subject) -> game != null && game.views()
                 .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !v.isContested()
+                        && !v.isAnyContested()
                         && isMinion().test(game, v));
     }
 
     /**
-     * Resolves {@code Phantasmagoria}: moves the card to {@link Region#IN_PLAY},
-     * records its {@link Attributes#EFFECT_LEVEL}, attaches it to the targeted
-     * minion while keeping control with the acting player, and reconciles.
+     * Resolves {@code Phantasmagoria}: revalidates target, moves the card to {@link Region#IN_PLAY},
+     * records its {@link Attributes#EFFECT_LEVEL}, attaches it to the targeted minion while keeping
+     * control with the acting player, syncs provided actions, fires {@code CARD_ENTER_PLAY}, and
+     * reconciles.
      *
-     * @param game     the current game instance, may be {@code null}
-     * @param action   the ongoing action view, may be {@code null}
-     * @param superior {@code true} for {@code [PRE]}, {@code false} for
-     *                 {@code [pre]}
+     * @param game     the current game instance, must not be {@code null}
+     * @param action   the ongoing action view, must not be {@code null}
+     * @param superior {@code true} for {@code [PRE]}, {@code false} for {@code [pre]}
      */
     public static void resolvePhantasmagoriaAction(Game game, ActionView action, boolean superior) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         Optional<View> cardOpt = action.sourceCard();
         Optional<View> targetOpt = action.optionalId(Attributes.TARGET_MINION)
-                .map(game::getView);
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !t.isAnyContested()
+                        && isMinion().test(game, t));
         if (cardOpt.isEmpty() || targetOpt.isEmpty()) {
             return;
         }
         View card = cardOpt.get();
         View target = targetOpt.get();
+        card.set(Attributes.CONTROLLER, action.actingPlayerId());
         card.setEffectLevel(superior ? Attributes.EFFECT_LEVEL_SUPERIOR : Attributes.EFFECT_LEVEL_INFERIOR);
         card.moveTo(Region.IN_PLAY);
         target.attachView(card);
         game.checkContest(card);
-        action.actingPlayer().reconcile();
+        card.syncProvidedGameActions();
+        game.reconcile();
+        game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.of(
+                net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY, card.id()));
     }
 
     static void openFollowUpPrompt(
@@ -1873,6 +1957,19 @@ public final class MinionActionResolvers {
                 .map(e -> e.getKey() + ":" + e.getValue())
                 .collect(java.util.stream.Collectors.joining(","));
         minion.set(Attributes.CORRUPTION_COUNTERS, serialized.isEmpty() ? null : serialized);
+        // Rise of the Fallen (101638): record Methuselah burning corruption counters during current action.
+        Game g = minion.game();
+        if (g != null && g.hasView(g.id())) {
+            g.view().currentAction().ifPresent(act -> {
+                String existing = act.optionalString(Attributes.CORRUPTION_BURNED_THIS_ACTION_PLAYERS).orElse("");
+                String tok = placingPlayerId.toString();
+                if (existing.isBlank()) {
+                    act.set(Attributes.CORRUPTION_BURNED_THIS_ACTION_PLAYERS, tok);
+                } else if (!Arrays.asList(existing.split(",")).contains(tok)) {
+                    act.set(Attributes.CORRUPTION_BURNED_THIS_ACTION_PLAYERS, existing + "," + tok);
+                }
+            });
+        }
         return true;
     }
 
@@ -1925,14 +2022,20 @@ public final class MinionActionResolvers {
                             return actionView.game().views()
                                     .filter(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && !v.isAnyContested()
                                             && isMinion().test(actionView.game(), v))
                                     .map(View::id)
                                     .toList();
                         })
                         .build())
                 .evaluate((game, actionView) -> {
-                    View target = game.getView(actionView.mandatoryId(Attributes.TARGET_MINION));
-                    addCorruptionCounter(target, actionView.controllerId(), 1);
+                    actionView.optionalId(Attributes.TARGET_MINION)
+                            .filter(game::hasView)
+                            .map(game::getView)
+                            .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !t.isAnyContested()
+                                    && isMinion().test(game, t))
+                            .ifPresent(target -> addCorruptionCounter(target, actionView.controllerId(), 1));
                     finishParentFollowUp(game, actionView);
                 })
                 .build();
@@ -1966,6 +2069,7 @@ public final class MinionActionResolvers {
         boolean hasReadyMinion = game.views()
                 .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !v.isAnyContested()
                         && isMinion().test(game, v));
         if (hasReadyMinion) {
             openFollowUpPrompt(game, PLATINUM_PROTOCOL_CORRUPT,
@@ -2127,7 +2231,8 @@ public final class MinionActionResolvers {
                             return game.views()
                                     .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                                             && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                            && isAlly().test(game, v)
+                                            && !v.isAnyContested()
+                                            && (isAlly().test(game, v) || isImbued().test(game, v))
                                             && allyTotalCost(v) <= maxCost)
                                     .map(View::id)
                                     .toList();
@@ -2137,7 +2242,21 @@ public final class MinionActionResolvers {
                     actionView.optionalId(Attributes.TARGET_MINION)
                             .filter(game::hasView)
                             .map(game::getView)
-                            .ifPresent(ally -> StandardGameActions.burnPermanentToAshHeap(game, ally));
+                            .filter(ally -> ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !ally.isAnyContested())
+                            .ifPresent(ally -> {
+                                actionView.optionalId(Attributes.ACTION)
+                                        .filter(game::hasView)
+                                        .map(id -> game.getView(id, ActionView.class))
+                                        .ifPresent(parent -> {
+                                            parent.set(Attributes.BURNED_MINION_ID, ally.id());
+                                            ally.optionalId(Attributes.CONTROLLER)
+                                                    .ifPresent(c -> parent.set(Attributes.BURNED_MINION_CONTROLLER, c));
+                                            parent.set(Attributes.BURNED_MINION_IS_VAMPIRE, false);
+                                            parent.set(Attributes.BURNED_BY_MINION, parent.actingMinionId());
+                                        });
+                                StandardGameActions.burnPermanentToAshHeap(game, ally);
+                            });
                     finishParentFollowUp(game, actionView);
                 })
                 .build();
@@ -2164,13 +2283,15 @@ public final class MinionActionResolvers {
         if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
             return;
         }
-        int dealt = resolveBleedAction(game, action);
-        if (withCel) {
-            StandardGameActions.gainBloodCapped(action.actingMinion(), 1);
+        resolveBleedAction(game, action);
+        View actor = action.actingMinion();
+        if (withCel && actor != null && actor.isInPlay() && !actor.isAnyContested()) {
+            StandardGameActions.gainBloodCapped(actor, 1);
         }
-        if (!withObf || dealt <= 0) {
+        if (!withObf || action.optionalBoolean(Attributes.SPYING_MISSION_DIVERTED, false)) {
             return;
         }
+        int bleedAmount = Math.max(0, action.bleedAmount());
         PlayerView actorPlayer = action.actingPlayer();
         PlayerView prey = actorPlayer.prey();
         if (prey == null || prey.isOusted()) {
@@ -2179,10 +2300,11 @@ public final class MinionActionResolvers {
         boolean hasEligibleAlly = game.views()
                 .anyMatch(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                         && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && isAlly().test(game, v)
-                        && allyTotalCost(v) <= dealt);
+                        && !v.isAnyContested()
+                        && (isAlly().test(game, v) || isImbued().test(game, v))
+                        && allyTotalCost(v) <= bleedAmount);
         if (hasEligibleAlly) {
-            action.set(Attributes.AMOUNT, dealt);
+            action.set(Attributes.AMOUNT, bleedAmount);
             openFollowUpPrompt(game, StandardGameActions.KEYSTONE_KINE_BURN_ALLY,
                     action.actingPlayerId(), action.actingPlayerId(), action.id());
         }
@@ -2190,7 +2312,9 @@ public final class MinionActionResolvers {
 
     private static int allyTotalCost(View ally) {
         return ally.optionalCard()
-                .map(card -> parsePositiveInt(card.get(Card.POOL_COST)) + parsePositiveInt(card.get(Card.BLOOD_COST)))
+                .map(card -> card.isImbued()
+                        ? parsePositiveInt(card.get(Card.LIFE))
+                        : parsePositiveInt(card.get(Card.POOL_COST)) + parsePositiveInt(card.get(Card.BLOOD_COST)))
                 .orElse(0);
     }
 
@@ -2216,7 +2340,10 @@ public final class MinionActionResolvers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
         action.optionalId(Attributes.TARGET_MINION)
+                .filter(game::hasView)
                 .map(game::getView)
+                .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && !t.isAnyContested())
                 .ifPresent(target -> {
                     if (isVampire().test(game, target)) {
                         gainBloodCapped(target, 3);
@@ -2262,8 +2389,8 @@ public final class MinionActionResolvers {
                         })
                         .build())
                 .evaluate((game, actionView) -> {
-                    View card = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
-                    card.moveTo(Region.ASH_HEAP);
+                    UUID cardId = actionView.mandatoryId(Attributes.TARGET_CARD);
+                    StandardGameActions.discardCardFromHandWithoutDraw(game, actionView.controllerId(), cardId);
                     PlayerView player = game.view().player(actionView.controllerId());
                     player.reconcile();
                     int remaining = actionView.optionalInteger(Attributes.SHROUD_DISCARD_REMAINING, 1) - 1;
@@ -2334,19 +2461,19 @@ public final class MinionActionResolvers {
     public static void resolveShroudOfDecaySuperior(Game game, ActionView action) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(action, "action is null");
-        PlayerView prey = action.actingPlayer().prey();
+        if (action.optionalBoolean(Attributes.FOLLOWUP_DONE, false)) {
+            return;
+        }
+        PlayerView prey = action.targetPlayer().orElseGet(() -> action.actingPlayer().prey());
         if (prey == null || prey.isOusted()) {
             return;
         }
-        List<CardView> ashCards = List.copyOf(prey.ashHeap());
-        if (ashCards.size() < 7) {
+        if (prey.ashHeap().size() < 7) {
             return;
         }
-        for (int i = 0; i < 7; i++) {
-            ashCards.get(i).moveTo(Region.REMOVED);
-        }
-        prey.reconcile();
-        payPool(game, prey, 3);
+        // [LSJ 20090710]: Acting player chooses which 7 cards in prey's ash heap to remove.
+        openFollowUpPrompt(game, "102295:remove", action.actingPlayerId(), action.actingPlayerId(),
+                action.id(), Map.of(Attributes.TARGET_PLAYER, prey.id().toString()));
     }
 
     /**
@@ -2483,19 +2610,34 @@ public final class MinionActionResolvers {
             return actionView.game().views()
                     .filter(v -> targetId.equals(v.id()))
                     .anyMatch(v -> v.region() == Region.READY
+                            && !v.isAnyContested()
                             && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                             && isAlly().test(actionView.game(), v)
-                            && v.optionalCard()
-                            .map(c -> "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
-                            .orElse(false));
+                            && isZombieSubtype(v));
         };
     }
 
+    private static boolean isZombieSubtype(View v) {
+        if (v == null) {
+            return false;
+        }
+        String dynamicSubtype = v.optionalString(Card.SUBTYPE).orElse(null);
+        if (dynamicSubtype != null && !dynamicSubtype.isBlank()) {
+            for (String tok : dynamicSubtype.split(",")) {
+                if ("Zombie".equalsIgnoreCase(tok.trim())) {
+                    return true;
+                }
+            }
+        }
+        return v.optionalCard()
+                .map(c -> c.hasSubtype("Zombie") || "Zombie".equalsIgnoreCase(c.get(Card.SUBTYPE)))
+                .orElse(false);
+    }
+
     /**
-     * Resolves {@code Putrescent Sustenance}: removes the targeted ash-heap ally
-     * from the game
-     * and gives {@code amount} blood (or life, if a Zombie ally) to the
-     * beneficiary.
+     * Resolves {@code Putrescent Sustenance}: revalidates the targeted ash-heap ally and
+     * beneficiary, removes the ash-heap ally from the game, and gives {@code amount} blood
+     * (or life, if a ready uncontested Zombie ally) to the beneficiary.
      *
      * @param game   the current game instance
      * @param action the resolving action view
@@ -2508,25 +2650,43 @@ public final class MinionActionResolvers {
             return;
         }
         Optional<View> ashAllyOpt = action.optionalId(Attributes.TARGET_CARD)
-                .map(game::getView);
+                .filter(game::hasView)
+                .map(game::getView)
+                .filter(v -> isAllyInAshHeap(game, v));
         if (ashAllyOpt.isEmpty()) {
             return;
         }
-        Optional<View> beneficiaryOpt = Optional.of(action.optionalId(Attributes.TARGET_MINION)
-                .map(game::getView)
-                .orElseGet(action::actingMinion));
+        UUID beneficiaryId = action.optionalId(Attributes.TARGET_MINION).orElse(null);
+        View beneficiary;
+        if (beneficiaryId != null) {
+            if (!game.hasView(beneficiaryId)) {
+                return;
+            }
+            beneficiary = game.getView(beneficiaryId);
+            if (!beneficiary.id().equals(action.actingMinionId())) {
+                if (beneficiary.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || beneficiary.isAnyContested()
+                        || !action.actingPlayerId().equals(beneficiary.controllerId())
+                        || !isAlly().test(game, beneficiary)
+                        || !isZombieSubtype(beneficiary)) {
+                    return;
+                }
+            }
+        } else {
+            beneficiary = action.actingMinion();
+        }
         View ashAlly = ashAllyOpt.get();
         UUID ownerId = ashAlly.optionalId(Attributes.OWNER).orElse(null);
         ashAlly.moveTo(Region.REMOVED);
         if (ownerId != null) {
             game.view().player(ownerId).reconcile();
         }
-        View beneficiary = beneficiaryOpt.get();
         if (isVampire().test(game, beneficiary)) {
             gainBloodCapped(beneficiary, amount);
         } else if (isAlly().test(game, beneficiary)) {
             beneficiary.set(Attributes.LIFE, beneficiary.optionalInteger(Attributes.LIFE, 0) + amount);
         }
+        game.reconcile();
     }
 
     /**
@@ -2568,6 +2728,19 @@ public final class MinionActionResolvers {
                 .map(e -> e.getKey() + ":" + e.getValue())
                 .collect(java.util.stream.Collectors.joining(","));
         minion.set(Attributes.CORRUPTION_COUNTERS, serialized.isEmpty() ? null : serialized);
+        // Rise of the Fallen (101638): record Methuselah burning corruption counters during current action.
+        Game g = minion.game();
+        if (g != null && g.hasView(g.id())) {
+            g.view().currentAction().ifPresent(act -> {
+                String existing = act.optionalString(Attributes.CORRUPTION_BURNED_THIS_ACTION_PLAYERS).orElse("");
+                String tok = firstKey.toString();
+                if (existing.isBlank()) {
+                    act.set(Attributes.CORRUPTION_BURNED_THIS_ACTION_PLAYERS, tok);
+                } else if (!Arrays.asList(existing.split(",")).contains(tok)) {
+                    act.set(Attributes.CORRUPTION_BURNED_THIS_ACTION_PLAYERS, existing + "," + tok);
+                }
+            });
+        }
         return true;
     }
 

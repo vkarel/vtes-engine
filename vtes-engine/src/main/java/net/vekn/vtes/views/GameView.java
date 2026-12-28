@@ -347,7 +347,9 @@ public class GameView extends View {
                             if (active.id().equals(v.optionalId(Attributes.UNLOCK_YOUR_NEXT_DISCARD_PHASE).orElse(null))) {
                                 v.set(Attributes.UNLOCK_YOUR_NEXT_DISCARD_PHASE, (UUID) null);
                             }
-                            if (v.region() == Region.READY && v.optionalBoolean(Attributes.LOCKED, false)) {
+                            if (v.region() == Region.READY
+                                    && !v.isAnyContested()
+                                    && v.optionalBoolean(Attributes.LOCKED, false)) {
                                 v.set(Attributes.LOCKED, false);
                             }
                         });
@@ -462,7 +464,10 @@ public class GameView extends View {
         outgoing.set(Attributes.LAST_TURN_NUMBER, turnNumber());
         outgoing.set(Attributes.RECENT_BLEEDERS, (String) null);
         outgoing.set(Attributes.RECENT_BLEED_GT1_MINIONS, (String) null);
+        outgoing.set(Attributes.BLED_FOR_3_SINCE_LAST_TURN, (String) null);
+        outgoing.set(Attributes.BURNED_NON_RED_LIST_VAMP_SINCE_LAST_TURN, (String) null);
         outgoing.set(Attributes.RECENT_DIABLERIE_VAMPIRES, (String) null);
+        outgoing.set(Attributes.RECENT_SUCCESSFUL_HUNT_VAMPIRES, (String) null);
         outgoing.set(Attributes.RECENT_DIABLERIE_CLANS, (String) null);
         outgoing.set(Attributes.RECENT_BURNED_FROM_PLAY, (String) null);
         outgoing.set(Attributes.POWERBASE_LA_DISCARD_USES, (String) null);
@@ -603,6 +608,29 @@ public class GameView extends View {
         for (PlayerView pv : all) {
             if (!pv.isOusted()) {
                 appendUniqueUuidCsv(pv, Attributes.RECENT_DIABLERIE_VAMPIRES, vampireId);
+            }
+        }
+    }
+
+    /**
+     * Records that {@code vampireId} successfully gained blood from hunting since each active
+     * Methuselah's last turn ended ({@code Songs of the Distant Vitae [QUI]} {@code 101828},
+     * {@code [LSJ 20050720-2]}, {@code [LSJ 20020429]}).
+     *
+     * @param game      active game
+     * @param vampireId hunting vampire UUID
+     */
+    public static void recordRecentSuccessfulHunt(Game game, UUID vampireId) {
+        if (game == null || vampireId == null) {
+            return;
+        }
+        List<PlayerView> all = game.view().players();
+        if (all == null) {
+            return;
+        }
+        for (PlayerView pv : all) {
+            if (!pv.isOusted()) {
+                appendUniqueUuidCsv(pv, Attributes.RECENT_SUCCESSFUL_HUNT_VAMPIRES, vampireId);
             }
         }
     }
@@ -2107,8 +2135,9 @@ public class GameView extends View {
         // Wakes played during CANCEL_WINDOW are REACTION cards that do not cancel the parent card.
         if (cancelAction.actionType() == GameActionType.REACTION) {
             String cid = cancelAction.definition().cardId().orElse("");
-            // Known reaction cards that actually cancel a minion card as played (e.g., Elder Intervention 100622)
-            boolean isCancelingReaction = "100622".equals(cid);
+            // Reaction cards that actually cancel a minion card as played (e.g., Elder Intervention 100622,
+            // Treat the Sick Mind [OBE] 102016).
+            boolean isCancelingReaction = "100622".equals(cid) || "102016".equals(cid);
             if (!isCancelingReaction) {
                 return false;
             }
@@ -2547,8 +2576,14 @@ public class GameView extends View {
         }
         game().views()
                 .filter(v -> v.isInPlay()
-                        && !v.isContested()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
                         && predatorId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> v.attachedTo()
+                        .filter(host -> CardRequirements.isMinion().test(game(), host))
+                        .map(host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !host.isAnyContested())
+                        .orElse(true))
                 .toList()
                 .forEach(view -> view.optionalCard().ifPresent(card -> {
                     String bonusRaw = card.get(Attributes.PREDATOR_OUST_POOL_BONUS);

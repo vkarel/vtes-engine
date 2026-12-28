@@ -1,16 +1,20 @@
 package net.vekn.vtes.effects.definitions;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.DisciplineHelper;
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.TimedMinionRestrictions;
 import net.vekn.vtes.enums.ActionKind;
+import net.vekn.vtes.enums.Clan;
 import net.vekn.vtes.enums.GameActionType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.MinionRestriction;
+import net.vekn.vtes.views.ActionView;
 import net.vekn.vtes.views.Attributes;
 import net.vekn.vtes.views.View;
 
@@ -50,13 +54,39 @@ final class GameActionUsabilityGuards {
         if (subject != null
                 && config.cardId().isPresent()
                 && !config.inPlayProvidedAbility()
-                && TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_CARDS)) {
+                && (TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_CARDS)
+                || net.vekn.vtes.views.ActionView.isLegionFledglingRestricted(game, subject))) {
             return false;
+        }
+        if (config.cardId().isPresent()
+                && !config.inPlayProvidedAbility()
+                && game != null
+                && game.hasView(game.id())) {
+            String cid = config.cardId().get();
+            String playedOnce = game.view().optionalString(Attributes.PLAYED_ONCE_PER_GAME_CARDS).orElse("");
+            if (!playedOnce.isBlank()
+                    && java.util.Arrays.asList(playedOnce.split(",")).contains(cid)) {
+                return false;
+            }
+            String playedTurn = game.view().optionalString(Attributes.PLAYED_ONCE_PER_TURN_CARDS).orElse("");
+            if (!playedTurn.isBlank()
+                    && java.util.Arrays.asList(playedTurn.split(",")).contains(cid)) {
+                return false;
+            }
         }
         if (isBannedByDarkInfluences(config, game)) {
             return false;
         }
         if (isBlockedByWouldBeSuccessfulWindow(config, game)) {
+            return false;
+        }
+        if (config.type() == GameActionType.ACTION
+                && subject != null
+                && !"101560:burn".equals(config.id())
+                && subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "101560".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
             return false;
         }
         if (config.type() == GameActionType.ACTION
@@ -90,6 +120,11 @@ final class GameActionUsabilityGuards {
     static boolean isUsable(
             GameActionConfig config, GameActionDefinition definition, Game game, View provider, View subject) {
         if (provider != null && provider.isInPlay() && CombatModifier.isPermanentSuppressed(game, provider)) {
+            return false;
+        }
+        if (provider != null && provider.isInPlay()
+                && config.inPlayProvidedAbility()
+                && CardRequirements.isMinionSpecialAbilitiesSuppressed(game, provider)) {
             return false;
         }
         if (wouldSelfContestUniqueCardPlay(config, game, provider, subject)) {
@@ -127,6 +162,11 @@ final class GameActionUsabilityGuards {
                 || provider.isAnyContested()) {
             return false;
         }
+        // Spirit Claws (101847) [ANK 20180629]: only the [PRO][SPI] action mode is unique;
+        // [pro] / [pro][spi] combat modes are non-unique and playable even with a copy in play.
+        if (config.type() == GameActionType.COMBAT && "101847".equals(config.rawCardId())) {
+            return false;
+        }
         UUID controllerId = subject.controllerId();
         return controllerId != null && game.wouldSelfContest(controllerId, provider);
     }
@@ -140,6 +180,17 @@ final class GameActionUsabilityGuards {
      * @return {@code true} if mandatory
      */
     static boolean isMandatory(GameActionConfig config, Game game, View subject) {
+        if (subject != null
+                && subject.optionalBoolean(Attributes.SPIRIT_MARIONETTE_MANDATORY_BLEED, false)
+                && !(CardRequirements.isVampire().test(game, subject)
+                && subject.optionalInteger(Attributes.BLOOD, 0) <= 0)) {
+            boolean isBleedAction = net.vekn.vtes.effects.standard.StandardGameActions.BLEED.equals(config.id())
+                    || (config.actionDefinition() != null
+                    && config.actionDefinition().actionKind() == ActionKind.BLEED);
+            if (isBleedAction) {
+                return true;
+            }
+        }
         if (config.mandatoryPredicate() != null && config.mandatoryPredicate().test(game, subject)) {
             return true;
         }
@@ -204,11 +255,38 @@ final class GameActionUsabilityGuards {
     private static boolean isBlockedByDisciplineRestrictions(GameActionConfig config, Game game, View subject) {
         List<String> resolvedDisciplines = config.requiredDisciplines();
         GameActionType actionType = config.type();
-        if (subject == null || resolvedDisciplines.isEmpty()
+        if (subject == null
                 || (actionType != GameActionType.MODIFIER
                 && actionType != GameActionType.COMBAT
                 && actionType != GameActionType.REACTION
                 && actionType != GameActionType.ACTION)) {
+            return false;
+        }
+        // The Path of the Scorched Heart (101371): while the attached True Brujah is acting or
+        // in combat, minions controlled by other Methuselahs cannot play cards requiring [pre].
+        if (!config.inPlayProvidedAbility() && isPresenceBlockedByScorchedHeart(game, subject)) {
+            boolean cardRequiresPre = resolvedDisciplines.stream()
+                    .anyMatch(d -> "pre".equalsIgnoreCase(d) || Disciplines.PRESENCE.equalsIgnoreCase(d));
+            if (!cardRequiresPre && config.rawCardId() != null && game != null && resolvedDisciplines.isEmpty()) {
+                Card rawCard = findCardOrNull(game, config.rawCardId());
+                cardRequiresPre = rawCard != null && rawCard.get(Disciplines.PRESENCE) != null;
+            }
+            if (cardRequiresPre) {
+                return true;
+            }
+        }
+        if (resolvedDisciplines.isEmpty()) {
+            // Multi-discipline any-of cards (e.g. The Platinum Protocol) have empty requiredDisciplines;
+            // still block if subject is prohibited from playing ANY discipline cards (Withering / 101212).
+            if (!config.inPlayProvidedAbility() && config.rawCardId() != null && game != null
+                    && isSubjectBlockedFromAllDisciplines(game, subject)) {
+                Card rawCard = findCardOrNull(game, config.rawCardId());
+                boolean cardHasAnyDisc = rawCard != null && Disciplines.ALL.stream()
+                        .anyMatch(d -> rawCard.get(d) != null);
+                if (cardHasAnyDisc) {
+                    return true;
+                }
+            }
             return false;
         }
         boolean usesDomOrPre = resolvedDisciplines.stream()
@@ -247,9 +325,7 @@ final class GameActionUsabilityGuards {
                 && subject.booleanValue(Attributes.CANNOT_PLAY_SUPERIOR_DISCIPLINES, false).value()) {
             return true;
         }
-        if (subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                && !att.isContested()
-                && att.optionalBoolean(Attributes.WITHERING_NO_DISCIPLINES, false))) {
+        if (isSubjectBlockedFromAllDisciplines(game, subject)) {
             return true;
         }
         return CardRequirements.evaluateWithPlayAsVampire(
@@ -258,5 +334,53 @@ final class GameActionUsabilityGuards {
                         .map(d -> DisciplineHelper.toDiscipline(d.toLowerCase(Locale.ROOT)))
                         .filter(Objects::nonNull)
                         .anyMatch(key -> CardRequirements.isDisciplineUsageForbidden(game, subject, key)));
+    }
+
+    private static Card findCardOrNull(Game game, String cardId) {
+        if (game == null || cardId == null || game.cards() == null) {
+            return null;
+        }
+        try {
+            return game.cards().byId(cardId);
+        } catch (java.util.NoSuchElementException e) {
+            return null;
+        }
+    }
+
+    private static boolean isSubjectBlockedFromAllDisciplines(Game game, View subject) {
+        return subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                && (att.optionalBoolean(Attributes.WITHERING_NO_DISCIPLINES, false)
+                || "101212".equals(att.optionalString(Attributes.CARD_ID).orElse(null))));
+    }
+
+    private static boolean isPresenceBlockedByScorchedHeart(Game game, View subject) {
+        if (game == null || subject == null || !game.hasView(game.id())) {
+            return false;
+        }
+        UUID subjectCtrl = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+        if (subjectCtrl == null) {
+            return false;
+        }
+        java.util.function.Predicate<View> hasActiveScorchedHeart = minion -> minion != null
+                && minion.isInPlay()
+                && !minion.isAnyContested()
+                && !subjectCtrl.equals(minion.optionalId(Attributes.CONTROLLER).orElse(null))
+                && CardRequirements.hasClan(Clan.TRUE_BRUJAH).test(game, minion)
+                && minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "101371".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        if (game.view().currentAction()
+                .map(ActionView::actingMinion)
+                .filter(hasActiveScorchedHeart)
+                .isPresent()) {
+            return true;
+        }
+        return game.view().currentCombat()
+                .filter(c -> hasActiveScorchedHeart.test(c.actingMinion())
+                        || hasActiveScorchedHeart.test(c.defendingMinion()))
+                .isPresent();
     }
 }

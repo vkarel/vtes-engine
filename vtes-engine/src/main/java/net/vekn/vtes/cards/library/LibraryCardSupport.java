@@ -807,6 +807,10 @@ public final class LibraryCardSupport {
         }
         boolean isEquip = card.optionalCard()
                 .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)))
+                .orElse(false)
+                || card.optionalBoolean(Attributes.ACTS_AS_EQUIPMENT_IN_PLAY, false);
+        boolean isRetainer = card.optionalCard()
+                .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(CardTypes.RETAINER))
                 .orElse(false);
         boolean isLocation = card.optionalCard().map(Card::isLocation).orElse(false);
         boolean isVehicle = card.optionalCard()
@@ -819,7 +823,8 @@ public final class LibraryCardSupport {
                 .orElse(false);
         boolean isMaxOnePerMinion = card.optionalCard().map(Card::isMaxOnePerMinion).orElse(false);
         String cardDefId = card.optionalString(Attributes.CARD_ID).orElse(null);
-        boolean forbidden = newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
+        boolean forbidden = ((isEquip || isRetainer)
+                && newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value())
                 || forbiddenByAnachronism
                 || (isEquip && !isLocation
                 && (newHost.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
@@ -914,5 +919,82 @@ public final class LibraryCardSupport {
                             .toList();
                 })
                 .build();
+    }
+
+    /**
+     * Returns {@code true} if {@code attachedCard} can legally be moved onto {@code newHost}
+     * (used by {@code Shadow of Taint} {@code 101739}): checks in-play/uncontested status,
+     * {@link Card#MAX_ONE_PER_MINION}, equipment/retainer prohibitions, and card type compatibility.
+     *
+     * @param game         active game, may be {@code null}
+     * @param attachedCard card currently attached to a minion, may be {@code null}
+     * @param newHost      candidate destination minion, may be {@code null}
+     * @return {@code true} if moving {@code attachedCard} onto {@code newHost} is legal
+     */
+    public static boolean canMoveAttachedCardToHost(Game game, View attachedCard, View newHost) {
+        if (game == null || attachedCard == null || newHost == null
+                || !attachedCard.isInPlay() || attachedCard.isAnyContested()
+                || !newHost.isInPlay() || newHost.isAnyContested()
+                || !isMinion().test(game, newHost)) {
+            return false;
+        }
+        if (attachedCard.attachedToId().map(newHost.id()::equals).orElse(false)) {
+            return false;
+        }
+        Card staticCard = attachedCard.optionalCard().orElse(null);
+        if (staticCard == null) {
+            return false;
+        }
+        if ("true".equalsIgnoreCase(staticCard.get(Card.MAX_ONE_PER_MINION))
+                && !notHasAttachedCard(staticCard.id()).test(game, newHost)) {
+            return false;
+        }
+        String type = staticCard.get(Card.TYPE);
+        boolean isEquipOrRetainer = type != null
+                && (type.contains("Equipment") || type.contains("Retainer"));
+        if (isEquipOrRetainer && !canReceiveEquipmentOrRetainer(game, attachedCard, newHost)) {
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Returns {@code true} if {@code parentAction} in {@code CANCEL_WINDOW} represents playing a
+     * card from hand (or as if from hand per {@code [LSJ 20060106]}) that would be put on a
+     * targeted minion (used by {@code Treat the Sick Mind [OBE]} {@code 102016}).
+     *
+     * @param game         active game, may be {@code null}
+     * @param parentAction cancel-window parent game action view, may be {@code null}
+     * @return {@code true} if the played card would be placed on a minion
+     */
+    public static boolean isCardPutOnMinion(Game game, GameActionView parentAction) {
+        if (game == null || parentAction == null) {
+            return false;
+        }
+        Card card = cancelWindowCard(parentAction).orElse(null);
+        if (card == null || card.isCrypt()) {
+            return false;
+        }
+        String type = card.get(Card.TYPE);
+        if (type == null || type.isBlank()) {
+            return false;
+        }
+        // Equipment, Retainer, Discipline Masters, and cards that attach to a targeted minion
+        if (type.contains("Equipment") || type.contains("Retainer") || card.isDisciplineMaster()) {
+            return true;
+        }
+        if (type.contains("Master")) {
+            return parentAction.optionalId(Attributes.TARGET_MINION).isPresent()
+                    || parentAction.optionalId(Attributes.TARGET).isPresent();
+        }
+        // Action cards that put themselves on a minion (attach / provide abilities / have attribute effects / maxOnePerMinion)
+        if (type.contains("Action") && !type.contains("Political Action")) {
+            return !card.providedGameActions(game).toList().isEmpty()
+                    || !card.attributeEffects().isEmpty()
+                    || !card.triggers(game).toList().isEmpty()
+                    || !card.actionModifiers().isEmpty()
+                    || "true".equalsIgnoreCase(card.get(Card.MAX_ONE_PER_MINION));
+        }
+        return false;
     }
 }

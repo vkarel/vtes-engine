@@ -306,8 +306,9 @@ class ModifierShard3AuditRegressionTest {
         t.alice().reconcile();
         t.enterMinionPhase(t.alice());
 
-        // Play Resume the Coil ([NEC]) + Shroudsight [NEC] (mode 1)
-        t.playCardAction(t.alice(), necAction, 1, ambrogino);
+        // Play Resume the Coil ([NEC]) rescuing a torpor vampire + Shroudsight [NEC] (mode 1)
+        CardView torporVamp = t.spawnTorporVampire(t.alice(), VAMP_YOUNG_2, 0);
+        t.playCardAction(t.alice(), necAction, 1, ambrogino, Arg.of(Attributes.TARGET_MINION, torporVamp.id()));
         t.playCardAction(t.alice(), shroudsight, 1, ambrogino);
         t.resolveCurrentActionUnblocked();
         assertThat(t.game().view().currentGameAction()).isPresent();

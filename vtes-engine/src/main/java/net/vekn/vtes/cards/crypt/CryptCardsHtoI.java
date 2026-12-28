@@ -1444,8 +1444,7 @@ public final class CryptCardsHtoI {
      * Directed location-targeting action cards that do NOT burn the location (steal/other).
      */
     private static final Set<String> NON_BURN_LOCATION_ACTION_IDS = Set.of(
-            "100573", // Dominate Kine (steal location)
-            "101632"  // Rewilding (steal location)
+            "100573" // Dominate Kine (steal location)
     );
 
     /**

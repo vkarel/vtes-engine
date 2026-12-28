@@ -1769,17 +1769,52 @@ public final class StandardGameActions {
                 .assignable((game, subject) -> subject != null && subject.isAnyContested())
                 .usable((game, subject) -> {
                     int cost = 1 + extraPermanentContestPoolCost(game, subject);
-                    return isUnresolvedPermanentContestDuringUnlock(game, subject)
-                            && canPayPool(cost).test(game, subject);
+                    if (!isUnresolvedPermanentContestDuringUnlock(game, subject)) {
+                        return false;
+                    }
+                    if (hasThanksForTheDonationOn(game, subject)) {
+                        return true;
+                    }
+                    return canPayPool(cost).test(game, subject);
                 })
                 .mandatory(StandardGameActions::isUnresolvedPermanentContestDuringUnlock)
                 .evaluate((game, actionView) -> actionView.subject().ifPresent(perm -> {
                     int cost = 1 + extraPermanentContestPoolCost(game, perm);
                     PlayerView controller = game.getView(perm.controllerId(), PlayerView.class);
+                    if (hasThanksForTheDonationOn(game, perm)) {
+                        PlayerView prey = controller.prey();
+                        if (prey != null && !prey.isOusted()) {
+                            int preyPoolBefore = prey.pool();
+                            payPool(game, prey, cost);
+                            // [RTR 20010711]: if prey cannot pay full cost, prey loses all remaining pool
+                            // (ousted on game-state check) AND controller must still yield the contested card.
+                            if (preyPoolBefore < cost) {
+                                perm.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, true);
+                                perm.set(Attributes.CONTESTED, false);
+                                perm.set(Attributes.CONTESTED_IN_PLAY, false);
+                                burnPermanentToAshHeap(game, perm);
+                                return;
+                            }
+                            perm.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, true);
+                            return;
+                        }
+                    }
                     payPool(game, controller, cost);
                     perm.set(Attributes.PERMANENT_CONTEST_RESOLVED_THIS_TURN, true);
                 }))
                 .build();
+    }
+
+    private static boolean hasThanksForTheDonationOn(Game game, View perm) {
+        if (game == null || perm == null || perm.controllerId() == null) {
+            return false;
+        }
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                && "101964".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                && perm.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && perm.id().equals(v.optionalId(Attributes.THANKS_FOR_DONATION_TARGET).orElse(null)));
     }
 
     private static int extraPermanentContestPoolCost(Game game, View contestedView) {

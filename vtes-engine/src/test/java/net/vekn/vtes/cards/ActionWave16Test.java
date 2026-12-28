@@ -522,9 +522,9 @@ class ActionWave16Test {
         CardView lib2 = t.spawnLibraryCard(t.alice(), BLOOD_DOLL);
         t.spawnLibraryCard(t.alice(), BLOOD_DOLL);
         CardView scrounge = t.spawnHandCard(t.alice(), SCROUNGING);
-        t.playAction(t.alice(), SCROUNGING, bobAlly, scrounge,
-                Arg.of(Attributes.TARGET_CARD_2, lib1.id() + "," + lib2.id()));
+        t.playAction(t.alice(), SCROUNGING, bobAlly, scrounge);
         t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD_2, lib1.id() + "," + lib2.id());
         assertThat(lib1.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         assertThat(lib2.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.HAND);
         t.discardDownToHandSize(t.alice(), lib1, lib2);
@@ -545,13 +545,14 @@ class ActionWave16Test {
         assertThat(st.attachedToId()).contains(bobVamp.id());
         assertThat(bobVamp.integerValue(Attributes.STEALTH, 0).value()).isEqualTo(-1);
 
-        // 8. Sheepdog (101762): +4 blood + attach + SKIP_NEXT_UNLOCK
+        // 8. Sheepdog (101762): +4 blood + attach + DOES_NOT_UNLOCK ([LSJ 20050114])
         alcoan.set(Attributes.BLOOD, 1);
         CardView sheep = t.spawnHandCard(t.alice(), SHEEPDOG);
         t.playAction(t.alice(), SHEEPDOG, alcoan, sheep);
         t.resolveCurrentActionUnblocked();
         assertThat(alcoan.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(5);
-        assertThat(alcoan.optionalBoolean(Attributes.SKIP_NEXT_UNLOCK, false)).isTrue();
+        assertThat(sheep.attachedToId()).contains(alcoan.id());
+        assertThat(alcoan.integerValue(Attributes.DOES_NOT_UNLOCK, 0).value()).isGreaterThanOrEqualTo(1);
 
         // 9. Sires Command, Childer Inherit (101787): Magaji locks 2 same-clan Laibon
         CardView sc = t.spawnHandCard(t.alice(), SIRES_COMMAND);
@@ -561,20 +562,22 @@ class ActionWave16Test {
         assertThat(bobLaib1.optionalBoolean(Attributes.LOCKED, false)).isTrue();
         assertThat(bobLaib2.optionalBoolean(Attributes.LOCKED, false)).isTrue();
 
-        // 10. Sleight of Hand (101806) [CHI]: steal equipment from opponent's hand
+        // 10. Sleight of Hand (101806) [CHI]: steal equipment from opponent's hand (resolution equip choice)
         alexis.set(Attributes.LOCKED, false);
         CardView bobHandGun = t.spawnHandCard(t.bob(), MAGNUM);
         CardView soh = t.spawnHandCard(t.alice(), SLEIGHT_HAND);
         t.playCardAction(t.alice(), soh, 1, alexis, Arg.of(Attributes.TARGET_PLAYER, t.bob().id().toString()));
         t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, bobHandGun.id());
         assertThat(bobHandGun.attachedToId()).contains(alexis.id());
 
-        // 11. Soul Scan (101835) [aus]: search crypt for younger vamp without OBF
+        // 11. Soul Scan (101835) [aus]: search crypt at resolution for younger vamp without OBF
         aliciaB.set(Attributes.LOCKED, false);
         CardView cryptTarget = t.spawnCryptCard(t.alice(), ADRI); // cap 2, no OBF
         CardView ss = t.spawnHandCard(t.alice(), SOUL_SCAN);
-        t.playCardAction(t.alice(), ss, 0, aliciaB, Arg.of(Attributes.TARGET_CARD, cryptTarget.id().toString()));
+        t.playCardAction(t.alice(), ss, 0, aliciaB);
         t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, cryptTarget.id());
         assertThat(cryptTarget.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.UNCONTROLLED);
 
         // 12. Speed of Thought (101844) [cel]: bleed capped at 1, non-CEL minions cannot block
@@ -589,28 +592,30 @@ class ActionWave16Test {
         alcoan.set(Attributes.LOCKED, false);
         CardView ash1 = t.spawnAshHeapCard(t.alice(), BLOOD_DOLL);
         CardView sumSoul = t.spawnHandCard(t.alice(), SUMMON_SOUL);
-        t.playCardAction(t.alice(), sumSoul, 1, alcoan, Arg.of(Attributes.TARGET_CARD_2, ash1.id().toString()));
+        t.playCardAction(t.alice(), sumSoul, 1, alcoan, Arg.of(Attributes.TARGET_CARD, ash1.id().toString()));
         t.resolveCurrentActionUnblocked();
         assertThat(sumSoul.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.REMOVED);
         assertThat(ash1.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.LIBRARY);
 
-        // 14. Summon the Serpent (101901): search crypt for SER vampire -> uncontrolled with 1 blood
+        // 14. Summon the Serpent (101901): search crypt at resolution for SER vampire -> uncontrolled with 1 blood
         CardView cryptSer = t.spawnCryptCard(t.alice(), AMENOPHOBIS);
         CardView sts = t.spawnHandCard(t.alice(), SUMMON_SERPENT);
-        t.playAction(t.alice(), SUMMON_SERPENT, ankh, sts, Arg.of(Attributes.TARGET_CARD, cryptSer.id().toString()));
+        t.playAction(t.alice(), SUMMON_SERPENT, ankh, sts);
         t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, cryptSer.id());
         assertThat(cryptSer.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.UNCONTROLLED);
         assertThat(cryptSer.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(1);
 
-        // 15. Suspension of Disbelief (101911) [CHI]: +1 bleed & +1 blood cost on reactions
+        // 15. Suspension of Disbelief (101911) [CHI]: +1 bleed & +1 blood cost on bleed-reducing/redirecting reactions
         alexis.set(Attributes.LOCKED, false);
         CardView susp = t.spawnHandCard(t.alice(), SUSPENSION);
         t.playCardAction(t.alice(), susp, 1, alexis);
-        Card reactCard = t.game().cards().byId(ENHANCED_SENSES);
+        Card deflectionCard = t.game().cards().byId("100516");
         CardCostCalculator.EffectiveCost reactCost = CardCostCalculator.effectiveCost(
-                new CostModifier.CostContext(t.game(), reactCard, null, GameActionType.REACTION,
-                        bobVamp, t.bob(), null, 0, 0, 0, 0));
-        assertThat(reactCost.bloodCost()).isEqualTo(1);
+                new CostModifier.CostContext(t.game(), deflectionCard, null, GameActionType.REACTION,
+                        bobVamp, t.bob(), null, 1, 0, 0, 0, 0, 0,
+                        deflectionCard.definedGameActions().getFirst()));
+        assertThat(reactCost.bloodCost()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
         // 16. Vaticination (102093): +3 stealth, discard chosen card from any Methuselah's hand

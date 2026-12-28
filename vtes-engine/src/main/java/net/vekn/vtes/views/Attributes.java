@@ -4914,4 +4914,364 @@ public interface Attributes {
      * {@code Gift of Proteus} ({@code 100827}, {@code [PIB 20150428]}).
      */
     String GIFT_OF_PROTEUS_DECLARED_COUNT = "giftOfProteusDeclaredCount";
+
+    /**
+     * Global turn-scoped boolean flag on {@link GameView} recording that {@code Hive Mind}
+     * ({@code 100931}) has already been played at inferior {@code [san]} this turn.
+     */
+    String HIVE_MIND_INF_PLAYED_THIS_TURN =
+            MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("hiveMindInfPlayedThisTurn");
+
+    /**
+     * Persistent per-entity boolean flag marking that a {@code Hatchling} ({@code 100892})
+     * fledgling has already used its once-per-game Flight unlock ability.
+     */
+    String HATCHLING_FLIGHT_USED = "hatchlingFlightUsed";
+
+    /**
+     * Creator vampire UUID stored on a fledgling created by {@code Legion} ({@code 101092});
+     * while the creator is not ready or is contested, the fledgling cannot act, block, or play cards.
+     */
+    String LEGION_CREATOR_ID = "legionCreatorId";
+
+    /**
+     * Boolean flag marking an in-play minion card animated as a wraith ally by
+     * {@code Khazar's Diary (Endless Night)} ({@code 101046}, {@code [PIB 20130128-2]}).
+     */
+    String KHAZAR_WRAITH_ALLY = "khazarWraithAlly";
+
+    /**
+     * Boolean flag on an ally/Imbued allowing it to play cards requiring Potence {@code [pot]}
+     * as a vampire until its controller's next unlock phase ({@code Leech} {@code 101083}).
+     */
+    String LEECH_POTENCE_UNTIL_UNLOCK =
+            MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("leechPotenceUntilUnlock");
+
+    /**
+     * Acting vampire UUID tracked on an in-play {@code Lifeless Tongues} ({@code 101105}) card
+     * so its hand-peek ability follows that vampire's controller.
+     */
+    String LIFELESS_TONGUES_ACTOR_ID = "lifelessTonguesActorId";
+
+    /**
+     * Comma-separated candidate entity UUIDs stored on an action for multi-copy vampire merge
+     * selection ({@code Epiphany} {@code 100655}, {@code Legacy} {@code 101085}).
+     */
+    String MERGE_CANDIDATES = "mergeCandidates";
+
+    /**
+     * Turn-scoped boolean marker on a minion indicating it has entered combat at least once during
+     * the current turn (used by {@code Lunatic Eruption} {@code 101132} per {@code [LSJ 20090226]}).
+     */
+    String ENTERED_COMBAT_THIS_TURN =
+            MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("enteredCombatThisTurn");
+
+    /**
+     * Controller-unlock-scoped boolean marker granting aggravated hand strikes until the vampire's
+     * controller's next unlock phase ({@code Mantle of the Bestial Majesty} {@code 101161}).
+     */
+    String MANTLE_BESTIAL_AGG_UNTIL_UNLOCK =
+            MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("mantleBestialAggUntilUnlock");
+
+    /**
+     * Controller-unlock-scoped integer strength bonus granted until the vampire's controller's next
+     * unlock phase ({@code Mantle of the Bestial Majesty [PRO]} {@code 101161}).
+     */
+    String MANTLE_BESTIAL_STR_UNTIL_UNLOCK =
+            MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER.key("mantleBestialStrUntilUnlock");
+
+    /**
+     * Permanent additive strength bonus on a minion (surviving base-strength resets such as
+     * {@code Erosion} {@code 100658}; used by {@code Masai Blood Milk} {@code 101176}).
+     */
+    String PERMANENT_STRENGTH_BONUS = "permanentStrengthBonus";
+
+    /**
+     * Turn number recorded when {@code Masai Blood Milk} ({@code 101176}) entered play so it burns
+     * during the discard phase of the controller's next turn.
+     */
+    String MASAI_MILK_PLAYED_TURN = "masaiMilkPlayedTurn";
+
+    /**
+     * Turn-scoped boolean marker on a minion indicating it has completed at least one successful
+     * action this turn (used by {@code Mustajib} {@code 101258}).
+     */
+    String PERFORMED_SUCCESSFUL_ACTION_THIS_TURN =
+            MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("performedSuccessfulActionThisTurn");
+
+    /**
+     * Persistent boolean flag forbidding a minion from performing any non-hunt action (used by
+     * {@code Nosferatu Bestial} {@code 101297}).
+     */
+    String CANNOT_PERFORM_NON_HUNT_ACTIONS = "cannotPerformNonHuntActions";
+
+    /**
+     * Action-scoped maximum pool that may be burned by a bleed action after all bleed bonuses are
+     * applied (excess pool is ignored without mutating {@link #BLEED_AMOUNT}; used by
+     * {@code Night Moves} {@code 101283}).
+     */
+    String MAX_BLEED_POOL_BURN = "maxBleedPoolBurn";
+
+    /**
+     * Boolean marker on a {@link GameActionView} indicating {@code Minor Curse [MAL]}
+     * ({@code 101220}) forced a {@link net.vekn.vtes.enums.Phase#DISCARD}-delayed replacement.
+     */
+    String MINOR_CURSE_DISCARD_DELAY = "minorCurseDiscardDelay";
+
+    /**
+     * Target vampire UUID stored on a combat initiated by {@code Monomancy} ({@code 101241}).
+     */
+    String MONOMANCY_TARGET_ID = "monomancyTargetId";
+
+    /**
+     * Source {@code Monomancy} ({@code 101241}) card UUID carried into combat so the target
+     * vampire may optionally end round-1 combat before range and attach it.
+     */
+    String MONOMANCY_SOURCE_CARD_ID = "monomancySourceCardId";
+
+    /**
+     * Acting vampire UUID stored on an in-play {@code Nightmare Curse} ({@code 101284}) so it
+     * burns when that vampire leaves the ready region.
+     */
+    String NIGHTMARE_CURSE_ACTOR_ID = "nightmareCurseActorId";
+
+    /**
+     * Source Blood Brother UUID stored on an in-play {@code Oppugnant Night} ({@code 101327}) so
+     * circle matching continues even if the acting Blood Brother leaves play.
+     */
+    String OPPUGNANT_NIGHT_SOURCE_VAMP_ID = "oppugnantNightSourceVampId";
+
+    /**
+     * Combat-round number stored on a vampire granting {@code [FLIGHT]} for the remainder
+     * of that combat round via {@code Patagia: Flaps Allowing Limited Flight} ({@code 101357}).
+     */
+    String PATAGIA_FLIGHT_ROUND = MarkerLifetime.COMBAT_END.key("patagiaFlightRound");
+
+    /**
+     * Turn-scoped integer stealth bonus on a {@link PlayerView} for vampires controlled by that
+     * player (used by {@code Psychic Veil [obf]} {@code 101510}).
+     */
+    String PLAYER_VAMPIRES_STEALTH_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("playerVampiresStealthThisTurn");
+
+    /**
+     * Turn-scoped integer stealth bonus on a {@link PlayerView} for all minions controlled by that
+     * player (used by {@code Psychic Veil [OBF]} {@code 101510}).
+     */
+    String PLAYER_MINIONS_STEALTH_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("playerMinionsStealthThisTurn");
+
+    /**
+     * Turn-scoped boolean marker on a {@link PlayerView} allowing them to look at all Methuselahs'
+     * hands for the remainder of the turn (used by {@code Pulse of the Canaille [aus]} {@code 101517}).
+     */
+    String PEEK_ALL_HANDS_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("peekAllHandsThisTurn");
+
+    /**
+     * Comma-separated UUIDs of minions who have successfully bled for {@code >= 3} pool since this
+     * {@link PlayerView}'s last turn ended (cleared at the end of this player's turn; used by
+     * {@code Public Enemy} {@code 101512} per {@code [LSJ 20020429]}).
+     */
+    String BLED_FOR_3_SINCE_LAST_TURN = "bledFor3SinceLastTurn";
+
+    /**
+     * Original acting vampire UUID recorded on an in-play {@code Political Struggle} ({@code 101418}).
+     */
+    String POLITICAL_STRUGGLE_ACTOR_ID = "politicalStruggleActorId";
+
+    /**
+     * Permanent cumulative vote bonus granted to a vampire (e.g., {@code Political Struggle} {@code 101418}).
+     */
+    String PERMANENT_VOTE_BONUS = "permanentVoteBonus";
+
+    /**
+     * Persistent effect-level override ({@code INFERIOR} / {@code SUPERIOR}) stored on a
+     * {@code Persistent Echo} ({@code 101392}) play-as-if-from-hand action.
+     */
+    String PERSISTENT_ECHO_PLAY_LEVEL = "persistentEchoPlayLevel";
+
+    /**
+     * Boolean override on a minion indicating Red List status was explicitly removed (e.g.,
+     * {@code Priority Shift} {@code 101488}), overriding passive Red List attribute effects.
+     */
+    String RED_LIST_REMOVED_OVERRIDE = "redListRemovedOverride";
+
+    /**
+     * Boolean marker on an Imbued card converted into a Zombie Ally in play (e.g.,
+     * {@code Pressing Flesh} {@code 101481} per {@code [LSJ 20100211]}).
+     */
+    String IMBUED_CONVERTED_TO_ALLY = "imbuedConvertedToAlly";
+
+    /**
+     * Per-combat boolean marker prefix recording that {@code Potio Martyrium} ({@code 101425}) has
+     * already fired its 3 aggravated damage burst for a combatant.
+     */
+    String POTIO_MARTYRIUM_TRIGGERED = "potioMartyriumTriggered";
+
+    /**
+     * Boolean marker on a {@link GameActionView} indicating the played card was played via
+     * {@code Persistent Echo} ({@code 101392}) and must ignore all replacement / delayed-replacement
+     * rules ({@code [LSJ 20081126]}).
+     */
+    String PERSISTENT_ECHO_NO_REPLACEMENT = "persistentEchoNoReplacement";
+
+    /**
+     * Boolean marker on a {@link GameActionView} indicating {@code Phantasmagoria [PRE]} ({@code 102358})
+     * pre-block burn has already been applied on the current block.
+     */
+    String PHANTASMAGORIA_PRE_BLOCK_BURNED = MarkerLifetime.ACTION_END.key("phantasmagoriaPreBlockBurned");
+
+    /**
+     * Boolean marker on a ready Toreador indicating {@code The Portrait} ({@code 101422}) revealed
+     * a crypt card of capacity 7–10 and unlocked it to immediately perform its mandatory bleed at
+     * {@code +1} bleed and {@code +1} stealth.
+     */
+    String PORTRAIT_BLEED_PENDING = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("portraitBleedPending");
+
+    /**
+     * Comma-separated UUIDs of vampires who burned one of this {@link PlayerView}'s non-Red List
+     * vampires since this player's last turn ended (cleared at end of this player's turn; used by
+     * {@code Rubicon} {@code 101657} per {@code [LSJ 20020429]}).
+     */
+    String BURNED_NON_RED_LIST_VAMP_SINCE_LAST_TURN = "burnedNonRedListVampSinceLastTurn";
+
+    /**
+     * Comma-separated UUIDs of Methuselahs who burned corruption counters during the current
+     * {@link ActionView} (used by {@code Rise of the Fallen} {@code 101638}).
+     */
+    String CORRUPTION_BURNED_THIS_ACTION_PLAYERS = MarkerLifetime.ACTION_END.key("corruptionBurnedThisActionPlayers");
+
+    /**
+     * Comma-separated UUIDs of vampires protected from this card/action by {@code Resilient Mind}
+     * ({@code 101609}, including {@code Form of Corruption} {@code 100770} per {@code [LSJ 20031223]}).
+     */
+    String RESILIENT_MIND_PROTECTED = "resilientMindProtected";
+
+    /**
+     * Stored master clan name on an in-play {@code Raw Recruit} ({@code 101554}) recording the
+     * clan to which the acting slave Gargoyle was enslaved.
+     */
+    String RAW_RECRUIT_MASTER_CLAN = "rawRecruitMasterClan";
+
+    /**
+     * Stored sect name on an in-play {@code Raw Recruit} ({@code 101554}) recording the acting
+     * slave Gargoyle's sect for the transformed Gargoyle.
+     */
+    String RAW_RECRUIT_SECT = "rawRecruitSect";
+
+    /**
+     * Prey {@link PlayerView} UUID recorded on an attached {@code The Return to Innocence}
+     * ({@code 101620}) so it burns if that prey is ousted.
+     */
+    String RETURN_TO_INNOCENCE_PREY_ID = "returnToInnocencePreyId";
+
+    /**
+     * Boolean attribute forbidding a minion from performing directed actions (e.g. {@code Shadowed Eyes} {@code 101747}).
+     */
+    String CANNOT_PERFORM_DIRECTED_ACTIONS = "cannotPerformDirectedActions";
+
+    /**
+     * Boolean attribute forbidding a minion from using any ranged strikes (e.g. {@code Shadowed Eyes} {@code 101747}).
+     */
+    String CANNOT_USE_RANGED_STRIKES = "cannotUseRangedStrikes";
+
+    /**
+     * Boolean attribute forbidding a minion from playing Action cards from hand or as if from hand
+     * (e.g. {@code Total Insanity [DEM]} {@code 101997}, {@code Set's Curse} {@code 101731}).
+     */
+    String CANNOT_PLAY_ACTION_CARDS = "cannotPlayActionCards";
+
+    /**
+     * Boolean attribute marking an in-play {@code Set's Curse} ({@code 101731}) functioning as a
+     * 3-life, 2-strength, 0-bleed animal ally (cost 0 in play per {@code [LSJ 20080804]}).
+     */
+    String SETS_CURSE_ALLY = "setsCurseAlly";
+
+    /**
+     * Boolean attribute marking a crypt vampire brought into play via {@code Spell of Life}
+     * ({@code 101845}) as a unique Mummy ally (2 strength, 1 bleed, life = capacity, enter-combat).
+     */
+    String SPELL_OF_LIFE_MUMMY_ALLY = "spellOfLifeMummyAlly";
+
+    /**
+     * Integer count of shattered counters on a {@link PlayerView} placed by {@code Shatter the Gate}
+     * ({@code 101757}); burns 3 pool per counter during the player's unlock phase (survives caster oust).
+     */
+    String SHATTERED_COUNTERS = "shatteredCounters";
+
+    /**
+     * Boolean marker on a minion indicating it performed a successful bleed this turn (cleared at
+     * end of discard phase; used by {@code Song of Pan} {@code 101826}).
+     */
+    String SUCCESSFULLY_BLED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("successfullyBledThisTurn");
+
+    /**
+     * Comma-separated UUIDs of vampires that successfully gained blood from hunting since this
+     * {@link PlayerView}'s last turn ended (cleared on {@code nextTurn()}; used by
+     * {@code Songs of the Distant Vitae} {@code 101828} per {@code [LSJ 20050720-2]} / {@code [LSJ 20020429]}).
+     */
+    String RECENT_SUCCESSFUL_HUNT_VAMPIRES = "recentSuccessfulHuntVampires";
+
+    /**
+     * Boolean marker on an {@link ActionView} marking the action unblockable (e.g. {@code Sunrise Service} {@code 101903}).
+     */
+    String ACTION_UNBLOCKABLE = "actionUnblockable";
+
+    /**
+     * Boolean marker on an {@link ActionView} / {@link ReferendumView} granting each ready Anarch
+     * {@code +1} vote in the Blood Hunt referendum caused by {@code Stealing Years} ({@code 101866}).
+     */
+    String STEALING_YEARS_ANARCH_BONUS_VOTE = "stealingYearsAnarchBonusVote";
+
+    /**
+     * Contested card entity UUID stored on an in-play {@code Thanks for the Donation} ({@code 101964})
+     * so the controller's prey pays its contest cost ({@code [RTR 20010711]}).
+     */
+    String THANKS_FOR_DONATION_TARGET = "thanksForDonationTarget";
+
+    /**
+     * Original controller {@link PlayerView} UUID stored on a minion temporarily stolen by
+     * {@code Spirit Marionette [OBE]} ({@code 101848}) until the end of the next action.
+     */
+    String SPIRIT_MARIONETTE_RETURN_TO = "spiritMarionetteReturnTo";
+
+    /**
+     * Temporary controller {@link PlayerView} UUID stored on a minion stolen by
+     * {@code Spirit Marionette [OBE]} ({@code 101848}).
+     */
+    String SPIRIT_MARIONETTE_STEALER = "spiritMarionetteStealer";
+
+    /**
+     * Boolean marker on a minion stolen by {@code Spirit Marionette [OBE]} ({@code 101848}) requiring
+     * it to bleed the temporary controller's prey as its next action (unless it must hunt).
+     */
+    String SPIRIT_MARIONETTE_MANDATORY_BLEED = "spiritMarionetteMandatoryBleed";
+
+    /**
+     * Target {@link PlayerView} UUID whose hand is privately revealed to this peeking {@link PlayerView}
+     * until end of turn (e.g. {@code SchreckNET} {@code 101690}, {@code Shattering [chi]} {@code 101759}).
+     */
+    String PEEKED_HAND_PLAYER_ID = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("peekedHandPlayerId");
+
+    /**
+     * Comma-separated top-of-library card UUIDs privately revealed to this peeking {@link PlayerView}
+     * until end of turn (e.g. {@code Thin-Blooded Seer} {@code 101971}).
+     */
+    String PEEKED_TOP_LIBRARY_CARDS = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("peekedTopLibraryCards");
+
+    /**
+     * Boolean marker on an {@link ActionView} indicating combat on the current block is canceled and
+     * the acting anarch is unlocked ({@code Sowing Dissension} {@code 101838}).
+     */
+    String SOWING_DISSENSION_CANCEL_COMBAT = MarkerLifetime.ACTION_END.key("sowingDissensionCancelCombat");
+
+    /**
+     * Block-attempt number recorded on an {@link ActionView} for which {@code Truth of Blood}
+     * ({@code 102045}) already discarded 2 random cards before {@code ACTION_BLOCKED}.
+     */
+    String TRUTH_OF_BLOOD_DISCARDED_ATTEMPT = MarkerLifetime.ACTION_END.key("truthOfBloodDiscardedAttempt");
+
+    /**
+     * Boolean marker on an {@link ActionView} indicating {@code Sunrise Service} ({@code 101903})
+     * burn-to-make-unblockable has already been offered for this action declaration.
+     */
+    String SUNRISE_SERVICE_PROMPTED = MarkerLifetime.ACTION_END.key("sunriseServicePrompted");
 }

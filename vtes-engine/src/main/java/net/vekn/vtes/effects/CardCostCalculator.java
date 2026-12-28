@@ -166,10 +166,41 @@ public final class CardCostCalculator {
 
         Game game = context.game();
         if (game != null) {
+            // Pre-addition blood cost multipliers (e.g. Thin-Blooded Seer 101971 [PIB 20150917] [RTR 20070707])
+            if (blood > 0) {
+                for (View view : game.views().toList()) {
+                    if (!isInPlayRegion(view)
+                            || view.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(game, view)
+                            || CardRequirements.isMinionSpecialAbilitiesSuppressed(game, view)) {
+                        continue;
+                    }
+                    Optional<Card> cardOpt = view.optionalCard();
+                    if (cardOpt.isPresent()) {
+                        for (CostModifier modifier : cardOpt.get().costModifiers()) {
+                            int mult = modifier.bloodMultiplier(view, context);
+                            if (mult > 1) {
+                                blood *= mult;
+                            }
+                        }
+                    }
+                    Optional<Card> mergedOpt = view.optionalMergedCard();
+                    if (mergedOpt.isPresent()
+                            && (cardOpt.isEmpty() || !mergedOpt.get().id().equals(cardOpt.get().id()))) {
+                        for (CostModifier modifier : mergedOpt.get().costModifiers()) {
+                            int mult = modifier.bloodMultiplier(view, context);
+                            if (mult > 1) {
+                                blood *= mult;
+                            }
+                        }
+                    }
+                }
+            }
             for (View view : game.views().toList()) {
                 if (!isInPlayRegion(view)
                         || view.isAnyContested()
-                        || CombatModifier.isPermanentSuppressed(game, view)) {
+                        || CombatModifier.isPermanentSuppressed(game, view)
+                        || CardRequirements.isMinionSpecialAbilitiesSuppressed(game, view)) {
                     continue;
                 }
                 Optional<Card> cardOpt = view.optionalCard();
@@ -191,6 +222,24 @@ public final class CardCostCalculator {
                 if (mergedOpt.isPresent() && !mergedOpt.get().id().equals(cardOpt.get().id())) {
                     for (CostModifier modifier : mergedOpt.get().costModifiers()) {
                         CostDelta delta = modifier.delta(view, context);
+                        if (delta != null) {
+                            blood += delta.bloodDelta();
+                            pool += delta.poolDelta();
+                        }
+                    }
+                }
+            }
+            // Active action-card cost modifiers while in Region.AS_IS_PLAYED
+            // (e.g., Suspension of Disbelief [CHI] 101911).
+            View activeActionSource = game.view().currentAction()
+                    .flatMap(ActionView::sourceCard)
+                    .filter(src -> !isInPlayRegion(src))
+                    .orElse(null);
+            if (activeActionSource != null) {
+                Optional<Card> srcCard = activeActionSource.optionalCard();
+                if (srcCard.isPresent()) {
+                    for (CostModifier modifier : srcCard.get().costModifiers()) {
+                        CostDelta delta = modifier.delta(activeActionSource, context);
                         if (delta != null) {
                             blood += delta.bloodDelta();
                             pool += delta.poolDelta();
@@ -362,7 +411,8 @@ public final class CardCostCalculator {
             for (View view : game.views().toList()) {
                 if (!isInPlayRegion(view)
                         || view.isAnyContested()
-                        || CombatModifier.isPermanentSuppressed(game, view)) {
+                        || CombatModifier.isPermanentSuppressed(game, view)
+                        || CardRequirements.isMinionSpecialAbilitiesSuppressed(game, view)) {
                     continue;
                 }
                 Optional<Card> cardOpt = view.optionalCard();
@@ -671,6 +721,33 @@ public final class CardCostCalculator {
                         && !CombatModifier.isPermanentSuppressed(game, m)
                         && "100039".equals(m.optionalString(Attributes.CARD_ID).orElse(null)))
                 .isPresent()) ? 1 : 0;
+        // Kaymakli Barrier (101034): directed actions cost the attached vampire an additional blood.
+        int kaymakliBloodSurcharge = (targetAction.isDirected() && payingMinion != null)
+                ? (int) payingMinion.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "101034".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count()
+                : 0;
+        // Lock (101118) [LSJ 20080809-2]: other Methuselahs' actions targeting the locked minion
+        // cost monsters an additional blood (vampire) or life (monster ally).
+        int lockMonsterSurcharge = countLockMonsterTargetSurcharge(game, targetAction, payingMinion);
+        if (lockMonsterSurcharge > 0
+                && payingMinion != null
+                && !CardRequirements.isVampire().test(game, payingMinion)) {
+            int life = payingMinion.optionalInteger(Attributes.LIFE, 0);
+            if (life < lockMonsterSurcharge) {
+                return PaymentStatus.FIZZLED;
+            }
+            int nextLife = life - lockMonsterSurcharge;
+            payingMinion.set(Attributes.LIFE, nextLife);
+            if (nextLife <= 0) {
+                game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
+                        payingMinion.id(), Region.ASH_HEAP, net.vekn.vtes.enums.RegionChangeCause.ZERO_LIFE));
+            }
+            lockMonsterSurcharge = 0;
+        }
         int printedBlood = fromInPlayPermanent
                 ? 0
                 : Math.max(0, parsePrintedCost(card, Card.BLOOD_COST)
@@ -685,13 +762,67 @@ public final class CardCostCalculator {
                 effectLevel,
                 printedBlood,
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.POOL_COST),
-                targetAction.definition().variableBloodCost(game, targetAction),
+                targetAction.definition().variableBloodCost(game, targetAction)
+                        + kaymakliBloodSurcharge + lockMonsterSurcharge,
                 targetAction.definition().variablePoolCost(game, targetAction) + aliaPoolSurcharge,
                 fromInPlayPermanent ? 0 : parsePrintedCost(card, Card.CONVICTION_COST),
                 0,
                 gaDef);
 
         return openOrAutoPay(game, context, null, targetAction);
+    }
+
+    private static int countLockMonsterTargetSurcharge(Game game, ActionView targetAction, View payingMinion) {
+        if (game == null || targetAction == null || payingMinion == null
+                || !CardRequirements.isMonster().test(game, payingMinion)) {
+            return 0;
+        }
+        UUID actingCtrl = targetAction.actingPlayerId();
+        java.util.Set<UUID> targetIds = new java.util.LinkedHashSet<>();
+        for (String attr : List.of(
+                Attributes.TARGET_MINION, Attributes.TARGET_MINION_2, Attributes.TARGET_CARD, Attributes.TARGET)) {
+            targetAction.optionalString(attr).ifPresent(raw -> {
+                String trimmed = raw.trim();
+                if (!trimmed.isEmpty()) {
+                    try {
+                        targetIds.add(UUID.fromString(trimmed));
+                    } catch (IllegalArgumentException ignored) {
+                        // ignore non-UUID option strings (e.g. "CORRUPTION")
+                    }
+                }
+            });
+        }
+        String multi = targetAction.optionalString(Attributes.TARGET_MINIONS).orElse("");
+        if (!multi.isBlank()) {
+            for (String tok : multi.split(",")) {
+                String t = tok.trim();
+                if (!t.isEmpty()) {
+                    try {
+                        targetIds.add(UUID.fromString(t));
+                    } catch (IllegalArgumentException ignored) {
+                        // ignore non-UUID tokens
+                    }
+                }
+            }
+        }
+        int surcharge = 0;
+        for (UUID tid : targetIds) {
+            if (!game.hasView(tid)) {
+                continue;
+            }
+            View target = game.getView(tid);
+            if (!target.isInPlay()
+                    || actingCtrl.equals(target.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                continue;
+            }
+            surcharge += (int) target.attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !CombatModifier.isPermanentSuppressed(game, att)
+                            && "101118".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+        }
+        return surcharge;
     }
 
     private static PaymentStatus openOrAutoPay(
@@ -940,6 +1071,34 @@ public final class CardCostCalculator {
         return Optional.empty();
     }
 
+    private static void captureRetainQuickBlood(Game game, GameActionView payCostView, View minion, int spentBlood) {
+        if (game == null || payCostView == null || minion == null || spentBlood <= 0) {
+            return;
+        }
+        GameActionView parent = payCostView.parent();
+        if (parent == null || parent.provider().filter(View::isInPlay).isPresent()) {
+            return;
+        }
+        boolean usesCelOrQui = parent.definition().requiredDisciplines().stream()
+                .anyMatch(d -> "cel".equalsIgnoreCase(d) || "qui".equalsIgnoreCase(d));
+        if (!usesCelOrQui) {
+            usesCelOrQui = parent.provider()
+                    .flatMap(View::optionalCard)
+                    .map(c -> c.get(Disciplines.CELERITY) != null || c.get(Disciplines.QUIETUS) != null)
+                    .orElse(false);
+        }
+        if (!usesCelOrQui) {
+            return;
+        }
+        minion.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, att)
+                        && "101618".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst()
+                .ifPresent(rtqb -> rtqb.set(Attributes.BLOOD, rtqb.optionalInteger(Attributes.BLOOD, 0) + spentBlood));
+    }
+
     private static int availableMinionBlood(View minion) {
         if (minion == null) {
             return 0;
@@ -956,7 +1115,10 @@ public final class CardCostCalculator {
         if (remBlood > 0) {
             payCostView.optionalId(Attributes.COST_PAYING_MINION)
                     .map(game::getView)
-                    .ifPresent(minion -> StandardGameActions.payBlood(minion, remBlood));
+                    .ifPresent(minion -> {
+                        StandardGameActions.payBlood(minion, remBlood);
+                        captureRetainQuickBlood(game, payCostView, minion, remBlood);
+                    });
             payCostView.set(Attributes.BLOOD_COST_REMAINING, 0);
         }
         if (remPool > 0) {

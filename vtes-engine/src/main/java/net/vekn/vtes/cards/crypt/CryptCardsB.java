@@ -2129,7 +2129,8 @@ public final class CryptCardsB {
                     return Optional.of(reason);
                 }
                 boolean isRescueDef = game.actionDefinitions().findById(requestedActionDefId)
-                        .map(ad -> ad.actionKind() == ActionKind.RESCUE)
+                        .map(ad -> ad.actionKind() == ActionKind.RESCUE
+                                && ad.requiredActorRegion() != Region.TORPOR)
                         .orElse(false);
                 return isRescueDef ? Optional.of(reason) : Optional.empty();
             }
@@ -2141,7 +2142,8 @@ public final class CryptCardsB {
                     return Optional.empty();
                 }
                 if (action.actionKind() == ActionKind.RESCUE
-                        && !StandardGameActions.RESCUE_SELF.equals(action.definition().id())) {
+                        && !StandardGameActions.RESCUE_SELF.equals(action.definition().id())
+                        && action.definition().requiredActorRegion() != Region.TORPOR) {
                     return Optional.of(reason);
                 }
                 return Optional.empty();

@@ -810,7 +810,17 @@ public final class CombatCardHelpers {
         return handOrMeleeStrikeEffect(id, bonusDamage, bonusDamage, false, null);
     }
 
-    static CombatEffectDefinition.Builder handOrMeleeStrikeEffect(
+    /**
+     * Builds a combat strike effect usable as either a hand strike or a melee weapon strike.
+     *
+     * @param id          combat effect definition identifier
+     * @param handBonus   bonus damage on a hand strike
+     * @param meleeBonus  bonus damage on a melee weapon strike
+     * @param undodgeable {@code true} if the strike cannot be dodged
+     * @param pressDir    optional press direction granted alongside the strike, or {@code null}
+     * @return configured {@link CombatEffectDefinition.Builder}
+     */
+    public static CombatEffectDefinition.Builder handOrMeleeStrikeEffect(
             String id,
             int handBonus,
             int meleeBonus,

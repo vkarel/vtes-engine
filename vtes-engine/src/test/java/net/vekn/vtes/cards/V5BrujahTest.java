@@ -272,7 +272,8 @@ class V5BrujahTest {
         assertThat(combat.effectiveStrength(brujah.id())).isEqualTo(3);
 
         t.advanceCombatTo(CombatStep.CHOOSE_STRIKES)
-                .playAction(t.alice(), "100913:burn_equipment", brujah, heroic)
+                .playAction(t.alice(), "100913:burn_equipment", brujah, heroic,
+                        CardTestHarness.Arg.of(Attributes.TARGET_CARD, eq.id()))
                 .chooseStrike(t.bob(), StrikeKind.HAND_STRIKE)
                 .finishCombat();
         assertThat(eq.region()).isEqualTo(Region.ASH_HEAP);

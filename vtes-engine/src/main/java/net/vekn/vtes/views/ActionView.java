@@ -409,11 +409,29 @@ public class ActionView extends View {
 
         List<UUID> multiTargetIds = actionView.targetPlayerIds();
         UUID targetPlayerId = actionView.effectiveTargetPlayerId().orElse(null);
-        List<UUID> order = !multiTargetIds.isEmpty()
-                ? computeMultiTargetBlockingOrder(game, actingPlayerId, directed, multiTargetIds)
-                : computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);
+        List<UUID> order;
+        if (actionDef.vampiresIgnoreBlockingRestrictions()) {
+            order = computeBlockingOrder(game, actingPlayerId, true, null);
+        } else if (actionDef.additiveMultiTargetBlockers()) {
+            List<UUID> normal = computeBlockingOrder(game, actingPlayerId, false, null);
+            List<UUID> union = new ArrayList<>(normal);
+            for (UUID tid : multiTargetIds) {
+                if (tid != null && !tid.equals(actingPlayerId) && !union.contains(tid)) {
+                    union.add(tid);
+                }
+            }
+            order = computeMultiTargetBlockingOrder(game, actingPlayerId, true, union);
+        } else {
+            order = !multiTargetIds.isEmpty()
+                    ? computeMultiTargetBlockingOrder(game, actingPlayerId, directed, multiTargetIds)
+                    : computeBlockingOrder(game, actingPlayerId, directed, targetPlayerId);
+        }
         actionView.setUuidCsv(Attributes.BLOCKING_ORDER, order);
         game.view().set(Attributes.CURRENT_ACTION, actionView.id());
+        // Lock (101118): monster host burns 1 blood or life when attempting an action.
+        applyLockMonsterAttemptBurn(game, actingMinion);
+        // Seeds of Corruption (101713): attached vampire burns 1/2/3 blood when attempting an action.
+        applySeedsOfCorruptionAttemptBurn(game, actingMinion);
         if (game.view().phase() == net.vekn.vtes.enums.Phase.MINION) {
             int count = game.view().optionalInteger(Attributes.ACTIONS_THIS_MINION_PHASE, 0) + 1;
             game.view().set(Attributes.ACTIONS_THIS_MINION_PHASE, count);
@@ -429,20 +447,18 @@ public class ActionView extends View {
         }
         for (View att : List.copyOf(actingMinion.attachedViews())) {
             if (att.isInPlay()
-                    && !att.isContested()
+                    && !att.isAnyContested()
+                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
                     && "101801".equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
                 att.optionalId(Attributes.ACTING_MINION)
                         .flatMap(casterId -> findView(game, casterId))
-                        .filter(caster -> caster.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(caster -> caster.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !caster.isAnyContested())
                         .ifPresent(caster -> {
                             int actorBlood = actingMinion.optionalInteger(Attributes.BLOOD, 0);
                             if (actorBlood >= 1) {
                                 StandardGameActions.payBlood(actingMinion, 1);
-                                int casterCap = caster.integerValue(Attributes.CAPACITY, 0).value();
-                                int casterBlood = caster.optionalInteger(Attributes.BLOOD, 0);
-                                if (casterCap <= 0 || casterBlood < casterCap) {
-                                    caster.set(Attributes.BLOOD, casterBlood + 1);
-                                }
+                                StandardGameActions.gainBloodCapped(caster, 1);
                                 String actorName = actingMinion.optionalCard().map(Card::name).orElse("Vampire");
                                 String casterName = caster.optionalCard().map(Card::name).orElse("Vampire");
                                 game.view().recordActionStatusLog(
@@ -512,11 +528,42 @@ public class ActionView extends View {
 
     private static Optional<UUID> resolveTargetEntityControllerId(Game game, ActionView action) {
         for (String key : List.of(Attributes.TARGET_MINION, Attributes.TARGET_CARD, Attributes.TARGET)) {
-            Optional<UUID> controllerId = action.optionalId(key)
-                    .flatMap(id -> findView(game, id))
-                    .flatMap(v -> v.optionalId(Attributes.CONTROLLER));
-            if (controllerId.isPresent()) {
-                return controllerId;
+            List<UUID> ids = parseUuidCsv(action.optionalString(key).orElse(null));
+            if (ids.size() == 1) {
+                Optional<UUID> controllerId = findView(game, ids.getFirst())
+                        .flatMap(v -> {
+                            if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
+                                return v.optionalId(Attributes.OWNER).or(() -> v.optionalId(Attributes.CONTROLLER));
+                            }
+                            return v.optionalId(Attributes.CONTROLLER);
+                        });
+                if (controllerId.isPresent()) {
+                    return controllerId;
+                }
+            } else if (ids.size() > 1) {
+                Set<UUID> controllers = new LinkedHashSet<>();
+                for (UUID cid : ids) {
+                    findView(game, cid)
+                            .flatMap(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                    ? v.optionalId(Attributes.OWNER).or(() -> v.optionalId(Attributes.CONTROLLER))
+                                    : v.optionalId(Attributes.CONTROLLER))
+                            .ifPresent(controllers::add);
+                }
+                if (controllers.size() == 1) {
+                    return Optional.of(controllers.iterator().next());
+                }
+            }
+        }
+        List<UUID> multiMinionIds = parseUuidCsv(action.optionalString(Attributes.TARGET_MINIONS).orElse(null));
+        if (!multiMinionIds.isEmpty()) {
+            Set<UUID> controllers = new LinkedHashSet<>();
+            for (UUID mid : multiMinionIds) {
+                findView(game, mid)
+                        .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                        .ifPresent(controllers::add);
+            }
+            if (controllers.size() == 1) {
+                return Optional.of(controllers.iterator().next());
             }
         }
         return action.optionalId(Attributes.SOURCE_CARD)
@@ -531,7 +578,7 @@ public class ActionView extends View {
                     }
                     return v.attachedToId()
                             .flatMap(hid -> findView(game, hid))
-                            .filter(CardView.class::isInstance)
+                            .filter(h -> h instanceof CardView || h instanceof MinionView)
                             .flatMap(h -> h.optionalId(Attributes.CONTROLLER))
                             .or(() -> v.optionalId(Attributes.CONTROLLER));
                 });
@@ -784,6 +831,132 @@ public class ActionView extends View {
      */
     public Optional<View> targetCard() {
         return targetCardId().flatMap(id -> findView(game(), id));
+    }
+
+    private static void applyLockMonsterAttemptBurn(Game game, View minion) {
+        if (game == null || minion == null || !CardRequirements.isMonster().test(game, minion)) {
+            return;
+        }
+        long lockCount = minion.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "101118".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .count();
+        for (int i = 0; i < lockCount; i++) {
+            if (CardRequirements.isVampire().test(game, minion)) {
+                if (minion.optionalInteger(Attributes.BLOOD, 0) > 0) {
+                    StandardGameActions.payBlood(minion, 1);
+                }
+            } else {
+                int life = minion.optionalInteger(Attributes.LIFE, 0);
+                if (life > 0) {
+                    int next = life - 1;
+                    minion.set(Attributes.LIFE, next);
+                    if (next <= 0) {
+                        game.queue().push(Events.changeMinionRegion(
+                                minion.id(), Region.ASH_HEAP, RegionChangeCause.ZERO_LIFE));
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Applies {@code Seeds of Corruption} ({@code 101713}) blood burn when an attached vampire
+     * attempts an action: 1 blood ({@code [tha]}), 2 blood ({@code [tha]} Ministry or
+     * {@code [THA]} non-Ministry), or 3 blood ({@code [THA]} Ministry).
+     */
+    private static void applySeedsOfCorruptionAttemptBurn(Game game, View minion) {
+        if (game == null || minion == null || !CardRequirements.isVampire().test(game, minion)) {
+            return;
+        }
+        boolean isMinistry = CardRequirements.hasClan(net.vekn.vtes.enums.Clan.MINISTRY).test(game, minion);
+        for (View att : List.copyOf(minion.attachedViews())) {
+            if (!att.isInPlay()
+                    || att.isAnyContested()
+                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                    || !"101713".equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+                continue;
+            }
+            boolean sup = Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                    att.optionalString(Attributes.EFFECT_LEVEL).orElse(null));
+            int amount = (sup ? 2 : 1) + (isMinistry ? 1 : 0);
+            int available = minion.optionalInteger(Attributes.BLOOD, 0);
+            int toBurn = Math.min(amount, available);
+            if (toBurn > 0) {
+                StandardGameActions.payBlood(minion, toBurn);
+            }
+        }
+    }
+
+    /**
+     * Applies {@code Truth of Blood} ({@code 102045}) before block resolution ({@code [ANK 20220116]}
+     * / {@code [LSJ 20091125]}): the blocking minion's controller discards 2 cards at random before
+     * {@code ACTION_BLOCKED} opens, and those cards are not replaced until after this action.
+     */
+    private static void applyTruthOfBloodBeforeBlock(Game game, ActionView action, UUID blockingPlayerId) {
+        if (game == null || action == null || blockingPlayerId == null) {
+            return;
+        }
+        String cid = action.optionalCardId()
+                .or(() -> action.sourceCard().flatMap(v -> v.optionalString(Attributes.CARD_ID)))
+                .orElse(null);
+        if (!"102045".equals(cid)) {
+            return;
+        }
+        int attempt = action.blockAttempt();
+        if (action.optionalInteger(Attributes.TRUTH_OF_BLOOD_DISCARDED_ATTEMPT, -1) == attempt) {
+            return;
+        }
+        action.set(Attributes.TRUTH_OF_BLOOD_DISCARDED_ATTEMPT, attempt);
+        if (!game.hasView(blockingPlayerId)) {
+            return;
+        }
+        PlayerView blockerPlayer = game.view().player(blockingPlayerId);
+        List<CardView> hand = new ArrayList<>(blockerPlayer.hand());
+        int toDiscard = Math.min(2, hand.size());
+        if (toDiscard <= 0) {
+            return;
+        }
+        Collections.shuffle(hand);
+        List<String> discardedNames = new ArrayList<>(toDiscard);
+        for (int i = 0; i < toDiscard; i++) {
+            CardView c = hand.get(i);
+            discardedNames.add(c.optionalCard().map(Card::name).orElse("card"));
+            StandardGameActions.discardCardFromHandWithoutDraw(game, blockingPlayerId, c.id());
+            blockerPlayer.addDelayedActionReplacement();
+        }
+        blockerPlayer.reconcile();
+        game.view().appendCurrentActionLogDetail(
+                "Truth of Blood: " + blockerPlayer.optionalString(Attributes.PLAYER_NAME).orElse("blocker")
+                        + " discarded " + String.join(", ", discardedNames)
+                        + " (delayed until after action)");
+    }
+
+    /**
+     * Returns {@code true} if {@code minion} is a fledgling created by {@code Legion}
+     * ({@code 101092}) whose creator vampire is not ready or is contested.
+     *
+     * @param game   current game instance
+     * @param minion minion view to check
+     * @return {@code true} if the fledgling is restricted from acting, blocking, and playing cards
+     */
+    public static boolean isLegionFledglingRestricted(Game game, View minion) {
+        if (game == null || minion == null) {
+            return false;
+        }
+        UUID creatorId = minion.optionalId(Attributes.LEGION_CREATOR_ID).orElse(null);
+        if (creatorId == null) {
+            return false;
+        }
+        if (!game.hasView(creatorId)) {
+            return true;
+        }
+        View creator = game.getView(creatorId);
+        return creator.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || creator.isAnyContested();
     }
 
     /**
@@ -1480,10 +1653,28 @@ public class ActionView extends View {
         int minionStealth = actor.integerValue(Attributes.STEALTH, 0).value();
         int turnStealth = actor.optionalInteger(Attributes.TURN_STEALTH_MODIFIER, 0)
                 + actor.optionalInteger(Attributes.FOREST_OF_SHADOWS_TURN_STEALTH, 0);
+        // Psychic Veil (101510): turn-scoped player stealth bonuses (+1 for vampires at [obf], +1 for minions at [OBF]).
+        PlayerView actorCtrl = game().view().player(actor.controllerId());
+        if (actorCtrl != null) {
+            turnStealth += actorCtrl.optionalInteger(Attributes.PLAYER_MINIONS_STEALTH_THIS_TURN, 0);
+            if (CardRequirements.isVampire().test(game(), actor)) {
+                turnStealth += actorCtrl.optionalInteger(Attributes.PLAYER_VAMPIRES_STEALTH_THIS_TURN, 0);
+            }
+        }
         int putVampStealth = definition().putsVampireInPlay()
                 ? actor.optionalInteger(Attributes.STEALTH_ON_PUT_VAMPIRE_IN_PLAY, 0)
                 : 0;
         int modifierStealth = ActionModifier.stealthDelta(game(), this, actor);
+        // Rastacourere (101546): attached vampire gets -1 stealth when attempting political actions.
+        if (actionKind() == ActionKind.POLITICAL) {
+            int rastaPenalty = (int) actor.attachedViews().stream()
+                    .filter(att -> att.isInPlay()
+                            && !att.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                            && "101546".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .count();
+            modifierStealth -= rastaPenalty;
+        }
         // Strained Vitae Supply (101879) [PIB 20120204]: vampires do not get the normal +1 stealth
         // on the default hunt action provided by the rulebook.
         int strainedPenalty = 0;
@@ -1856,11 +2047,27 @@ public class ActionView extends View {
     }
 
     private boolean isBlockingForbiddenDirect(View candidateMinion) {
+        if (optionalBoolean(Attributes.ACTION_UNBLOCKABLE, false)) {
+            return true;
+        }
         if (TimedMinionRestrictions.hasRestriction(candidateMinion, MinionRestriction.CANNOT_BLOCK)
                 || candidateMinion.isUsedThisTurn("100907:restricted")
                 || candidateMinion.optionalCard().map(Card::cannotBlock).orElse(false)
                 || candidateMinion.booleanValue(Attributes.CANNOT_BLOCK, false).value()) {
             return true;
+        }
+        // Legion (101092): fledgling cannot block while its creator vampire is not ready or is contested.
+        if (isLegionFledglingRestricted(game(), candidateMinion)) {
+            return true;
+        }
+        // Lord of Serenity [for] (101123): only vampires ignore normal blocking restrictions.
+        if (definition().vampiresIgnoreBlockingRestrictions()
+                && !CardRequirements.isVampire().test(game(), candidateMinion)) {
+            UUID blockerCtrl = candidateMinion.optionalId(Attributes.CONTROLLER).orElse(null);
+            List<UUID> normalOrder = computeBlockingOrder(game(), actingPlayerId(), false, null);
+            if (blockerCtrl == null || !normalOrder.contains(blockerCtrl)) {
+                return true;
+            }
         }
         if ("200502:take_control".equals(optionalString(Attributes.ACTION_DEFINITION_ID).orElse(null))
                 && Optional.of(candidateMinion.id()).equals(optionalId(Attributes.SOURCE_CARD))) {
@@ -1868,6 +2075,24 @@ public class ActionView extends View {
         }
         if ("100057".equals(optionalCardId().orElse(null))
                 && !CardRequirements.isTitled().test(game(), candidateMinion)) {
+            return true;
+        }
+        // Propaganda (101495): titled vampires cannot block this action.
+        if (StandardGameActions.CARD_PROPAGANDA.equals(optionalCardId().orElse(null))
+                && CardRequirements.isVampire().test(game(), candidateMinion)
+                && CardRequirements.isTitled().test(game(), candidateMinion)) {
+            return true;
+        }
+        // Red List (101574): the chosen target minion may not attempt to block this action.
+        if ("101574".equals(optionalCardId().orElse(null))
+                && Optional.of(candidateMinion.id()).equals(optionalId(Attributes.TARGET_MINION))) {
+            return true;
+        }
+        // Reality [chi] (101560): attached vampire cannot block.
+        if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
+                && !att.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                && "101560".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
             return true;
         }
         if (optionalBoolean(Attributes.CHEAT_THE_FATES_TEM_MODE, false)
@@ -1979,13 +2204,39 @@ public class ActionView extends View {
         View blocker = blockerOpt.get();
         Region blockerRegion = blocker.optionalEnum(Attributes.REGION, Region.class, null);
         boolean validReady = blockerRegion == Region.READY
-                && !blocker.isContested()
-                && net.vekn.vtes.cards.CardRequirements.isReadyToReact().test(game(), blocker);
+                && !blocker.isAnyContested()
+                && (net.vekn.vtes.cards.CardRequirements.isReadyToReact().test(game(), blocker)
+                || canBlockLockedWithoutWake(game(), this, blocker));
         if (!isBlockingForbidden(blocker) && validReady) {
             return false;
         }
         returnFromFailedBlock(blocker.id());
         return true;
+    }
+
+    /**
+     * Checks whether {@code blocker} is permitted to attempt to block {@code action} while locked
+     * without being woken (e.g., {@code No Secrets From the Magaji} {@code 101291} when blocking a
+     * vampire per {@code [LSJ 20070208]} — reaction cards remain unplayable while locked).
+     *
+     * @param game    current game instance
+     * @param action  ongoing action view
+     * @param blocker candidate blocking minion view
+     * @return {@code true} if locked non-wake blocking is permitted against {@code action}
+     */
+    public static boolean canBlockLockedWithoutWake(Game game, ActionView action, View blocker) {
+        if (game == null || action == null || blocker == null || blocker.isAnyContested()) {
+            return false;
+        }
+        View actor = action.actingMinion();
+        if (actor == null || !net.vekn.vtes.cards.CardRequirements.isVampire().test(game, actor)) {
+            return false;
+        }
+        return blocker.attachedViews().stream()
+                .anyMatch(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "101291".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
     }
 
     /**
@@ -2463,6 +2714,8 @@ public class ActionView extends View {
         if (modifierBloodCost > 0) {
             payBlockAttemptCost(minion, "BLOOD:" + modifierBloodCost);
         }
+        // Lock (101118): monster host burns 1 blood or life when attempting a block.
+        applyLockMonsterAttemptBurn(game(), minion);
         // Sabbat Priest (101667) & Camarilla Exemplary (100284) [LSJ 19970707] [LSJ 19980225]:
         // Cumulative unconditional blood burn when any vampire attempts to block (even at 0 blood).
         int unconditionalBurnBlood = actor != null
@@ -2655,6 +2908,10 @@ public class ActionView extends View {
         blockingMinion().ifPresent(blockerView ->
                 net.vekn.vtes.effects.standard.ArchetypeMasterActions.applyRebelBeforeBlock(
                         game(), this, blockerView));
+        // Truth of Blood (102045) [ANK 20220116] [LSJ 20091125]: discard 2 random cards from
+        // blocking minion's controller before block resolution (before ACTION_BLOCKED window opens),
+        // delaying their replacement until after this action.
+        applyTruthOfBloodBeforeBlock(game(), this, blockingPlayerId);
         List<UUID> order = impulseOrder();
         if (order.size() <= 1 || blockingPlayerId.equals(actingPlayerId())) {
             enterResolving(ActionOutcome.BLOCKED);
@@ -3294,7 +3551,13 @@ public class ActionView extends View {
         View actor = actingMinion();
         Region requiredRegion = definition().requiredActorRegion();
         if (actor.optionalEnum(Attributes.REGION, Region.class, null) != requiredRegion) {
-            enterResolving(ActionOutcome.FAILED);
+            // [ANK 20220218]: If a torpor-only action's acting vampire leaves torpor before
+            // resolution (e.g. Warsaw Station), the action fizzles (successful with no effect).
+            if (requiredRegion == Region.TORPOR) {
+                enterResolving(ActionOutcome.SUCCESSFUL);
+            } else {
+                enterResolving(ActionOutcome.FAILED);
+            }
             return;
         }
         if (isDirected() && targetPlayerIds().isEmpty() && effectiveTargetPlayerId()

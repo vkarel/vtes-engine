@@ -205,6 +205,7 @@ public final class StandardTargetArguments {
                     UUID ctrlId = actionView.controllerId();
                     return game.views()
                             .filter(v -> isMinion().test(game, v)
+                                    && !v.isAnyContested()
                                     && minionRequirement.test(game, v)
                                     && !ctrlId.equals(v.controllerId()))
                             .map(View::id)

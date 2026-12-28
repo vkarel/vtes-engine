@@ -120,10 +120,11 @@ class NewBlood3HecataTest {
 
         t.enterMinionPhase(t.alice());
         t.playAction(t.alice(), "102302", monica, psychophagia,
-                Arg.of(Attributes.TARGET_CARD, bobAshAlly),
-                Arg.of(Attributes.OPTION, "GAIN_2_UNLOCK"));
+                Arg.of(Attributes.TARGET_CARD, bobAshAlly));
         assertThat(t.game().view().currentAction().orElseThrow().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
+        // Psychophagia chooses mode at resolution via follow-up prompt.
+        t.provideArg(t.alice(), Attributes.OPTION, "GAIN_2_UNLOCK");
 
         // Ally removed, Monica gained 2 blood (2 -> 4) and unlocked
         assertThat(bobAshAlly.region()).isEqualTo(Region.REMOVED);

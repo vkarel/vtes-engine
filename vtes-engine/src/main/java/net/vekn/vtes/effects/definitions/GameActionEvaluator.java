@@ -205,7 +205,9 @@ final class GameActionEvaluator {
 
     private static void recordChildCombatPlay(GameActionConfig config, Game game, GameActionView actionView) {
         game.view().currentCombat().ifPresent(combat -> {
-            if (actionView.subjectId().isPresent() && config.cardId().isPresent()) {
+            if (actionView.subjectId().isPresent()
+                    && config.cardId().isPresent()
+                    && !config.inPlayProvidedAbility()) {
                 combat.recordPlayedCombatCard(actionView.subjectId().get(), config.cardId().get());
             }
             if (actionView.subjectId().isPresent()) {
@@ -273,7 +275,9 @@ final class GameActionEvaluator {
                 : "";
         combat.recordCombatLog("CARD", actionView.subjectId().orElse(null),
                 playedName + modeSuffix + descSuffix);
-        if (actionView.subjectId().isPresent() && config.cardId().isPresent()) {
+        if (actionView.subjectId().isPresent()
+                && config.cardId().isPresent()
+                && !config.inPlayProvidedAbility()) {
             combat.recordPlayedCombatCard(actionView.subjectId().get(), config.cardId().get());
         }
         if (actionView.subjectId().isPresent()) {

@@ -190,7 +190,8 @@ final class AttributeEffectPipeline {
         if (!Attributes.HAND_SIZE.equals(attribute) && owner.isInPlay()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(owner.game(), owner)) {
             Card card = owner.optionalCard().orElse(null);
-            if (card != null && (card.isVampire() || card.isAlly() || card.isImbued() || card.isLocation())) {
+            if (card != null && (card.isVampire() || card.isAlly() || card.isImbued() || card.isLocation()
+                    || owner.optionalBoolean(Attributes.SETS_CURSE_ALLY, false))) {
                 current = applyCardEffects(card, attribute, current);
             }
             Card mergedCard = owner.optionalMergedCard().orElse(null);

@@ -398,7 +398,7 @@ class ActionWave20Test {
         t31.resolveCurrentActionUnblocked();
         assertThat(mbmilk.attachedToId()).contains(l31.id());
 
-        // 32. Mass Reality (101185) [CHI]: puts in play with 2 weapon-damage counters
+        // 32. Mass Reality (101185) [CHI]: puts in play at superior effect level (+2 weapon strike damage)
         CardTestHarness t32 = CardTestHarness.twoPlayer();
         CardView chi32 = t32.spawnVampire(t32.alice(), VAMP_PRO_CHI, 5);
         CardView mr = t32.spawnHandCard(t32.alice(), "101185");
@@ -406,7 +406,7 @@ class ActionWave20Test {
         t32.playCardAction(t32.alice(), mr, 1, chi32);
         t32.resolveCurrentActionUnblocked();
         assertThat(mr.region()).isEqualTo(Region.IN_PLAY);
-        assertThat(mr.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
+        assertThat(mr.optionalString(Attributes.EFFECT_LEVEL)).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
 
         // 33. Mind of a Child (101212) [DEM]: attaches -1 capacity
         CardTestHarness t33 = CardTestHarness.twoPlayer();
@@ -436,17 +436,18 @@ class ActionWave20Test {
         t35.enterMinionPhase(t35.alice());
         t35.playCardAction(t35.alice(), pb, 0, seraph35, Arg.of(Attributes.TARGET_MINION, sab35.id()));
         t35.resolveCurrentActionUnblocked();
-        assertThat(sab35.optionalEnum(Attributes.TITLE, Title.class)).contains(Title.CARDINAL);
+        assertThat(sab35.enumValue(Attributes.TITLE, Title.class, null).value()).isEqualTo(Title.CARDINAL);
 
-        // 36. Precision (101474) [CEL]: discards prey's card and burns 1 blood + 1 prey pool
+        // 36. Precision (101474) [CEL]: names a card, discards prey's copy, and prompts to burn 1 blood + 1 prey pool
         CardTestHarness t36 = CardTestHarness.twoPlayer();
         CardView cel36 = t36.spawnVampire(t36.alice(), VAMP_OSEBO, 5);
         CardView preyCard36 = t36.spawnHandCard(t36.bob(), CARD_GOVERN);
         CardView prec = t36.spawnHandCard(t36.alice(), "101474");
         int bobPool36 = t36.bob().pool();
         t36.enterMinionPhase(t36.alice());
-        t36.playCardAction(t36.alice(), prec, 1, cel36, Arg.of(Attributes.TARGET_CARD, preyCard36.id()));
+        t36.playCardAction(t36.alice(), prec, 1, cel36, Arg.of(Attributes.OPTION, "Govern the Unaligned"));
         t36.resolveCurrentActionUnblocked();
+        t36.provideArg(t36.alice(), Attributes.OPTION, "BURN");
         assertThat(preyCard36.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(t36.bob().pool()).isEqualTo(bobPool36 - 1);
 
@@ -472,27 +473,40 @@ class ActionWave20Test {
         t38.resolveCurrentActionUnblocked();
         assertThat(aus38.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
 
-        // 39. Psychic Veil (101510) [OBF]: puts in play +1 stealth for all minions
+        // 39. Psychic Veil (101510) [OBF]: resolves to ash heap and grants +1 stealth to all minions this turn
         CardTestHarness t39 = CardTestHarness.twoPlayer();
         CardView obf39 = t39.spawnVampire(t39.alice(), VAMP_OBF, 5);
         CardView pv = t39.spawnHandCard(t39.alice(), "101510");
         t39.enterMinionPhase(t39.alice());
         t39.playCardAction(t39.alice(), pv, 1, obf39);
         t39.resolveCurrentActionUnblocked();
-        assertThat(obf39.integerValue(Attributes.STEALTH, 0).value()).isEqualTo(1);
+        assertThat(pv.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(t39.alice().optionalInteger(Attributes.PLAYER_MINIONS_STEALTH_THIS_TURN, 0)).isEqualTo(1);
 
-        // 40. Rave (101549): moves blood and equipment to another ready vampire you control
+        // 40. Rave (101549): moves blood and equipment to another ready vampire you control at resolution
         CardTestHarness t40 = CardTestHarness.twoPlayer();
         CardView a40 = t40.spawnVampire(t40.alice(), VAMP_OSEBO, 5);
         CardView b40 = t40.spawnVampire(t40.alice(), VAMP_MALK, 1);
         CardView eq40 = t40.attachInPlayCard(t40.alice(), a40, EQUIP_MAGNUM);
         CardView rave = t40.spawnHandCard(t40.alice(), "101549");
         t40.enterMinionPhase(t40.alice());
-        t40.playCardAction(t40.alice(), rave, 0, a40,
-                Arg.of(Attributes.TARGET_MINION, b40.id()),
-                Arg.of(Attributes.AMOUNT, "2"),
-                Arg.of(Attributes.TARGET_CARD, eq40.id()));
+        t40.playCardAction(t40.alice(), rave, 0, a40);
         t40.resolveCurrentActionUnblocked();
+        // Move 2 blood
+        t40.provideArg(t40.alice(), Attributes.OPTION, "MOVE_BLOOD");
+        t40.provideArg(t40.alice(), Attributes.TARGET_MINION, b40.id());
+        t40.provideArg(t40.alice(), Attributes.AMOUNT, "2");
+        t40.provideArg(t40.alice(), Attributes.TARGET_CARD, "");
+        // Move equipment
+        t40.provideArg(t40.alice(), Attributes.OPTION, "MOVE_EQUIPMENT");
+        t40.provideArg(t40.alice(), Attributes.TARGET_MINION, b40.id());
+        t40.provideArg(t40.alice(), Attributes.AMOUNT, "0");
+        t40.provideArg(t40.alice(), Attributes.TARGET_CARD, eq40.id());
+        // Finish
+        t40.provideArg(t40.alice(), Attributes.OPTION, "DONE");
+        t40.provideArg(t40.alice(), Attributes.TARGET_MINION, "");
+        t40.provideArg(t40.alice(), Attributes.AMOUNT, "0");
+        t40.provideArg(t40.alice(), Attributes.TARGET_CARD, "");
         assertThat(b40.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(3);
         assertThat(eq40.attachedToId()).contains(b40.id());
 
@@ -511,7 +525,7 @@ class ActionWave20Test {
         CardView ilse42 = t42.spawnVampire(t42.alice(), VAMP_BB_ILSE, 3);
         CardView red = t42.spawnHandCard(t42.alice(), "101579");
         t42.enterMinionPhase(t42.alice());
-        t42.playCardAction(t42.alice(), red, 1, ilse42, Arg.of(Attributes.TARGET_MINION, ""));
+        t42.playCardAction(t42.alice(), red, 1, ilse42);
         t42.resolveCurrentActionUnblocked();
         assertThat(ilse42.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
         assertThat(isLocked(ilse42)).isFalse();
@@ -529,7 +543,7 @@ class ActionWave20Test {
         t43.resolveCurrentActionUnblocked();
         assertThat(malk43.controllerId()).isEqualTo(t43.alice().id());
 
-        // 44. Repair the Undead Flesh (101604) [FOR]: attaches with 2-blood mend rate
+        // 44. Repair the Undead Flesh (101604) [FOR]: attaches at superior (2-blood mend rate)
         CardTestHarness t44 = CardTestHarness.twoPlayer();
         CardView for44 = t44.spawnVampire(t44.alice(), VAMP_OBE, 5);
         CardView ruf = t44.spawnHandCard(t44.alice(), "101604");
@@ -537,9 +551,9 @@ class ActionWave20Test {
         t44.playCardAction(t44.alice(), ruf, 1, for44);
         t44.resolveCurrentActionUnblocked();
         assertThat(ruf.attachedToId()).contains(for44.id());
-        assertThat(ruf.optionalInteger(Attributes.COUNTERS, 0)).isEqualTo(2);
+        assertThat(ruf.optionalString(Attributes.EFFECT_LEVEL)).contains(Attributes.EFFECT_LEVEL_SUPERIOR);
 
-        // 45. Revelation of the Sire (101625): younger Caitiff joins actor's clan and gains +1 capacity
+        // 45. Revelation of the Sire (101625): younger Caitiff joins actor's clan via AttributeEffect and gains +1 cap
         CardTestHarness t45 = CardTestHarness.twoPlayer();
         CardView sire45 = t45.spawnVampire(t45.alice(), VAMP_OSEBO, 5);
         CardView cait45 = t45.spawnVampire(t45.alice(), VAMP_CAITIFF, 2);
@@ -548,7 +562,7 @@ class ActionWave20Test {
         t45.enterMinionPhase(t45.alice());
         t45.playCardAction(t45.alice(), ros, 0, sire45, Arg.of(Attributes.TARGET_MINION, cait45.id()));
         t45.resolveCurrentActionUnblocked();
-        assertThat(cait45.optionalString(Attributes.CLAN)).contains("Osebo");
+        assertThat(cait45.value(Attributes.CLAN).value()).isEqualTo("Osebo");
         assertThat(cait45.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(capBefore45 + 1);
 
         // 46. Scarlet Lore (101688) [nec]: moves minion card from ash heap to top of library
@@ -583,7 +597,8 @@ class ActionWave20Test {
         t48.playCardAction(t48.alice(), so, 0, chi48, Arg.of(Attributes.TARGET_MINION, target48.id()));
         t48.resolveCurrentActionUnblocked();
         assertThat(so.attachedToId()).contains(target48.id());
-        assertThat(target48.optionalString(Attributes.PROHIBITED_ACTIONS_THIS_TURN)).contains("*");
+        assertThat(target48.booleanValue(Attributes.CANNOT_ACT, false).value()).isTrue();
+        assertThat(target48.booleanValue(Attributes.CANNOT_BLOCK, false).value()).isTrue();
 
         // 49. Shared Nightmare (101755) [chi]: marks prey's younger vampire cannot block or vote
         CardTestHarness t49 = CardTestHarness.twoPlayer();
@@ -593,7 +608,8 @@ class ActionWave20Test {
         t49.enterMinionPhase(t49.alice());
         t49.playCardAction(t49.alice(), shn, 0, chi49, Arg.of(Attributes.TARGET_MINIONS, y49.id()));
         t49.resolveCurrentActionUnblocked();
-        assertThat(y49.optionalBoolean(Attributes.CANNOT_BLOCK_VAMPIRES, false)).isTrue();
+        assertThat(net.vekn.vtes.effects.TimedMinionRestrictions.hasRestriction(
+                y49, net.vekn.vtes.enums.MinionRestriction.CANNOT_BLOCK)).isTrue();
 
         // 50. Soul Feasting (101831) [NEC]: hunts for +2 blood
         CardTestHarness t50 = CardTestHarness.twoPlayer();
@@ -604,18 +620,25 @@ class ActionWave20Test {
         t50.resolveCurrentActionUnblocked();
         assertThat(nec50.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4);
 
-        // 51. Sudario Refraction (101895): Giovanni moves library card from ash heap to top of library
+        // 51. Sudario Refraction (101895): Giovanni moves 3 library cards from ash heap to top of library
         CardTestHarness t51 = CardTestHarness.twoPlayer();
         CardView gio51 = t51.spawnVampire(t51.alice(), VAMP_GIOVANNI, 5);
         for (int i = 0; i < 6; i++) {
             t51.spawnHandCard(t51.alice(), CARD_GOVERN);
         }
         CardView ashCard51 = t51.spawnAshHeapCard(t51.alice(), CARD_GOVERN);
+        CardView ashCard51b = t51.spawnAshHeapCard(t51.alice(), CARD_GOVERN);
+        CardView ashCard51c = t51.spawnAshHeapCard(t51.alice(), CARD_GOVERN);
+        // Spawn a card in library so [LSJ 20080612-2] empty-library refill doesn't draw before the 3 discards
+        t51.spawnLibraryCard(t51.alice(), CARD_GOVERN);
         CardView sr = t51.spawnHandCard(t51.alice(), "101895");
         t51.enterMinionPhase(t51.alice());
-        t51.playCardAction(t51.alice(), sr, 0, gio51, Arg.of(Attributes.TARGET_CARD, ashCard51.id()));
+        t51.playCardAction(t51.alice(), sr, 0, gio51,
+                Arg.of(Attributes.TARGET_CARD, ashCard51.id() + "," + ashCard51b.id() + "," + ashCard51c.id()));
         t51.resolveCurrentActionUnblocked();
-        assertThat(ashCard51.region()).isEqualTo(Region.LIBRARY);
+        // The 3 moved cards were placed on top of library and then drawn back to hand size (replacing the 3 random discards)
+        assertThat(t51.alice().hand().size()).isEqualTo(t51.alice().effectiveHandSize());
+        assertThat(ashCard51.region()).isIn(Region.LIBRARY, Region.HAND);
 
         // 52. Violation of Trust (102122): burns contract attached to controlled minion
         CardTestHarness t52 = CardTestHarness.twoPlayer();

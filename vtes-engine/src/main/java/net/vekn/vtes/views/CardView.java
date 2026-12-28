@@ -122,11 +122,13 @@ public class CardView extends View {
                 .isPresent()) {
             return 0;
         }
-        if (game() != null && isInPlay() && attachedViews().stream()
+        if (game() != null && isInPlay() && (attachedViews().stream()
                 .anyMatch(att -> att.isInPlay()
                         && !att.isAnyContested()
                         && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
-                        && "100197".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        && ("100197".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        || "101518".equals(att.optionalString(Attributes.CARD_ID).orElse(null))))
+                || (!isAnyContested() && booleanValue(Attributes.CANNOT_GAIN_BLOOD, false).value()))) {
             return 0;
         }
         int currentBlood = blood();
@@ -210,6 +212,25 @@ public class CardView extends View {
         if (gearUpStrength != 0) {
             combined.add(new NumericAttributeEffect(
                     Attributes.STRENGTH, v -> v + gearUpStrength, "+1 strength from Gear Up [vic]", null, null));
+        }
+        int mantleStr = optionalInteger(Attributes.MANTLE_BESTIAL_STR_UNTIL_UNLOCK, 0);
+        if (mantleStr != 0) {
+            combined.add(new NumericAttributeEffect(
+                    Attributes.STRENGTH, v -> v + mantleStr, "+1 strength from Mantle of the Bestial Majesty", null, null));
+        }
+        int permStr = optionalInteger(Attributes.PERMANENT_STRENGTH_BONUS, 0);
+        if (permStr != 0) {
+            combined.add(new NumericAttributeEffect(
+                    Attributes.STRENGTH, v -> v + permStr, "+" + permStr + " permanent strength", null, null));
+        }
+        int permVotes = optionalInteger(Attributes.PERMANENT_VOTE_BONUS, 0);
+        if (permVotes != 0) {
+            combined.add(new NumericAttributeEffect(
+                    Attributes.VOTES, v -> v + permVotes, "+" + permVotes + " permanent votes", null, null));
+        }
+        if (optionalBoolean(Attributes.KHAZAR_WRAITH_ALLY, false)) {
+            combined.add(new NumericAttributeEffect(
+                    Attributes.STEALTH, v -> v + 1, "+1 stealth (Khazar's Diary wraith)", null, null));
         }
         boolean isRavnosVampire = optionalCard().map(Card::isVampire).orElse(false)
                 && optionalString(Attributes.CLAN)

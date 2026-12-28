@@ -368,13 +368,13 @@ public final class ActionShard3StubHelpersE {
      */
     public static GameActionDefinitionBuilder epiphanyChoosePartnerPrompt() {
         return GameActionDefinitionBuilder.create("100655:choose_partner")
-                .name("Epiphany: Choose Advanced Version to Merge")
+                .name("Choose Vampire Version to Merge")
                 .use()
                 .allowOutOfTurn()
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
-                        .description("Choose an advanced vampire copy to merge (optional)")
+                        .description("Choose a matching vampire copy to merge (optional)")
                         .entityTypes(EntityType.CARD)
                         .regions(Region.CRYPT, Region.UNCONTROLLED, Region.ASH_HEAP)
                         .selections(0, 1)
@@ -382,7 +382,9 @@ public final class ActionShard3StubHelpersE {
                                 .filter(av.game()::hasView)
                                 .map(id -> av.game().getView(id, ActionView.class))
                                 .map(a -> LibraryCardSupport.parseUuidCsv(
-                                        a.optionalString("epiphanyCandidates").orElse("")))
+                                        a.optionalString(Attributes.MERGE_CANDIDATES)
+                                                .or(() -> a.optionalString("epiphanyCandidates"))
+                                                .orElse("")))
                                 .orElse(List.of()))
                         .build())
                 .evaluate((game, av) -> {

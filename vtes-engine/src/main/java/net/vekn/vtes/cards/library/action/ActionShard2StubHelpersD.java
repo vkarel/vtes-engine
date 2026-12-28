@@ -226,7 +226,48 @@ public final class ActionShard2StubHelpersD {
      * @param host host entity burning to {@link Region#ASH_HEAP}, may be null
      */
     public static void reattachDeathPactOnHostBurnIfApplicable(Game game, View host) {
-        if (game == null || host == null || !isVampire().test(game, host)) {
+        if (game == null || host == null) {
+            return;
+        }
+        // Shell Break (101763) [LSJ 20010627]: applies when ANY attached minion (vampire OR unique ally) burns.
+        List<View> shellBreaks = host.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                        && "101763".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                        && !CardTypes.RETAINER.equalsIgnoreCase(att.get(Card.TYPE)))
+                .toList();
+        for (View sb : shellBreaks) {
+            host.detachView(sb);
+            View creator = sb.optionalId(Attributes.ACTING_MINION)
+                    .filter(game::hasView)
+                    .map(game::getView)
+                    .filter(v -> !v.id().equals(host.id())
+                            && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                            && !v.isAnyContested()
+                            && isVampire().test(game, v)
+                            && !v.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value())
+                    .orElse(null);
+            if (creator == null) {
+                StandardGameActions.burnPermanentToAshHeap(game, sb);
+                continue;
+            }
+            sb.set(Attributes.CONTROLLER, creator.controllerId());
+            sb.set(Card.TYPE, CardTypes.RETAINER);
+            sb.set(Card.SUBTYPE, CardSubtypes.WRAITH);
+            sb.set(Attributes.LIFE, 2);
+            sb.set(Attributes.STARTING_LIFE, 2);
+            sb.set(Attributes.IMMUNE_TO_NON_AGGRAVATED, true);
+            sb.set(Attributes.LOCKED, false);
+            creator.attachView(sb);
+            sb.syncProvidedGameActions();
+            creator.reconcile();
+            if (creator.controllerId() != null && game.hasView(creator.controllerId())) {
+                game.view().player(creator.controllerId()).reconcile();
+            }
+        }
+        if (!isVampire().test(game, host)) {
             return;
         }
         List<View> deathPacts = host.attachedViews().stream()
@@ -439,7 +480,8 @@ public final class ActionShard2StubHelpersD {
                                         && !a.isAnyContested()
                                         && !CombatModifier.isPermanentSuppressed(host.game(), a)
                                         && (id.equals(a.optionalString(Attributes.CARD_ID).orElse(null))
-                                        || "100353".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        || "100353".equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                        || "101625".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
                                         && a.optionalString(Attributes.CLAN).isPresent())
                                 .max(Comparator.comparingInt(a -> a.optionalInteger("clanOverrideSeq", 0)))
                                 .orElse(null);

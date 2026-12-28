@@ -103,6 +103,16 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns {@code true} if this action is an action to steal (take control of) a minion,
+     * used by {@code Sound of a Breaking Oath} ({@code 101837}).
+     *
+     * @return {@code true} if the action steals a minion
+     */
+    default boolean stealsMinion() {
+        return false;
+    }
+
+    /**
      * Returns {@code true} if this action is an action to burn a location (e.g., {@code Arson},
      * {@code Powerbase: Munich}'s burn action), used by location-burn cost modifiers such as
      * {@code Hiram "Hide" DeVries}.
@@ -320,6 +330,28 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns {@code true} if vampires (but not allies or Imbued) may ignore normal prey/predator/
+     * target blocking restrictions when blocking this action (e.g., {@code Lord of Serenity [for]}
+     * {@code 101123}).
+     *
+     * @return {@code true} if vampires ignore blocking restrictions
+     */
+    default boolean vampiresIgnoreBlockingRestrictions() {
+        return false;
+    }
+
+    /**
+     * Returns {@code true} if controllers listed in {@code TARGET_PLAYERS} may attempt to block
+     * in addition to the normally eligible prey/predator blockers (e.g., {@code Inquisition}
+     * {@code 100988}).
+     *
+     * @return {@code true} if multi-target controllers are added to normal blockers
+     */
+    default boolean additiveMultiTargetBlockers() {
+        return false;
+    }
+
+    /**
      * Returns the minimum vampire capacity explicitly required by this action
      * ({@code [LSJ 20080604]}), or {@code 0} if none.
      *
@@ -420,6 +452,7 @@ public interface ActionDefinition {
         private int baseBleed;
         private boolean locksActingMinion = true;
         private boolean putsVampireInPlay;
+        private boolean stealsMinion;
         private boolean burnsLocation;
         private String requiredClan;
         private Set<String> requiredClans = Set.of();
@@ -428,6 +461,8 @@ public interface ActionDefinition {
         private boolean requiresTitled;
         private int requiredMinCapacity;
         private boolean allowsAshHeapTarget;
+        private boolean vampiresIgnoreBlockingRestrictions;
+        private boolean additiveMultiTargetBlockers;
         private Region requiredActorRegion = Region.READY;
         private boolean skipsCombatOnBlock;
         private String referendumDefinitionId;
@@ -757,6 +792,26 @@ public interface ActionDefinition {
         }
 
         /**
+         * Configures whether this action steals (takes control of) a minion.
+         *
+         * @param stealsMinion {@code true} if the action steals a minion
+         * @return this builder
+         */
+        public Builder stealsMinion(boolean stealsMinion) {
+            this.stealsMinion = stealsMinion;
+            return this;
+        }
+
+        /**
+         * Marks this action as an action to steal a minion.
+         *
+         * @return this builder
+         */
+        public Builder stealsMinion() {
+            return stealsMinion(true);
+        }
+
+        /**
          * Configures a dynamic variable (X) blood cost supplier for this action.
          *
          * @param fn function returning the variable blood cost
@@ -958,6 +1013,26 @@ public interface ActionDefinition {
         }
 
         /**
+         * Allows vampires table-wide to ignore normal blocking restrictions against this action.
+         *
+         * @return this builder
+         */
+        public Builder vampiresIgnoreBlockingRestrictions() {
+            this.vampiresIgnoreBlockingRestrictions = true;
+            return this;
+        }
+
+        /**
+         * Includes controllers of multi-target entities in addition to normal prey/predator blockers.
+         *
+         * @return this builder
+         */
+        public Builder additiveMultiTargetBlockers() {
+            this.additiveMultiTargetBlockers = true;
+            return this;
+        }
+
+        /**
          * Builds and returns a new immutable {@link ActionDefinition} instance.
          *
          * @return the constructed action definition
@@ -973,6 +1048,7 @@ public interface ActionDefinition {
             final int bleed = this.baseBleed;
             final boolean locksActor = this.locksActingMinion;
             final boolean putsVampire = this.putsVampireInPlay;
+            final boolean stealsMin = this.stealsMinion;
             final boolean burnsLoc = this.burnsLocation;
             final String reqClan = this.requiredClan;
             final Set<String> reqClans = this.requiredClans;
@@ -981,6 +1057,8 @@ public interface ActionDefinition {
             final boolean reqTitled = this.requiresTitled;
             final int reqMinCap = this.requiredMinCapacity;
             final boolean ashHeapTargetAllowed = this.allowsAshHeapTarget;
+            final boolean vampsIgnoreBlockRestrictions = this.vampiresIgnoreBlockingRestrictions;
+            final boolean additiveMultiBlockers = this.additiveMultiTargetBlockers;
             final String refDefId = this.referendumDefinitionId;
             final BiPredicate<Game, ActionView> directed = this.directedPredicate;
             final ToIntBiFunction<Game, ActionView> dynamicStealth = this.baseStealthFn;
@@ -1034,6 +1112,11 @@ public interface ActionDefinition {
                 @Override
                 public boolean putsVampireInPlay() {
                     return putsVampire;
+                }
+
+                @Override
+                public boolean stealsMinion() {
+                    return stealsMin;
                 }
 
                 @Override
@@ -1173,6 +1256,16 @@ public interface ActionDefinition {
                 @Override
                 public boolean allowsAshHeapTarget() {
                     return ashHeapTargetAllowed;
+                }
+
+                @Override
+                public boolean vampiresIgnoreBlockingRestrictions() {
+                    return vampsIgnoreBlockRestrictions;
+                }
+
+                @Override
+                public boolean additiveMultiTargetBlockers() {
+                    return additiveMultiBlockers;
                 }
 
                 @Override

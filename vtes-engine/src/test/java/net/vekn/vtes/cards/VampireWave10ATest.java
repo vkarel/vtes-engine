@@ -156,7 +156,8 @@ class VampireWave10ATest {
         t.enterMinionPhase(t.alice());
 
         // Allonzo Montoya (200057): +1 stealth on [ser] action (Temptation)
-        t.playFirstUsableAction(t.alice(), allonzo, temptation);
+        t.playCardAction(t.alice(), temptation, 0, allonzo,
+                CardTestHarness.Arg.of(Attributes.TARGET_MINION, bobSabbat.id()));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
 

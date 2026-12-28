@@ -594,6 +594,7 @@ public final class MasterShard1StubHelpersA {
                         .matchSubject(true)
                         .effect((game, trigger, context) -> trigger.source(game)
                                 .filter(card -> card.isInPlay()
+                                        && !card.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
                                         && card.optionalString(Attributes.OPTION).filter(s -> !s.isBlank()).isEmpty())
                                 .ifPresent(card -> {
                                     UUID ctrlId = card.optionalId(Attributes.CONTROLLER).orElse(null);
@@ -609,7 +610,8 @@ public final class MasterShard1StubHelpersA {
                         .subjectScope(TriggerSubjectScope.CONTROLLER)
                         .matchSubject(true)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(View::isInPlay)
+                                .filter(card -> card.isInPlay()
+                                        && !card.optionalBoolean(Attributes.BECAME_VAMPIRE, false))
                                 .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()

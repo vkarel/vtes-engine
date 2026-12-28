@@ -300,6 +300,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
                 : List.of();
         if ((net.vekn.vtes.views.Attributes.TARGET_MINION.equals(name)
                 || net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(name)
+                || net.vekn.vtes.views.Attributes.TARGET_MINIONS.equals(name)
                 || net.vekn.vtes.views.Attributes.TARGET_CARD.equals(name)
                 || net.vekn.vtes.views.Attributes.TARGET_CARD_2.equals(name))
                 && !deduplicated.isEmpty()) {

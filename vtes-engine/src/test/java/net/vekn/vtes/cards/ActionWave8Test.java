@@ -298,7 +298,7 @@ class ActionWave8Test {
 
         t.enterMinionPhase(t.alice());
         // Nosferatu Performance Art: +1 stealth for cap > 5, sends Toreador to torpor (costs 2 blood)
-        t.playAction(t.alice(), "101301", nos, npa, CardTestHarness.Arg.of(Attributes.TARGET_CARD, toreador));
+        t.playAction(t.alice(), "101301", nos, npa, CardTestHarness.Arg.of(Attributes.TARGET_MINION, toreador));
         assertThat(t.currentAction().stealth()).isEqualTo(1);
         t.resolveCurrentActionUnblocked();
         assertThat(toreador.region()).isEqualTo(Region.TORPOR);

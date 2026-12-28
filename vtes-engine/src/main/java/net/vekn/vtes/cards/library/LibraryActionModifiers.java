@@ -192,7 +192,8 @@ public final class LibraryActionModifiers {
                     return 0;
                 }
                 if (preyOnly) {
-                    boolean isPrey = targetPlayer != null && targetPlayer.id().equals(action.actingPlayer().prey().id());
+                    PlayerView prey = action.actingPlayer().prey();
+                    boolean isPrey = targetPlayer != null && prey != null && targetPlayer.id().equals(prey.id());
                     return isPrey ? delta : 0;
                 }
                 return delta;
@@ -307,6 +308,9 @@ public final class LibraryActionModifiers {
             public boolean isBlockingForbidden(
                     Game game, ActionView action, View source, View actor, View candidateBlocker) {
                 return action != null
+                        && source != null
+                        && !source.isInPlay()
+                        && action.sourceCardId().map(source.id()::equals).orElse(false)
                         && action.actionKind() == ActionKind.BLEED
                         && CardRequirements.isAlly().test(game, candidateBlocker);
             }

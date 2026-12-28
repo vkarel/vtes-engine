@@ -198,12 +198,28 @@ public class PlayerView extends View {
                 .map(c -> c.combatHandSizeBonus(id()))
                 .orElse(0)
                 : 0;
+        // Hourglass of the Mind [TEM] (100941): +1 hand size per counter while attached host is ready.
+        int hourglassBonus = game() != null
+                ? game().views()
+                .filter(v -> v.isInPlay()
+                        && !v.isAnyContested()
+                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                        && "100941".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && v.attachedTo()
+                        .filter(h -> h.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && !h.isAnyContested())
+                        .isPresent())
+                .mapToInt(v -> v.optionalInteger(Attributes.COUNTERS, 0))
+                .sum()
+                : 0;
         return Math.max(0, integerValue(Attributes.HAND_SIZE, 0).value()
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0)
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0)
                 + optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0)
                 + bellonaCombatBonus
-                + combatHandBonus);
+                + combatHandBonus
+                + hourglassBonus);
     }
 
     /**

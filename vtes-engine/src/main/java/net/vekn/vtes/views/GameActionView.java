@@ -241,8 +241,34 @@ public class GameActionView extends View {
                                         && player.id().equals(actor.controllerId()))
                                 .isPresent();
                         boolean skidmarkDelay = skidmarkActingNow || skidmarkStartingAction;
+                        // Minor Curse (101220): cards played by attached minion are not replaced until
+                        // end of action ([mal]) or discard phase of that turn ([MAL]).
+                        boolean minorCurseInferior = false;
+                        boolean minorCurseSuperior = false;
+                        View playingSubject = subject().orElse(null);
+                        if (playingSubject != null && playingSubject.isInPlay()) {
+                            for (View att : playingSubject.attachedViews()) {
+                                if (att.isInPlay() && !att.isAnyContested()
+                                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
+                                        && "101220".equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+                                    if (Attributes.EFFECT_LEVEL_SUPERIOR.equals(
+                                            att.optionalString(Attributes.EFFECT_LEVEL).orElse(null))) {
+                                        minorCurseSuperior = true;
+                                    } else {
+                                        minorCurseInferior = true;
+                                    }
+                                }
+                            }
+                        }
+                        if (minorCurseSuperior && !delayed) {
+                            player.addDelayedReplacement(Phase.DISCARD, drawCtx);
+                            set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
+                            set(Attributes.MINOR_CURSE_DISCARD_DELAY, true);
+                            delayed = true;
+                        }
                         if (this.definition.delayReplacementAfterAction()
                                 || skidmarkDelay
+                                || minorCurseInferior
                                 || (actionType() == GameActionType.REACTION
                                 && game().view().currentAction()
                                 .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
@@ -667,10 +693,15 @@ public class GameActionView extends View {
         UUID playedCardId = optionalId(Attributes.PLAYED_FROM_HAND_CARD).orElse(null);
         if (controller() instanceof PlayerView player) {
             boolean hadDelayed = false;
-            if (optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)
-                    && definition().delayedReplacementUntil() != null) {
-                player.removeDelayedReplacement(definition().delayedReplacementUntil(), playedCardId);
-                hadDelayed = true;
+            if (optionalBoolean(Attributes.DELAYED_REPLACEMENT_ADDED, false)) {
+                Phase until = definition().delayedReplacementUntil();
+                if (until == null && optionalBoolean(Attributes.MINOR_CURSE_DISCARD_DELAY, false)) {
+                    until = Phase.DISCARD;
+                }
+                if (until != null) {
+                    player.removeDelayedReplacement(until, playedCardId);
+                    hadDelayed = true;
+                }
             }
             if (optionalBoolean(Attributes.DELAYED_END_OF_TURN_REPLACEMENT_ADDED, false)) {
                 player.removeDelayedEndOfTurnReplacement(playedCardId);

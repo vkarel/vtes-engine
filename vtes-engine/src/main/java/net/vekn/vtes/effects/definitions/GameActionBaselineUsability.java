@@ -161,7 +161,9 @@ final class GameActionBaselineUsability {
         String cardId = config.rawCardId();
         String actionId = config.id();
         ActionDefinition actionDef = config.actionDefinition();
-        String actionKey = cardId != null && !cardId.isBlank() ? cardId : actionId;
+        String actionKey = (config.inPlayProvidedAbility() || (actionId != null && actionId.contains(":")))
+                ? actionId
+                : (cardId != null && !cardId.isBlank() ? cardId : actionId);
         BiPredicate<Game, View> base = CardRequirements.allOf(
                 CardRequirements.inPhase(Phase.MINION),
                 CardRequirements.inWindow(GameWindow.MINION_PHASE_ACTION),
@@ -177,7 +179,19 @@ final class GameActionBaselineUsability {
                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty(),
                 (game, subject) -> subject == null
                         || (!subject.optionalCard().map(Card::cannotAct).orElse(false)
-                        && !subject.booleanValue(Attributes.CANNOT_ACT, false).value()),
+                        && !subject.booleanValue(Attributes.CANNOT_ACT, false).value()
+                        && !ActionView.isLegionFledglingRestricted(game, subject)
+                        && (!subject.booleanValue(Attributes.CANNOT_PERFORM_NON_HUNT_ACTIONS, false).value()
+                        || StandardGameActions.HUNT.equals(actionId)
+                        || (actionDef != null && actionDef.actionKind() == ActionKind.HUNT))
+                        && (!subject.booleanValue(Attributes.CANNOT_PERFORM_DIRECTED_ACTIONS, false).value()
+                        || actionDef == null
+                        || !actionDef.isDirected(game, null))
+                        && (!subject.booleanValue(Attributes.CANNOT_PLAY_ACTION_CARDS, false).value()
+                        || config.inPlayProvidedAbility()
+                        || cardId == null
+                        || cardId.isBlank()
+                        || !isPureActionCard(game, cardId))),
                 (game, subject) -> !isActionProhibitedThisTurn(game, subject, actionKey, actionDef),
                 (game, subject) -> ActionModifier.actionDefinitionProhibitionReason(game, subject, actionId).isEmpty());
         if ((actionDef != null && actionDef.actionKind() == ActionKind.BLEED)
@@ -214,7 +228,10 @@ final class GameActionBaselineUsability {
                         || !subject.booleanValue(Attributes.CANNOT_HUNT, false).value());
             }
         }
-        if (StandardGameActions.RESCUE_SELF.equals(actionId)) {
+        if (StandardGameActions.RESCUE_SELF.equals(actionId)
+                || (actionDef != null
+                && actionDef.actionKind() == ActionKind.RESCUE
+                && actionDef.requiredActorRegion() == Region.TORPOR)) {
             base = base.and((game, subject) -> subject == null
                     || !subject.booleanValue(Attributes.CANNOT_RESCUE_SELF, false).value());
         }
@@ -1085,6 +1102,30 @@ final class GameActionBaselineUsability {
             return type.contains("Power") && actionType == GameActionType.REACTION;
         } catch (NoSuchElementException ignored) {
             return actionType == GameActionType.REACTION && !isReflex;
+        }
+    }
+
+    private static boolean isPureActionCard(Game game, String cardId) {
+        if (cardId == null || cardId.isBlank() || game == null || game.cards() == null) {
+            return false;
+        }
+        try {
+            Card card = game.cards().byId(cardId);
+            if (card == null || card.isCrypt()) {
+                return false;
+            }
+            String type = card.get(Card.TYPE);
+            if (type == null || type.isBlank()) {
+                return false;
+            }
+            for (String token : type.split("/")) {
+                if ("Action".equalsIgnoreCase(token.trim())) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (NoSuchElementException ignored) {
+            return false;
         }
     }
 }

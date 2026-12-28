@@ -174,7 +174,7 @@ public final class ClientStateSerializer {
                     }
                 }
             }
-            boolean privatelyPeekedCard = region == Region.HAND
+            boolean privatelyPeekedCard = (region == Region.HAND || region == Region.LIBRARY)
                     && viewerPlayerId != null
                     && viewerPlayerId.equals(view.optionalId(Attributes.PRIVATE_PEEK_VIEWER).orElse(null));
             if (isVisibleToViewer(game, type, region, controllerId, viewerPlayerId) || privatelyPeekedCard) {
@@ -1634,6 +1634,7 @@ public final class ClientStateSerializer {
             case LIBRARY, CRYPT, GAME -> false;
             case HAND -> (viewerPlayerId != null && viewerPlayerId.equals(controllerId))
                     || isHandOpenInCombat(game, controllerId)
+                    || isHandOpenByRevelations(game, controllerId)
                     || isHandPrivatelyRevealedToViewer(game, controllerId, viewerPlayerId);
             case AS_IS_PLAYED, UNCONTROLLED, ASH_HEAP, REMOVED, RESEARCH, READY, TORPOR, INCAPACITATED, IN_PLAY,
                  CONTESTED -> true;
@@ -1644,10 +1645,32 @@ public final class ClientStateSerializer {
         if (game == null || controllerId == null || viewerPlayerId == null) {
             return false;
         }
+        // Pulse of the Canaille [aus] (101517): viewer may look at all Methuselahs' hands this turn.
+        if (game.hasView(viewerPlayerId)) {
+            View viewer = game.getView(viewerPlayerId);
+            if (viewer.optionalBoolean(Attributes.PEEK_ALL_HANDS_THIS_TURN, false)) {
+                return true;
+            }
+            if (controllerId.equals(viewer.optionalId(Attributes.PEEKED_HAND_PLAYER_ID).orElse(null))) {
+                return true;
+            }
+        }
         return game.views()
                 .anyMatch(v -> v.isInPlay()
                         && viewerPlayerId.equals(v.optionalId(Attributes.PRIVATE_PEEK_VIEWER).orElse(null))
                         && controllerId.equals(v.optionalId(Attributes.PRIVATE_PEEK_HAND_TARGET).orElse(null)));
+    }
+
+    private static boolean isHandOpenByRevelations(Game game, UUID controllerId) {
+        if (game == null || controllerId == null) {
+            return false;
+        }
+        return game.views().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                && "101627".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                && Attributes.EFFECT_LEVEL_SUPERIOR.equals(v.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
+                && controllerId.equals(game.view().player(v.controllerId()).preyId()));
     }
 
     private static boolean isHandOpenInCombat(Game game, UUID controllerId) {

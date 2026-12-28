@@ -1032,7 +1032,8 @@ public final class ActionCardsCtoD {
                                         && !a.isAnyContested()
                                         && !CombatModifier.isPermanentSuppressed(host.game(), a)
                                         && (id.equals(a.optionalString(Attributes.CARD_ID).orElse(null))
-                                        || "100527".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        || "100527".equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                        || "101625".equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
                                         && a.optionalString(Attributes.CLAN).isPresent())
                                 .max(Comparator.comparingInt(a -> a.optionalInteger("clanOverrideSeq", 0)))
                                 .orElse(null);
