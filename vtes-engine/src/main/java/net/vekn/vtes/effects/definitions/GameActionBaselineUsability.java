@@ -91,6 +91,7 @@ final class GameActionBaselineUsability {
             cancelBase = cancelBase.and((game, subject) -> subject == null
                     || !isReactionCardPlay(game, cardId, actionType, false)
                     || (!TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS)
+                    && !subject.booleanValue(Attributes.CANNOT_PLAY_REACTION_CARDS, false).value()
                     && !ActionView.isBlindSpotForbiddenAgainstCurrentActor(game, subject)));
             if (cardId != null && !cardId.isBlank()) {
                 cancelBase = cancelBase.and((game, subject) -> !isReactionCardPlay(game, cardId, actionType, false)
@@ -441,6 +442,7 @@ final class GameActionBaselineUsability {
         base = base.and((game, subject) -> subject == null
                 || !isReactionCardPlay(game, cardId, actionType, isReflex)
                 || (!TimedMinionRestrictions.hasRestriction(subject, MinionRestriction.CANNOT_PLAY_REACTION_CARDS)
+                && !subject.booleanValue(Attributes.CANNOT_PLAY_REACTION_CARDS, false).value()
                 && !ActionView.isBlindSpotForbiddenAgainstCurrentActor(game, subject)
                 && !ActionModifier.isReactionCardForbidden(game, subject)));
         if (!wakesSubject && !postBlock && !config.usableByLockedMinion()) {

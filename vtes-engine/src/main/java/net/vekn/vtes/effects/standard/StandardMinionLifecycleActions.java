@@ -2259,6 +2259,10 @@ public final class StandardMinionLifecycleActions {
                 .filter(a -> a.optionalBoolean(Attributes.STEALING_YEARS_ANARCH_BONUS_VOTE, false))
                 .ifPresent(a -> referendum.set(Attributes.STEALING_YEARS_ANARCH_BONUS_VOTE, true));
         game.view().currentAction()
+                .flatMap(a -> a.optionalString(Attributes.BLOOD_HUNT_FOR_VOTES_ALLOWED_CLANS))
+                .filter(s -> !s.isBlank())
+                .ifPresent(clans -> referendum.set(Attributes.BLOOD_HUNT_FOR_VOTES_ALLOWED_CLANS, clans));
+        game.view().currentAction()
                 .map(a -> a.optionalInteger(Attributes.BLOOD_HUNT_ACTOR_BONUS_VOTES, 0))
                 .filter(bonus -> bonus > 0)
                 .ifPresent(bonus -> {

@@ -985,7 +985,9 @@ public final class ActionModifierReactionHelpers {
                     continue;
                 }
                 game.views()
-                        .filter(v -> failedId.equals(v.id()) && v.isInPlay() && !v.isContested())
+                        .filter(v -> failedId.equals(v.id()) && v.isInPlay() && !v.isContested()
+                                // [LSJ 20100210]: Unleash Hell's Fury is not locked if Faceless Night was played.
+                                && !"102076".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
                         .findFirst()
                         .ifPresent(v -> v.set(Attributes.LOCKED, true));
             }

@@ -5274,4 +5274,57 @@ public interface Attributes {
      * burn-to-make-unblockable has already been offered for this action declaration.
      */
     String SUNRISE_SERVICE_PROMPTED = MarkerLifetime.ACTION_END.key("sunriseServicePrompted");
+
+    /**
+     * Evaluated boolean attribute forbidding a minion from using equipment (strikes, maneuvers,
+     * presses, prevention, attribute effects, and equipment actions) while allowing already-equipped
+     * equipment to remain attached unburned (e.g., {@code The Wildebeest} {@code 102181}).
+     */
+    String CANNOT_USE_EQUIPMENT = "cannotUseEquipment";
+
+    /**
+     * Evaluated boolean attribute forbidding a minion from having retainers (e.g.,
+     * {@code The Wildebeest} {@code 102181}).
+     */
+    String CANNOT_HAVE_RETAINERS = "cannotHaveRetainers";
+
+    /**
+     * Prompt-scoped boolean flag on a peeking {@link PlayerView} granting temporary private
+     * visibility of all non-ousted Methuselahs' hands during a resolution follow-up prompt
+     * (e.g., {@code Vaticination} {@code 102093}, cleared before replacement draw per
+     * {@code [PIB 20121031]} without clobbering {@link #PEEK_ALL_HANDS_THIS_TURN}).
+     */
+    String PEEK_ALL_HANDS_PROMPT = "peekAllHandsPrompt";
+
+    /**
+     * Comma-separated clan names on a Blood Hunt {@link ReferendumView} restricting which
+     * vampires may cast votes or ballots in favor of that Blood Hunt (e.g.,
+     * {@code Warding the Beast [VAL]} {@code 102146}: {@code "Baali,Tremere,Tremere antitribu"}).
+     */
+    String BLOOD_HUNT_FOR_VOTES_ALLOWED_CLANS = "bloodHuntForVotesAllowedClans";
+
+    /**
+     * Transient UUID of an attached {@code Will of the Council} ({@code 102182}) card burned when
+     * a Primogen plays a card requiring a Prince as if they were a Prince.
+     */
+    String WILL_OF_THE_COUNCIL_PRINCE_OVERRIDE = "willOfTheCouncilPrinceOverride";
+
+    /**
+     * Transient boolean marker on an in-play {@code Unleash Hell's Fury} ({@code 102076}) while it
+     * is acting as a virtual 9-capacity 0-blood infernal vampire blocker during a block attempt.
+     */
+    String UNLEASH_HELLS_FURY_BLOCKER = MarkerLifetime.ACTION_END.key("unleashHellsFuryBlocker");
+
+    /**
+     * Counter on a {@link PlayerView} tracking how many {@code Web of Knives Recruit} ({@code 102165})
+     * cards have burned a training counter during the current unlock phase (max 2 per unlock phase).
+     */
+    String WEB_OF_KNIVES_BURNED_THIS_UNLOCK = MarkerLifetime.UNLOCK_PHASE_BEGIN_CONTROLLER
+            .key("webOfKnivesBurnedThisUnlock");
+
+    /**
+     * UUID of the acting vampire who placed {@code Unburdening the Bestial Soul [OBE]}
+     * ({@code 102056}) on an attached minion (used during the host's unlock-phase upkeep).
+     */
+    String UNBURDENING_CASTER_ID = "unburdeningCasterId";
 }

@@ -33,7 +33,8 @@ public final class CombatStateSupport {
             View minion = game.getView(minionId);
             if ("102326".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
                     || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
-                    || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()) {
+                    || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                    || minion.booleanValue(Attributes.CANNOT_USE_EQUIPMENT, false).value()) {
                 return true;
             }
         }

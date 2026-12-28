@@ -92,7 +92,7 @@ public final class LibraryCardSupport {
      */
     public static List<UUID> ashHeapLibraryCardIds(Game game, UUID playerId) {
         return game.view().player(playerId).ashHeap().stream()
-                .filter(c -> c.optionalCard().map(card -> !card.isVampire()).orElse(false))
+                .filter(c -> c.optionalCard().map(card -> !card.isCrypt()).orElse(false))
                 .map(View::id)
                 .toList();
     }
@@ -413,7 +413,8 @@ public final class LibraryCardSupport {
                 .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
                 .orElse(false);
         return !isNonLocationEquipment
-                || !subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value();
+                || (!subject.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                && !subject.booleanValue(Attributes.CANNOT_USE_EQUIPMENT, false).value());
     }
 
     /**
@@ -709,8 +710,17 @@ public final class LibraryCardSupport {
                         }
                     }
                     if (chosen != null) {
+                        PlayerView ctrl = action.actingPlayer();
+                        chosen.set(Attributes.CONTROLLER, actingPlayerId);
+                        chosen.set(Attributes.INDEX, ctrl.hand().size());
                         chosen.moveTo(Region.HAND);
-                        action.actingPlayer().reconcile();
+                        ctrl.reconcile();
+                        if (ctrl.hand().size() > ctrl.effectiveHandSize()) {
+                            ctrl.set(Attributes.FRAGMENT_DISCARD_PENDING, true);
+                        }
+                        game.view().appendCurrentActionLogDetail(
+                                "Retrieved " + chosen.optionalCard().map(Card::name).orElse("library card")
+                                        + " from ash heap to hand");
                     }
                 });
     }
@@ -825,6 +835,7 @@ public final class LibraryCardSupport {
         String cardDefId = card.optionalString(Attributes.CARD_ID).orElse(null);
         boolean forbidden = ((isEquip || isRetainer)
                 && newHost.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value())
+                || (isRetainer && newHost.booleanValue(Attributes.CANNOT_HAVE_RETAINERS, false).value())
                 || forbiddenByAnachronism
                 || (isEquip && !isLocation
                 && (newHost.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()

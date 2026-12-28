@@ -136,7 +136,8 @@ final class AttributeEffectPipeline {
         }
         CHECKING_EQUIP_FORBIDDEN.set(Boolean.TRUE);
         try {
-            if (host.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()) {
+            if (host.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                    || host.booleanValue(Attributes.CANNOT_USE_EQUIPMENT, false).value()) {
                 return true;
             }
             Game game = owner.game();

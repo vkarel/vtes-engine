@@ -113,6 +113,17 @@ public interface ActionDefinition {
     }
 
     /**
+     * Returns {@code true} if this action adds/moves blood onto an uncontrolled vampire and is
+     * therefore affected by {@code Blood Cult Awareness Network} ({@code 100198}, per
+     * {@code [ANK 20240118-2]} / {@code [LSJ 20060414]}) without implying Sterile prohibition.
+     *
+     * @return {@code true} if affected by Blood Cult Awareness Network
+     */
+    default boolean affectsUncontrolledVampire() {
+        return putsVampireInPlay();
+    }
+
+    /**
      * Returns {@code true} if this action is an action to burn a location (e.g., {@code Arson},
      * {@code Powerbase: Munich}'s burn action), used by location-burn cost modifiers such as
      * {@code Hiram "Hide" DeVries}.
@@ -453,6 +464,7 @@ public interface ActionDefinition {
         private boolean locksActingMinion = true;
         private boolean putsVampireInPlay;
         private boolean stealsMinion;
+        private boolean affectsUncontrolledVampire;
         private boolean burnsLocation;
         private String requiredClan;
         private Set<String> requiredClans = Set.of();
@@ -1013,6 +1025,18 @@ public interface ActionDefinition {
         }
 
         /**
+         * Marks this action as affecting an uncontrolled vampire (recognized by
+         * {@code Blood Cult Awareness Network} per {@code [ANK 20240118-2]} without implying
+         * Sterile prohibition).
+         *
+         * @return this builder
+         */
+        public Builder affectsUncontrolledVampire() {
+            this.affectsUncontrolledVampire = true;
+            return this;
+        }
+
+        /**
          * Allows vampires table-wide to ignore normal blocking restrictions against this action.
          *
          * @return this builder
@@ -1049,6 +1073,7 @@ public interface ActionDefinition {
             final boolean locksActor = this.locksActingMinion;
             final boolean putsVampire = this.putsVampireInPlay;
             final boolean stealsMin = this.stealsMinion;
+            final boolean affectsUncVamp = this.affectsUncontrolledVampire;
             final boolean burnsLoc = this.burnsLocation;
             final String reqClan = this.requiredClan;
             final Set<String> reqClans = this.requiredClans;
@@ -1117,6 +1142,11 @@ public interface ActionDefinition {
                 @Override
                 public boolean stealsMinion() {
                     return stealsMin;
+                }
+
+                @Override
+                public boolean affectsUncontrolledVampire() {
+                    return affectsUncVamp || putsVampire;
                 }
 
                 @Override

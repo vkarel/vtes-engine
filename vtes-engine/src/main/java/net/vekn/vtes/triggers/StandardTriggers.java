@@ -493,7 +493,7 @@ public final class StandardTriggers {
                         if (v.optionalBoolean(Attributes.UNLOCK_AT_END_OF_TURN, false)) {
                             v.set(Attributes.UNLOCK_AT_END_OF_TURN, (String) null);
                             Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
-                            if (r == Region.READY || r == Region.TORPOR) {
+                            if (!v.isAnyContested() && (r == Region.READY || r == Region.TORPOR)) {
                                 v.set(Attributes.LOCKED, false);
                             }
                         }

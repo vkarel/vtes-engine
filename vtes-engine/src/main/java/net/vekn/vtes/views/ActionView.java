@@ -1686,13 +1686,21 @@ public class ActionView extends View {
                 && "101879".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
             strainedPenalty = -1;
         }
+        int bcanPenalty = 0;
+        if (definition().affectsUncontrolledVampire()
+                && game().views().anyMatch(v -> v.isInPlay()
+                && !v.isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                && "100198".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+            bcanPenalty = -1;
+        }
         int hexapedBonus = hexapedLinkBonus(actor);
         int aaronEquipStealth = actionKind() == ActionKind.EQUIP
                 && sourceCard().map(c -> c.optionalBoolean(Attributes.AARON_STORED_EQUIPMENT, false)).orElse(false)
                 ? 1
                 : 0;
         return inherentStealth + actionStealth + minionStealth + turnStealth + putVampStealth
-                + modifierStealth + strainedPenalty + hexapedBonus + aaronEquipStealth;
+                + modifierStealth + strainedPenalty + bcanPenalty + hexapedBonus + aaronEquipStealth;
     }
 
     private int hexapedLinkBonus(View actor) {
@@ -1736,7 +1744,8 @@ public class ActionView extends View {
         }
         View blockerView = blocker.get();
         View actorView = actingMinion();
-        int blockerIntercept = blockerView.integerValue(Attributes.INTERCEPT, 0).value();
+        int blockerIntercept = blockerView.integerValue(Attributes.INTERCEPT, 0).value()
+                + (blockerView.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false) ? 2 : 0);
         int actionIntercept = integerValue(Attributes.INTERCEPT, 0).value();
         int actorModifierIntercept = ActionModifier.actorInterceptDelta(game(), this, actorView, blockerView);
         int blockerModifierIntercept = ActionModifier.blockerInterceptDelta(game(), this, actorView, blockerView)
@@ -2203,10 +2212,13 @@ public class ActionView extends View {
         }
         View blocker = blockerOpt.get();
         Region blockerRegion = blocker.optionalEnum(Attributes.REGION, Region.class, null);
-        boolean validReady = blockerRegion == Region.READY
+        boolean unleashVirtual = blocker.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false)
+                && isUnleashHellsFuryVirtualBlocker(game(), blocker);
+        boolean validReady = unleashVirtual
+                || (blockerRegion == Region.READY
                 && !blocker.isAnyContested()
                 && (net.vekn.vtes.cards.CardRequirements.isReadyToReact().test(game(), blocker)
-                || canBlockLockedWithoutWake(game(), this, blocker));
+                || canBlockLockedWithoutWake(game(), this, blocker)));
         if (!isBlockingForbidden(blocker) && validReady) {
             return false;
         }
@@ -2380,38 +2392,59 @@ public class ActionView extends View {
                 "Cannot declare block from reaction outside SELECT_BLOCKERS");
         context.require(() -> blockingMinionId().isEmpty(),
                 "Another minion is already declared as blocking");
-        context.require(() -> CardRequirements.isMinion().test(game(), minion)
-                        && CardRequirements.isReady().test(game(), minion),
+        boolean unleashVirtualBlocker = isUnleashHellsFuryVirtualBlocker(game(), minion);
+        context.require(() -> unleashVirtualBlocker
+                        || (CardRequirements.isMinion().test(game(), minion)
+                        && CardRequirements.isReady().test(game(), minion)),
                 "Blocking minion must be ready");
         UUID controllerId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
         context.require(() -> controllerId != null && !controllerId.equals(actingPlayerId()),
                 "Acting player cannot block own action");
         context.require(() -> !hasDeclinedBlocks(controllerId),
                 "Player already declined to block this action");
-        if (triggeringEffect != null && triggeringEffect.definition().ignoresBlockingRestrictions()) {
-            context.require(() -> isCrossTableBlockWindowOpen() && !isNormalBlockingPlayer(controllerId),
-                    "Cross-table block reaction is only allowed outside normal blocks");
-        } else {
-            context.require(() -> Optional.of(controllerId).equals(currentBlockingPlayerId())
-                            || (isCrossTableBlockWindowOpen() && allowsPassiveCrossTableBlock(minion)),
-                    "Player does not have the opportunity to block");
+        if (unleashVirtualBlocker) {
+            minion.set(Attributes.UNLEASH_HELLS_FURY_BLOCKER, true);
         }
-        context.require(() -> !hasAttemptedBlock(minion.id()),
-                "Minion already attempted to block this action");
-        context.require(() -> !isBlockingForbidden(minion),
-                "Minion is forbidden from blocking this action");
-        context.require(() -> !(StandardGameActions.CARD_PROPAGANDA.equals(optionalCardId().orElse(null))
-                        && CardRequirements.isTitled().test(game(), minion)),
-                "Titled vampires cannot block Propaganda");
-        context.require(() -> canMinionPayBlockAttemptCosts(minion),
-                "Minion cannot pay block attempt cost");
-        activateBlock(minion, triggeringEffect);
+        try {
+            if (triggeringEffect != null && triggeringEffect.definition().ignoresBlockingRestrictions()) {
+                context.require(() -> isCrossTableBlockWindowOpen() && !isNormalBlockingPlayer(controllerId),
+                        "Cross-table block reaction is only allowed outside normal blocks");
+            } else {
+                context.require(() -> Optional.of(controllerId).equals(currentBlockingPlayerId())
+                                || (isCrossTableBlockWindowOpen() && allowsPassiveCrossTableBlock(minion)),
+                        "Player does not have the opportunity to block");
+            }
+            context.require(() -> !hasAttemptedBlock(minion.id()),
+                    "Minion already attempted to block this action");
+            context.require(() -> !isBlockingForbidden(minion),
+                    "Minion is forbidden from blocking this action");
+            context.require(() -> !(StandardGameActions.CARD_PROPAGANDA.equals(optionalCardId().orElse(null))
+                            && CardRequirements.isTitled().test(game(), minion)),
+                    "Titled vampires cannot block Propaganda");
+            context.require(() -> canMinionPayBlockAttemptCosts(minion),
+                    "Minion cannot pay block attempt cost");
+            activateBlock(minion, triggeringEffect);
+        } catch (RuntimeException ex) {
+            if (unleashVirtualBlocker) {
+                minion.set(Attributes.UNLEASH_HELLS_FURY_BLOCKER, (String) null);
+            }
+            throw ex;
+        }
         context.leave();
+    }
+
+    private static boolean isUnleashHellsFuryVirtualBlocker(Game game, View view) {
+        return view != null && view.isInPlay()
+                && !view.isAnyContested()
+                && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, view))
+                && "102076".equals(view.optionalString(Attributes.CARD_ID).orElse(null));
     }
 
     private void activateBlock(View minion, ActionEffectView triggeringEffect) {
         payBlockAttemptCosts(minion);
-        if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+        boolean unleashActive = minion.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false);
+        if (unleashActive ? !minion.isInPlay()
+                : minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
             returnFromFailedBlock(minion.id());
             return;
         }
@@ -2583,6 +2616,8 @@ public class ActionView extends View {
             return false;
         }
         String kind = costSpec.split(":", 2)[0].trim();
+        boolean isVampOrVirtual = CardRequirements.isVampire().test(game(), minion)
+                || isUnleashHellsFuryVirtualBlocker(game(), minion);
         if ("BLOOD_NO_OBL".equals(kind)) {
             return !CardRequirements.hasDiscipline("obl").test(game(), minion);
         }
@@ -2590,7 +2625,7 @@ public class ActionView extends View {
             return !CardRequirements.hasDiscipline("obt").test(game(), minion);
         }
         if ("VAMPIRE_BLOOD".equals(kind)) {
-            return CardRequirements.isVampire().test(game(), minion);
+            return isVampOrVirtual;
         }
         return "BLOOD_OR_LIFE".equals(kind) || "BLOOD".equals(kind);
     }
@@ -2610,13 +2645,15 @@ public class ActionView extends View {
         String[] parts = costSpec.split(":", 2);
         String kind = parts[0].trim();
         int amount = parts.length == 2 ? Integer.parseInt(parts[1].trim()) : 1;
+        boolean isVampOrVirtual = CardRequirements.isVampire().test(game(), minion)
+                || isUnleashHellsFuryVirtualBlocker(game(), minion);
         if ("BLOOD_NO_OBL".equals(kind) || "BLOOD_NO_OBT".equals(kind)
                 || "BLOOD".equals(kind) || "VAMPIRE_BLOOD".equals(kind)) {
-            return CardRequirements.isVampire().test(game(), minion)
+            return isVampOrVirtual
                     && minion.optionalInteger(Attributes.BLOOD, 0) >= amount;
         }
         if ("BLOOD_OR_LIFE".equals(kind)) {
-            if (CardRequirements.isVampire().test(game(), minion)) {
+            if (isVampOrVirtual) {
                 return minion.optionalInteger(Attributes.BLOOD, 0) >= amount;
             }
             return minion.optionalInteger(Attributes.LIFE, 0) >= amount;
@@ -2752,6 +2789,7 @@ public class ActionView extends View {
      */
     public void withdrawBlockForUnpaidCost() {
         UUID blockerControllerId = currentBlockingPlayerId().orElseGet(this::actingPlayerId);
+        blockingMinion().ifPresent(b -> b.set(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false));
         set(Attributes.BLOCKING_MINION, (UUID) null);
         set(Attributes.ACTION_STEP, ActionState.SELECT_BLOCKERS);
         set(Attributes.CONSECUTIVE_PASSES, 0);
@@ -2784,6 +2822,7 @@ public class ActionView extends View {
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
 
+        blockingMinion().ifPresent(b -> b.set(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false));
         blockingMinionId().ifPresent(this::addAttemptedBlocker);
         set(Attributes.BLOCKING_MINION, (UUID) null);
         addDeclinedBlockPlayer(playerId);
@@ -2912,6 +2951,22 @@ public class ActionView extends View {
         // blocking minion's controller before block resolution (before ACTION_BLOCKED window opens),
         // delaying their replacement until after this action.
         applyTruthOfBloodBeforeBlock(game(), this, blockingPlayerId);
+        // Unleash Hell's Fury (102076) [ANK 20210627] [LSJ 20100301] [ANK 20220116]:
+        // immediately before ACTION_BLOCKED opens, inflict 1 unpreventable environmental
+        // aggravated damage to acting minion, burn Unleash Hell's Fury, and skip combat —
+        // while still opening ACTION_BLOCKED so Change of Target etc. can be played after.
+        if (blockerBeforeBlock != null
+                && blockerBeforeBlock.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false)) {
+            blockerBeforeBlock.set(Attributes.UNLEASH_HELLS_FURY_BLOCKER, (String) null);
+            net.vekn.vtes.effects.standard.MinionActionResolvers.inflictNonCombatDamage(
+                    game(), blockerBeforeBlock, actor, 1, true);
+            if (blockerBeforeBlock.isInPlay()) {
+                StandardGameActions.burnPermanentToAshHeap(game(), blockerBeforeBlock);
+            }
+            set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
+            game().view().appendCurrentActionLogDetail(
+                    "Unleash Hell's Fury inflicted 1 unpreventable environmental aggravated damage and burned");
+        }
         List<UUID> order = impulseOrder();
         if (order.size() <= 1 || blockingPlayerId.equals(actingPlayerId())) {
             enterResolving(ActionOutcome.BLOCKED);
@@ -4119,6 +4174,12 @@ public class ActionView extends View {
     }
 
     private void returnFromFailedBlock(UUID blockerId, boolean failedAttempt) {
+        if (blockerId != null && game().hasView(blockerId)) {
+            View blocker = game().getView(blockerId);
+            if (blocker.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false)) {
+                blocker.set(Attributes.UNLEASH_HELLS_FURY_BLOCKER, (String) null);
+            }
+        }
         if (failedAttempt && blockerId != null) {
             dispatchImmediateTriggers(game(), TriggerContext.blockFailed(id(), blockerId));
         }

@@ -1,6 +1,7 @@
 package net.vekn.vtes.views;
 
 import net.vekn.vtes.Game;
+import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.DrawContext;
 import net.vekn.vtes.effects.arguments.*;
@@ -166,6 +167,24 @@ public class GameActionView extends View {
                             set("playedAsIfFromHand", true);
                         }
                     }
+                    // Will of the Council (102182): if a ready Primogen without actual Prince title
+                    // plays a card that requires a Prince by burning attached Will of the Council,
+                    // burn Will of the Council now.
+                    subject().ifPresent(subj -> {
+                        if (CardRequirements.hasTitle(Title.PRIMOGEN).test(game(), subj)
+                                && !CardRequirements.hasActualTitle(Title.PRINCE).test(game(), subj)) {
+                            CardRequirements.findAttachedWillOfTheCouncil(game(), subj).ifPresent(wotc -> {
+                                if (!CardRequirements.evaluateWithoutWillOfTheCouncil(
+                                        () -> definition().isAssignable(game(), subj))) {
+                                    net.vekn.vtes.effects.standard.StandardGameActions
+                                            .burnPermanentToAshHeap(game(), wotc);
+                                    game().view().appendActionLogDetail(
+                                            optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                                            "burned Will of the Council to play card as a Prince");
+                                }
+                            });
+                        }
+                    });
                     if (actionType() == GameActionType.MASTER && controller() instanceof PlayerView player) {
                         boolean outOfMasterPhase = !player.id().equals(game().view().activePlayerId())
                                 || game().view().phase() != net.vekn.vtes.enums.Phase.MASTER;

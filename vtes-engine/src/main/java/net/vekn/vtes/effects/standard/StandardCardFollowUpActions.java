@@ -13,8 +13,10 @@ import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
 import net.vekn.vtes.exceptions.EngineNoSuchElementException;
 import net.vekn.vtes.exceptions.TraceContext;
+import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
+import net.vekn.vtes.triggers.TriggerType;
 import net.vekn.vtes.views.*;
 
 import java.util.*;
@@ -1082,14 +1084,18 @@ public final class StandardCardFollowUpActions {
         }
         card.set(Attributes.CONTROLLER, player.id());
         card.set(Attributes.BECAME_VAMPIRE, true);
+        card.set(Attributes.NON_CONTESTING, true);
         card.set(Attributes.CAPACITY, 1);
         card.set(Attributes.BLOOD, 0);
         card.set(Attributes.LOCKED, false);
         card.set(Attributes.CLAN, "Ministry");
+        card.set(Attributes.MANDATORY_HUNT_THIS_TURN, true);
         card.moveTo(Region.READY);
+        card.syncProvidedGameActions();
+        game.view().fireTriggersNow(TriggerContext.of(TriggerType.CARD_ENTER_PLAY, card.id()));
         player.reconcile();
         game.reconcile();
-        game.view().appendCurrentActionLogDetail("entered play as 1-cap Ministry vampire");
+        game.view().appendCurrentActionLogDetail("entered play as 1-cap Ministry vampire (must hunt this turn)");
 
         boolean hasDisciplineChoice = game.views().anyMatch(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
                 && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
@@ -1137,17 +1143,31 @@ public final class StandardCardFollowUpActions {
                             .filter(game::hasView)
                             .map(game::getView)
                             .orElse(null);
-                    if (newVamp != null && player != null && discCard != null) {
-                        boolean fromLibrary = discCard.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY;
-                        discCard.set(Attributes.CONTROLLER, player.id());
-                        discCard.set(Attributes.LOCKED, false);
-                        discCard.moveTo(Region.IN_PLAY);
-                        newVamp.attachView(discCard);
-                        newVamp.reconcile();
-                        player.reconcile();
-                        if (fromLibrary) {
-                            shuffleLibrary(player);
+                    boolean hadLibrary = player != null && !player.library().isEmpty();
+                    boolean attachedFromLibrary = false;
+                    if (newVamp != null && player != null && discCard != null
+                            && newVamp.isInPlay() && !newVamp.isAnyContested()
+                            && player.id().equals(discCard.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && isDisciplineCard(discCard)) {
+                        Region srcRegion = discCard.optionalEnum(Attributes.REGION, Region.class, null);
+                        if (srcRegion == Region.LIBRARY || srcRegion == Region.HAND || srcRegion == Region.ASH_HEAP) {
+                            attachedFromLibrary = srcRegion == Region.LIBRARY;
+                            discCard.set(Attributes.CONTROLLER, player.id());
+                            discCard.set(Attributes.LOCKED, false);
+                            discCard.moveTo(Region.IN_PLAY);
+                            newVamp.attachView(discCard);
+                            discCard.syncProvidedGameActions();
+                            game.checkContest(discCard);
+                            game.view().fireTriggersNow(TriggerContext.of(TriggerType.CARD_ENTER_PLAY, discCard.id()));
+                            newVamp.reconcile();
+                            player.reconcile();
+                            game.view().appendCurrentActionLogDetail(
+                                    "Attached " + discCard.optionalCard().map(Card::name).orElse("Discipline card")
+                                            + " to Waters of Duat");
                         }
+                    }
+                    if (player != null && (attachedFromLibrary || (discCard == null && hadLibrary))) {
+                        shuffleLibrary(player);
                     }
                     game.reconcile();
                     av.optionalId(Attributes.ACTION)

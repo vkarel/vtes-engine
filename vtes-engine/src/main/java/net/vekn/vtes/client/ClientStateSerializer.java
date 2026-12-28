@@ -1645,10 +1645,14 @@ public final class ClientStateSerializer {
         if (game == null || controllerId == null || viewerPlayerId == null) {
             return false;
         }
+        if (viewerPlayerId.equals(game.view().optionalId(Attributes.PEEK_ALL_HANDS_PROMPT).orElse(null))) {
+            return true;
+        }
         // Pulse of the Canaille [aus] (101517): viewer may look at all Methuselahs' hands this turn.
         if (game.hasView(viewerPlayerId)) {
             View viewer = game.getView(viewerPlayerId);
-            if (viewer.optionalBoolean(Attributes.PEEK_ALL_HANDS_THIS_TURN, false)) {
+            if (viewer.optionalBoolean(Attributes.PEEK_ALL_HANDS_THIS_TURN, false)
+                    || viewer.optionalBoolean(Attributes.PEEK_ALL_HANDS_PROMPT, false)) {
                 return true;
             }
             if (controllerId.equals(viewer.optionalId(Attributes.PEEKED_HAND_PLAYER_ID).orElse(null))) {

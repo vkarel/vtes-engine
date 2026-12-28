@@ -618,12 +618,13 @@ class ActionWave16Test {
         assertThat(reactCost.bloodCost()).isEqualTo(2);
         t.resolveCurrentActionUnblocked();
 
-        // 16. Vaticination (102093): +3 stealth, discard chosen card from any Methuselah's hand
+        // 16. Vaticination (102093): +3 stealth, look at all hands at resolution and discard chosen card
         CardView bobHandCard = t.spawnHandCard(t.bob(), BLOOD_DOLL);
         CardView vat = t.spawnHandCard(t.alice(), VATICINATION);
-        t.playAction(t.alice(), VATICINATION, alMuntaqim, vat, Arg.of(Attributes.TARGET_CARD, bobHandCard.id().toString()));
+        t.playAction(t.alice(), VATICINATION, alMuntaqim, vat);
         assertThat(t.game().view().currentAction().orElseThrow().stealth()).isEqualTo(3);
         t.resolveCurrentActionUnblocked();
+        t.provideArg(t.alice(), Attributes.TARGET_CARD, bobHandCard.id().toString());
         assertThat(bobHandCard.optionalEnum(Attributes.REGION, Region.class, null)).isEqualTo(Region.ASH_HEAP);
 
         // 17. Well-Marked (102172) & Wise Spider (102187)

@@ -31,6 +31,7 @@ public final class CardRequirements {
 
     private static final ThreadLocal<PlayAsVampireContext> PLAY_AS_VAMPIRE_CONTEXT = new ThreadLocal<>();
     private static final ThreadLocal<CardPlayClanMatcher.CardPlayContext> ACTIVE_CARD_PLAY = new ThreadLocal<>();
+    private static final ThreadLocal<Boolean> SUPPRESS_WILL_OF_THE_COUNCIL = new ThreadLocal<>();
     private static final ThreadLocal<String> ACTIVE_GAME_ACTION_DEF_ID = new ThreadLocal<>();
     private static final ThreadLocal<Boolean> SUPPRESS_PLAY_AS_ALIASES = new ThreadLocal<>();
 
@@ -1276,6 +1277,7 @@ public final class CardRequirements {
                 && !subject.optionalBoolean(Attributes.SETS_CURSE_ALLY, false)
                 && !subject.optionalBoolean(Attributes.SPELL_OF_LIFE_MUMMY_ALLY, false)
                 && (activePlayAsVampire(subject) != null
+                || subject.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false)
                 || (subject.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
                 && isBecameVampireActiveRegion(subject))
                 || subject.optionalCard()
@@ -1776,6 +1778,9 @@ public final class CardRequirements {
         if (vampire == null) {
             return 0;
         }
+        if (vampire.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false)) {
+            return 9;
+        }
         int base = vampire.integerValue(Attributes.CAPACITY, 0).value();
         if (game == null || actingControllerId == null
                 || Objects.equals(actingControllerId, vampire.optionalId(Attributes.CONTROLLER).orElse(null))
@@ -2229,6 +2234,9 @@ public final class CardRequirements {
                     && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject)) {
                 return true;
             }
+            if (title == Title.PRINCE && hasWillOfTheCouncilPrincePlay(game, subject)) {
+                return true;
+            }
             if ((title == Title.ARCHBISHOP || title == Title.CARDINAL)
                     && isMatteusFleshSculptor(subject)
                     && (game == null || game.view().currentReferendum().isEmpty())) {
@@ -2270,6 +2278,9 @@ public final class CardRequirements {
             }
             if (allowed.contains(Title.JUSTICAR)
                     && isMergedKemintiriAdv(subject) && isActiveMinionCardPlayBy(subject)) {
+                return true;
+            }
+            if (allowed.contains(Title.PRINCE) && hasWillOfTheCouncilPrincePlay(game, subject)) {
                 return true;
             }
             if ((allowed.contains(Title.ARCHBISHOP) || allowed.contains(Title.CARDINAL))
@@ -2480,7 +2491,76 @@ public final class CardRequirements {
      * @return Infernal requirement predicate
      */
     public static BiPredicate<Game, View> isInfernal() {
-        return hasTrait("infernal");
+        return (game, subject) -> subject != null
+                && (subject.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false)
+                || hasTrait("infernal").test(game, subject));
+    }
+
+    /**
+     * Returns {@code true} if {@code subject} is a ready uncontested Primogen with an active
+     * attached {@code Will of the Council} ({@code 102182}) and is evaluating/playing a minion
+     * card requiring a Prince (or currently holds {@link Attributes#WILL_OF_THE_COUNCIL_PRINCE_OVERRIDE}).
+     *
+     * @param game    current game instance, may be null
+     * @param subject candidate minion view, may be null
+     * @return {@code true} if Will of the Council satisfies a Prince card-play requirement
+     */
+    /**
+     * Evaluates {@code evaluator} with {@code Will of the Council} ({@code 102182}) Prince
+     * card-play substitution temporarily suppressed, allowing play-time hooks to detect whether
+     * a card required burning Will of the Council to be legally played.
+     *
+     * @param evaluator predicate to evaluate
+     * @return result of {@code evaluator}
+     */
+    public static boolean evaluateWithoutWillOfTheCouncil(java.util.function.BooleanSupplier evaluator) {
+        Boolean prev = SUPPRESS_WILL_OF_THE_COUNCIL.get();
+        SUPPRESS_WILL_OF_THE_COUNCIL.set(Boolean.TRUE);
+        try {
+            return evaluator.getAsBoolean();
+        } finally {
+            if (prev == null) {
+                SUPPRESS_WILL_OF_THE_COUNCIL.remove();
+            } else {
+                SUPPRESS_WILL_OF_THE_COUNCIL.set(prev);
+            }
+        }
+    }
+
+    public static boolean hasWillOfTheCouncilPrincePlay(Game game, View subject) {
+        if (Boolean.TRUE.equals(SUPPRESS_WILL_OF_THE_COUNCIL.get())
+                || subject == null || !subject.isInPlay() || subject.isAnyContested()) {
+            return false;
+        }
+        if (subject.optionalBoolean(Attributes.WILL_OF_THE_COUNCIL_PRINCE_OVERRIDE, false)) {
+            return true;
+        }
+        boolean isPrimogen = subject.enumValue(Attributes.TITLE, Title.class).value() == Title.PRIMOGEN
+                || countsAsTitleForRequirements(subject, Title.PRIMOGEN);
+        if (!isActiveMinionCardPlayBy(subject) || !isPrimogen) {
+            return false;
+        }
+        return findAttachedWillOfTheCouncil(game, subject).isPresent();
+    }
+
+    /**
+     * Finds an active, uncontested, unsuppressed {@code Will of the Council} ({@code 102182})
+     * attached to {@code subject}.
+     *
+     * @param game    current game instance, may be null
+     * @param subject candidate host minion, may be null
+     * @return optional active Will of the Council view
+     */
+    public static Optional<View> findAttachedWillOfTheCouncil(Game game, View subject) {
+        if (subject == null) {
+            return Optional.empty();
+        }
+        return subject.attachedViews().stream()
+                .filter(att -> att.isInPlay()
+                        && !att.isAnyContested()
+                        && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att))
+                        && "102182".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .findFirst();
     }
 
     /**

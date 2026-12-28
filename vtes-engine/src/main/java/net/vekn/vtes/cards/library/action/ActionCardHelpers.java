@@ -344,7 +344,7 @@ public final class ActionCardHelpers {
             List<Title> excludedTitles,
             boolean otherPlayerOnly) {
         BiPredicate<Game, View> validTarget = (game, v) -> {
-            if (!isVampire().test(game, v) || !isReady().test(game, v)) {
+            if (v == null || v.isAnyContested() || !isVampire().test(game, v) || !isReady().test(game, v)) {
                 return false;
             }
             Title title = v.enumValue(Attributes.TITLE, Title.class, null).value();
@@ -355,14 +355,24 @@ public final class ActionCardHelpers {
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
                                 .directed(true)
-                                .resolveAction((game, action) -> action.targetMinion().ifPresent(target ->
-                                        action.sourceCard().ifPresent(card -> {
+                                .resolveAction((game, action) -> action.targetMinion()
+                                        .filter(target -> validTarget.test(game, target))
+                                        .ifPresent(target -> action.sourceCard().ifPresent(card -> {
+                                            card.set(Attributes.CONTROLLER, action.actingPlayerId());
                                             card.moveTo(Region.IN_PLAY);
                                             target.attachView(card);
                                             card.syncProvidedGameActions();
+                                            game.view().fireTriggersNow(
+                                                    net.vekn.vtes.triggers.TriggerContext.of(
+                                                            net.vekn.vtes.triggers.TriggerType.CARD_ENTER_PLAY,
+                                                            card.id()));
+                                            game.view().appendCurrentActionLogDetail(
+                                                    "Attached " + name + " to "
+                                                            + target.optionalCard().map(Card::name).orElse("vampire"));
                                             game.reconcile();
                                         }))))
-                        .argument(inPlayMinionArgument(validTarget))
+                        .argument(inPlayMinionArgument(validTarget)
+                                .withDescription("Choose an eligible ready vampire to receive " + name))
                         .assignable(actorRequirement)
                         .usable(allOf(isReadyAndUnlocked(), existsViewMatching(validTarget)))
                         .usable(StandardGameActions.handProviderUsable()))
@@ -375,6 +385,7 @@ public final class ActionCardHelpers {
                                 .resolveAction((game, action) -> {
                                     action.optionalId(Attributes.PROVIDER)
                                             .or(() -> action.optionalId(Attributes.SOURCE_CARD))
+                                            .filter(game::hasView)
                                             .map(game::getView)
                                             .flatMap(card -> card.optionalId(Attributes.ATTACHED_TO))
                                             .ifPresent(hostId -> action.set(Attributes.TARGET_MINION, hostId));
@@ -384,12 +395,12 @@ public final class ActionCardHelpers {
                                 .flatMap(card -> card.optionalId(Attributes.ATTACHED_TO))
                                 .filter(game::hasView)
                                 .map(game::getView)
-                                .ifPresent(host -> game.view().currentAction().ifPresent(act -> {
-                                    act.set(Attributes.TARGET_MINION, host.id());
+                                .ifPresent(host -> {
+                                    av.set(Attributes.TARGET_MINION, host.id());
                                     if (host.controllerId() != null) {
-                                        act.set(Attributes.TARGET_PLAYER, host.controllerId());
+                                        av.set(Attributes.TARGET_PLAYER, host.controllerId());
                                     }
-                                })))
+                                }))
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> {
@@ -400,10 +411,13 @@ public final class ActionCardHelpers {
                                 return false;
                             }
                             View host = provider.optionalId(Attributes.ATTACHED_TO)
+                                    .filter(game::hasView)
                                     .map(game::getView)
                                     .orElse(null);
                             if (host == null || host.id().equals(subject.id())
-                                    || host.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                                    || host.isAnyContested()
+                                    || host.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || net.vekn.vtes.cards.CardRequirements.oathCountersFrom(subject, host.id()) >= 2) {
                                 return false;
                             }
                             return !otherPlayerOnly || !subject.controllerId().equals(host.controllerId());

@@ -808,7 +808,7 @@ public class ReferendumView extends View {
      * @return remaining available votes for {@code minion} on {@code side}
      */
     public int availableVotesForMinion(View minion, VoteSide side) {
-        if (isForbiddenFromVotingAgainst(minion, side)) {
+        if (isForbiddenFromVotingAgainst(minion, side) || isForbiddenFromVotingFor(minion, side)) {
             return 0;
         }
         if (requiresBloodToVoteAgainst(minion, side) && minion.optionalInteger(Attributes.BLOOD, 0) < 1) {
@@ -857,6 +857,26 @@ public class ReferendumView extends View {
             return true;
         }
         return net.vekn.vtes.effects.ReferendumModifier.isMinionForbiddenFromVotingAgainst(game(), this, minion);
+    }
+
+    private boolean isForbiddenFromVotingFor(View minion, VoteSide side) {
+        if (minion == null || side != VoteSide.FOR || game() == null || minion.isAnyContested()) {
+            return false;
+        }
+        String allowedCsv = optionalString(Attributes.BLOOD_HUNT_FOR_VOTES_ALLOWED_CLANS).orElse(null);
+        if (isBloodHunt() && allowedCsv != null && !allowedCsv.isBlank()
+                && CardRequirements.isVampire().test(game(), minion)) {
+            for (String clan : allowedCsv.split(",")) {
+                String trimmed = clan.trim();
+                if (!trimmed.isEmpty() && Clan.fromName(trimmed)
+                        .map(c -> CardRequirements.hasClan(c).test(game(), minion))
+                        .orElse(false)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     private boolean requiresBloodToVoteAgainst(View minion, VoteSide side) {
@@ -1983,6 +2003,8 @@ public class ReferendumView extends View {
         boolean needsBlood = !alreadyCast && requiresBloodToVoteAgainst(minion, side);
         context.require(() -> !isForbiddenFromVotingAgainst(minion, side),
                 "Minion is forbidden from casting ballots against this referendum");
+        context.require(() -> !isForbiddenFromVotingFor(minion, side),
+                "Vampire is forbidden from casting ballots in favor of this Blood Hunt");
         context.require(() -> !needsBlood || minion.optionalInteger(Attributes.BLOOD, 0) >= 1,
                 "Vampire must burn 1 blood to cast ballot against this referendum");
         context.require(() -> availableBallotsForMinion(minion) >= 1,

@@ -94,12 +94,16 @@ class CryptShard15AuditRegressionTest {
         assertThat(pariah.usableGameActions()).extracting(d -> d.id()).contains("201094:enter_combat");
         assertThat(bystander.usableGameActions()).extracting(d -> d.id()).doesNotContain("201094:enter_combat");
 
-        // Pariah CAN play Vulture's Buffet ([obf] Hunt Action per [ANK 20180202])
+        // Pariah CAN play Vulture's Buffet ([obf] Hunt Action per [ANK 20180202]; requires ash-heap minion/retainer [ANK 20200420-3])
+        CardView ashRetainer = t1.spawnAshHeapCard(t1.alice(), CARD_GHOUL_RETAINER);
+        t1.game().reconcile();
         String vbObfActionId = t1.game().cards().byId(CARD_VULTURES_BUFFET)
                 .gameActions(t1.game()).findFirst().orElseThrow().id();
-        t1.playAction(t1.alice(), vbObfActionId, pariah, vulturesBuffet);
+        t1.playAction(t1.alice(), vbObfActionId, pariah, vulturesBuffet,
+                Arg.of(Attributes.TARGET_CARD, ashRetainer.id()));
         assertThat(t1.currentAction().actionKind()).isEqualTo(ActionKind.HUNT);
         t1.resolveCurrentActionUnblocked();
+        assertThat(ashRetainer.region()).isEqualTo(Region.REMOVED);
 
         // Pariah CANNOT announce an undirected non-hunt action (validateActionAnnouncement rejects)
         pariah.set(Attributes.LOCKED, false);

@@ -103,6 +103,7 @@ final class GameActionAssigner {
             "102025:burn",
             "102042:burn_ref",
             "102055:enter_combat",
+            "102056:upkeep",
             "102101:enter_combat",
             "102102:rush",
             "102145:enter_combat",
