@@ -183,8 +183,10 @@
     "clientEventLogTitle": "Client Event Log",
     "stats": {
       "sect": "Sect: {{value}}",
+      "title": "Title: {{value}}",
       "path": "Path: {{value}}",
       "blood": "Blood {{value}}",
+      "bloodCapacity": "Blood {{blood}} / {{capacity}}",
       "cap": "Cap {{value}}",
       "life": "Life {{value}}",
       "bleed": "Bleed {{value}}",
@@ -193,6 +195,7 @@
       "strength": "Strength {{value}}",
       "hunt": "Hunt {{value}}",
       "votes": "Votes {{value}}",
+      "corruption": "Corruption {{value}}",
       "cost": "Cost {{value}}",
       "contestedTitle": "Contested Title: {{title}}",
       "locked": "Locked"
@@ -389,8 +392,19 @@
       "OUSTED": "OUSTED"
     },
     "pool": "Pool {{pool}}",
-    "transfers": "Tr {{transfers}}",
+    "hand": "Hand {{count}}",
+    "handWithSize": "Hand {{count}}/{{size}}",
+    "masterActions": "Master {{count}}",
+    "transfers": "Transfers {{transfers}}",
+    "discardActions": "Discard {{count}}",
     "vp": "VP {{vp}}",
+    "tooltips": {
+      "hand": "Hand: {{count}} cards",
+      "handWithSize": "Hand: {{count}} / {{size}} (hand size)",
+      "masterActions": "Master Phase Actions: {{count}}",
+      "transfers": "Influence Transfers: {{transfers}}",
+      "discardActions": "Discard Phase Actions: {{count}}"
+    },
     "edge": "EDGE",
     "activeBadge": "[ACTIVE]",
     "impulseBadge": "[IMPULSE]",
@@ -443,6 +457,7 @@
     "hover": {
       "blood": "Blood {{blood}}",
       "counters": "Counters {{counters}}",
+      "corruption": "Corruption {{count}}",
       "path": "Path: {{path}}",
       "contestedInPlay": "Contested (In Play)",
       "contestedTitle": "Contested Title"

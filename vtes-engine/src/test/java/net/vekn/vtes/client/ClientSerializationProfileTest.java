@@ -47,12 +47,14 @@ class ClientSerializationProfileTest {
                 Attributes.VICTORY_POINTS,
                 Attributes.TRANSFERS,
                 Attributes.MASTER_ACTIONS,
+                Attributes.DISCARD_ACTIONS,
                 Attributes.OUSTED);
         assertThat(standard.playerEvaluatedAttributes())
                 .containsEntry(Attributes.HAND_SIZE, "0")
                 .containsEntry(Attributes.VOTES, null);
         assertThat(standard.inPlayAttributes())
                 .containsKey(Attributes.ATTACHED_TO)
+                .containsKey(Attributes.CORRUPTION_COUNTERS)
                 .containsKey(Attributes.STRENGTH)
                 .containsKey(Attributes.HUNT_AMOUNT)
                 .containsKey(Attributes.VOTES)

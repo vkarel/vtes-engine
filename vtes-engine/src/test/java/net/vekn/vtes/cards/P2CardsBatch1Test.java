@@ -120,6 +120,50 @@ class P2CardsBatch1Test {
     }
 
     @Test
+    void daringTheDawnCannotBePlayedAfterBlocksAreDeclined() {
+        CardTestHarness t = createTable();
+        MinionView aliceActor = addVampire(t, t.alice(), 4, 5,
+                Map.of(Disciplines.FORTITUDE, DisciplineLevel.SUPERIOR), "Ventrue", Region.READY);
+        MinionView aliceActor2 = addVampire(t, t.alice(), 4, 5,
+                Map.of(Disciplines.FORTITUDE, DisciplineLevel.SUPERIOR), "Ventrue", Region.READY);
+        MinionView bobVamp = addVampire(t, t.bob(), 4, 5, Map.of(), "Toreador", Region.READY);
+        CardView dtdCard = t.spawnHandCard(t.alice(), "100492");
+
+        // 1. AS_THE_ACTION_IS_ANNOUNCED -> usable
+        t.declareBleed(t.alice(), aliceActor);
+        assertThat(t.currentAction().state()).isEqualTo(ActionState.AS_THE_ACTION_IS_ANNOUNCED);
+        assertThat(t.game().gameActionDefinitions().byId("100492").isUsable(t.game(), aliceActor)).isTrue();
+        assertThat(t.game().gameActionDefinitions().byId("100492_2").isUsable(t.game(), aliceActor)).isTrue();
+
+        // 2. Bob declines -> Tier-2 SELECT_BLOCKERS with Alice holding impulse -> still usable
+        t.passActionImpulse(t.alice())
+                .declineBlocks(t.bob());
+        assertThat(t.currentAction().state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(t.game().gameActionDefinitions().byId("100492").isUsable(t.game(), aliceActor)).isTrue();
+        assertThat(t.game().gameActionDefinitions().byId("100492_2").isUsable(t.game(), aliceActor)).isTrue();
+
+        // 3. Advance to BLOCKS_DECLINED with Alice holding impulse -> neither [for] nor [FOR] is usable
+        while (t.currentAction().state() != ActionState.BLOCKS_DECLINED) {
+            t.passActionImpulse(t.game().view().player(t.currentAction().impulsePlayerId().orElseThrow()));
+        }
+        assertThat(t.currentAction().state()).isEqualTo(ActionState.BLOCKS_DECLINED);
+        assertThat(t.currentAction().impulsePlayerId()).contains(t.alice().id());
+        assertThat(t.game().gameActionDefinitions().byId("100492").isUsable(t.game(), aliceActor)).isFalse();
+        assertThat(t.game().gameActionDefinitions().byId("100492_2").isUsable(t.game(), aliceActor)).isFalse();
+        assertThat(dtdCard.region()).isEqualTo(Region.HAND);
+        t.resolveCurrentActionUnblocked();
+
+        // 4. During BLOCK_ATTEMPT with Alice holding impulse -> still usable
+        t.declareBleed(t.alice(), aliceActor2);
+        t.passActionImpulse(t.alice())
+                .declareBlock(t.bob(), bobVamp)
+                .passActionImpulse(t.bob());
+        assertThat(t.currentAction().state()).isEqualTo(ActionState.BLOCK_ATTEMPT);
+        assertThat(t.game().gameActionDefinitions().byId("100492").isUsable(t.game(), aliceActor2)).isTrue();
+        assertThat(t.game().gameActionDefinitions().byId("100492_2").isUsable(t.game(), aliceActor2)).isTrue();
+    }
+
+    @Test
     void mindTricksSuperiorStealthAndCarryoverManeuver() {
         CardTestHarness t = createTable();
         MinionView aliceActor = addVampire(t, t.alice(), 5, 5,

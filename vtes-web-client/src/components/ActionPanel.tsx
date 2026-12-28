@@ -232,7 +232,11 @@ export function formatActionChoiceLabel(
   return choice.actionId;
 }
 
-function buildKrcgMetaLine(krcgCard: KrcgCard, t: TFunction = i18n.t): string {
+function buildKrcgMetaLine(
+  krcgCard: KrcgCard,
+  t: TFunction = i18n.t,
+  includeDisciplines = true,
+): string {
   const parts: string[] = [];
   if (krcgCard.types.length > 0) {
     parts.push(krcgCard.types.join(' / '));
@@ -246,7 +250,7 @@ function buildKrcgMetaLine(krcgCard: KrcgCard, t: TFunction = i18n.t): string {
   if (krcgCard.group) {
     parts.push(krcgCard.group);
   }
-  if (krcgCard.disciplines && krcgCard.disciplines.length > 0) {
+  if (includeDisciplines && krcgCard.disciplines && krcgCard.disciplines.length > 0) {
     parts.push(krcgCard.disciplines.map(resolveDisciplineDisplayName).join(' / '));
   }
   if (krcgCard.cost) {
@@ -379,8 +383,7 @@ export function ActionPanel() {
 
   const selectedCardName = resolveLocalizedCardName(krcgCard, activeI18n.language);
   const selectedCardText = resolveLocalizedCardText(krcgCard, activeI18n.language);
-  const krcgMetaLine = krcgCard ? buildKrcgMetaLine(krcgCard, t) : '';
-  const entityStats = selectedEntity ? buildEntityStats(selectedEntity, t) : [];
+  const entityStats = selectedEntity ? buildEntityStats(selectedEntity, t, playersById) : [];
   const selectedEffectLevel = selectedEntity ? readEntityAttr(selectedEntity, 'effectLevel') : null;
   const selectedEffectDisciplines = selectedEntity
     ? parseEntityEffectDisciplines(selectedEntity)
@@ -388,6 +391,9 @@ export function ActionPanel() {
   const selectedClan = selectedEntity ? readEntityAttr(selectedEntity, 'clan') : null;
   const selectedClanIconUrl = resolveClanIconUrl(selectedClan);
   const selectedDisciplines = selectedEntity ? extractEntityDisciplines(selectedEntity) : [];
+  const krcgMetaLine = krcgCard
+    ? buildKrcgMetaLine(krcgCard, t, selectedDisciplines.length === 0)
+    : '';
   const selectedInspectorActions = collectEntityInspectorActions(
     selectedEntity,
     entitiesById,
@@ -475,19 +481,105 @@ export function ActionPanel() {
         <h3>{t('actionPanel.inspectorTitle')}</h3>
         {selectedEntity ? (
           <div className="inspector">
-            {previewImageUrl && failedImageUrl !== previewImageUrl && (
-              <img
-                src={previewImageUrl}
-                alt={
-                  selectedCardName ??
-                  (selectedEntity.region === 'UNCONTROLLED'
-                    ? t('actionPanel.uncontrolledCryptCard')
-                    : selectedEntity.type)
-                }
-                className="card-preview"
-                onError={() => setFailedImageUrl(previewImageUrl)}
-              />
-            )}
+            {(previewImageUrl && failedImageUrl !== previewImageUrl) ||
+            selectedClan ||
+            selectedDisciplines.length > 0 ? (
+              <div className="inspector-preview-stage">
+                {(selectedClan || selectedDisciplines.length > 0) && (
+                  <div className="entity-vampire-icons">
+                    {selectedClan && (
+                      <div className="entity-clan-slot">
+                        {(() => {
+                          const clanExp =
+                            selectedEntity?.evaluatedAttributes?.clan?.explanations?.join('\n') ?? '';
+                          const clanTitle = clanExp
+                            ? `${t('actionPanel.clanTitle', { clan: selectedClan })}\n${clanExp}`
+                            : t('actionPanel.clanTitle', { clan: selectedClan });
+                          return selectedClanIconUrl && !failedIconUrls[selectedClanIconUrl] ? (
+                            <span
+                              className={`vtes-icon-chip${clanExp ? ' has-explanation' : ''}`}
+                              title={clanTitle}
+                            >
+                              <img
+                                className="vtes-clan-icon"
+                                src={selectedClanIconUrl}
+                                alt={selectedClan}
+                                onError={() =>
+                                  setFailedIconUrls((prev) => ({
+                                    ...prev,
+                                    [selectedClanIconUrl]: true,
+                                  }))
+                                }
+                              />
+                            </span>
+                          ) : (
+                            <span
+                              className={`entity-stat-pill${clanExp ? ' has-explanation' : ''}`}
+                              title={clanTitle}
+                            >
+                              {selectedClan}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    )}
+                    {selectedDisciplines.length > 0 && (
+                      <div className="entity-disciplines-slot">
+                        {selectedDisciplines.map((disc) => {
+                          const discExp =
+                            selectedEntity?.evaluatedAttributes?.[disc.name]?.explanations?.join(
+                              '\n',
+                            ) ?? '';
+                          const levelLabel = disc.level === 'SUPERIOR' ? 'Superior' : 'Inferior';
+                          const discTitle = discExp
+                            ? `${disc.name} (${levelLabel})\n${discExp}`
+                            : `${disc.name} (${levelLabel})`;
+                          return !failedIconUrls[disc.url] ? (
+                            <span
+                              key={`${disc.code}-${disc.level}`}
+                              className={`vtes-icon-chip${discExp ? ' has-explanation' : ''}`}
+                              title={discTitle}
+                            >
+                              <img
+                                className="vtes-disc-icon"
+                                src={disc.url}
+                                alt={`${disc.name} (${levelLabel})`}
+                                onError={() =>
+                                  setFailedIconUrls((prev) => ({ ...prev, [disc.url]: true }))
+                                }
+                              />
+                            </span>
+                          ) : (
+                            <span
+                              key={`${disc.code}-${disc.level}`}
+                              className={`entity-stat-pill${discExp ? ' has-explanation' : ''}`}
+                              title={discTitle}
+                            >
+                              {disc.level === 'SUPERIOR'
+                                ? disc.code.toUpperCase()
+                                : disc.code.toLowerCase()}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {previewImageUrl && failedImageUrl !== previewImageUrl && (
+                  <img
+                    src={previewImageUrl}
+                    alt={
+                      selectedCardName ??
+                      (selectedEntity.region === 'UNCONTROLLED'
+                        ? t('actionPanel.uncontrolledCryptCard')
+                        : selectedEntity.type)
+                    }
+                    className="card-preview"
+                    onError={() => setFailedImageUrl(previewImageUrl)}
+                  />
+                )}
+              </div>
+            ) : null}
             <div className="inspector-meta">
               <div className="card-name-row">
                 <div className="card-name">
@@ -515,79 +607,16 @@ export function ActionPanel() {
                 {t('actionPanel.regionLabel', { region: translateRegion(t, selectedEntity.region) })}
                 {selectedEntity.cardId ? ` | ID ${selectedEntity.cardId}` : ''}
               </div>
-              {(selectedClan || selectedDisciplines.length > 0) && (
-                <div className="entity-vampire-icons">
-                  {selectedClan && (() => {
-                    const clanExp =
-                      selectedEntity?.evaluatedAttributes?.clan?.explanations?.join('\n') ?? '';
-                    const clanTitle = clanExp
-                      ? `${t('actionPanel.clanTitle', { clan: selectedClan })}\n${clanExp}`
-                      : t('actionPanel.clanTitle', { clan: selectedClan });
-                    return selectedClanIconUrl && !failedIconUrls[selectedClanIconUrl] ? (
-                      <span
-                        className={`vtes-icon-chip${clanExp ? ' has-explanation' : ''}`}
-                        title={clanTitle}
-                      >
-                        <img
-                          className="vtes-clan-icon"
-                          src={selectedClanIconUrl}
-                          alt={selectedClan}
-                          onError={() =>
-                            setFailedIconUrls((prev) => ({ ...prev, [selectedClanIconUrl]: true }))
-                          }
-                        />
-                      </span>
-                    ) : (
-                      <span
-                        className={`entity-stat-pill${clanExp ? ' has-explanation' : ''}`}
-                        title={clanExp || undefined}
-                      >
-                        {selectedClan}
-                      </span>
-                    );
-                  })()}
-                  {selectedDisciplines.map((disc) => {
-                    const discExp =
-                      selectedEntity?.evaluatedAttributes?.[disc.name]?.explanations?.join('\n') ?? '';
-                    const discTitle = discExp
-                      ? `${disc.name} (${disc.level})\n${discExp}`
-                      : `${disc.name} (${disc.level})`;
-                    return !failedIconUrls[disc.url] ? (
-                      <span
-                        key={`${disc.code}-${disc.level}`}
-                        className={`vtes-icon-chip${discExp ? ' has-explanation' : ''}`}
-                        title={discTitle}
-                      >
-                        <img
-                          className="vtes-disc-icon"
-                          src={disc.url}
-                          alt={`${disc.name} (${disc.level})`}
-                          onError={() =>
-                            setFailedIconUrls((prev) => ({ ...prev, [disc.url]: true }))
-                          }
-                        />
-                      </span>
-                    ) : (
-                      <span
-                        key={`${disc.code}-${disc.level}`}
-                        className={`entity-stat-pill${discExp ? ' has-explanation' : ''}`}
-                        title={discExp || undefined}
-                      >
-                        {disc.level === 'SUPERIOR'
-                          ? disc.code.toUpperCase()
-                          : disc.code.toLowerCase()}
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
               {entityStats.length > 0 && (
                 <div className="entity-stats">
                   {entityStats.map((stat) => (
                     <span
                       key={stat.key}
-                      className={`entity-stat-pill${stat.explanations.length > 0 ? ' has-explanation' : ''}`}
-                      title={stat.explanations.length > 0 ? stat.explanations.join('\n') : undefined}
+                      className={`entity-stat-pill${stat.key === 'corruptionCounters' ? ' is-corruption' : ''}${stat.explanations.length > 0 ? ' has-explanation' : ''}`}
+                      title={
+                        stat.tooltip ??
+                        (stat.explanations.length > 0 ? stat.explanations.join('\n') : undefined)
+                      }
                     >
                       {stat.label}
                     </span>
@@ -1428,6 +1457,7 @@ export function ActionPanel() {
         <ActionLogTree
           entries={actionLog}
           cardsById={cardsById}
+          entitiesById={entitiesById}
           activeLogIds={activeLogIds}
           currentRound={currentRound}
           currentPhase={phase ?? null}

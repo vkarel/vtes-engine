@@ -1,3 +1,6 @@
+import type { TFunction } from 'i18next';
+
+import i18n from '../i18n';
 import type { ClientEntity, ClientPlayer } from '../types/protocol';
 
 export type SeatRole =
@@ -415,4 +418,149 @@ export function groupTableByPlayer(
   asIsPlayed.sort(compareByIndex);
 
   return { seatRows, seats, viewerHand, asIsPlayed };
+}
+
+export interface PlayerHeadlineParams {
+  player: ClientPlayer;
+  phase?: string | null;
+  isActive: boolean;
+  statusBadges?: string;
+  t?: TFunction;
+}
+
+export interface PlayerHeadlineSegment {
+  key: string;
+  label: string;
+  tooltip: string | null;
+  hasExplanations: boolean;
+}
+
+function readPlayerExplanations(player: ClientPlayer, attr: string): string[] {
+  const raw = player.evaluatedAttributes?.[attr]?.explanations;
+  if (!raw || raw.length === 0) {
+    return [];
+  }
+  return raw
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && line.toLowerCase() !== 'entity attribute');
+}
+
+function formatHeadlineTooltip(header: string, explanations: string[]): string {
+  return explanations.length > 0 ? `${header}\n${explanations.join('\n')}` : header;
+}
+
+/**
+ * Builds structured player seat headline segments displayed on the table, attaching descriptive
+ * tooltips and evaluated modifier explanations to hand size, master actions, transfers, and
+ * discard phase actions:
+ * <ul>
+ *   <li>Always shows player name, pool, hand count / hand size, and master actions.</li>
+ *   <li>Shows transfers only during {@code INFLUENCE} phase.</li>
+ *   <li>Shows discard phase actions only during {@code DISCARD} phase.</li>
+ *   <li>Omits library, crypt, and ash heap pile counts.</li>
+ * </ul>
+ */
+export function buildPlayerHeadlineSegments(params: PlayerHeadlineParams): PlayerHeadlineSegment[] {
+  const { player, phase, isActive, statusBadges, t = i18n.t } = params;
+  const normalizedPhase = phase?.trim().toUpperCase() ?? '';
+  const pool = player.attributes.pool ?? '0';
+  const masterActions =
+    player.evaluatedAttributes?.masterActions?.value ?? player.attributes.masterActions ?? '0';
+  const transfers = player.evaluatedAttributes?.transfers?.value ?? player.attributes.transfers;
+  const discardActions =
+    player.evaluatedAttributes?.discardActions?.value ?? player.attributes.discardActions;
+  const handSize = player.evaluatedAttributes?.handSize?.value ?? player.attributes.handSize ?? null;
+  const vp = player.attributes.victoryPoints;
+
+  const handExplanations = readPlayerExplanations(player, 'handSize');
+  const masterExplanations = readPlayerExplanations(player, 'masterActions');
+  const transferExplanations = readPlayerExplanations(player, 'transfers');
+  const discardExplanations = readPlayerExplanations(player, 'discardActions');
+
+  const segments: PlayerHeadlineSegment[] = [
+    { key: 'name', label: readPlayerName(player), tooltip: null, hasExplanations: false },
+    { key: 'pool', label: t('table.pool', { pool }), tooltip: null, hasExplanations: false },
+    {
+      key: 'hand',
+      label:
+        handSize !== null
+          ? t('table.handWithSize', { count: player.handCount, size: handSize })
+          : t('table.hand', { count: player.handCount }),
+      tooltip: formatHeadlineTooltip(
+        handSize !== null
+          ? t('table.tooltips.handWithSize', { count: player.handCount, size: handSize })
+          : t('table.tooltips.hand', { count: player.handCount }),
+        handExplanations,
+      ),
+      hasExplanations: handExplanations.length > 0,
+    },
+    {
+      key: 'masterActions',
+      label: t('table.masterActions', { count: masterActions }),
+      tooltip: formatHeadlineTooltip(
+        t('table.tooltips.masterActions', { count: masterActions }),
+        masterExplanations,
+      ),
+      hasExplanations: masterExplanations.length > 0,
+    },
+  ];
+
+  if (
+    normalizedPhase === 'INFLUENCE' &&
+    (isActive || (transfers !== undefined && Number(transfers) > 0))
+  ) {
+    const trCount = transfers ?? '0';
+    segments.push({
+      key: 'transfers',
+      label: t('table.transfers', { transfers: trCount }),
+      tooltip: formatHeadlineTooltip(
+        t('table.tooltips.transfers', { transfers: trCount }),
+        transferExplanations,
+      ),
+      hasExplanations: transferExplanations.length > 0,
+    });
+  }
+
+  if (
+    normalizedPhase === 'DISCARD' &&
+    (isActive || (discardActions !== undefined && Number(discardActions) > 0))
+  ) {
+    const discCount = discardActions ?? '0';
+    segments.push({
+      key: 'discardActions',
+      label: t('table.discardActions', { count: discCount }),
+      tooltip: formatHeadlineTooltip(
+        t('table.tooltips.discardActions', { count: discCount }),
+        discardExplanations,
+      ),
+      hasExplanations: discardExplanations.length > 0,
+    });
+  }
+
+  if (vp && vp !== '0') {
+    segments.push({
+      key: 'vp',
+      label: t('table.vp', { vp }),
+      tooltip: null,
+      hasExplanations: false,
+    });
+  }
+
+  if (statusBadges) {
+    segments.push({
+      key: 'status',
+      label: statusBadges,
+      tooltip: null,
+      hasExplanations: false,
+    });
+  }
+
+  return segments;
+}
+
+/**
+ * Convenience projection returning only the display labels from {@link buildPlayerHeadlineSegments}.
+ */
+export function buildPlayerHeadlineParts(params: PlayerHeadlineParams): string[] {
+  return buildPlayerHeadlineSegments(params).map((seg) => seg.label);
 }

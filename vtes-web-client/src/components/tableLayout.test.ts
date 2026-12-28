@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import i18n from '../i18n';
 import type { ClientEntity, ClientPlayer } from '../types/protocol';
 import {
+  buildPlayerHeadlineParts,
+  buildPlayerHeadlineSegments,
   computeCardRowPositions,
   computeSplitRowPositions,
   groupTableByPlayer,
@@ -308,5 +311,149 @@ describe('tableLayout projection helpers', () => {
     expect(crampedSplit.left[0]).toBe(0);
     expect(crampedSplit.right[2] + 80).toBeLessThanOrEqual(360);
     expect(crampedSplit.right[0] - (crampedSplit.left[2] + 80)).toBeGreaterThanOrEqual(18);
+  });
+
+  it('builds player headline with always-on hand size & master actions, phase-gated transfers/discards, and no pile counts', async () => {
+    await i18n.changeLanguage('en');
+    const player: ClientPlayer = {
+      id: 'p1',
+      attributes: {
+        name: 'Alice',
+        pool: '28',
+        masterActions: '1',
+        transfers: '4',
+        discardActions: '1',
+        victoryPoints: '1',
+      },
+      evaluatedAttributes: {
+        handSize: { value: '7', explanations: [] },
+      },
+      cryptCount: 12,
+      libraryCount: 55,
+      handCount: 6,
+    };
+
+    // Minion phase: Hand 6/7 & Master 1 shown; no Transfers, no Discard, no L:/C:/A:
+    const minionHeadline = buildPlayerHeadlineParts({
+      player,
+      phase: 'MINION',
+      isActive: true,
+      statusBadges: '[ACTIVE]',
+      t: i18n.t,
+    });
+    expect(minionHeadline).toEqual([
+      'Alice',
+      'Pool 28',
+      'Hand 6/7',
+      'Master 1',
+      'VP 1',
+      '[ACTIVE]',
+    ]);
+    expect(minionHeadline.join(' ')).not.toMatch(/\b[LCA]:/);
+
+    // Influence phase: Transfers shown, Discard hidden
+    const influenceHeadline = buildPlayerHeadlineParts({
+      player,
+      phase: 'INFLUENCE',
+      isActive: true,
+      t: i18n.t,
+    });
+    expect(influenceHeadline).toEqual([
+      'Alice',
+      'Pool 28',
+      'Hand 6/7',
+      'Master 1',
+      'Transfers 4',
+      'VP 1',
+    ]);
+
+    // Discard phase: Discard actions shown, Transfers hidden
+    const discardHeadline = buildPlayerHeadlineParts({
+      player,
+      phase: 'DISCARD',
+      isActive: true,
+      t: i18n.t,
+    });
+    expect(discardHeadline).toEqual([
+      'Alice',
+      'Pool 28',
+      'Hand 6/7',
+      'Master 1',
+      'Discard 1',
+      'VP 1',
+    ]);
+
+    // Inactive player during Discard phase with 0 discardActions omits Discard, keeps Master 0 & Hand 6/7
+    const inactivePlayer: ClientPlayer = {
+      ...player,
+      attributes: { name: 'Bob', pool: '30', masterActions: '0', discardActions: '0', transfers: '0' },
+    };
+    expect(
+      buildPlayerHeadlineParts({
+        player: inactivePlayer,
+        phase: 'DISCARD',
+        isActive: false,
+        t: i18n.t,
+      }),
+    ).toEqual(['Bob', 'Pool 30', 'Hand 6/7', 'Master 0']);
+
+    // Tooltips and explanation flags on headline segments
+    const explainedPlayer: ClientPlayer = {
+      ...player,
+      evaluatedAttributes: {
+        handSize: {
+          value: '7',
+          explanations: ['Entity attribute', '+1 handSize from Elder Library', '-1 from 1 delayed card replacement'],
+        },
+        masterActions: {
+          value: '2',
+          explanations: ['+1 base master phase action (Anson)'],
+        },
+        transfers: {
+          value: '6',
+          explanations: ['+2 transfers from Information Highway'],
+        },
+        discardActions: {
+          value: '2',
+          explanations: ['+1 extraDiscardPhaseActions from Dreams of the Sphinx'],
+        },
+      },
+    };
+
+    const infSegs = Object.fromEntries(
+      buildPlayerHeadlineSegments({
+        player: explainedPlayer,
+        phase: 'INFLUENCE',
+        isActive: true,
+        t: i18n.t,
+      }).map((s) => [s.key, s]),
+    );
+    expect(infSegs.hand?.hasExplanations).toBe(true);
+    expect(infSegs.hand?.tooltip).toContain('Hand: 6 / 7 (hand size)');
+    expect(infSegs.hand?.tooltip).toContain('+1 handSize from Elder Library');
+    expect(infSegs.hand?.tooltip).toContain('-1 from 1 delayed card replacement');
+    expect(infSegs.hand?.tooltip).not.toContain('Entity attribute');
+
+    expect(infSegs.masterActions?.hasExplanations).toBe(true);
+    expect(infSegs.masterActions?.tooltip).toContain('Master Phase Actions: 2');
+    expect(infSegs.masterActions?.tooltip).toContain('+1 base master phase action (Anson)');
+
+    expect(infSegs.transfers?.hasExplanations).toBe(true);
+    expect(infSegs.transfers?.tooltip).toContain('Influence Transfers: 6');
+    expect(infSegs.transfers?.tooltip).toContain('+2 transfers from Information Highway');
+
+    const discSegs = Object.fromEntries(
+      buildPlayerHeadlineSegments({
+        player: explainedPlayer,
+        phase: 'DISCARD',
+        isActive: true,
+        t: i18n.t,
+      }).map((s) => [s.key, s]),
+    );
+    expect(discSegs.discardActions?.hasExplanations).toBe(true);
+    expect(discSegs.discardActions?.tooltip).toContain('Discard Phase Actions: 2');
+    expect(discSegs.discardActions?.tooltip).toContain(
+      '+1 extraDiscardPhaseActions from Dreams of the Sphinx',
+    );
   });
 });

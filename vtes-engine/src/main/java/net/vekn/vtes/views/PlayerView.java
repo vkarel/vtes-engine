@@ -244,6 +244,145 @@ public class PlayerView extends View {
     }
 
     /**
+     * Collects read-only human-readable explanation lines describing every permanent, temporary,
+     * combat, and delayed-replacement modifier currently affecting {@link #effectiveHandSize()}.
+     *
+     * @return immutable list of explanation lines
+     */
+    public List<String> effectiveHandSizeExplanations() {
+        List<String> explanations = new ArrayList<>(integerValue(Attributes.HAND_SIZE, 0).descriptions());
+        int untilUnlock = optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0);
+        if (untilUnlock != 0) {
+            explanations.add(formatSigned(untilUnlock) + " hand size until unlock");
+        }
+        int untilDiscard = optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0);
+        if (untilDiscard != 0) {
+            explanations.add(formatSigned(untilDiscard) + " hand size until discard");
+        }
+        int untilEot = optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0);
+        if (untilEot != 0) {
+            explanations.add(formatSigned(untilEot) + " hand size until end of turn");
+        }
+        if (game() != null) {
+            int bellonaBonus = game().view().currentCombat()
+                    .filter(c -> id().equals(c.actingPlayerId()))
+                    .map(c -> c.optionalInteger(Attributes.GIFT_OF_BELLONA_HAND_BONUS, 0))
+                    .orElse(0);
+            if (bellonaBonus != 0) {
+                explanations.add(formatSigned(bellonaBonus) + " hand size from Gift of Bellona");
+            }
+            int combatHandBonus = game().view().currentCombat()
+                    .map(c -> c.combatHandSizeBonus(id()))
+                    .orElse(0);
+            if (combatHandBonus != 0) {
+                explanations.add(formatSigned(combatHandBonus) + " hand size during combat");
+            }
+            int hourglassBonus = game().views()
+                    .filter(v -> v.isInPlay()
+                            && !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                            && "100941".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            && id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && v.attachedTo()
+                            .filter(h -> h.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && !h.isAnyContested())
+                            .isPresent())
+                    .mapToInt(v -> v.optionalInteger(Attributes.COUNTERS, 0))
+                    .sum();
+            if (hourglassBonus > 0) {
+                explanations.add("+" + hourglassBonus + " hand size from Hourglass of the Mind");
+            }
+        }
+        int delayed = delayedReplacementCount();
+        if (delayed > 0) {
+            explanations.add("-" + delayed + " from " + delayed + " delayed card replacement"
+                    + (delayed == 1 ? "" : "s"));
+        }
+        return List.copyOf(explanations);
+    }
+
+    /**
+     * Collects read-only explanation lines for active modifiers affecting this player's
+     * {@link Attributes#MASTER_ACTIONS}.
+     *
+     * @return immutable list of explanation lines
+     */
+    public List<String> masterActionExplanations() {
+        List<String> explanations = new ArrayList<>();
+        if (game() != null) {
+            game().views()
+                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && !v.isAnyContested()
+                            && id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && v.optionalCard()
+                            .map(c -> Boolean.parseBoolean(c.get(Attributes.TWO_BASE_MASTER_PHASE_ACTIONS)))
+                            .orElse(false))
+                    .forEach(v -> explanations.add("+1 base master phase action ("
+                            + v.optionalCard().map(Card::name).orElse("minion") + ")"));
+        }
+        int bonusNext = optionalInteger(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 0);
+        if (bonusNext > 0) {
+            explanations.add("+" + bonusNext + " bonus next master phase");
+        }
+        int penaltyNext = optionalInteger(Attributes.NEXT_TURN_MASTER_ACTION_PENALTY, 0);
+        if (penaltyNext > 0) {
+            explanations.add("-" + penaltyNext + " penalty next master phase");
+        }
+        return List.copyOf(explanations);
+    }
+
+    /**
+     * Collects read-only explanation lines for active permanents and turn bonuses affecting this
+     * player's influence {@link Attributes#TRANSFERS}.
+     *
+     * @return immutable list of explanation lines
+     */
+    public List<String> transferExplanations() {
+        List<String> explanations = new ArrayList<>();
+        if (game() != null) {
+            game().views()
+                    .filter(v -> !v.isAnyContested()
+                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                            && id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> {
+                        Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
+                        return r == Region.READY || r == Region.IN_PLAY;
+                    })
+                    .forEach(v -> {
+                        Value<Integer> bonusVal = v.integerValue(Attributes.INFLUENCE_BONUS_TRANSFERS, 0);
+                        int bonus = bonusVal.value();
+                        if (bonus != 0) {
+                            String cardName = v.optionalCard().map(Card::name).orElse("card");
+                            explanations.add(formatSigned(bonus) + " transfer"
+                                    + (Math.abs(bonus) == 1 ? "" : "s") + " from " + cardName);
+                        }
+                    });
+        }
+        int bonusThisTurn = optionalInteger(Attributes.BONUS_TRANSFERS_THIS_TURN, 0);
+        if (bonusThisTurn != 0) {
+            explanations.add(formatSigned(bonusThisTurn) + " transfer"
+                    + (Math.abs(bonusThisTurn) == 1 ? "" : "s") + " bonus this turn");
+        }
+        return List.copyOf(explanations);
+    }
+
+    /**
+     * Collects read-only explanation lines for active permanents granting extra discard phase
+     * actions via {@link Attributes#EXTRA_DISCARD_PHASE_ACTIONS}.
+     *
+     * @return immutable list of explanation lines
+     */
+    public List<String> discardActionExplanations() {
+        return integerValue(Attributes.EXTRA_DISCARD_PHASE_ACTIONS, 0).descriptions().stream()
+                .filter(e -> e != null && !e.isBlank() && !"Entity attribute".equalsIgnoreCase(e.trim()))
+                .toList();
+    }
+
+    private static String formatSigned(int value) {
+        return value >= 0 ? "+" + value : String.valueOf(value);
+    }
+
+    /**
      * Records one card whose replacement is delayed until the controller's next
      * occurrence of {@code releasePhase}.
      *

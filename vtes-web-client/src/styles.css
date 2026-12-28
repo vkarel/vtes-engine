@@ -465,6 +465,22 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   color: #bfb2d1;
 }
 
+.table-stat-tooltip {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  max-width: 280px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid #6b5688;
+  background: rgba(20, 15, 28, 0.96);
+  color: #f0e6f8;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: pre-line;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.72);
+}
+
 .action-panel {
   background: #1b1623;
   padding: 12px;
@@ -546,12 +562,22 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   gap: 8px;
 }
 
+.inspector-preview-stage {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 8px;
+}
+
 .card-preview {
   width: 100%;
   max-width: 220px;
+  min-width: 0;
+  height: auto;
+  align-self: flex-start;
   border-radius: 6px;
   border: 1px solid #453759;
-  align-self: center;
+  display: block;
 }
 
 .card-name {
@@ -574,10 +600,26 @@ body.is-resizing-sidebar .pixi-table-wrapper {
 
 .entity-vampire-icons {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.entity-clan-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.entity-disciplines-slot {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column-reverse;
   align-items: center;
   gap: 5px;
-  margin-top: 6px;
 }
 
 .vtes-icon-chip {
@@ -618,6 +660,13 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   background: #5c1f32;
   border-color: #df637f;
   color: #ffe3ea;
+  font-weight: 700;
+}
+
+.entity-stat-pill.is-corruption {
+  background: #143824;
+  border-color: #2ea043;
+  color: #c3f7d2;
   font-weight: 700;
 }
 
@@ -1016,6 +1065,39 @@ body.is-resizing-sidebar .pixi-table-wrapper {
 
 .action-log-label {
   color: #f0c878;
+}
+
+.action-log-card-ref {
+  text-decoration: underline dotted rgba(240, 200, 120, 0.55);
+  text-underline-offset: 2px;
+  cursor: help;
+}
+
+.action-log-card-ref:hover {
+  text-decoration: underline solid #f0c878;
+  color: #ffe2a4;
+}
+
+.action-log-hover-preview {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 254px;
+  padding: 7px;
+  background: rgba(20, 15, 28, 0.96);
+  border: 1px solid #5a4773;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.78);
+}
+
+.action-log-hover-preview img {
+  width: 240px;
+  height: auto;
+  border-radius: 5px;
+  display: block;
 }
 
 .action-log-details {

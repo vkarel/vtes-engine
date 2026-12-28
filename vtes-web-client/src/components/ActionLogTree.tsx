@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import { translatePhase } from '../i18n';
-import type { ClientActionLogEntry, KrcgCard } from '../types/protocol';
+import type { ClientActionLogEntry, ClientEntity, KrcgCard } from '../types/protocol';
 import {
   extractDisciplineCodeIcons,
   resolveActionLogCardTypeIcons,
@@ -332,6 +332,126 @@ export function reconcileActionLogCollapseState(
   };
 }
 
+export interface ActionLogDetailCardMention {
+  prefix: string;
+  cardText: string;
+  suffix: string;
+  card: KrcgCard;
+}
+
+/**
+ * Builds a case-insensitive lookup index from normalized card names and printed names to their
+ * {@link KrcgCard} entries (preferring entries with valid artwork URLs).
+ */
+export function buildCardNameIndex(cardsById: Record<string, KrcgCard>): Map<string, KrcgCard> {
+  const index = new Map<string, KrcgCard>();
+  const register = (rawName: string | undefined, card: KrcgCard, overwriteIfNoUrl: boolean) => {
+    const key = rawName?.trim().toLowerCase();
+    if (!key) {
+      return;
+    }
+    const existing = index.get(key);
+    if (!existing || (overwriteIfNoUrl && !existing.url && card.url)) {
+      index.set(key, card);
+    }
+  };
+  for (const card of Object.values(cardsById)) {
+    register(card.name, card, true);
+  }
+  for (const card of Object.values(cardsById)) {
+    register(card.printedName, card, true);
+  }
+  for (const card of Object.values(cardsById)) {
+    if (card.searchAliases) {
+      for (const alias of card.searchAliases) {
+        register(alias, card, false);
+      }
+    }
+  }
+  return index;
+}
+
+const DETAIL_CARD_PREFIX_RE =
+  /^(target:\s*|redirected to\s+|equipped\s+|employed\s+|recruited\s+|diablerized\s+|burned\s+|discarded\s+|moved\s+)(.+)$/i;
+const DETAIL_CARD_SUBJECT_RE =
+  /^(.+?)(\s+(?:rescued to ready|entered ready region|gained \d+ blood|lost \d+ blood|moved to .+|burned|diablerized).*)$/i;
+
+function lookupCardWithArtwork(
+  candidate: string,
+  cardNameIndex: ReadonlyMap<string, KrcgCard>,
+): { matchedText: string; trailing: string; card: KrcgCard } | null {
+  const trimmed = candidate.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const direct = cardNameIndex.get(trimmed.toLowerCase());
+  if (direct?.url) {
+    return { matchedText: trimmed, trailing: '', card: direct };
+  }
+  // Check candidate before a trailing parenthetical annotation (e.g. "Andreas (torpor)")
+  const parenIdx = trimmed.lastIndexOf(' (');
+  if (parenIdx > 0 && trimmed.endsWith(')')) {
+    const beforeParen = trimmed.slice(0, parenIdx).trim();
+    const baseMatch = cardNameIndex.get(beforeParen.toLowerCase());
+    if (baseMatch?.url) {
+      return {
+        matchedText: beforeParen,
+        trailing: trimmed.slice(parenIdx),
+        card: baseMatch,
+      };
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves a hoverable card mention inside an action-log detail chip (e.g. {@code "target: Andreas"},
+ * {@code "equipped .44 Magnum"}, {@code "Madison (G6) gained 1 blood"}) if it matches a known
+ * KRCG card with artwork.
+ */
+export function resolveActionLogDetailCardMention(
+  text: string,
+  cardNameIndex: ReadonlyMap<string, KrcgCard>,
+): ActionLogDetailCardMention | null {
+  if (!text || cardNameIndex.size === 0) {
+    return null;
+  }
+  const exact = lookupCardWithArtwork(text, cardNameIndex);
+  if (exact) {
+    return {
+      prefix: '',
+      cardText: exact.matchedText,
+      suffix: exact.trailing,
+      card: exact.card,
+    };
+  }
+  const prefixMatch = DETAIL_CARD_PREFIX_RE.exec(text);
+  if (prefixMatch) {
+    const resolved = lookupCardWithArtwork(prefixMatch[2], cardNameIndex);
+    if (resolved) {
+      return {
+        prefix: prefixMatch[1],
+        cardText: resolved.matchedText,
+        suffix: resolved.trailing,
+        card: resolved.card,
+      };
+    }
+  }
+  const subjectMatch = DETAIL_CARD_SUBJECT_RE.exec(text);
+  if (subjectMatch) {
+    const resolved = lookupCardWithArtwork(subjectMatch[1], cardNameIndex);
+    if (resolved) {
+      return {
+        prefix: '',
+        cardText: resolved.matchedText,
+        suffix: `${resolved.trailing}${subjectMatch[2]}`,
+        card: resolved.card,
+      };
+    }
+  }
+  return null;
+}
+
 const BLOCK_STATUS_IDS = new Set([
   'block_declared',
   'blocks_declined',
@@ -345,24 +465,27 @@ function ActionLogBranch({
   collapsedIds,
   onToggleCollapse,
   cardsById,
+  entitiesById,
+  cardNameIndex,
   failedIconUrls,
   onIconError,
+  onHoverCard,
   t,
 }: {
   node: ActionLogTreeNode;
   collapsedIds: ReadonlySet<string>;
   onToggleCollapse: (id: string) => void;
   cardsById: Record<string, KrcgCard>;
+  entitiesById: Record<string, ClientEntity>;
+  cardNameIndex: ReadonlyMap<string, KrcgCard>;
   failedIconUrls: Record<string, boolean>;
   onIconError: (url: string) => void;
+  onHoverCard: (card: KrcgCard | null, event?: MouseEvent<HTMLElement>) => void;
   t: TFunction;
 }) {
   const { entry, children } = node;
   const hasChildren = children.length > 0;
   const isCollapsed = hasChildren && collapsedIds.has(entry.id);
-  const actorText = entry.minionName
-    ? `${entry.playerName} (${entry.minionName})`
-    : entry.playerName;
   const isBlockStatus = BLOCK_STATUS_IDS.has(entry.gameActionId);
   const statusClass = isBlockStatus ? ` action-log-status-${entry.gameActionId.replace('_', '-')}` : '';
   const detailSegments = parseActionLogDetailSegments(entry.detail);
@@ -379,7 +502,27 @@ function ActionLogBranch({
     : entry.label;
   const labelParts = splitLabelDisciplineTokens(rawLabel);
   const usableLabelDiscIcons = labelParts.disciplines.filter((d) => !failedIconUrls[d.url]);
-  const cardThumbUrl = card?.url && !failedIconUrls[card.url] ? card.url : null;
+
+  const labelHoverCard = (() => {
+    if (card?.url && !failedIconUrls[card.url]) {
+      return card;
+    }
+    const byName = cardNameIndex.get(labelParts.text.trim().toLowerCase()) ?? null;
+    return byName?.url && !failedIconUrls[byName.url] ? byName : null;
+  })();
+
+  const minionHoverCard = (() => {
+    if (!entry.minionName) {
+      return null;
+    }
+    const entityCardId = entry.minionId ? entitiesById[entry.minionId]?.cardId : null;
+    const fromEntity = entityCardId ? (cardsById[entityCardId] ?? null) : null;
+    if (fromEntity?.url && !failedIconUrls[fromEntity.url]) {
+      return fromEntity;
+    }
+    const byName = cardNameIndex.get(entry.minionName.trim().toLowerCase()) ?? null;
+    return byName?.url && !failedIconUrls[byName.url] ? byName : null;
+  })();
 
   const renderDiscIcon = (disc: EntityDisciplineIcon, key: string) => (
     <span
@@ -436,18 +579,32 @@ function ActionLogBranch({
             {badgeFallbackLabel}
           </span>
         )}
-        <span className="action-log-actor">{actorText}</span>
+        <span className="action-log-actor">
+          {entry.playerName}
+          {entry.minionName && (
+            <>
+              {' ('}
+              {minionHoverCard ? (
+                <span
+                  className="action-log-card-ref"
+                  onMouseEnter={(e) => onHoverCard(minionHoverCard, e)}
+                  onMouseLeave={() => onHoverCard(null)}
+                >
+                  {entry.minionName}
+                </span>
+              ) : (
+                entry.minionName
+              )}
+              {')'}
+            </>
+          )}
+        </span>
         <span className="action-log-sep">—</span>
-        {cardThumbUrl && (
-          <img
-            className="action-log-card-thumb"
-            src={cardThumbUrl}
-            alt={card?.name ?? labelParts.text}
-            title={card?.name ?? labelParts.text}
-            onError={() => onIconError(cardThumbUrl)}
-          />
-        )}
-        <span className="action-log-label">
+        <span
+          className={`action-log-label${labelHoverCard ? ' action-log-card-ref' : ''}`}
+          onMouseEnter={labelHoverCard ? (e) => onHoverCard(labelHoverCard, e) : undefined}
+          onMouseLeave={labelHoverCard ? () => onHoverCard(null) : undefined}
+        >
           {usableLabelDiscIcons.length > 0 ? labelParts.text : rawLabel}
         </span>
         {usableLabelDiscIcons.length > 0 && (
@@ -478,9 +635,26 @@ function ActionLogBranch({
                   );
                 }
               }
+              const mention = resolveActionLogDetailCardMention(seg.text, cardNameIndex);
+              const mentionCard =
+                mention && !failedIconUrls[mention.card.url] ? mention.card : null;
               return (
                 <span key={`${entry.id}-seg-${idx}`} className={`action-log-chip chip-${seg.kind}`}>
-                  {seg.text}
+                  {mention && mentionCard ? (
+                    <>
+                      {mention.prefix}
+                      <span
+                        className="action-log-card-ref"
+                        onMouseEnter={(e) => onHoverCard(mentionCard, e)}
+                        onMouseLeave={() => onHoverCard(null)}
+                      >
+                        {mention.cardText}
+                      </span>
+                      {mention.suffix}
+                    </>
+                  ) : (
+                    seg.text
+                  )}
                 </span>
               );
             })}
@@ -502,8 +676,11 @@ function ActionLogBranch({
               collapsedIds={collapsedIds}
               onToggleCollapse={onToggleCollapse}
               cardsById={cardsById}
+              entitiesById={entitiesById}
+              cardNameIndex={cardNameIndex}
               failedIconUrls={failedIconUrls}
               onIconError={onIconError}
+              onHoverCard={onHoverCard}
               t={t}
             />
           ))}
@@ -513,15 +690,21 @@ function ActionLogBranch({
   );
 }
 
+const LOG_HOVER_PREVIEW_WIDTH = 254;
+const LOG_HOVER_PREVIEW_HEIGHT = 385;
+const LOG_HOVER_PREVIEW_MARGIN = 12;
+
 export function ActionLogTree({
   entries,
   cardsById = {},
+  entitiesById = {},
   activeLogIds,
   currentRound = null,
   currentPhase = null,
 }: {
   entries: ClientActionLogEntry[];
   cardsById?: Record<string, KrcgCard>;
+  entitiesById?: Record<string, ClientEntity>;
   /** Root action-log entry IDs whose actions are currently in progress (kept expanded until concluded). */
   activeLogIds?: ReadonlySet<string>;
   /** Current active round number (kept expanded until the round completes). */
@@ -534,8 +717,14 @@ export function ActionLogTree({
     EMPTY_ACTION_LOG_COLLAPSE_STATE,
   );
   const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
+  const [hoveredPreview, setHoveredPreview] = useState<{
+    card: KrcgCard;
+    top: number;
+    left: number;
+  } | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
   const roundGroups = useMemo(() => buildActionLogHierarchy(entries), [entries]);
+  const cardNameIndex = useMemo(() => buildCardNameIndex(cardsById), [cardsById]);
 
   useEffect(() => {
     setCollapseState((prev) =>
@@ -567,91 +756,149 @@ export function ActionLogTree({
 
   const handleIconError = (url: string) => {
     setFailedIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
+    setHoveredPreview((prev) => (prev?.card.url === url ? null : prev));
+  };
+
+  const handleHoverCard = (card: KrcgCard | null, event?: MouseEvent<HTMLElement>) => {
+    if (!card || !card.url || failedIconUrls[card.url] || !event) {
+      setHoveredPreview(null);
+      return;
+    }
+    const targetRect = event.currentTarget.getBoundingClientRect();
+    const panelRect =
+      event.currentTarget.closest('.action-panel')?.getBoundingClientRect() ??
+      listRef.current?.getBoundingClientRect() ??
+      targetRect;
+    const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const viewportH = typeof window !== 'undefined' ? window.innerHeight : 800;
+
+    let left = panelRect.left - LOG_HOVER_PREVIEW_WIDTH - LOG_HOVER_PREVIEW_MARGIN;
+    if (left < LOG_HOVER_PREVIEW_MARGIN) {
+      left = Math.min(
+        viewportW - LOG_HOVER_PREVIEW_WIDTH - LOG_HOVER_PREVIEW_MARGIN,
+        targetRect.right + LOG_HOVER_PREVIEW_MARGIN,
+      );
+    }
+    left = Math.max(LOG_HOVER_PREVIEW_MARGIN, left);
+
+    const maxTop = Math.max(
+      LOG_HOVER_PREVIEW_MARGIN,
+      viewportH - LOG_HOVER_PREVIEW_HEIGHT - LOG_HOVER_PREVIEW_MARGIN,
+    );
+    const top = Math.min(maxTop, Math.max(LOG_HOVER_PREVIEW_MARGIN, targetRect.top - 24));
+
+    setHoveredPreview({ card, top, left });
   };
 
   if (entries.length === 0) {
     return <div className="muted">{t('actionLog.empty')}</div>;
   }
   return (
-    <ul ref={listRef} className="action-log-tree">
-      {roundGroups.map((roundGroup) => {
-        const isRoundCollapsed = collapseState.collapsedIds.has(roundGroup.id);
-        return (
-          <li key={roundGroup.id} className="action-log-round">
-            <div className="action-log-row action-log-round-row">
-              <button
-                type="button"
-                className="action-log-toggle"
-                aria-expanded={!isRoundCollapsed}
-                aria-label={
-                  isRoundCollapsed ? t('actionLog.expandGroup') : t('actionLog.collapseGroup')
-                }
-                onClick={() => handleToggleCollapse(roundGroup.id)}
-              >
-                {isRoundCollapsed ? '▸' : '▾'}
-              </button>
-              <span className="action-log-round-label">
-                {t('actionLog.roundLabel', { round: roundGroup.round })}
-              </span>
-              {isRoundCollapsed && (
-                <span className="action-log-collapsed-count">
-                  +{countRoundGroupEntries(roundGroup)}
+    <>
+      <ul
+        ref={listRef}
+        className="action-log-tree"
+        onScroll={() => setHoveredPreview(null)}
+        onMouseLeave={() => setHoveredPreview(null)}
+      >
+        {roundGroups.map((roundGroup) => {
+          const isRoundCollapsed = collapseState.collapsedIds.has(roundGroup.id);
+          return (
+            <li key={roundGroup.id} className="action-log-round">
+              <div className="action-log-row action-log-round-row">
+                <button
+                  type="button"
+                  className="action-log-toggle"
+                  aria-expanded={!isRoundCollapsed}
+                  aria-label={
+                    isRoundCollapsed ? t('actionLog.expandGroup') : t('actionLog.collapseGroup')
+                  }
+                  onClick={() => handleToggleCollapse(roundGroup.id)}
+                >
+                  {isRoundCollapsed ? '▸' : '▾'}
+                </button>
+                <span className="action-log-round-label">
+                  {t('actionLog.roundLabel', { round: roundGroup.round })}
                 </span>
-              )}
-            </div>
-            {!isRoundCollapsed && (
-              <ul className="action-log-children action-log-round-children">
-                {roundGroup.phases.map((phaseGroup) => {
-                  const isPhaseCollapsed = collapseState.collapsedIds.has(phaseGroup.id);
-                  return (
-                    <li key={phaseGroup.id} className="action-log-phase-group">
-                      <div className="action-log-row action-log-phase-row">
-                        <button
-                          type="button"
-                          className="action-log-toggle"
-                          aria-expanded={!isPhaseCollapsed}
-                          aria-label={
-                            isPhaseCollapsed
-                              ? t('actionLog.expandGroup')
-                              : t('actionLog.collapseGroup')
-                          }
-                          onClick={() => handleToggleCollapse(phaseGroup.id)}
-                        >
-                          {isPhaseCollapsed ? '▸' : '▾'}
-                        </button>
-                        <span className="action-log-phase-label">
-                          {translatePhase(t, phaseGroup.phase)}
-                        </span>
-                        {isPhaseCollapsed && (
-                          <span className="action-log-collapsed-count">
-                            +{countPhaseGroupEntries(phaseGroup)}
+                {isRoundCollapsed && (
+                  <span className="action-log-collapsed-count">
+                    +{countRoundGroupEntries(roundGroup)}
+                  </span>
+                )}
+              </div>
+              {!isRoundCollapsed && (
+                <ul className="action-log-children action-log-round-children">
+                  {roundGroup.phases.map((phaseGroup) => {
+                    const isPhaseCollapsed = collapseState.collapsedIds.has(phaseGroup.id);
+                    return (
+                      <li key={phaseGroup.id} className="action-log-phase-group">
+                        <div className="action-log-row action-log-phase-row">
+                          <button
+                            type="button"
+                            className="action-log-toggle"
+                            aria-expanded={!isPhaseCollapsed}
+                            aria-label={
+                              isPhaseCollapsed
+                                ? t('actionLog.expandGroup')
+                                : t('actionLog.collapseGroup')
+                            }
+                            onClick={() => handleToggleCollapse(phaseGroup.id)}
+                          >
+                            {isPhaseCollapsed ? '▸' : '▾'}
+                          </button>
+                          <span className="action-log-phase-label">
+                            {translatePhase(t, phaseGroup.phase)}
                           </span>
+                          {isPhaseCollapsed && (
+                            <span className="action-log-collapsed-count">
+                              +{countPhaseGroupEntries(phaseGroup)}
+                            </span>
+                          )}
+                        </div>
+                        {!isPhaseCollapsed && (
+                          <ul className="action-log-children">
+                            {phaseGroup.actions.map((actionNode) => (
+                              <ActionLogBranch
+                                key={actionNode.entry.id}
+                                node={actionNode}
+                                collapsedIds={collapseState.collapsedIds}
+                                onToggleCollapse={handleToggleCollapse}
+                                cardsById={cardsById}
+                                entitiesById={entitiesById}
+                                cardNameIndex={cardNameIndex}
+                                failedIconUrls={failedIconUrls}
+                                onIconError={handleIconError}
+                                onHoverCard={handleHoverCard}
+                                t={t}
+                              />
+                            ))}
+                          </ul>
                         )}
-                      </div>
-                      {!isPhaseCollapsed && (
-                        <ul className="action-log-children">
-                          {phaseGroup.actions.map((actionNode) => (
-                            <ActionLogBranch
-                              key={actionNode.entry.id}
-                              node={actionNode}
-                              collapsedIds={collapseState.collapsedIds}
-                              onToggleCollapse={handleToggleCollapse}
-                              cardsById={cardsById}
-                              failedIconUrls={failedIconUrls}
-                              onIconError={handleIconError}
-                              t={t}
-                            />
-                          ))}
-                        </ul>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {hoveredPreview && !failedIconUrls[hoveredPreview.card.url] && (
+        <div
+          className="action-log-hover-preview"
+          role="tooltip"
+          style={{ top: hoveredPreview.top, left: hoveredPreview.left }}
+        >
+          <img
+            src={hoveredPreview.card.url}
+            alt={hoveredPreview.card.name}
+            onError={() => handleIconError(hoveredPreview.card.url)}
+          />
+          <div className="card-hover-title">
+            <span>{hoveredPreview.card.name}</span>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

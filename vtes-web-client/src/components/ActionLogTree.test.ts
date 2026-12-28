@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildActionLogHierarchy,
   buildActionLogTree,
+  buildCardNameIndex,
   collectCollapsibleNodeIds,
   countActionLogDescendants,
   countPhaseGroupEntries,
@@ -10,9 +11,10 @@ import {
   EMPTY_ACTION_LOG_COLLAPSE_STATE,
   parseActionLogDetailSegments,
   reconcileActionLogCollapseState,
+  resolveActionLogDetailCardMention,
   splitLabelDisciplineTokens,
 } from './ActionLogTree';
-import type { ClientActionLogEntry } from '../types/protocol';
+import type { ClientActionLogEntry, KrcgCard } from '../types/protocol';
 
 describe('ActionLogTree helpers', () => {
   it('classifies discipline, delta, target, outcome, and default detail segments', () => {
@@ -333,5 +335,58 @@ describe('ActionLogTree helpers', () => {
     const reset = reconcileActionLogCollapseState(sRound2Done, [], new Set(), null, null);
     expect(reset.collapsedIds.size).toBe(0);
     expect(reset.seenNodeIds.size).toBe(0);
+  });
+
+  it('indexes card names and resolves hoverable card mentions inside action log detail chips', () => {
+    const cardsById: Record<string, KrcgCard> = {
+      '100001': {
+        id: '100001',
+        name: '.44 Magnum',
+        printedName: '.44 Magnum',
+        types: ['Equipment'],
+        url: 'https://static.krcg.org/card/44magnum.jpg',
+      },
+      '201557': {
+        id: '201557',
+        name: 'Madison (G6)',
+        printedName: 'Madison',
+        types: ['Vampire'],
+        url: 'https://static.krcg.org/card/madisong6.jpg',
+      },
+      '100845': {
+        id: '100845',
+        name: 'Govern the Unaligned',
+        printedName: 'Govern the Unaligned',
+        types: ['Action'],
+        url: '',
+      },
+    };
+
+    const index = buildCardNameIndex(cardsById);
+
+    expect(resolveActionLogDetailCardMention('target: Madison', index)).toEqual({
+      prefix: 'target: ',
+      cardText: 'Madison',
+      suffix: '',
+      card: cardsById['201557'],
+    });
+
+    expect(resolveActionLogDetailCardMention('equipped .44 Magnum', index)).toEqual({
+      prefix: 'equipped ',
+      cardText: '.44 Magnum',
+      suffix: '',
+      card: cardsById['100001'],
+    });
+
+    expect(resolveActionLogDetailCardMention('Madison (G6) gained 1 blood', index)).toEqual({
+      prefix: '',
+      cardText: 'Madison (G6)',
+      suffix: ' gained 1 blood',
+      card: cardsById['201557'],
+    });
+
+    // Cards without artwork URL or non-card player names do not produce broken hover targets
+    expect(resolveActionLogDetailCardMention('target: Govern the Unaligned', index)).toBeNull();
+    expect(resolveActionLogDetailCardMention('target: Bob', index)).toBeNull();
   });
 });

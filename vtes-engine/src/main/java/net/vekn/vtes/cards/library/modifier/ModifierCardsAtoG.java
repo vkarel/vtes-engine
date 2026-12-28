@@ -919,7 +919,13 @@ public final class ModifierCardsAtoG {
                                     }
                                 }))
                         .assignable(vampireWith("for"))
-                        .usable(isReady()))
+                        .usable(allOf(
+                                isReady(),
+                                inActionState(
+                                        ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        ActionState.MODIFY_ACTION,
+                                        ActionState.SELECT_BLOCKERS,
+                                        ActionState.BLOCK_ATTEMPT))))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .forbidsBlock((g, act, eff, cand) -> isVampire().test(g, cand))
@@ -930,7 +936,13 @@ public final class ModifierCardsAtoG {
                                     }
                                 }))
                         .assignable(vampireWithSuperior("for"))
-                        .usable(isReady())));
+                        .usable(allOf(
+                                isReady(),
+                                inActionState(
+                                        ActionState.AS_THE_ACTION_IS_ANNOUNCED,
+                                        ActionState.MODIFY_ACTION,
+                                        ActionState.SELECT_BLOCKERS,
+                                        ActionState.BLOCK_ATTEMPT)))));
 
         add(cards, CardBuilder.create("100501")
                 .name("Dawn Operation")

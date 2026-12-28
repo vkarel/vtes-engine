@@ -8,9 +8,12 @@ import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
 import net.vekn.vtes.cards.Cards;
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.effects.definitions.*;
 import net.vekn.vtes.effects.standard.StandardGameActions;
+import net.vekn.vtes.enums.ActionState;
+import net.vekn.vtes.enums.DisciplineLevel;
 import net.vekn.vtes.enums.EntityType;
 import net.vekn.vtes.enums.GameWindow;
 import net.vekn.vtes.enums.Phase;
@@ -18,6 +21,8 @@ import net.vekn.vtes.enums.Region;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.exceptions.EngineSerializationException;
 import net.vekn.vtes.messages.ChooseGameAction;
+import net.vekn.vtes.messages.DeclineBlocks;
+import net.vekn.vtes.messages.PassActionImpulse;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.*;
@@ -981,6 +986,152 @@ class ClientStateSerializerTest {
                 .containsEntry(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR);
         assertThat(bobAll.get(uncAllyE.id()).attributes())
                 .containsEntry(Attributes.EFFECT_LEVEL, Attributes.EFFECT_LEVEL_SUPERIOR);
+    }
+
+    @Test
+    void shouldProjectExplanationsForPlayerHandSizeMasterActionsTransfersAndDiscardActions() {
+        Table t = createTable();
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+
+        // Delayed replacement + temporary hand-size bonus reflected on effective handSize explanations
+        t.alice().addDelayedReplacement(Phase.DISCARD);
+        t.alice().set(Attributes.TEMP_HAND_SIZE_EOT, 1);
+
+        // Information Highway (100984) grants +2 influence transfers
+        addCard(t.game(), t.alice(), "100984", Region.IN_PLAY, 0);
+        // Nana Buruku (201035) has TWO_BASE_MASTER_PHASE_ACTIONS
+        addMinion(t.game(), t.alice(), "201035", Region.READY, 8);
+        // Set discardActions and extra discard-phase action via Sargon / Barrens or attribute effect
+        t.alice().set(Attributes.DISCARD_ACTIONS, 2);
+        t.alice().set(Attributes.BONUS_MASTER_ACTIONS_NEXT_TURN, 1);
+
+        ClientGameUpdate update = serializer.project(t.game(), t.alice().id(), ClientSerializationMode.ALL);
+        ClientPlayer aliceDto = playerById(update.players(), t.alice().id());
+
+        ClientValue handSizeVal = aliceDto.evaluatedAttributes().get(Attributes.HAND_SIZE);
+        assertThat(handSizeVal.value()).isEqualTo("8"); // 7 + 1 (Nana Buruku) + 1 (EOT) - 1 (delayed)
+        assertThat(handSizeVal.explanations())
+                .anyMatch(e -> e.contains("+1 hand size until end of turn"))
+                .anyMatch(e -> e.contains("-1 from 1 delayed card replacement"));
+
+        ClientValue masterVal = aliceDto.evaluatedAttributes().get(Attributes.MASTER_ACTIONS);
+        assertThat(masterVal.value()).isEqualTo("1");
+        assertThat(masterVal.explanations())
+                .anyMatch(e -> e.contains("base master phase action"))
+                .anyMatch(e -> e.contains("+1 bonus next master phase"));
+
+        ClientValue transferVal = aliceDto.evaluatedAttributes().get(Attributes.TRANSFERS);
+        assertThat(transferVal.value()).isEqualTo("4");
+        assertThat(transferVal.explanations())
+                .anyMatch(e -> e.contains("Information Highway"));
+
+        ClientValue discardVal = aliceDto.evaluatedAttributes().get(Attributes.DISCARD_ACTIONS);
+        assertThat(discardVal.value()).isEqualTo("2");
+        assertThat(aliceDto.attributes()).containsEntry(Attributes.DISCARD_ACTIONS, "2");
+    }
+
+    @Test
+    void shouldProjectCorruptionCountersOnInPlayMinions() {
+        Table t = createTable();
+        View vampire = addMinion(t.game(), t.bob(), "200881", Region.READY, 4);
+        String expected = t.alice().id() + ":2," + t.bob().id() + ":1";
+        vampire.set(Attributes.CORRUPTION_COUNTERS, expected);
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        Map<UUID, ClientEntity> entities = mapById(
+                serializer.project(t.game(), t.alice().id(), ClientSerializationMode.ALL).entities());
+
+        ClientEntity vampireDto = entities.get(vampire.id());
+        assertThat(vampireDto.evaluatedAttributes())
+                .containsKey(Attributes.CORRUPTION_COUNTERS);
+        assertThat(vampireDto.evaluatedAttributes().get(Attributes.CORRUPTION_COUNTERS).value())
+                .isEqualTo(expected);
+    }
+
+    @Test
+    void shouldProjectActionPromptAndCloseActionInPostActionWindowWithFreakDrive() {
+        Table t = createTable();
+        View vampire = addMinion(t.game(), t.alice(), "200881", Region.READY, 4);
+        vampire.set(Disciplines.FORTITUDE, DisciplineLevel.INFERIOR);
+        View freakDrive = addCard(t.game(), t.alice(), "100788", Region.HAND, 0);
+        // Add a library card so Freak Drive replaces cleanly
+        addCard(t.game(), t.alice(), "100199", Region.LIBRARY, 0);
+        t.game().reconcile();
+
+        // Declare bleed and advance through block decline into POST_ACTION
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId(StandardGameActions.BLEED)
+                .subjectId(vampire.id())
+                .build());
+        passAllCancelPriority(t.game());
+
+        ActionView action = t.game().view().currentAction().orElseThrow();
+        while (action.state() != ActionState.POST_ACTION) {
+            UUID imp = action.impulsePlayerId().orElseThrow();
+            UUID impExt = imp.equals(t.alice().id()) ? t.aliceExt() : t.bobExt();
+            if (action.state() == ActionState.SELECT_BLOCKERS && action.canPlayerDeclineBlocks(imp)) {
+                t.game().input().receive(impExt, DeclineBlocks.builder()
+                        .gameId(t.game().id())
+                        .playerId(imp)
+                        .build());
+            } else {
+                t.game().input().receive(impExt, PassActionImpulse.builder()
+                        .gameId(t.game().id())
+                        .playerId(imp)
+                        .build());
+            }
+            passAllCancelPriority(t.game());
+            action = t.game().view().currentAction().orElseThrow();
+        }
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        ClientGameUpdate postActionUpdate = serializer.project(
+                t.game(), t.alice().id(), ClientSerializationMode.ALL);
+        assertThat(postActionUpdate.prompts()).isNotNull();
+        assertThat(postActionUpdate.prompts().actionPrompt()).isNotNull();
+        assertThat(postActionUpdate.prompts().actionPrompt().state()).isEqualTo(ActionState.POST_ACTION);
+        assertThat(postActionUpdate.prompts().actionPrompt().canPassImpulse()).isTrue();
+
+        Map<UUID, ClientEntity> entities = mapById(postActionUpdate.entities());
+        assertThat(entities.get(vampire.id()).usableGameActions())
+                .anyMatch(a -> "100788".equals(a.actionId())
+                        && vampire.id().equals(a.subjectId())
+                        && freakDrive.id().equals(a.providerId()));
+
+        // Play Freak Drive in POST_ACTION -> vampire unlocks, action stays in POST_ACTION with prompt
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100788")
+                .subjectId(vampire.id())
+                .providerId(freakDrive.id())
+                .build());
+        passAllCancelPriority(t.game());
+        assertThat(vampire.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        assertThat(t.game().view().currentAction()).isPresent();
+        assertThat(t.game().view().currentAction().orElseThrow().state()).isEqualTo(ActionState.POST_ACTION);
+
+        ClientGameUpdate afterFreakDrive = serializer.project(
+                t.game(), t.alice().id(), ClientSerializationMode.ALL);
+        assertThat(afterFreakDrive.prompts()).isNotNull();
+        assertThat(afterFreakDrive.prompts().actionPrompt()).isNotNull();
+        assertThat(afterFreakDrive.prompts().actionPrompt().state()).isEqualTo(ActionState.POST_ACTION);
+        assertThat(afterFreakDrive.prompts().actionPrompt().canPassImpulse()).isTrue();
+
+        // Passing impulse in POST_ACTION cleanly closes the action
+        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .build());
+        passAllCancelPriority(t.game());
+        assertThat(t.game().view().currentAction()).isEmpty();
+
+        ClientGameUpdate closedUpdate = serializer.project(
+                t.game(), t.alice().id(), ClientSerializationMode.ALL);
+        assertThat(closedUpdate.action()).isNull();
+        assertThat(closedUpdate.prompts() == null ? null : closedUpdate.prompts().actionPrompt()).isNull();
     }
 
     private static Map<UUID, ClientEntity> mapById(List<ClientEntity> entities) {

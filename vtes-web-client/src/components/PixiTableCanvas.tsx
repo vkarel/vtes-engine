@@ -27,6 +27,7 @@ import type {
 import { formatActionChoiceLabel } from './ActionPanel';
 import {
   formatPixiEffectLevelBadge,
+  parseCorruptionCounters,
   parseEntityEffectDisciplines,
 } from './entityStatsUtils';
 import {
@@ -67,6 +68,7 @@ import { getCachedCardTexture, loadCardTexture } from './cardTextureCache';
 import { ContextOverlay } from './ContextOverlay';
 import { PlayModeBadge } from './PlayModeBadge';
 import {
+  buildPlayerHeadlineSegments,
   computeCardRowPositions,
   computeSplitRowPositions,
   groupTableByPlayer,
@@ -382,6 +384,11 @@ export function PixiTableCanvas() {
     useState<PendingUncontrolledMenu | null>(null);
   const [pendingAfterCancel, setPendingAfterCancel] = useState<PendingAfterCancel | null>(null);
   const [pendingDiscardCardId, setPendingDiscardCardId] = useState<string | null>(null);
+  const [hoveredHeadlineTooltip, setHoveredHeadlineTooltip] = useState<{
+    text: string;
+    x: number;
+    y: number;
+  } | null>(null);
   const [failedMenuIconUrls, setFailedMenuIconUrls] = useState<Record<string, boolean>>({});
   const markMenuIconFailed = useCallback((url: string) => {
     setFailedMenuIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
@@ -853,6 +860,9 @@ export function PixiTableCanvas() {
     hoveredEntity?.cardId ? (cardsById[hoveredEntity.cardId] ?? null) : null;
   const hoveredBlood = hoveredEntity ? readEntityAttr(hoveredEntity, 'blood') : null;
   const hoveredCounters = hoveredEntity ? readEntityAttr(hoveredEntity, 'counters') : null;
+  const hoveredCorruptionTotal = hoveredEntity
+    ? parseCorruptionCounters(readEntityAttr(hoveredEntity, 'corruptionCounters')).total
+    : 0;
 
   useEffect(() => {
     if (!hoveredEntityId) {
@@ -1449,6 +1459,7 @@ export function PixiTableCanvas() {
       const radius = Math.max(11, Math.round(counterFontSize));
       const centerX = cardW - radius - 4;
       const centerY = radius + 4;
+      let topRightBadgeBottom: number | null = null;
 
       if (
         isOwnUncontrolled &&
@@ -1478,6 +1489,7 @@ export function PixiTableCanvas() {
         pillText.x = cardW - pillW / 2 - 4;
         pillText.y = 4 + pillH / 2;
         tile.addChild(pillText);
+        topRightBadgeBottom = 4 + pillH;
       } else if (!Number.isNaN(bloodVal) && bloodVal > 0) {
         const badge = new Graphics();
         badge.circle(centerX, centerY, radius).fill(0xb83244).stroke({ width: 1, color: 0xf4e8d1 });
@@ -1491,6 +1503,7 @@ export function PixiTableCanvas() {
         bloodText.x = centerX;
         bloodText.y = centerY;
         tile.addChild(bloodText);
+        topRightBadgeBottom = centerY + radius;
       } else if (!Number.isNaN(lifeVal) && lifeVal > 0) {
         const badge = new Graphics();
         badge.circle(centerX, centerY, radius).fill(0x1c7c7d).stroke({ width: 1, color: 0xd9f7f7 });
@@ -1504,6 +1517,7 @@ export function PixiTableCanvas() {
         lifeText.x = centerX;
         lifeText.y = centerY;
         tile.addChild(lifeText);
+        topRightBadgeBottom = centerY + radius;
       } else if (!Number.isNaN(countersVal) && countersVal > 0) {
         const badge = new Graphics();
         badge.circle(centerX, centerY, radius).fill(0xb47d24).stroke({ width: 1, color: 0xfef3c7 });
@@ -1517,6 +1531,35 @@ export function PixiTableCanvas() {
         countersText.x = centerX;
         countersText.y = centerY;
         tile.addChild(countersText);
+        topRightBadgeBottom = centerY + radius;
+      }
+
+      const corruptionSummary = parseCorruptionCounters(
+        readEntityAttr(entity, 'corruptionCounters'),
+      );
+      if (corruptionSummary.total > 0) {
+        const corruptionCenterY =
+          topRightBadgeBottom !== null ? topRightBadgeBottom + radius + 3 : centerY;
+        const corruptionBadge = new Graphics();
+        corruptionBadge
+          .circle(centerX, corruptionCenterY, radius)
+          .fill(0x16803c)
+          .stroke({ width: 1, color: 0xdcfce7 });
+        tile.addChild(corruptionBadge);
+
+        const corruptionText = new Text({
+          text: String(corruptionSummary.total),
+          style: {
+            fill: '#ffffff',
+            fontSize: counterFontSize,
+            fontWeight: 'bold',
+            fontFamily: 'sans-serif',
+          },
+        });
+        corruptionText.anchor.set(0.5);
+        corruptionText.x = centerX;
+        corruptionText.y = corruptionCenterY;
+        tile.addChild(corruptionText);
       }
 
       if (isChosenTarget) {
@@ -1726,9 +1769,6 @@ export function PixiTableCanvas() {
         10,
       );
 
-      const pool = seat.player.attributes.pool ?? '0';
-      const transfers = seat.player.attributes.transfers;
-      const vp = seat.player.attributes.victoryPoints;
       const statusBadges = [
         isActive ? t('table.activeBadge') : '',
         hasImpulse ? t('table.impulseBadge') : '',
@@ -1741,34 +1781,98 @@ export function PixiTableCanvas() {
         .filter(Boolean)
         .join(' ');
 
-      const statsParts = [
-        readPlayerName(seat.player),
-        t('table.pool', { pool }),
-        ...(transfers && transfers !== '0' ? [t('table.transfers', { transfers })] : []),
-        ...(vp && vp !== '0' ? [t('table.vp', { vp })] : []),
-        `H:${seat.player.handCount} L:${seat.player.libraryCount} C:${seat.player.cryptCount} A:${seat.ashHeapCount}`,
-        ...(statusBadges ? [statusBadges] : []),
-      ];
+      const headlineSegments = buildPlayerHeadlineSegments({
+        player: seat.player,
+        phase: game?.attributes?.phase,
+        isActive,
+        statusBadges,
+        t,
+      });
 
       const narrowHeader = seatW < 520;
-      const header = new Text({
-        text: statsParts.join(' · '),
-        style: {
-          fill: isCandidatePlayer
-            ? '#6ee7c2'
-            : hasImpulse
-              ? '#ff9aa8'
-              : isActive
-                ? '#f0c878'
-                : '#dfd6ea',
-          fontSize: scaledFont(narrowHeader ? 14 : 15),
-          fontWeight: isCandidatePlayer || isActive || hasImpulse ? 'bold' : 'normal',
-          fontFamily: 'system-ui, sans-serif',
-        },
+      const headerFill = isCandidatePlayer
+        ? '#6ee7c2'
+        : hasImpulse
+          ? '#ff9aa8'
+          : isActive
+            ? '#f0c878'
+            : '#dfd6ea';
+      const headerFontSize = scaledFont(narrowHeader ? 14 : 15);
+      const headerFontWeight = isCandidatePlayer || isActive || hasImpulse ? 'bold' : 'normal';
+      const headerStartX = scale.pad + pillW + 8;
+      const headerRow = new Container();
+      headerRow.x = headerStartX;
+      let cursorX = 0;
+
+      headlineSegments.forEach((seg, segIdx) => {
+        if (segIdx > 0) {
+          const sep = new Text({
+            text: ' · ',
+            style: {
+              fill: headerFill,
+              fontSize: headerFontSize,
+              fontWeight: headerFontWeight,
+              fontFamily: 'system-ui, sans-serif',
+            },
+          });
+          sep.x = cursorX;
+          headerRow.addChild(sep);
+          cursorX += sep.width;
+        }
+
+        const segText = new Text({
+          text: seg.label,
+          style: {
+            fill: seg.hasExplanations ? '#ffe29a' : headerFill,
+            fontSize: headerFontSize,
+            fontWeight: headerFontWeight,
+            fontFamily: 'system-ui, sans-serif',
+          },
+        });
+
+        if (seg.tooltip) {
+          const segBox = new Container();
+          segBox.x = cursorX;
+          segBox.addChild(segText);
+          if (seg.hasExplanations) {
+            const underline = new Graphics();
+            const y = Math.ceil(segText.height);
+            for (let dx = 0; dx < segText.width; dx += 4) {
+              underline.rect(dx, y, 2, 1.2).fill({ color: 0xf0c878, alpha: 0.9 });
+            }
+            segBox.addChild(underline);
+          }
+          segBox.eventMode = 'static';
+          segBox.cursor = 'help';
+          const tooltipText = seg.tooltip;
+          segBox.on('pointerover', (event) => {
+            setHoveredHeadlineTooltip({
+              text: tooltipText,
+              x: event.clientX,
+              y: event.clientY,
+            });
+          });
+          segBox.on('pointermove', (event) => {
+            setHoveredHeadlineTooltip({
+              text: tooltipText,
+              x: event.clientX,
+              y: event.clientY,
+            });
+          });
+          segBox.on('pointerout', () => {
+            setHoveredHeadlineTooltip(null);
+          });
+          headerRow.addChild(segBox);
+        } else {
+          segText.x = cursorX;
+          headerRow.addChild(segText);
+        }
+
+        cursorX += segText.width;
       });
-      header.x = scale.pad + pillW + 8;
-      header.y = Math.max(4, Math.round((headerH - header.height) / 2));
-      seatContainer.addChild(header);
+
+      headerRow.y = Math.max(4, Math.round((headerH - headerRow.height) / 2));
+      seatContainer.addChild(headerRow);
 
       if (hasEdge) {
         const edgePillH = Math.max(24, Math.round(headerH - 8));
@@ -1784,7 +1888,7 @@ export function PixiTableCanvas() {
         });
         const edgePillW = 6 + edgeIconSize + 5 + Math.ceil(edgeLabel.width) + 7;
         const edgePill = new Container();
-        edgePill.x = Math.max(header.x + 8, seatW - scale.pad - edgePillW);
+        edgePill.x = Math.max(headerStartX + 8, seatW - scale.pad - edgePillW);
         edgePill.y = 4;
 
         const edgePillBg = new Graphics();
@@ -2387,9 +2491,16 @@ export function PixiTableCanvas() {
     <div
       ref={wrapperRef}
       className="pixi-table-wrapper"
-      onMouseLeave={() => setHoveredEntityId(null)}
+      onMouseLeave={() => {
+        setHoveredEntityId(null);
+        setHoveredHeadlineTooltip(null);
+      }}
     >
-      <div ref={containerRef} className="pixi-table-host" />
+      <div
+        ref={containerRef}
+        className="pixi-table-host"
+        onScroll={() => setHoveredHeadlineTooltip(null)}
+      />
 
       {rendererError && (
         <div className="pixi-renderer-error" role="alert">
@@ -3029,6 +3140,25 @@ export function PixiTableCanvas() {
         </div>
       )}
 
+      {hoveredHeadlineTooltip && (
+        <div
+          className="table-stat-tooltip"
+          role="tooltip"
+          style={{
+            left: Math.min(
+              hoveredHeadlineTooltip.x + 12,
+              (typeof window !== 'undefined' ? window.innerWidth : 1280) - 292,
+            ),
+            top: Math.min(
+              hoveredHeadlineTooltip.y + 16,
+              (typeof window !== 'undefined' ? window.innerHeight : 800) - 140,
+            ),
+          }}
+        >
+          {hoveredHeadlineTooltip.text}
+        </div>
+      )}
+
       {hoveredEntity && hoveredCard?.url && (
         <div className="card-hover-preview" role="tooltip">
           <img src={hoveredCard.url} alt={hoveredCard.name} />
@@ -3061,6 +3191,9 @@ export function PixiTableCanvas() {
             {hoveredBlood !== null ? ` · ${t('table.hover.blood', { blood: hoveredBlood })}` : ''}
             {hoveredCounters !== null
               ? ` · ${t('table.hover.counters', { counters: hoveredCounters })}`
+              : ''}
+            {hoveredCorruptionTotal > 0
+              ? ` · ${t('table.hover.corruption', { count: hoveredCorruptionTotal })}`
               : ''}
             {readEntityAttr(hoveredEntity, 'contestedInPlay') === 'true'
               ? ` · ${t('table.hover.contestedInPlay')}`

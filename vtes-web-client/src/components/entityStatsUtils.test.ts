@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import i18n from '../i18n';
-import type { ClientEntity } from '../types/protocol';
+import type { ClientEntity, ClientPlayer } from '../types/protocol';
 import {
   buildEntityStats,
   formatPixiEffectLevelBadge,
+  parseCorruptionCounters,
   parseEntityEffectDisciplines,
   splitCardTextByEffectLevel,
   splitFirstLineRequirementRuns,
@@ -13,45 +14,72 @@ import {
 import { KRCG_DISC_SVG_BASE, KRCG_ICON_SVG_BASE } from './vtesIcons';
 
 describe('buildEntityStats', () => {
-  it('attaches evaluated attribute explanations for modified stats and sect/path', async () => {
+  it('formats sect/title without legend, combines blood/capacity, orders bleed/strength/hunt, and gates stealth/intercept to > 0', async () => {
     await i18n.changeLanguage('en');
     const entity: ClientEntity = {
       id: 'v1',
       type: 'CARD',
       region: 'READY',
       evaluatedAttributes: {
-        sect: { value: 'Sabbat', explanations: [] },
+        sect: { value: 'Sabbat', explanations: ['Changed to Sabbat'] },
+        title: { value: 'Archbishop', explanations: ['Archbishop of Budapest'] },
+        city: { value: 'Budapest', explanations: [] },
         path: { value: 'Caine', explanations: ['Path of Caine'] },
         blood: { value: '4', explanations: [] },
+        capacity: { value: '8', explanations: ['+1 capacity from Bloodline'] },
         bleedAmount: { value: '2', explanations: ['+1 bleed from Conditioning'] },
-        strength: { value: '2', explanations: ['+1 strength from Potence'] },
-        stealth: { value: '0', explanations: [] },
+        strength: { value: '1', explanations: [] },
+        huntAmount: { value: '1', explanations: [] },
+        stealth: { value: '0', explanations: ['+1 stealth -1 stealth'] },
         intercept: { value: '1', explanations: ['+1 intercept from Sport Bike'] },
       },
     };
 
     const stats = buildEntityStats(entity, i18n.t);
-    const byKey = Object.fromEntries(stats.map((s) => [s.key, s]));
+    expect(stats.map((s) => s.key)).toEqual([
+      'sectTitle',
+      'path',
+      'bloodCapacity',
+      'bleedAmount',
+      'strength',
+      'huntAmount',
+      'intercept',
+    ]);
 
-    expect(byKey.sect?.label).toBe('Sect: Sabbat');
-    expect(byKey.path?.label).toBe('Path: Caine');
-    expect(byKey.path?.explanations).toEqual(['Path of Caine']);
-    expect(byKey.bleedAmount?.explanations).toEqual(['+1 bleed from Conditioning']);
-    expect(byKey.strength?.explanations).toEqual(['+1 strength from Potence']);
+    const byKey = Object.fromEntries(stats.map((s) => [s.key, s]));
+    expect(byKey.sectTitle?.label).toBe('Sabbat / Archbishop (Budapest)');
+    expect(byKey.sectTitle?.tooltip).toContain('Sect: Sabbat');
+    expect(byKey.sectTitle?.tooltip).toContain('Title: Archbishop (Budapest)');
+    expect(byKey.sectTitle?.explanations).toEqual(['Changed to Sabbat', 'Archbishop of Budapest']);
+
+    expect(byKey.bloodCapacity?.label).toBe('Blood 4 / 8');
+    expect(byKey.bloodCapacity?.tooltip).toContain('Cap 8');
+    expect(byKey.bloodCapacity?.tooltip).toContain('+1 capacity from Bloodline');
+    expect(byKey.bloodCapacity?.explanations).toEqual(['+1 capacity from Bloodline']);
+
+    expect(byKey.bleedAmount?.label).toBe('Bleed 2');
+    expect(byKey.bleedAmount?.tooltip).toContain('+1 bleed from Conditioning');
+    expect(byKey.strength?.label).toBe('Strength 1');
+    expect(byKey.huntAmount?.label).toBe('Hunt 1');
+    expect(byKey.intercept?.label).toBe('Intercept 1');
     expect(byKey.intercept?.explanations).toEqual(['+1 intercept from Sport Bike']);
+    // Stealth == 0 is omitted even when explanations exist
     expect(byKey.stealth).toBeUndefined();
   });
 
-  it('displays huntAmount for vampires but omits it for allies', async () => {
+  it('displays huntAmount for vampires, omits it for allies, and omits non-positive stealth/intercept', async () => {
     await i18n.changeLanguage('en');
     const vampire: ClientEntity = {
       id: 'v1',
       type: 'CARD',
       region: 'READY',
       evaluatedAttributes: {
+        sect: { value: 'Camarilla', explanations: [] },
         capacity: { value: '6', explanations: [] },
         blood: { value: '6', explanations: [] },
-        huntAmount: { value: '2', explanations: ['+1 hunt from Aaron\'s Feeding Razor'] },
+        huntAmount: { value: '2', explanations: ["+1 hunt from Aaron's Feeding Razor"] },
+        stealth: { value: '-1', explanations: ['-1 stealth'] },
+        intercept: { value: '0', explanations: [] },
       },
     };
     const ally: ClientEntity = {
@@ -61,16 +89,23 @@ describe('buildEntityStats', () => {
       evaluatedAttributes: {
         life: { value: '4', explanations: [] },
         strength: { value: '2', explanations: [] },
-        huntAmount: { value: '2', explanations: ['+1 hunt from Aaron\'s Feeding Razor'] },
+        huntAmount: { value: '2', explanations: ["+1 hunt from Aaron's Feeding Razor"] },
+        stealth: { value: '1', explanations: ['+1 stealth'] },
       },
     };
 
     const vampByKey = Object.fromEntries(buildEntityStats(vampire, i18n.t).map((s) => [s.key, s]));
     const allyByKey = Object.fromEntries(buildEntityStats(ally, i18n.t).map((s) => [s.key, s]));
 
+    expect(vampByKey.sectTitle?.label).toBe('Camarilla');
+    expect(vampByKey.bloodCapacity?.label).toBe('Blood 6 / 6');
     expect(vampByKey.huntAmount?.label).toBe('Hunt 2');
+    expect(vampByKey.stealth).toBeUndefined();
+    expect(vampByKey.intercept).toBeUndefined();
+
     expect(allyByKey.huntAmount).toBeUndefined();
     expect(allyByKey.life?.label).toBe('Life 4');
+    expect(allyByKey.stealth?.label).toBe('Stealth 1');
   });
 });
 
@@ -322,5 +357,75 @@ describe('ally/permanent effectLevel UI helpers', () => {
     expect(summarizeRuns('Camarilla: Madison gets +1 bleed.')).toEqual([
       { bold: false, text: 'Camarilla: Madison gets +1 bleed.' },
     ]);
+  });
+
+  it('parses per-player corruptionCounters strings and ignores malformed or non-positive entries', () => {
+    expect(parseCorruptionCounters(null)).toEqual({ total: 0, entries: [] });
+    expect(parseCorruptionCounters('')).toEqual({ total: 0, entries: [] });
+    expect(parseCorruptionCounters('p1:2,p2:1,bad,p3:0,p4:-2,:3,p5:abc')).toEqual({
+      total: 3,
+      entries: [
+        { playerId: 'p1', count: 2 },
+        { playerId: 'p2', count: 1 },
+      ],
+    });
+    expect(parseCorruptionCounters('p1:1, p1:2')).toEqual({
+      total: 3,
+      entries: [{ playerId: 'p1', count: 3 }],
+    });
+  });
+
+  it('includes a corruption stat pill with per-player tooltip breakdown when a minion has corruption counters', async () => {
+    await i18n.changeLanguage('en');
+    const playersById: Record<string, ClientPlayer> = {
+      '11111111-1111-1111-1111-111111111111': {
+        id: '11111111-1111-1111-1111-111111111111',
+        attributes: { name: 'Alice' },
+        evaluatedAttributes: {},
+        cryptCount: 12,
+        libraryCount: 60,
+        handCount: 7,
+      },
+      '22222222-2222-2222-2222-222222222222': {
+        id: '22222222-2222-2222-2222-222222222222',
+        attributes: { name: 'Bob' },
+        evaluatedAttributes: {},
+        cryptCount: 12,
+        libraryCount: 60,
+        handCount: 7,
+      },
+    };
+    const corrupted: ClientEntity = {
+      id: 'v-corrupt',
+      type: 'CARD',
+      region: 'READY',
+      controllerId: '22222222-2222-2222-2222-222222222222',
+      attributes: {
+        blood: '3',
+        capacity: '6',
+        corruptionCounters:
+          '11111111-1111-1111-1111-111111111111:2,22222222-2222-2222-2222-222222222222:1',
+      },
+      evaluatedAttributes: {},
+    };
+    const stats = buildEntityStats(corrupted, i18n.t, playersById);
+    const corruptionStat = stats.find((s) => s.key === 'corruptionCounters');
+    expect(corruptionStat).toEqual({
+      key: 'corruptionCounters',
+      label: 'Corruption 3',
+      explanations: [],
+      tooltip: 'Corruption 3\nAlice: 2\nBob: 1',
+    });
+
+    const clean: ClientEntity = {
+      id: 'v-clean',
+      type: 'CARD',
+      region: 'READY',
+      controllerId: '22222222-2222-2222-2222-222222222222',
+      attributes: { blood: '3', capacity: '6' },
+      evaluatedAttributes: {},
+    };
+    expect(buildEntityStats(clean, i18n.t, playersById).find((s) => s.key === 'corruptionCounters'))
+      .toBeUndefined();
   });
 });

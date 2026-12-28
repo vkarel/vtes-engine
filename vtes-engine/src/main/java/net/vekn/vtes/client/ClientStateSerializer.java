@@ -135,9 +135,10 @@ public final class ClientStateSerializer {
         UUID hiddenCardId = hiddenGatheringAction != null
                 ? hiddenGatheringAction.optionalId(Attributes.PLAYED_FROM_HAND_CARD).orElse(null)
                 : null;
-        UUID hiddenLogId = hiddenGatheringAction != null
-                ? hiddenGatheringAction.optionalId(Attributes.ACTION_LOG_ID).orElse(null)
-                : null;
+        UUID hiddenLogId = currentGameAction
+                .filter(GameActionView::isCancellableDuringArguments)
+                .flatMap(ga -> ga.optionalId(Attributes.ACTION_LOG_ID))
+                .orElse(null);
         Optional<GameActionView> visibleGameAction = hiddenGatheringAction != null
                 ? Optional.ofNullable(hiddenGatheringAction.parent())
                 : currentGameAction;
@@ -545,7 +546,8 @@ public final class ClientStateSerializer {
         Set<UUID> removed = new HashSet<>();
         for (Map.Entry<UUID, Game.DirtyOrigin> entry : game.removedOrigins().entrySet()) {
             Game.DirtyOrigin origin = entry.getValue();
-            if (isVisibleToViewer(game, origin.type(), origin.region(), origin.controllerId(), viewerPlayerId)) {
+            if (origin.type() == EntityType.ACTION_LOG
+                    || isVisibleToViewer(game, origin.type(), origin.region(), origin.controllerId(), viewerPlayerId)) {
                 removed.add(entry.getKey());
             }
         }
@@ -628,6 +630,31 @@ public final class ClientStateSerializer {
         Map<String, String> plainAttrs = projectPlainAttributes(player, profile.playerAttributes());
         Map<String, ClientValue> evaluatedAttrs = projectEvaluatedAttributes(
                 player, profile.playerEvaluatedAttributes());
+        if (evaluatedAttrs == null) {
+            evaluatedAttrs = new LinkedHashMap<>();
+        }
+        if (evaluatedAttrs.containsKey(Attributes.HAND_SIZE)) {
+            evaluatedAttrs.put(
+                    Attributes.HAND_SIZE,
+                    new ClientValue(
+                            String.valueOf(player.effectiveHandSize()),
+                            player.effectiveHandSizeExplanations()));
+        }
+        evaluatedAttrs.put(
+                Attributes.MASTER_ACTIONS,
+                new ClientValue(
+                        String.valueOf(player.masterActions()),
+                        player.masterActionExplanations()));
+        evaluatedAttrs.put(
+                Attributes.TRANSFERS,
+                new ClientValue(
+                        String.valueOf(player.transfers()),
+                        player.transferExplanations()));
+        evaluatedAttrs.put(
+                Attributes.DISCARD_ACTIONS,
+                new ClientValue(
+                        String.valueOf(player.discardActions()),
+                        player.discardActionExplanations()));
         boolean ousted = player.isOusted();
         int cryptCount = ousted ? 0 : cryptCounts.getOrDefault(player.id(), 0);
         int libraryCount = ousted ? 0 : libraryCounts.getOrDefault(player.id(), 0);
@@ -1224,7 +1251,8 @@ public final class ClientStateSerializer {
                 && state != ActionState.BLOCK_ATTEMPT
                 && state != ActionState.ACTION_BLOCKED
                 && state != ActionState.BLOCKS_DECLINED
-                && state != ActionState.POST_BLOCK) {
+                && state != ActionState.POST_BLOCK
+                && state != ActionState.POST_ACTION) {
             return null;
         }
         if (!Optional.of(viewerId).equals(action.impulsePlayerId())) {

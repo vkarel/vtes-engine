@@ -633,9 +633,11 @@ public class GameActionView extends View {
                     || nonCancellableCardlessAction
                     || inPlayEffectAbility
                     || playedFromSatyr) {
+                optionalId(Attributes.ACTION_LOG_ID).ifPresent(game()::markDirty);
                 setState(GameActionState.READY);
                 game().queue().pushFirst(Events.gameActionFinalize(id()));
             } else {
+                optionalId(Attributes.ACTION_LOG_ID).ifPresent(game()::markDirty);
                 game().view().enrichActionLogFromArguments(this);
                 game().view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.gameActionAsPlayed(
                         id(), subjectId().orElse(null)));

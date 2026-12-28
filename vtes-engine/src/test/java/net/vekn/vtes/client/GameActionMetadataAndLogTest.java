@@ -302,11 +302,12 @@ class GameActionMetadataAndLogTest {
         assertThat(t.alice().masterActions()).isEqualTo(0);
         assertThat(t.game().view().currentGameAction()).isPresent();
 
-        // Alice sees cancellable=true on her argument prompt
+        // Alice sees cancellable=true on her argument prompt, and the unconfirmed action is not yet logged
         ClientGameUpdate aliceState = ClientStateSerializer.create().project(t.game(), t.alice().id());
         assertThat(aliceState.prompts().argumentPrompt()).isNotNull();
         assertThat(aliceState.prompts().argumentPrompt().cancellable()).isTrue();
         assertThat(aliceState.gameAction()).isNotNull();
+        assertThat(aliceState.actionLog()).isNullOrEmpty();
 
         // Bob does NOT see the unrevealed card in AS_IS_PLAYED, pending gameAction, or actionLog,
         // and Alice's handCount still reflects 1 card in hand
@@ -329,19 +330,30 @@ class GameActionMetadataAndLogTest {
             t.game().handleAllEvents();
         }).isInstanceOf(EngineInvalidArgumentException.class);
 
-        // Alice cancels during GATHERING_ARGUMENTS -> everything rolls back cleanly
+        // Simulate real server DIRTY cycle: clear dirty after prompt broadcast, then cancel
+        UUID cancelledLogId = t.game().view().currentGameAction().orElseThrow()
+                .optionalId(Attributes.ACTION_LOG_ID).orElseThrow();
+        t.game().clearDirty();
+
+        // Alice cancels during GATHERING_ARGUMENTS -> everything rolls back cleanly & DIRTY emits removed log ID
         t.game().input().receive(t.aliceExt(), CancelGameAction.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
                 .build());
         t.game().handleAllEvents();
 
+        ClientGameUpdate aliceCancelDirty = ClientStateSerializer.create()
+                .project(t.game(), t.alice().id(), ClientSerializationMode.DIRTY);
+        assertThat(aliceCancelDirty.removedEntityIds()).contains(cancelledLogId);
+        assertThat(aliceCancelDirty.actionLog()).isNullOrEmpty();
+
         assertThat(bloodDoll.region()).isEqualTo(Region.HAND);
         assertThat(t.alice().masterActions()).isEqualTo(1);
         assertThat(t.game().view().currentGameAction()).isEmpty();
         assertThat(t.game().views().filter(ActionLogView.class::isInstance)).isEmpty();
+        t.game().clearDirty();
 
-        // Alice can play Blood Doll again and submit target; once in CANCEL_WINDOW, cancel is rejected
+        // Alice can play Blood Doll again and submit target; once confirmed, both Alice and Bob receive the log in DIRTY
         t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
@@ -350,6 +362,7 @@ class GameActionMetadataAndLogTest {
                 .providerId(bloodDoll.id())
                 .build());
         t.game().handleAllEvents();
+        t.game().clearDirty();
         t.game().input().receive(t.aliceExt(), net.vekn.vtes.messages.ProvideGameActionArgument.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
@@ -359,6 +372,12 @@ class GameActionMetadataAndLogTest {
         t.game().handleAllEvents();
 
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.CANCEL_WINDOW);
+        ClientGameUpdate aliceConfirmDirty = ClientStateSerializer.create()
+                .project(t.game(), t.alice().id(), ClientSerializationMode.DIRTY);
+        ClientGameUpdate bobConfirmDirty = ClientStateSerializer.create()
+                .project(t.game(), t.bob().id(), ClientSerializationMode.DIRTY);
+        assertThat(aliceConfirmDirty.actionLog()).hasSize(1);
+        assertThat(bobConfirmDirty.actionLog()).hasSize(1);
         assertThatThrownBy(() -> {
             t.game().input().receive(t.aliceExt(), CancelGameAction.builder()
                     .gameId(t.game().id())

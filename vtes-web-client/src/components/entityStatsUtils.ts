@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 
 import i18n from '../i18n';
-import type { ClientEntity } from '../types/protocol';
+import type { ClientEntity, ClientPlayer } from '../types/protocol';
 import { isEntityLocked, readEntityAttr } from './tableLayout';
 import {
   resolveCardTypeIconUrl,
@@ -14,6 +14,48 @@ export interface EntityStatItem {
   key: string;
   label: string;
   explanations: string[];
+  tooltip?: string;
+}
+
+export interface CorruptionCounterEntry {
+  playerId: string;
+  count: number;
+}
+
+export interface CorruptionCountersSummary {
+  total: number;
+  entries: CorruptionCounterEntry[];
+}
+
+/**
+ * Parses the engine's serialized {@code corruptionCounters} attribute
+ * ({@code "playerUuid:count,playerUuid2:count2"}) into a total count and per-player breakdown.
+ */
+export function parseCorruptionCounters(raw: string | null | undefined): CorruptionCountersSummary {
+  if (!raw || raw.trim().length === 0) {
+    return { total: 0, entries: [] };
+  }
+  const countsByPlayer = new Map<string, number>();
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    const sep = trimmed.indexOf(':');
+    if (sep <= 0 || sep >= trimmed.length - 1) {
+      continue;
+    }
+    const playerId = trimmed.slice(0, sep).trim();
+    const count = Number.parseInt(trimmed.slice(sep + 1).trim(), 10);
+    if (!playerId || !Number.isFinite(count) || count <= 0) {
+      continue;
+    }
+    countsByPlayer.set(playerId, (countsByPlayer.get(playerId) ?? 0) + count);
+  }
+  const entries: CorruptionCounterEntry[] = [];
+  let total = 0;
+  for (const [playerId, count] of countsByPlayer.entries()) {
+    entries.push({ playerId, count });
+    total += count;
+  }
+  return { total, entries };
 }
 
 export interface PixiEffectLevelBadge {
@@ -300,136 +342,209 @@ function readExplanations(entity: ClientEntity, attr: string): string[] {
   return raw.filter((line) => line.trim().length > 0);
 }
 
+function buildStatTooltip(lines: Array<string | null | undefined>): string | undefined {
+  const cleaned = lines.filter((line): line is string => Boolean(line && line.trim().length > 0));
+  return cleaned.length > 0 ? cleaned.join('\n') : undefined;
+}
+
 /**
- * Builds structured inspector stat pills for an entity, attaching any evaluated attribute
- * explanations from {@code entity.evaluatedAttributes[attr].explanations} for hover tooltips.
+ * Builds structured inspector stat pills for an entity, attaching descriptive tooltips and any
+ * evaluated attribute explanations from {@code entity.evaluatedAttributes[attr].explanations}.
  */
-export function buildEntityStats(entity: ClientEntity, t: TFunction = i18n.t): EntityStatItem[] {
+export function buildEntityStats(
+  entity: ClientEntity,
+  t: TFunction = i18n.t,
+  playersById?: Record<string, ClientPlayer>,
+): EntityStatItem[] {
   const stats: EntityStatItem[] = [];
 
   const sect = readEntityAttr(entity, 'sect');
-  if (sect) {
+  const sectExp = sect ? readExplanations(entity, 'sect') : [];
+  const title = readEntityAttr(entity, 'title');
+  const titleExp = title ? readExplanations(entity, 'title') : [];
+  if (sect || title) {
+    const city = title ? readEntityAttr(entity, 'city') : null;
+    const titleText = title ? (city ? `${title} (${city})` : title) : null;
+    const contestedTitle = title ? readEntityAttr(entity, 'contestedTitle') === 'true' : false;
+    const titleDisplay = titleText
+      ? contestedTitle
+        ? t('actionPanel.stats.contestedTitle', { title: titleText })
+        : titleText
+      : null;
+    const label = sect && titleDisplay ? `${sect} / ${titleDisplay}` : (sect ?? titleDisplay ?? '');
     stats.push({
-      key: 'sect',
-      label: t('actionPanel.stats.sect', { value: sect }),
-      explanations: readExplanations(entity, 'sect'),
+      key: 'sectTitle',
+      label,
+      explanations: [...sectExp, ...titleExp],
+      tooltip: buildStatTooltip([
+        sect ? t('actionPanel.stats.sect', { value: sect }) : null,
+        ...sectExp,
+        titleText ? t('actionPanel.stats.title', { value: titleText }) : null,
+        ...titleExp,
+      ]),
     });
   }
 
   const path = readEntityAttr(entity, 'path');
   if (path) {
+    const pathExp = readExplanations(entity, 'path');
+    const pathLabel = t('actionPanel.stats.path', { value: path });
     stats.push({
       key: 'path',
-      label: t('actionPanel.stats.path', { value: path }),
-      explanations: readExplanations(entity, 'path'),
+      label: pathLabel,
+      explanations: pathExp,
+      tooltip: buildStatTooltip([pathLabel, ...pathExp]),
     });
   }
 
   const blood = readEntityAttr(entity, 'blood');
-  if (blood !== null) {
-    stats.push({
-      key: 'blood',
-      label: t('actionPanel.stats.blood', { value: blood }),
-      explanations: readExplanations(entity, 'blood'),
-    });
-  }
-
+  const bloodExp = blood !== null ? readExplanations(entity, 'blood') : [];
   const capacity = readEntityAttr(entity, 'capacity');
-  if (capacity !== null) {
+  const capacityExp = capacity !== null ? readExplanations(entity, 'capacity') : [];
+  if (blood !== null && capacity !== null) {
     stats.push({
-      key: 'capacity',
-      label: t('actionPanel.stats.cap', { value: capacity }),
-      explanations: readExplanations(entity, 'capacity'),
+      key: 'bloodCapacity',
+      label: t('actionPanel.stats.bloodCapacity', { blood, capacity }),
+      explanations: [...bloodExp, ...capacityExp],
+      tooltip: buildStatTooltip([
+        t('actionPanel.stats.blood', { value: blood }),
+        ...bloodExp,
+        t('actionPanel.stats.cap', { value: capacity }),
+        ...capacityExp,
+      ]),
     });
+  } else {
+    if (blood !== null) {
+      const bloodLabel = t('actionPanel.stats.blood', { value: blood });
+      stats.push({
+        key: 'blood',
+        label: bloodLabel,
+        explanations: bloodExp,
+        tooltip: buildStatTooltip([bloodLabel, ...bloodExp]),
+      });
+    }
+    if (capacity !== null) {
+      const capLabel = t('actionPanel.stats.cap', { value: capacity });
+      stats.push({
+        key: 'capacity',
+        label: capLabel,
+        explanations: capacityExp,
+        tooltip: buildStatTooltip([capLabel, ...capacityExp]),
+      });
+    }
   }
 
   const life = readEntityAttr(entity, 'life');
   if (life !== null) {
+    const lifeExp = readExplanations(entity, 'life');
+    const lifeLabel = t('actionPanel.stats.life', { value: life });
     stats.push({
       key: 'life',
-      label: t('actionPanel.stats.life', { value: life }),
-      explanations: readExplanations(entity, 'life'),
+      label: lifeLabel,
+      explanations: lifeExp,
+      tooltip: buildStatTooltip([lifeLabel, ...lifeExp]),
     });
   }
 
   const bleed = readEntityAttr(entity, 'bleedAmount');
-  const bleedExp = readExplanations(entity, 'bleedAmount');
-  if (bleed !== null && (bleed !== '1' || bleedExp.length > 0 || entity.region === 'READY')) {
+  if (bleed !== null) {
+    const bleedExp = readExplanations(entity, 'bleedAmount');
+    const bleedLabel = t('actionPanel.stats.bleed', { value: bleed });
     stats.push({
       key: 'bleedAmount',
-      label: t('actionPanel.stats.bleed', { value: bleed }),
+      label: bleedLabel,
       explanations: bleedExp,
-    });
-  }
-
-  const stealth = readEntityAttr(entity, 'stealth');
-  const stealthExp = readExplanations(entity, 'stealth');
-  if (stealth !== null && (stealth !== '0' || stealthExp.length > 0)) {
-    stats.push({
-      key: 'stealth',
-      label: t('actionPanel.stats.stealth', { value: stealth }),
-      explanations: stealthExp,
-    });
-  }
-
-  const intercept = readEntityAttr(entity, 'intercept');
-  const interceptExp = readExplanations(entity, 'intercept');
-  if (intercept !== null && (intercept !== '0' || interceptExp.length > 0)) {
-    stats.push({
-      key: 'intercept',
-      label: t('actionPanel.stats.intercept', { value: intercept }),
-      explanations: interceptExp,
+      tooltip: buildStatTooltip([bleedLabel, ...bleedExp]),
     });
   }
 
   const strength = readEntityAttr(entity, 'strength');
-  const strengthExp = readExplanations(entity, 'strength');
-  if (strength !== null && (strength !== '1' || strengthExp.length > 0)) {
+  if (strength !== null) {
+    const strengthExp = readExplanations(entity, 'strength');
+    const strengthLabel = t('actionPanel.stats.strength', { value: strength });
     stats.push({
       key: 'strength',
-      label: t('actionPanel.stats.strength', { value: strength }),
+      label: strengthLabel,
       explanations: strengthExp,
+      tooltip: buildStatTooltip([strengthLabel, ...strengthExp]),
     });
   }
 
   const isNonVampireMinion = life !== null && capacity === null;
   const hunt = isNonVampireMinion ? null : readEntityAttr(entity, 'huntAmount');
-  const huntExp = isNonVampireMinion ? [] : readExplanations(entity, 'huntAmount');
-  if (hunt !== null && (hunt !== '1' || huntExp.length > 0)) {
+  if (hunt !== null) {
+    const huntExp = readExplanations(entity, 'huntAmount');
+    const huntLabel = t('actionPanel.stats.hunt', { value: hunt });
     stats.push({
       key: 'huntAmount',
-      label: t('actionPanel.stats.hunt', { value: hunt }),
+      label: huntLabel,
       explanations: huntExp,
+      tooltip: buildStatTooltip([huntLabel, ...huntExp]),
+    });
+  }
+
+  const stealth = readEntityAttr(entity, 'stealth');
+  const stealthNum = stealth !== null ? Number(stealth) : Number.NaN;
+  if (Number.isFinite(stealthNum) && stealthNum > 0) {
+    const stealthExp = readExplanations(entity, 'stealth');
+    const stealthLabel = t('actionPanel.stats.stealth', { value: stealth });
+    stats.push({
+      key: 'stealth',
+      label: stealthLabel,
+      explanations: stealthExp,
+      tooltip: buildStatTooltip([stealthLabel, ...stealthExp]),
+    });
+  }
+
+  const intercept = readEntityAttr(entity, 'intercept');
+  const interceptNum = intercept !== null ? Number(intercept) : Number.NaN;
+  if (Number.isFinite(interceptNum) && interceptNum > 0) {
+    const interceptExp = readExplanations(entity, 'intercept');
+    const interceptLabel = t('actionPanel.stats.intercept', { value: intercept });
+    stats.push({
+      key: 'intercept',
+      label: interceptLabel,
+      explanations: interceptExp,
+      tooltip: buildStatTooltip([interceptLabel, ...interceptExp]),
     });
   }
 
   const votes = readEntityAttr(entity, 'votes');
   const votesExp = readExplanations(entity, 'votes');
   if (votes !== null && (votes !== '0' || votesExp.length > 0)) {
+    const votesLabel = t('actionPanel.stats.votes', { value: votes });
     stats.push({
       key: 'votes',
-      label: t('actionPanel.stats.votes', { value: votes }),
+      label: votesLabel,
       explanations: votesExp,
+      tooltip: buildStatTooltip([votesLabel, ...votesExp]),
     });
   }
 
-  const title = readEntityAttr(entity, 'title');
-  if (title) {
-    const city = readEntityAttr(entity, 'city');
-    const titleText = city ? `${title} (${city})` : title;
-    const contestedTitle = readEntityAttr(entity, 'contestedTitle') === 'true';
+  const corruption = parseCorruptionCounters(readEntityAttr(entity, 'corruptionCounters'));
+  if (corruption.total > 0) {
+    const corruptionExp = readExplanations(entity, 'corruptionCounters');
+    const corruptionLabel = t('actionPanel.stats.corruption', { value: corruption.total });
+    const perPlayerLines = corruption.entries.map(({ playerId, count }) => {
+      const playerName = playersById?.[playerId]?.attributes?.name ?? playerId.slice(0, 8);
+      return `${playerName}: ${count}`;
+    });
     stats.push({
-      key: 'title',
-      label: contestedTitle ? t('actionPanel.stats.contestedTitle', { title: titleText }) : titleText,
-      explanations: readExplanations(entity, 'title'),
+      key: 'corruptionCounters',
+      label: corruptionLabel,
+      explanations: corruptionExp,
+      tooltip: buildStatTooltip([corruptionLabel, ...perPlayerLines, ...corruptionExp]),
     });
   }
 
   if (isEntityLocked(entity)) {
+    const lockedExp = readExplanations(entity, 'locked');
+    const lockedLabel = t('actionPanel.stats.locked');
     stats.push({
       key: 'locked',
-      label: t('actionPanel.stats.locked'),
-      explanations: readExplanations(entity, 'locked'),
+      label: lockedLabel,
+      explanations: lockedExp,
+      tooltip: buildStatTooltip([lockedLabel, ...lockedExp]),
     });
   }
 

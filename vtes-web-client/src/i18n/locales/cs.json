@@ -183,8 +183,10 @@
     "clientEventLogTitle": "Klientský protokol událostí",
     "stats": {
       "sect": "Sekta: {{value}}",
+      "title": "Titul: {{value}}",
       "path": "Cesta: {{value}}",
       "blood": "Krev {{value}}",
+      "bloodCapacity": "Krev {{blood}} / {{capacity}}",
       "cap": "Kapacita {{value}}",
       "life": "Životy {{value}}",
       "bleed": "Bleed {{value}}",
@@ -193,6 +195,7 @@
       "strength": "Síla {{value}}",
       "hunt": "Lov {{value}}",
       "votes": "Hlasy {{value}}",
+      "corruption": "Korupce {{value}}",
       "cost": "Cena {{value}}",
       "contestedTitle": "Sporný titul: {{title}}",
       "locked": "Uzamčeno (Locked)"
@@ -389,8 +392,19 @@
       "OUSTED": "VYŘAZEN"
     },
     "pool": "Pool {{pool}}",
-    "transfers": "Přes. {{transfers}}",
+    "hand": "Ruka {{count}}",
+    "handWithSize": "Ruka {{count}}/{{size}}",
+    "masterActions": "Master {{count}}",
+    "transfers": "Přesuny {{transfers}}",
+    "discardActions": "Odhoz {{count}}",
     "vp": "VP {{vp}}",
+    "tooltips": {
+      "hand": "Ruka: {{count}} karet",
+      "handWithSize": "Ruka: {{count}} / {{size}} (velikost ruky)",
+      "masterActions": "Akce Master fáze: {{count}}",
+      "transfers": "Přesuny ve fázi Vlivu: {{transfers}}",
+      "discardActions": "Akce fáze Odhození: {{count}}"
+    },
     "edge": "EDGE",
     "activeBadge": "[AKTIVNÍ]",
     "impulseBadge": "[IMPULZ]",
@@ -443,6 +457,7 @@
     "hover": {
       "blood": "Krev {{blood}}",
       "counters": "Žetony {{counters}}",
+      "corruption": "Korupce {{count}}",
       "path": "Cesta: {{path}}",
       "contestedInPlay": "Sporná karta (Ve hře)",
       "contestedTitle": "Sporný titul"
