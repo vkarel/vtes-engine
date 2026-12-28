@@ -19,6 +19,9 @@ import { splitLabelDisciplineTokens } from './ActionLogTree';
 import {
   buildCombatantActions,
   buildCombatantEffects,
+  buildDamagePacketGroups,
+  buildPreventionSummaries,
+  collectSideDamagePackets,
   resolveCombatantVitals,
   resolveCombatLogSide,
   type CombatantEffectEntry,
@@ -83,6 +86,7 @@ export function CombatOverlay({
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
   const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
+  const [selectedPreventionKey, setSelectedPreventionKey] = useState<string | null>(null);
 
   const markIconFailed = (url: string) => {
     setFailedIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
@@ -114,9 +118,8 @@ export function CombatOverlay({
   const actingStrike = formatStrike(combat.actingDeclaredStrike, combat.actingStrength);
   const defendingStrike = formatStrike(combat.defendingDeclaredStrike, combat.defendingStrength);
 
-  const packets: ClientDamagePacket[] = combat.pendingDamagePackets ?? [];
-  const actingPackets = packets.filter((p) => p.targetMinionId === combat.actingMinionId);
-  const defendingPackets = packets.filter((p) => p.targetMinionId === combat.defendingMinionId);
+  const actingPackets = collectSideDamagePackets(combat.actingMinionId, combat, entitiesById);
+  const defendingPackets = collectSideDamagePackets(combat.defendingMinionId, combat, entitiesById);
 
   const actingActions = buildCombatantActions({
     minionId: combat.actingMinionId,
@@ -178,6 +181,29 @@ export function CombatOverlay({
     const url = resolveEntityCardImageUrl(resolved.entity, resolved.card) ?? resolved.card?.url ?? null;
     const selected = selectedEntityId === minionId;
     const vitals = resolveCombatantVitals(resolved.entity);
+    const preventionSummaries = buildPreventionSummaries({
+      minionId,
+      combat,
+      combatPrompt,
+      entitiesById,
+      cardsById,
+      t,
+    });
+    const activePrevention =
+      preventionSummaries.find((item) => item.key === selectedPreventionKey) ??
+      preventionSummaries[0] ??
+      null;
+    const damageGroups = buildDamagePacketGroups({
+      minionId,
+      packets: sidePackets,
+      gameId,
+      viewerPlayerId,
+      combat,
+      activePrevention,
+      entitiesById,
+      cardsById,
+      t,
+    });
 
     return (
       <div className={`combat-side-column is-${side}`}>
@@ -223,18 +249,71 @@ export function CombatOverlay({
           </div>
         </div>
 
-        {sidePackets.length > 0 && (
-          <div className="overlay-chip-list">
-            {sidePackets.map((pkt) => (
-              <span key={pkt.packetId} className="overlay-chip is-damage">
-                {t('contextOverlay.combat.incomingDamage', {
-                  packetId: pkt.packetId,
-                  remaining: pkt.remaining,
-                  initial: pkt.initialAmount,
-                  damageType: pkt.damageType,
-                })}
+        {preventionSummaries.length > 0 && (
+          <div className="combat-prevention-banner">
+            <div className="combat-prevention-header">
+              <span>{t('contextOverlay.combat.preventionBannerTitle')}</span>
+              <span className="combat-prevention-hint">
+                {t('contextOverlay.combat.preventionClickHint')}
               </span>
-            ))}
+            </div>
+            <div className="combat-prevention-sources">
+              {preventionSummaries.map((item) => {
+                const isSelected = activePrevention?.key === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    className={`combat-prevention-source-btn${isSelected ? ' is-selected' : ''}`}
+                    onClick={() => setSelectedPreventionKey(item.key)}
+                    title={item.detail ? `${item.sourceName} (${item.detail})` : item.sourceName}
+                  >
+                    <span className="combat-prevention-source-name">{item.sourceName}</span>
+                    <span className="combat-prevention-remaining">{item.remainingLabel}</span>
+                    {item.detail && (
+                      <span className="combat-prevention-detail">{item.detail}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {damageGroups.length > 0 && (
+          <div className="combat-damage-section">
+            <div className="combat-effects-title">{t('contextOverlay.combat.incomingDamageTitle')}</div>
+            <div className="combat-damage-packet-list">
+              {damageGroups.map((group) => (
+                <div
+                  key={group.packetId}
+                  className="combat-damage-packet-group"
+                  title={`${group.sourceLabel} (${group.sourceKindLabel})`}
+                >
+                  <div className="combat-damage-squares">
+                    {group.squares.map((sq) =>
+                      sq.preventable && sq.preventCommand ? (
+                        <button
+                          key={sq.key}
+                          type="button"
+                          className={`combat-damage-square is-${sq.kind} is-preventable`}
+                          title={sq.tooltip}
+                          aria-label={sq.tooltip}
+                          onClick={() => dispatch(sendGameMessage(sq.preventCommand!))}
+                        />
+                      ) : (
+                        <span
+                          key={sq.key}
+                          className={`combat-damage-square is-${sq.kind}`}
+                          title={sq.tooltip}
+                          aria-label={sq.tooltip}
+                        />
+                      ),
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -278,6 +357,7 @@ export function CombatOverlay({
                         <span className="combat-effect-name">{eff.label}</span>
                         <PlayModeBadge
                           effectLevel={eff.effectLevel}
+                          disciplines={eff.disciplines}
                           fallbackCardDisciplines={eff.card?.disciplines}
                           failedIconUrls={failedIconUrls}
                           onIconError={markIconFailed}
@@ -313,8 +393,30 @@ export function CombatOverlay({
                       dispatch(sendGameMessage(item.command));
                     }
                   }}
+                  onMouseEnter={() => {
+                    if (item.hoverEntityId && entitiesById[item.hoverEntityId]) {
+                      onHoverEntity(item.hoverEntityId);
+                    }
+                  }}
+                  onMouseLeave={() => {
+                    if (item.hoverEntityId) {
+                      onHoverEntity(null);
+                    }
+                  }}
                 >
-                  <span>{item.label}</span>
+                  <span className="combat-action-header">
+                    <PlayModeBadge
+                      effectLevel={item.effectLevel}
+                      disciplines={item.disciplines}
+                      fallbackCardDisciplines={item.fallbackCardDisciplines}
+                      failedIconUrls={failedIconUrls}
+                      onIconError={markIconFailed}
+                    />
+                    <span className="combat-action-title">{item.label}</span>
+                    {item.copyCount && item.copyCount > 1 && (
+                      <span className="combat-action-count">×{item.copyCount}</span>
+                    )}
+                  </span>
                   {item.detail && <span className="combat-action-detail">{item.detail}</span>}
                 </button>
               ))}

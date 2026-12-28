@@ -1553,6 +1553,7 @@ public class CombatView extends View {
         getEntity().set(Attributes.WITHERING_PENDING_ATTACH, null);
         set(Attributes.WEATHER_CONTROL_ENQUEUED_ROUND, false);
         getEntity().set(Attributes.PAID_PREVENTION_GRANTS_STEP, null);
+        getEntity().set(Attributes.STEP_ACTIVE_PREVENTION_GRANTS, null);
         set(Attributes.USED_WEAPONS_ROUND, "");
         set(Attributes.STRIKE_PASS, 0);
         set(Attributes.PRESS_CONTINUES, false);
@@ -2766,8 +2767,27 @@ public class CombatView extends View {
      * @param spec            underlying {@link DamagePreventionSpec} definition
      * @param targetPacketIds matching pending damage packet IDs eligible for
      *                        prevention
+     * @param remainingAmount live remaining prevention points available on this grant
+     *                        for the current step/budget ({@code >= 1})
      */
-    public record AvailablePrevention(UUID sourceId, DamagePreventionSpec spec, List<Integer> targetPacketIds) {
+    public record AvailablePrevention(
+            UUID sourceId,
+            DamagePreventionSpec spec,
+            List<Integer> targetPacketIds,
+            int remainingAmount) {
+        /**
+         * Backward-compatible constructor defaulting {@code remainingAmount} to
+         * {@code spec.amount()}.
+         *
+         * @param sourceId        backing combat effect entity UUID
+         * @param spec            underlying {@link DamagePreventionSpec} definition
+         * @param targetPacketIds matching pending damage packet IDs eligible for
+         *                        prevention
+         */
+        public AvailablePrevention(UUID sourceId, DamagePreventionSpec spec, List<Integer> targetPacketIds) {
+            this(sourceId, spec, targetPacketIds, spec != null ? spec.amount() : 1);
+        }
+
         /**
          * Constructs an {@link AvailablePrevention}, defensively copying packet
          * identifiers.
@@ -4001,13 +4021,14 @@ public class CombatView extends View {
         context.require(() -> amount <= remainingBudget,
                 "Prevention amount exceeds grant capacity of " + remainingBudget);
 
+        int applied = Math.min(amount, packet.remaining());
         if (spec.bloodCost() > 0 && !alreadyPaidInStep) {
             net.vekn.vtes.effects.standard.StandardGameActions.payBlood(preventingMinion, spec.bloodCost());
-            if (spec.amount() == Integer.MAX_VALUE) {
+            if (spec.usage() != CombatGrantUsage.UNLIMITED
+                    && (remainingBudget == Integer.MAX_VALUE || remainingBudget > applied)) {
                 addToken(Attributes.PAID_PREVENTION_GRANTS_STEP, token);
             }
         }
-        int applied = Math.min(amount, packet.remaining());
         updateDamagePacket(packet.withAdditionalPrevention(applied));
         recordCombatLog("PREVENTION", minionId,
                 combatantDisplayName(minionId) + " prevents " + applied + " damage (packet #" + packetId + ")");
@@ -4132,7 +4153,8 @@ public class CombatView extends View {
                     if (spec.grantId().equals(grantId)) {
                         String token = usageToken(minionId, effect.id(), spec.grantId());
                         int effectiveAmount = effectivePreventionSpecAmount(spec, effect);
-                        boolean midBudget = remainingPreventionBudget(spec, token, effect) < effectiveAmount;
+                        boolean midBudget = remainingPreventionBudget(spec, token, effect) < effectiveAmount
+                                || isStepActivePreventionGrant(token);
                         if (!midBudget && isContinuousAttachedSourceUnavailable(minionId, effect)) {
                             continue;
                         }
@@ -5178,7 +5200,7 @@ public class CombatView extends View {
         return usageToken(minionId, sourceView.id(), grantId);
     }
 
-    private boolean isGrantUsageAvailable(CombatGrantUsage usage, String token) {
+    boolean isGrantUsageAvailable(CombatGrantUsage usage, String token) {
         return switch (usage) {
             case SINGLE_USE, ONCE_PER_COMBAT -> !hasCombatUsedAction(token);
             case ONCE_PER_ROUND -> !hasRoundUsedAction(token);
@@ -5186,7 +5208,7 @@ public class CombatView extends View {
         };
     }
 
-    private void consumeGrant(CombatGrantUsage usage, String token, View sourceView) {
+    void consumeGrant(CombatGrantUsage usage, String token, View sourceView) {
         switch (usage) {
             case SINGLE_USE, ONCE_PER_COMBAT -> markCombatUsedAction(token);
             case ONCE_PER_ROUND -> markRoundUsedAction(token);
@@ -5369,6 +5391,32 @@ public class CombatView extends View {
         }
         String suffix = ":" + sourceId + ":" + grantId;
         return readTokens(Attributes.PAID_PREVENTION_GRANTS_STEP).stream().anyMatch(t -> t.endsWith(suffix));
+    }
+
+    boolean isStepActivePreventionGrant(String token) {
+        if (token == null || token.isBlank()) {
+            return false;
+        }
+        String needle = "|" + token + "|";
+        return readTokens(Attributes.STEP_ACTIVE_PREVENTION_GRANTS).stream().anyMatch(e -> e.contains(needle));
+    }
+
+    void removePreventionBudget(CombatGrantUsage usage, String token) {
+        Map<String, Integer> map = readIntMap(Attributes.EFFECT_PREVENTION_REMAINING);
+        if (map.remove(preventionBudgetKey(usage, token)) != null) {
+            writeIntMap(Attributes.EFFECT_PREVENTION_REMAINING, map);
+        }
+    }
+
+    void removePreventionBudgetsForEffect(UUID effectId) {
+        if (effectId == null) {
+            return;
+        }
+        Map<String, Integer> map = readIntMap(Attributes.EFFECT_PREVENTION_REMAINING);
+        String needle = ":" + effectId + ":";
+        if (map.keySet().removeIf(k -> k.contains(needle))) {
+            writeIntMap(Attributes.EFFECT_PREVENTION_REMAINING, map);
+        }
     }
 
     /**
@@ -5731,7 +5779,7 @@ public class CombatView extends View {
                 .orElse(false);
     }
 
-    private String preventionBudgetKey(CombatGrantUsage usage, String token) {
+    String preventionBudgetKey(CombatGrantUsage usage, String token) {
         return (usage == CombatGrantUsage.ONCE_PER_ROUND ? "R:" : "C:") + token;
     }
 
@@ -5790,29 +5838,36 @@ public class CombatView extends View {
             View sourceView,
             int remainingBefore,
             int applied) {
-        if (spec.bloodCost() > 0 && spec.amount() == Integer.MAX_VALUE) {
+        if (spec.usage() == CombatGrantUsage.UNLIMITED) {
             return;
         }
-        boolean trackMultiPacket = spec.usage() == CombatGrantUsage.ONCE_PER_ROUND
-                || spec.usage() == CombatGrantUsage.ONCE_PER_COMBAT
-                || (spec.usage() == CombatGrantUsage.SINGLE_USE
-                && spec.bloodCost() == 0
-                && spec.amount() > 1
-                && spec.amount() < Integer.MAX_VALUE);
-        if (!trackMultiPacket || spec.bloodCost() > 0) {
-            consumeGrant(spec.usage(), token, sourceView);
+        String effectIdStr = sourceView instanceof CombatEffectView ? sourceView.id().toString() : "";
+        String stepEntry = spec.usage().name() + "|" + token + "|" + effectIdStr;
+        if (remainingBefore == Integer.MAX_VALUE) {
+            // "Prevent all" grant stays active across all matching packets in this DAMAGE_RESOLUTION
+            // step, then expires and is consumed when DAMAGE_RESOLUTION completes.
+            addToken(Attributes.STEP_ACTIVE_PREVENTION_GRANTS, stepEntry);
             return;
         }
         int nextRemaining = remainingBefore - applied;
         Map<String, Integer> map = readIntMap(Attributes.EFFECT_PREVENTION_REMAINING);
         String key = preventionBudgetKey(spec.usage(), token);
         if (nextRemaining <= 0) {
-            map.remove(key);
-            writeIntMap(Attributes.EFFECT_PREVENTION_REMAINING, map);
+            if (map.remove(key) != null) {
+                writeIntMap(Attributes.EFFECT_PREVENTION_REMAINING, map);
+            }
             consumeGrant(spec.usage(), token, sourceView);
-        } else {
-            map.put(key, nextRemaining);
-            writeIntMap(Attributes.EFFECT_PREVENTION_REMAINING, map);
+            return;
+        }
+        // Carry over unused prevention budget across multiple damage sources in this prevention step.
+        map.put(key, nextRemaining);
+        writeIntMap(Attributes.EFFECT_PREVENTION_REMAINING, map);
+        // Single-use, strike-duration, and blood-paid grants must be completely spent within this
+        // same DAMAGE_RESOLUTION step; any unused remainder expires when the step completes.
+        if (spec.usage() == CombatGrantUsage.SINGLE_USE
+                || spec.duration() == CombatEffectDuration.STRIKE
+                || spec.bloodCost() > 0) {
+            addToken(Attributes.STEP_ACTIVE_PREVENTION_GRANTS, stepEntry);
         }
     }
 

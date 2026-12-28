@@ -3,7 +3,12 @@ import type { TFunction } from 'i18next';
 import i18n from '../i18n';
 import type { ClientEntity } from '../types/protocol';
 import { isEntityLocked, readEntityAttr } from './tableLayout';
-import { resolvePlayModeDisciplineIcons } from './vtesIcons';
+import {
+  resolveCardTypeIconUrl,
+  resolveDisciplineCodeIcon,
+  resolvePlayModeDisciplineIcons,
+  type EntityDisciplineIcon,
+} from './vtesIcons';
 
 export interface EntityStatItem {
   key: string;
@@ -21,6 +26,16 @@ export type CardTextLineTier = 'active' | 'inactive' | 'neutral';
 export interface CardTextLineSegment {
   text: string;
   tier: CardTextLineTier;
+}
+
+export type CardTextToken =
+  | { kind: 'text'; text: string }
+  | { kind: 'discipline'; raw: string; icon: EntityDisciplineIcon }
+  | { kind: 'symbol'; raw: string; label: string; url: string; countPrefix?: string };
+
+export interface CardTextStyledRun {
+  bold: boolean;
+  tokens: CardTextToken[];
 }
 
 /**
@@ -64,7 +79,163 @@ export function formatPixiEffectLevelBadge(
 
 const LEADING_DISC_TAG_RE = /^(?:\[[a-zA-Z]{3}\]\s*)+/;
 const SINGLE_DISC_TAG_RE = /\[([a-zA-Z]{3})\]/g;
+const CARD_TEXT_BRACKET_TOKEN_RE = /\[([^\]]+)\]/g;
+const NUMBERED_CONVICTION_RE = /^(\d+)\s+conviction$/i;
 const AS_ABOVE_RE = /^\s*as\s+(?:(?:\[[a-z]{3}\]\s*)?above\b|inferior\b)/i;
+
+function formatSymbolLabel(rawInner: string): string {
+  return rawInner
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .map((word) => (word.length > 0 ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(' ');
+}
+
+const REQUIREMENT_SENTENCE_RE =
+  /^(?:only usable\b|not usable\b|usable\b|requires\b|out-of-turn\b|do not replace\b|play (?:only )?when\b|a (?:vampire|minion|methuselah) can play only one\b|only one\b)/i;
+
+const TRAIT_HEADER_SENTENCE_RE =
+  /^(?:(?:unique\s+)?(?:location|master|equipment|weapon|melee weapon|mortal|ghoul|wraith|mage|mummy|demon|ally|retainer|vehicle|haven|title|discipline|archetype|hunting ground|investment|boon|bane|trophy|grail|covenant)\b|unique\b|master\b|gehenna\b|trifle\b|title\b|burn option\b|(?:[+-]\d+\s+stealth\s+)?(?:[a-z]+\s+)*action\b|political action\b)/i;
+
+/**
+ * Splits a card text line into ordered plain-text segments, KRCG discipline icon tokens
+ * ({@code [dom]}, {@code [DOM]}, {@code [FLIGHT]}), and KRCG game-symbol / action-type icon
+ * tokens ({@code [ACTION]}, {@code [ACTION MODIFIER]}, {@code [COMBAT]}, {@code [POLITICAL ACTION]},
+ * {@code [REACTION]}, {@code [REFLEX]}, {@code [MERGED]}, {@code [1 CONVICTION]}, etc.).
+ */
+export function tokenizeCardTextLine(line: string): CardTextToken[] {
+  if (!line) {
+    return [];
+  }
+  const tokens: CardTextToken[] = [];
+  let textStart = 0;
+  let pendingText = '';
+
+  for (const match of line.matchAll(CARD_TEXT_BRACKET_TOKEN_RE)) {
+    const matchIndex = match.index ?? 0;
+    const raw = match[0];
+    const inner = match[1].trim();
+
+    let resolvedToken: CardTextToken | null = null;
+    if (inner === 'FLIGHT' || inner.length === 3) {
+      const icon = resolveDisciplineCodeIcon(inner === 'FLIGHT' ? 'fli' : inner);
+      if (icon) {
+        resolvedToken = { kind: 'discipline', raw, icon };
+      }
+    }
+    if (!resolvedToken) {
+      const convictionMatch = NUMBERED_CONVICTION_RE.exec(inner);
+      if (convictionMatch) {
+        const url = resolveCardTypeIconUrl('conviction');
+        if (url) {
+          const count = convictionMatch[1];
+          resolvedToken = {
+            kind: 'symbol',
+            raw,
+            label: `${count} Conviction`,
+            url,
+            countPrefix: count,
+          };
+        }
+      }
+    }
+    if (!resolvedToken) {
+      const url = resolveCardTypeIconUrl(inner);
+      if (url) {
+        resolvedToken = {
+          kind: 'symbol',
+          raw,
+          label: formatSymbolLabel(inner),
+          url,
+        };
+      }
+    }
+
+    if (!resolvedToken) {
+      continue;
+    }
+    pendingText += line.slice(textStart, matchIndex);
+    if (pendingText.length > 0) {
+      tokens.push({ kind: 'text', text: pendingText });
+      pendingText = '';
+    }
+    tokens.push(resolvedToken);
+    textStart = matchIndex + raw.length;
+  }
+
+  pendingText += line.slice(textStart);
+  if (pendingText.length > 0) {
+    tokens.push({ kind: 'text', text: pendingText });
+  }
+  return tokens;
+}
+
+function splitSentencesPreservingSpacing(line: string): string[] {
+  const sentences: string[] = [];
+  let start = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    if (line[i] === '.') {
+      const next = line[i + 1];
+      if (next === undefined || /\s/.test(next)) {
+        let end = i + 1;
+        while (end < line.length && /\s/.test(line[end])) {
+          end += 1;
+        }
+        sentences.push(line.slice(start, end));
+        start = end;
+        i = end - 1;
+      }
+    }
+  }
+  if (start < line.length) {
+    sentences.push(line.slice(start));
+  }
+  return sentences;
+}
+
+/**
+ * Splits the first line of card text into styled runs where leading requirement/usability clauses
+ * (such as {@code "Only usable ..."}, {@code "Requires ..."}, {@code "Usable by ..."}, or
+ * {@code "Out-of-turn."}) are marked {@code bold: true}, allowing short leading card-trait headers
+ * (e.g. {@code "+1 stealth action."}, {@code "Unique melee weapon."}) to precede them while
+ * leaving normal effect body text unbolded.
+ */
+export function splitFirstLineRequirementRuns(line: string): CardTextStyledRun[] {
+  if (!line) {
+    return [];
+  }
+  if (line.trimStart().startsWith('[')) {
+    return [{ bold: false, tokens: tokenizeCardTextLine(line) }];
+  }
+
+  const sentences = splitSentencesPreservingSpacing(line);
+  const grouped: Array<{ bold: boolean; text: string }> = [];
+  let inHeader = true;
+
+  for (const sentence of sentences) {
+    const trimmed = sentence.trim();
+    let bold = false;
+    if (trimmed.length > 0 && inHeader) {
+      if (REQUIREMENT_SENTENCE_RE.test(trimmed)) {
+        bold = true;
+      } else if (!TRAIT_HEADER_SENTENCE_RE.test(trimmed)) {
+        inHeader = false;
+      }
+    }
+    const prev = grouped[grouped.length - 1];
+    if (prev && prev.bold === bold) {
+      prev.text += sentence;
+    } else {
+      grouped.push({ bold, text: sentence });
+    }
+  }
+
+  return grouped.map((run) => ({
+    bold: run.bold,
+    tokens: tokenizeCardTextLine(run.text),
+  }));
+}
 
 /**
  * Splits KRCG card text into lines annotated with whether each discipline-leveled tier is

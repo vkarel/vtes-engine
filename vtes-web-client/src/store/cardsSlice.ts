@@ -34,6 +34,18 @@ function normalizeStringList(value: string | string[] | undefined): string[] | u
   return undefined;
 }
 
+function normalizeDisciplineRequirement(
+  value: RawKrcgCard['discipline_requirement'],
+): string[] | undefined {
+  if (!value) {
+    return undefined;
+  }
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return normalizeStringList(value.disciplines);
+  }
+  return normalizeStringList(value);
+}
+
 function resolveCardUrl(entry: RawKrcgCard): string | null {
   if (typeof entry.url === 'string' && entry.url.trim().length > 0) {
     return entry.url.trim();
@@ -75,7 +87,8 @@ export function normalizeKrcgCatalog(rawCards: RawKrcgCard[]): Record<string, Kr
       normalizeStringList(entry.clan) ??
       normalizeStringList(entry.clan_requirement);
     const disciplines =
-      normalizeStringList(entry.disciplines) ?? normalizeStringList(entry.discipline_requirement);
+      normalizeStringList(entry.disciplines) ??
+      normalizeDisciplineRequirement(entry.discipline_requirement);
     const group = typeof entry.group === 'string' && entry.group.trim().length > 0
       ? entry.group.trim()
       : undefined;

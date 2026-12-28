@@ -338,6 +338,7 @@ final class GameActionEvaluator {
         }
         effectView.set(Attributes.PLAYED_ROUND, round);
         if (!playedDiscs.isEmpty()) {
+            effectView.setEffectDisciplines(playedDiscs);
             String discCsv = playedDiscs.stream()
                     .filter(d -> d != null && !d.isBlank())
                     .map(d -> d.trim().toLowerCase(Locale.ROOT))

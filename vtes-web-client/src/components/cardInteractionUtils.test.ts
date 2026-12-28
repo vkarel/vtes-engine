@@ -26,6 +26,7 @@ import {
   isEligibleBlocker,
   isPermanentInPlay,
   isUncontrolledTransferPrompt,
+  packDuplicateHandCardActions,
   partitionActionOverlayActions,
   resolveTargetMenuVerb,
   shouldAutoSubmitDiscardCardTarget,
@@ -1645,5 +1646,61 @@ describe('cardInteractionUtils', () => {
       cardsById,
     );
     expect(genericFallback).toEqual({ label: 'Target', isSpecific: false });
+  });
+
+  it('packs identical hand-card actions while keeping distinct minions, modes, and in-play cards separate', () => {
+    const entitiesById: Record<string, ClientEntity> = {
+      h1: { id: 'h1', type: 'CARD', cardId: '101792', region: 'HAND', controllerId: 'p1' },
+      h2: { id: 'h2', type: 'CARD', cardId: '101792', region: 'HAND', controllerId: 'p1' },
+      e1: { id: 'e1', type: 'CARD', cardId: '100001', region: 'READY', controllerId: 'p1' },
+      e2: { id: 'e2', type: 'CARD', cardId: '100001', region: 'READY', controllerId: 'p1' },
+    };
+
+    const packed = packDuplicateHandCardActions(
+      [
+        {
+          actionId: '101792:inf',
+          subjectId: 'm1',
+          providerId: 'h1',
+          label: 'Skin of Steel [for]',
+          effectLevel: 'inferior',
+          disciplines: ['for'],
+        },
+        {
+          actionId: '101792:inf',
+          subjectId: 'm1',
+          providerId: 'h2',
+          label: 'Skin of Steel [for]',
+          effectLevel: 'inferior',
+          disciplines: ['for'],
+        },
+        {
+          actionId: '101792:sup',
+          subjectId: 'm1',
+          providerId: 'h1',
+          label: 'Skin of Steel [FOR]',
+          effectLevel: 'superior',
+          disciplines: ['FOR'],
+        },
+        {
+          actionId: '101792:inf',
+          subjectId: 'm2',
+          providerId: 'h1',
+          label: 'Skin of Steel [for]',
+          effectLevel: 'inferior',
+          disciplines: ['for'],
+        },
+        { actionId: '100001:use', subjectId: 'm1', providerId: 'e1', label: '.44 Magnum' },
+        { actionId: '100001:use', subjectId: 'm1', providerId: 'e2', label: '.44 Magnum' },
+      ],
+      entitiesById,
+    );
+
+    expect(packed).toHaveLength(5);
+    expect(packed[0]).toMatchObject({ count: 2, choice: { actionId: '101792:inf', providerId: 'h1' } });
+    expect(packed[1]).toMatchObject({ count: 1, choice: { actionId: '101792:sup', providerId: 'h1' } });
+    expect(packed[2]).toMatchObject({ count: 1, choice: { actionId: '101792:inf', subjectId: 'm2' } });
+    expect(packed[3]).toMatchObject({ count: 1, choice: { providerId: 'e1' } });
+    expect(packed[4]).toMatchObject({ count: 1, choice: { providerId: 'e2' } });
   });
 });

@@ -305,7 +305,8 @@ class ClientSerializationProfileTest {
 
         ClientCombatEffect combatEffect = new ClientCombatEffect(
                 UUID.randomUUID(), "torn-signpost:inf", CombatEffectDuration.COMBAT,
-                0, -1, minionId, cardEntityId, "101993", "inf", null, null);
+                0, -1, minionId, cardEntityId, "101993", "inf", null, null, List.of("pot"));
+        assertThat(combatEffect.disciplines()).containsExactly("pot");
         ClientCombat combat = new ClientCombat(
                 combatId, actionId, minionId, blockerId, playerId, UUID.randomUUID(),
                 1, CombatStep.CHOOSE_STRIKES, CombatRange.CLOSE, 0, playerId, 0,
@@ -346,6 +347,8 @@ class ClientSerializationProfileTest {
         assertThat(root.has("action")).isTrue();
         assertThat(root.has("referendum")).isTrue();
         assertThat(root.has("combat")).isTrue();
+        assertThat(root.get("combat").get("effects").get(0).get("disciplines").get(0).asText())
+                .isEqualTo("pot");
         assertThat(root.get("prompts").has("empty")).isFalse();
 
         assertThatThrownBy(() -> new ClientCastVote("MINION", minionId, playerId, VoteSide.FOR, 0))

@@ -26,14 +26,18 @@ import {
   DEFAULT_LANGUAGE,
   DEFAULT_LOCKED_ANGLE_DEG,
   DEFAULT_SHOW_CLIENT_EVENT_LOG,
+  DEFAULT_SIDEBAR_WIDTH_PX,
   DEFAULT_TEXT_SCALE,
   loadPersistedSettings,
+  MAX_SIDEBAR_WIDTH_PX,
+  MIN_SIDEBAR_WIDTH_PX,
   resetSettings,
   setAutoPassOnlyOption,
   setCardScale,
   setLanguage,
   setLockedAngleDeg,
   setShowClientEventLog,
+  setSidebarWidthPx,
   setTextScale,
   SETTINGS_STORAGE_KEY,
 } from './settingsSlice';
@@ -105,6 +109,23 @@ describe('cardsSlice (KRCG database)', () => {
         text: '[dom] Bleed with +2 bleed.',
       },
       {
+        id: 101792,
+        printed_name: 'Skin of Steel',
+        kind: 'Library',
+        url: 'https://static.krcg.org/card/skinofsteel.jpg',
+        types: ['Combat'],
+        discipline_requirement: { type: 'Mono', disciplines: ['for'] },
+        text: '[for] Prevent 2 damage.',
+      },
+      {
+        id: 100597,
+        printed_name: 'Dust Up',
+        kind: 'Library',
+        url: 'https://static.krcg.org/card/dustup.jpg',
+        types: ['Combat'],
+        discipline_requirement: { type: 'Choice', disciplines: ['ani', 'cel', 'pot'] },
+      },
+      {
         id: 100001,
         printed_name: '.44 Magnum',
         prints: [{ url: 'https://static.krcg.org/card/set/jyhad/44magnum.jpg' }],
@@ -132,6 +153,8 @@ describe('cardsSlice (KRCG database)', () => {
     expect(normalized['100845']?.name).toBe('Govern the Unaligned');
     expect(normalized['100845']?.url).toBe('https://static.krcg.org/card/governtheunaligned.jpg');
     expect(normalized['100845']?.disciplines).toEqual(['dom']);
+    expect(normalized['101792']?.disciplines).toEqual(['for']);
+    expect(normalized['100597']?.disciplines).toEqual(['ani', 'cel', 'pot']);
 
     expect(normalized['100001']?.url).toBe(
       'https://static.krcg.org/card/set/jyhad/44magnum.jpg',
@@ -604,12 +627,14 @@ describe('gameSlice & wsMiddleware', () => {
       textScale: DEFAULT_TEXT_SCALE,
       autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
       showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
+      sidebarWidthPx: DEFAULT_SIDEBAR_WIDTH_PX,
     });
     expect(DEFAULT_LANGUAGE).toBe('en');
     expect(DEFAULT_LOCKED_ANGLE_DEG).toBe(45);
     expect(DEFAULT_TEXT_SCALE).toBe(1);
     expect(DEFAULT_AUTO_PASS_ONLY_OPTION).toBe(false);
     expect(DEFAULT_SHOW_CLIENT_EVENT_LOG).toBe(false);
+    expect(DEFAULT_SIDEBAR_WIDTH_PX).toBe(380);
 
     store.dispatch(setLanguage('cs'));
     store.dispatch(setLockedAngleDeg(120));
@@ -617,6 +642,7 @@ describe('gameSlice & wsMiddleware', () => {
     store.dispatch(setTextScale(2));
     store.dispatch(setAutoPassOnlyOption(true));
     store.dispatch(setShowClientEventLog(true));
+    store.dispatch(setSidebarWidthPx(900));
     expect(store.getState().settings).toEqual({
       language: 'cs',
       lockedAngleDeg: 90,
@@ -624,6 +650,7 @@ describe('gameSlice & wsMiddleware', () => {
       textScale: 1.5,
       autoPassOnlyOption: true,
       showClientEventLog: true,
+      sidebarWidthPx: MAX_SIDEBAR_WIDTH_PX,
     });
     expect(loadPersistedSettings()).toEqual({
       language: 'cs',
@@ -632,15 +659,26 @@ describe('gameSlice & wsMiddleware', () => {
       textScale: 1.5,
       autoPassOnlyOption: true,
       showClientEventLog: true,
+      sidebarWidthPx: MAX_SIDEBAR_WIDTH_PX,
     });
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"language":"cs"');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"lockedAngleDeg":90');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"textScale":1.5');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"autoPassOnlyOption":true');
     expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain('"showClientEventLog":true');
+    expect(storageMap.get(SETTINGS_STORAGE_KEY)).toContain(`"sidebarWidthPx":${MAX_SIDEBAR_WIDTH_PX}`);
 
     store.dispatch(setTextScale(0.2));
     expect(store.getState().settings.textScale).toBe(0.8);
+
+    store.dispatch(setSidebarWidthPx(120));
+    expect(store.getState().settings.sidebarWidthPx).toBe(MIN_SIDEBAR_WIDTH_PX);
+
+    store.dispatch(setSidebarWidthPx(Number.NaN));
+    expect(store.getState().settings.sidebarWidthPx).toBe(DEFAULT_SIDEBAR_WIDTH_PX);
+
+    store.dispatch(setSidebarWidthPx(512.4));
+    expect(store.getState().settings.sidebarWidthPx).toBe(512);
 
     store.dispatch(resetSettings());
     expect(store.getState().settings).toEqual({
@@ -650,6 +688,7 @@ describe('gameSlice & wsMiddleware', () => {
       textScale: 1,
       autoPassOnlyOption: false,
       showClientEventLog: false,
+      sidebarWidthPx: DEFAULT_SIDEBAR_WIDTH_PX,
     });
   });
 

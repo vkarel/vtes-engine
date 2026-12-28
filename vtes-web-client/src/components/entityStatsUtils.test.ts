@@ -7,7 +7,10 @@ import {
   formatPixiEffectLevelBadge,
   parseEntityEffectDisciplines,
   splitCardTextByEffectLevel,
+  splitFirstLineRequirementRuns,
+  tokenizeCardTextLine,
 } from './entityStatsUtils';
+import { KRCG_DISC_SVG_BASE, KRCG_ICON_SVG_BASE } from './vtesIcons';
 
 describe('buildEntityStats', () => {
   it('attaches evaluated attribute explanations for modified stats and sect/path', async () => {
@@ -161,5 +164,163 @@ describe('ally/permanent effectLevel UI helpers', () => {
     expect(splitCardTextByEffectLevel(additiveText, null).every((s) => s.tier === 'neutral')).toBe(
       true,
     );
+  });
+
+  it('tokenizes inline bracketed discipline, action-type, merged, and conviction mentions into KRCG icons', () => {
+    const tokens = tokenizeCardTextLine(
+      '[dom][FOR] Give an acting vampire with Dementation [dem] +1 bleed. [ACTION] [ACTION MODIFIER] [COMBAT] [POLITICAL ACTION] [REACTION] [REFLEX] [FLIGHT] [MERGED] [2 CONVICTION] [UNKNOWN]',
+    );
+
+    expect(tokens).toEqual([
+      {
+        kind: 'discipline',
+        raw: '[dom]',
+        icon: {
+          name: 'Dominate',
+          code: 'dom',
+          level: 'INFERIOR',
+          url: `${KRCG_DISC_SVG_BASE}/inf/dom.svg`,
+        },
+      },
+      {
+        kind: 'discipline',
+        raw: '[FOR]',
+        icon: {
+          name: 'Fortitude',
+          code: 'for',
+          level: 'SUPERIOR',
+          url: `${KRCG_DISC_SVG_BASE}/sup/for.svg`,
+        },
+      },
+      { kind: 'text', text: ' Give an acting vampire with Dementation ' },
+      {
+        kind: 'discipline',
+        raw: '[dem]',
+        icon: {
+          name: 'Dementation',
+          code: 'dem',
+          level: 'INFERIOR',
+          url: `${KRCG_DISC_SVG_BASE}/inf/dem.svg`,
+        },
+      },
+      { kind: 'text', text: ' +1 bleed. ' },
+      {
+        kind: 'symbol',
+        raw: '[ACTION]',
+        label: 'Action',
+        url: `${KRCG_ICON_SVG_BASE}/action.svg`,
+      },
+      { kind: 'text', text: ' ' },
+      {
+        kind: 'symbol',
+        raw: '[ACTION MODIFIER]',
+        label: 'Action Modifier',
+        url: `${KRCG_ICON_SVG_BASE}/modifier.svg`,
+      },
+      { kind: 'text', text: ' ' },
+      {
+        kind: 'symbol',
+        raw: '[COMBAT]',
+        label: 'Combat',
+        url: `${KRCG_ICON_SVG_BASE}/combat.svg`,
+      },
+      { kind: 'text', text: ' ' },
+      {
+        kind: 'symbol',
+        raw: '[POLITICAL ACTION]',
+        label: 'Political Action',
+        url: `${KRCG_ICON_SVG_BASE}/political.svg`,
+      },
+      { kind: 'text', text: ' ' },
+      {
+        kind: 'symbol',
+        raw: '[REACTION]',
+        label: 'Reaction',
+        url: `${KRCG_ICON_SVG_BASE}/reaction.svg`,
+      },
+      { kind: 'text', text: ' ' },
+      {
+        kind: 'symbol',
+        raw: '[REFLEX]',
+        label: 'Reflex',
+        url: `${KRCG_ICON_SVG_BASE}/reflex.svg`,
+      },
+      { kind: 'text', text: ' ' },
+      {
+        kind: 'discipline',
+        raw: '[FLIGHT]',
+        icon: {
+          name: 'Flight',
+          code: 'fli',
+          level: 'INFERIOR',
+          url: `${KRCG_DISC_SVG_BASE}/inf/fli.svg`,
+        },
+      },
+      { kind: 'text', text: ' ' },
+      {
+        kind: 'symbol',
+        raw: '[MERGED]',
+        label: 'Merged',
+        url: `${KRCG_ICON_SVG_BASE}/merged.svg`,
+      },
+      { kind: 'text', text: ' ' },
+      {
+        kind: 'symbol',
+        raw: '[2 CONVICTION]',
+        label: '2 Conviction',
+        url: `${KRCG_ICON_SVG_BASE}/conviction.svg`,
+        countPrefix: '2',
+      },
+      { kind: 'text', text: ' [UNKNOWN]' },
+    ]);
+  });
+
+  it('bolds leading requirement/usability sentences on the first line while preserving trait prefixes and effect text', () => {
+    const summarizeRuns = (line: string) =>
+      splitFirstLineRequirementRuns(line).map((run) => ({
+        bold: run.bold,
+        text: run.tokens.map((tok) => (tok.kind === 'text' ? tok.text : tok.raw)).join(''),
+      }));
+
+    // Multi-sentence requirement header (all bold)
+    expect(
+      summarizeRuns(
+        'Requires a baron. Only usable if a minion is bleeding you, after blocks are declined.',
+      ),
+    ).toEqual([
+      {
+        bold: true,
+        text: 'Requires a baron. Only usable if a minion is bleeding you, after blocks are declined.',
+      },
+    ]);
+
+    // Short card-trait prefix followed by requirement sentence
+    expect(
+      summarizeRuns('Unique melee weapon. Only usable by a vampire with capacity 6 or more.'),
+    ).toEqual([
+      { bold: false, text: 'Unique melee weapon. ' },
+      { bold: true, text: 'Only usable by a vampire with capacity 6 or more.' },
+    ]);
+
+    // Single-line card: bold only the leading requirement sentences, not the effect body
+    expect(
+      summarizeRuns(
+        'Only usable before range is determined. Retainers on the opposing minion lose their abilities this combat.',
+      ),
+    ).toEqual([
+      { bold: true, text: 'Only usable before range is determined. ' },
+      { bold: false, text: 'Retainers on the opposing minion lose their abilities this combat.' },
+    ]);
+
+    // Discipline-prefixed first line stays normal weight (with icons tokenized)
+    const discLine = splitFirstLineRequirementRuns('[for] Only usable by a vampire being burned.');
+    expect(discLine).toHaveLength(1);
+    expect(discLine[0]?.bold).toBe(false);
+    expect(discLine[0]?.tokens[0]?.kind).toBe('discipline');
+
+    // Crypt vampire text is never falsely bolded
+    expect(summarizeRuns('Camarilla: Madison gets +1 bleed.')).toEqual([
+      { bold: false, text: 'Camarilla: Madison gets +1 bleed.' },
+    ]);
   });
 });

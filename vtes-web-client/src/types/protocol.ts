@@ -252,6 +252,7 @@ export interface ClientCombatEffect {
   sourceCardId?: string | null;
   cardId?: string | null;
   effectLevel?: string | null;
+  disciplines?: string[] | null;
   targetMinionId?: string | null;
   amount?: number | null;
 }
@@ -684,7 +685,11 @@ export interface RawKrcgCard {
   text?: string;
   card_text?: string;
   disciplines?: string[];
-  discipline_requirement?: string | string[];
+  discipline_requirement?:
+    | string
+    | string[]
+    | { type?: string; disciplines?: string[] }
+    | null;
   group?: string;
   title?: string | null;
   advanced?: boolean;

@@ -52,14 +52,15 @@ import {
 import {
   buildEntityStats,
   parseEntityEffectDisciplines,
-  splitCardTextByEffectLevel,
 } from './entityStatsUtils';
+import { CardTextDisplay } from './CardTextDisplay';
 import { PlayModeBadge } from './PlayModeBadge';
 import { PlayersSummaryPanel } from './PlayersSummaryPanel';
 import { readEntityAttr } from './tableLayout';
 import {
   extractEntityDisciplines,
   resolveClanIconUrl,
+  resolveDisciplineDisplayName,
 } from './vtesIcons';
 
 const STANDARD_ACTION_IDS = new Set([
@@ -246,7 +247,7 @@ function buildKrcgMetaLine(krcgCard: KrcgCard, t: TFunction = i18n.t): string {
     parts.push(krcgCard.group);
   }
   if (krcgCard.disciplines && krcgCard.disciplines.length > 0) {
-    parts.push(krcgCard.disciplines.join(' '));
+    parts.push(krcgCard.disciplines.map(resolveDisciplineDisplayName).join(' / '));
   }
   if (krcgCard.cost) {
     parts.push(t('actionPanel.stats.cost', { value: krcgCard.cost }));
@@ -384,10 +385,6 @@ export function ActionPanel() {
   const selectedEffectDisciplines = selectedEntity
     ? parseEntityEffectDisciplines(selectedEntity)
     : [];
-  const selectedCardTextLines =
-    selectedCardText && selectedEffectLevel
-      ? splitCardTextByEffectLevel(selectedCardText, selectedEffectLevel)
-      : null;
   const selectedClan = selectedEntity ? readEntityAttr(selectedEntity, 'clan') : null;
   const selectedClanIconUrl = resolveClanIconUrl(selectedClan);
   const selectedDisciplines = selectedEntity ? extractEntityDisciplines(selectedEntity) : [];
@@ -597,27 +594,16 @@ export function ActionPanel() {
                   ))}
                 </div>
               )}
-              {selectedCardText &&
-                (selectedCardTextLines ? (
-                  <div className="card-text">
-                    {selectedCardTextLines.map((line, idx) => (
-                      <div
-                        key={idx}
-                        className={`card-text-line${
-                          line.tier === 'active'
-                            ? ' is-tier-active'
-                            : line.tier === 'inactive'
-                              ? ' is-tier-inactive'
-                              : ''
-                        }`}
-                      >
-                        {line.text || '\u00A0'}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="card-text">{selectedCardText}</p>
-                ))}
+              {selectedCardText && (
+                <CardTextDisplay
+                  cardText={selectedCardText}
+                  effectLevel={selectedEffectLevel}
+                  failedIconUrls={failedIconUrls}
+                  onIconError={(url) =>
+                    setFailedIconUrls((prev) => ({ ...prev, [url]: true }))
+                  }
+                />
+              )}
             </div>
             {selectedInspectorActions.length > 0 && (
               <div className="button-list">
@@ -1175,7 +1161,9 @@ export function ActionPanel() {
                 <div className="button-list">
                   {combatPrompt.preventionOptions.flatMap((option, idx) => {
                     const sourceName =
-                      resolveEntityName(option.sourceId, entitiesById, cardsById) ?? 'Prevent';
+                      resolveCombatSourceName(option.sourceId, combat, entitiesById, cardsById) ??
+                      resolveEntityName(option.sourceId, entitiesById, cardsById) ??
+                      'Prevent';
                     return option.targetPacketIds.map((packetId) => {
                       const amount = computePreventionAmount(option, packetId, combat);
                       return (

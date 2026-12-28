@@ -9,12 +9,15 @@ export const DEFAULT_CARD_SCALE = 1;
 export const DEFAULT_TEXT_SCALE = 1;
 export const DEFAULT_AUTO_PASS_ONLY_OPTION = false;
 export const DEFAULT_SHOW_CLIENT_EVENT_LOG = false;
+export const DEFAULT_SIDEBAR_WIDTH_PX = 380;
 export const MIN_LOCKED_ANGLE_DEG = 0;
 export const MAX_LOCKED_ANGLE_DEG = 90;
 export const MIN_CARD_SCALE = 0.6;
 export const MAX_CARD_SCALE = 1.8;
 export const MIN_TEXT_SCALE = 0.8;
 export const MAX_TEXT_SCALE = 1.5;
+export const MIN_SIDEBAR_WIDTH_PX = 260;
+export const MAX_SIDEBAR_WIDTH_PX = 760;
 
 export interface UserSettingsState {
   language: SupportedLanguage;
@@ -23,6 +26,7 @@ export interface UserSettingsState {
   textScale: number;
   autoPassOnlyOption: boolean;
   showClientEventLog: boolean;
+  sidebarWidthPx: number;
 }
 
 export function normalizeLanguage(value: unknown): SupportedLanguage {
@@ -55,6 +59,13 @@ function clampTextScale(value: number): number {
   return Math.round(clamped * 100) / 100;
 }
 
+export function clampSidebarWidthPx(value: number): number {
+  if (!Number.isFinite(value)) {
+    return DEFAULT_SIDEBAR_WIDTH_PX;
+  }
+  return Math.min(MAX_SIDEBAR_WIDTH_PX, Math.max(MIN_SIDEBAR_WIDTH_PX, Math.round(value)));
+}
+
 export function loadPersistedSettings(): UserSettingsState {
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_STORAGE_KEY);
@@ -66,6 +77,7 @@ export function loadPersistedSettings(): UserSettingsState {
         textScale: DEFAULT_TEXT_SCALE,
         autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
         showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
+        sidebarWidthPx: DEFAULT_SIDEBAR_WIDTH_PX,
       };
     }
     const parsed = JSON.parse(raw) as Partial<UserSettingsState>;
@@ -91,6 +103,10 @@ export function loadPersistedSettings(): UserSettingsState {
         typeof parsed.showClientEventLog === 'boolean'
           ? parsed.showClientEventLog
           : DEFAULT_SHOW_CLIENT_EVENT_LOG,
+      sidebarWidthPx:
+        typeof parsed.sidebarWidthPx === 'number'
+          ? clampSidebarWidthPx(parsed.sidebarWidthPx)
+          : DEFAULT_SIDEBAR_WIDTH_PX,
     };
   } catch {
     return {
@@ -100,6 +116,7 @@ export function loadPersistedSettings(): UserSettingsState {
       textScale: DEFAULT_TEXT_SCALE,
       autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
       showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
+      sidebarWidthPx: DEFAULT_SIDEBAR_WIDTH_PX,
     };
   }
 }
@@ -142,6 +159,10 @@ const settingsSlice = createSlice({
       state.showClientEventLog = Boolean(action.payload);
       persistSettings(state);
     },
+    setSidebarWidthPx: (state, action: PayloadAction<number>) => {
+      state.sidebarWidthPx = clampSidebarWidthPx(action.payload);
+      persistSettings(state);
+    },
     resetSettings: (state) => {
       state.language = DEFAULT_LANGUAGE;
       state.lockedAngleDeg = DEFAULT_LOCKED_ANGLE_DEG;
@@ -149,6 +170,7 @@ const settingsSlice = createSlice({
       state.textScale = DEFAULT_TEXT_SCALE;
       state.autoPassOnlyOption = DEFAULT_AUTO_PASS_ONLY_OPTION;
       state.showClientEventLog = DEFAULT_SHOW_CLIENT_EVENT_LOG;
+      state.sidebarWidthPx = DEFAULT_SIDEBAR_WIDTH_PX;
       persistSettings(state);
     },
   },
@@ -161,6 +183,7 @@ export const {
   setTextScale,
   setAutoPassOnlyOption,
   setShowClientEventLog,
+  setSidebarWidthPx,
   resetSettings,
 } = settingsSlice.actions;
 export default settingsSlice.reducer;

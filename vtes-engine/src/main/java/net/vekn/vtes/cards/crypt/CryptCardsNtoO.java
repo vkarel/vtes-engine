@@ -1003,11 +1003,28 @@ public final class CryptCardsNtoO {
                                     || provider.optionalInteger(Attributes.BLOOD, 0) < 1) {
                                 return;
                             }
-                            DamagePacket packet = findOpikunTargetPacket(game, combat, playerId);
-                            if (packet != null) {
+                            DamagePacket firstPacket = findOpikunTargetPacket(game, combat, playerId);
+                            if (firstPacket != null) {
                                 StandardGameActions.payBlood(provider, 1);
                                 provider.set(Attributes.OPIKUN_PREVENT_COMBAT_ID, combat.id());
-                                combat.applyExternalPrevention(packet.packetId(), 2);
+                                UUID targetMinionId = firstPacket.targetMinionId();
+                                int remaining = 2;
+                                for (DamagePacket p : List.copyOf(combat.pendingDamagePackets())) {
+                                    if (remaining <= 0 || combat.step() != CombatStep.DAMAGE_RESOLUTION) {
+                                        break;
+                                    }
+                                    if (p.remaining() > 0
+                                            && !p.unpreventable()
+                                            && p.damageType() == DamageType.NORMAL
+                                            && p.sourceKind() == DamageSourceKind.MINION
+                                            && targetMinionId.equals(p.targetMinionId())
+                                            && Objects.equals(p.sourceEntityId(),
+                                            combat.opposingMinionId(targetMinionId))) {
+                                        int apply = Math.min(remaining, p.remaining());
+                                        combat.applyExternalPrevention(p.packetId(), apply);
+                                        remaining -= apply;
+                                    }
+                                }
                             }
                         })));
 

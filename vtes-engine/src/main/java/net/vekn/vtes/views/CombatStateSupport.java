@@ -1334,7 +1334,8 @@ public final class CombatStateSupport {
                     }
                     String token = CombatView.usageToken(minionId, effect.id(), spec.grantId());
                     int remainingBudget = combat.remainingPreventionBudget(spec, token, effect);
-                    boolean midBudget = remainingBudget < combat.effectivePreventionSpecAmount(spec, effect);
+                    boolean midBudget = remainingBudget < combat.effectivePreventionSpecAmount(spec, effect)
+                            || combat.isStepActivePreventionGrant(token);
                     if (!midBudget && combat.isContinuousAttachedSourceUnavailable(minionId, effect)) {
                         continue;
                     }
@@ -1360,7 +1361,8 @@ public final class CombatStateSupport {
                             }
                         }
                         if (!matchingPacketIds.isEmpty()) {
-                            result.add(new CombatView.AvailablePrevention(effect.id(), spec, matchingPacketIds));
+                            result.add(new CombatView.AvailablePrevention(
+                                    effect.id(), spec, matchingPacketIds, remainingBudget));
                         }
                     }
                 }
@@ -1885,12 +1887,46 @@ public final class CombatStateSupport {
     }
 
     static void expireDamageResolutionPreventionState(CombatView combat) {
+        Set<String> handledTokens = new HashSet<>();
+        String stepActiveRaw = combat.optionalString(Attributes.STEP_ACTIVE_PREVENTION_GRANTS).orElse("");
+        if (!stepActiveRaw.isBlank()) {
+            combat.set(Attributes.STEP_ACTIVE_PREVENTION_GRANTS, (String) null);
+            for (String entry : stepActiveRaw.split(",")) {
+                String trimmed = entry.trim();
+                if (trimmed.isEmpty()) {
+                    continue;
+                }
+                String[] parts = trimmed.split("\\|", -1);
+                if (parts.length < 2) {
+                    continue;
+                }
+                try {
+                    CombatGrantUsage usage = CombatGrantUsage.valueOf(parts[0].trim());
+                    String token = parts[1].trim();
+                    String effectIdStr = parts.length >= 3 ? parts[2].trim() : "";
+                    handledTokens.add(token);
+                    combat.removePreventionBudget(usage, token);
+                    if (combat.isGrantUsageAvailable(usage, token)) {
+                        View sourceView = null;
+                        if (!effectIdStr.isEmpty()) {
+                            UUID effId = UUID.fromString(effectIdStr);
+                            if (combat.game().hasView(effId)) {
+                                sourceView = combat.game().getView(effId);
+                            }
+                        }
+                        combat.consumeGrant(usage, token, sourceView);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                    // Ignore malformed token entry
+                }
+            }
+        }
         String paidRaw = combat.optionalString(Attributes.PAID_PREVENTION_GRANTS_STEP).orElse("");
         if (!paidRaw.isBlank()) {
             combat.set(Attributes.PAID_PREVENTION_GRANTS_STEP, (String) null);
             for (String token : paidRaw.split(",")) {
                 String trimmed = token.trim();
-                if (!trimmed.isEmpty()) {
+                if (!trimmed.isEmpty() && !handledTokens.contains(trimmed)) {
                     combat.markRoundUsedAction(trimmed);
                 }
             }
@@ -1905,7 +1941,9 @@ public final class CombatStateSupport {
             }
             for (DamagePreventionSpec spec : effect.definition().preventionSpecs()) {
                 if (spec.duration() == CombatEffectDuration.STRIKE) {
-                    combat.markRoundUsedAction(CombatView.usageToken(subjectId, effect.id(), spec.grantId()));
+                    String token = CombatView.usageToken(subjectId, effect.id(), spec.grantId());
+                    combat.removePreventionBudget(spec.usage(), token);
+                    combat.markRoundUsedAction(token);
                 }
             }
         }
@@ -1914,6 +1952,7 @@ public final class CombatStateSupport {
         for (CombatEffectView effect : List.copyOf(combat.attachedEffects())) {
             if (effect.duration() == CombatEffectDuration.STRIKE
                     && !(firstStrikeOnly && isAimEffectId(effect.definition().id()))) {
+                combat.removePreventionBudgetsForEffect(effect.id());
                 combat.game().removeEntity(effect.id());
             }
         }

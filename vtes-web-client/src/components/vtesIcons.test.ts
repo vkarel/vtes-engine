@@ -11,6 +11,7 @@ import {
   resolveCardTypeIconUrl,
   resolveClanIconUrl,
   resolveDisciplineCodeIcon,
+  resolveDisciplineDisplayName,
   resolveDisciplineIconUrl,
   resolvePlayModeDisciplineIcons,
 } from './vtesIcons';
@@ -192,5 +193,15 @@ describe('vtesIcons', () => {
     expect(resolvePlayModeDisciplineIcons('superior', ['FLI'])[0]?.url).toBe(
       `${KRCG_DISC_SVG_BASE}/inf/fli.svg`,
     );
+  });
+
+  it('resolves 3-letter discipline codes to full display names and preserves unknown/full names', () => {
+    expect(resolveDisciplineDisplayName('ani')).toBe('Animalism');
+    expect(resolveDisciplineDisplayName('DOM')).toBe('Dominate');
+    expect(resolveDisciplineDisplayName('tha')).toBe('Blood Sorcery');
+    expect(resolveDisciplineDisplayName('fli')).toBe('Flight');
+    expect(resolveDisciplineDisplayName('def')).toBe('Defense');
+    expect(resolveDisciplineDisplayName('Auspex')).toBe('Auspex');
+    expect(resolveDisciplineDisplayName('  ')).toBe('');
   });
 });

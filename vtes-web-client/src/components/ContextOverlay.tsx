@@ -21,8 +21,13 @@ import type {
   ClientReferendum,
   KrcgCard,
 } from '../types/protocol';
-import { formatActionChoiceLabel } from './ActionPanel';
-import { partitionActionOverlayActions } from './cardInteractionUtils';
+import {
+  buildActionMenuChoiceDisplay,
+  packDuplicateHandCardActions,
+  partitionActionOverlayActions,
+  type PackedActionChoice,
+} from './cardInteractionUtils';
+import { CardTextDisplay } from './CardTextDisplay';
 import { CombatOverlay } from './CombatOverlay';
 import { PlayModeBadge } from './PlayModeBadge';
 import {
@@ -165,7 +170,6 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
 
   const gameId = game?.id ?? null;
-  const phase = game?.attributes?.phase;
   const viewer = viewerPlayerId ? (playersById[viewerPlayerId] ?? null) : null;
 
   const dispatchChooseAction = (choice: ClientChooseAction) => {
@@ -530,7 +534,13 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                                 : ''}
                             </div>
                             {topToBottomStack.length === 1 && resolved.card?.cardText && (
-                              <div className="overlay-card-text">{resolved.card.cardText}</div>
+                              <CardTextDisplay
+                                cardText={resolved.card.cardText}
+                                effectLevel={ga.effectLevel}
+                                className="overlay-card-text"
+                                failedIconUrls={failedIconUrls}
+                                onIconError={markIconFailed}
+                              />
                             )}
                           </div>
                         </div>
@@ -567,7 +577,12 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                             </div>
                           )}
                           {card?.cardText && (
-                            <div className="overlay-card-text">{card.cardText}</div>
+                            <CardTextDisplay
+                              cardText={card.cardText}
+                              className="overlay-card-text"
+                              failedIconUrls={failedIconUrls}
+                              onIconError={markIconFailed}
+                            />
                           )}
                         </div>
                       </div>
@@ -620,21 +635,27 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           viewer,
           entitiesById,
         );
+        const packedActingActions = packDuplicateHandCardActions(actingActions, entitiesById);
+        const packedBlockingActions = packDuplicateHandCardActions(blockingActions, entitiesById);
         const eligibleBlockerIds = actionPrompt?.eligibleBlockerIds ?? [];
 
         const renderUsableActionButton = (
-          choice: ClientChooseAction,
+          packed: PackedActionChoice,
           idx: number,
           prefixKey: string,
           hideSubjectId?: string | null,
         ) => {
-          const baseLabel = formatActionChoiceLabel(choice, phase, entitiesById, cardsById, t);
-          const subjectLabel =
-            choice.subjectId &&
-            choice.subjectId !== hideSubjectId &&
-            choice.subjectId !== viewerPlayerId
-              ? resolveEntityCard(choice.subjectId, entitiesById, cardsById).label
-              : null;
+          const { choice, count } = packed;
+          const display = buildActionMenuChoiceDisplay(choice, {
+            entitiesById,
+            cardsById,
+            hideSubjectId,
+            viewerPlayerId,
+            t,
+          });
+          const title = display.subjectPrefix
+            ? `${display.subjectPrefix}: ${display.title}`
+            : display.title;
           const hoverId = choice.providerId ?? choice.subjectId ?? null;
           return (
             <button
@@ -649,7 +670,18 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
               }}
               onMouseLeave={() => onHoverEntity(null)}
             >
-              <span>{subjectLabel ? `${subjectLabel}: ${baseLabel}` : baseLabel}</span>
+              <span className="combat-action-header">
+                <PlayModeBadge
+                  effectLevel={display.effectLevel}
+                  disciplines={display.disciplines}
+                  fallbackCardDisciplines={display.fallbackCardDisciplines}
+                  failedIconUrls={failedIconUrls}
+                  onIconError={markIconFailed}
+                />
+                <span className="combat-action-title">{title}</span>
+                {count > 1 && <span className="combat-action-count">×{count}</span>}
+              </span>
+              {display.summary && <span className="combat-action-detail">{display.summary}</span>}
             </button>
           );
         };
@@ -899,14 +931,14 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                       <span className="muted">{t('contextOverlay.action.noModifiers')}</span>
                     )}
                   </div>
-                  {actingActions.length > 0 && (
+                  {packedActingActions.length > 0 && (
                     <div className="overlay-usable-actions">
                       <div className="overlay-side-subtitle">
                         {t('contextOverlay.action.availableModifiersTitle')}
                       </div>
                       <div className="combat-action-list">
-                        {actingActions.map((choice, idx) =>
-                          renderUsableActionButton(choice, idx, 'act', action.actingMinionId),
+                        {packedActingActions.map((packed, idx) =>
+                          renderUsableActionButton(packed, idx, 'act', action.actingMinionId),
                         )}
                       </div>
                     </div>
@@ -986,7 +1018,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                       <span className="muted">{t('contextOverlay.action.noReactions')}</span>
                     )}
                   </div>
-                  {(eligibleBlockerIds.length > 0 || blockingActions.length > 0) &&
+                  {(eligibleBlockerIds.length > 0 || packedBlockingActions.length > 0) &&
                     gameId &&
                     viewerPlayerId && (
                       <div className="overlay-usable-actions">
@@ -1021,8 +1053,8 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                               </button>
                             );
                           })}
-                          {blockingActions.map((choice, idx) =>
-                            renderUsableActionButton(choice, idx, 'blk', action.blockingMinionId),
+                          {packedBlockingActions.map((packed, idx) =>
+                            renderUsableActionButton(packed, idx, 'blk', action.blockingMinionId),
                           )}
                         </div>
                       </div>

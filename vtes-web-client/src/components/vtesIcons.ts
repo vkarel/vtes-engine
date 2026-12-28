@@ -77,6 +77,7 @@ const CARD_TYPE_ICON_SLUGS: Record<string, string> = {
   power: 'power',
   reflex: 'reflex',
   conviction: 'conviction',
+  merged: 'merged',
 };
 
 export interface CardTypeIcon {
@@ -169,6 +170,21 @@ export function extractEntityDisciplines(entity: ClientEntity): EntityDiscipline
     }
     return a.code.localeCompare(b.code);
   });
+}
+
+/**
+ * Resolves a 3-letter VTES discipline/virtue code (e.g. {@code "ani"}, {@code "DOM"},
+ * {@code "tha"}, {@code "fli"}) to its full human-readable name (e.g. {@code "Animalism"},
+ * {@code "Dominate"}, {@code "Blood Sorcery"}, {@code "Flight"}). Returns the trimmed input
+ * unchanged when already a full name or unrecognized.
+ */
+export function resolveDisciplineDisplayName(token: string): string {
+  const trimmed = token.trim();
+  if (!trimmed) {
+    return '';
+  }
+  const lower = trimmed.toLowerCase();
+  return DISCIPLINE_NAME_BY_CODE[lower] ?? trimmed;
 }
 
 /**

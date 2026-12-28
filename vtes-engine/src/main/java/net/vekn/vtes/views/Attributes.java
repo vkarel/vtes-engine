@@ -3249,6 +3249,15 @@ public interface Attributes {
     String PAID_PREVENTION_GRANTS_STEP = "paidPreventionGrantsStep";
 
     /**
+     * Attribute key on a {@link CombatView} storing comma-separated
+     * {@code "usage|token|sourceEffectId"} entries for prevention grants activated during the
+     * current {@link CombatStep#DAMAGE_RESOLUTION} step whose unused remainder must expire and
+     * be consumed when that {@code DAMAGE_RESOLUTION} step completes (e.g., {@code SINGLE_USE}
+     * multi-point / prevent-all grants and paid blood-cost grants).
+     */
+    String STEP_ACTIVE_PREVENTION_GRANTS = "stepActivePreventionGrants";
+
+    /**
      * Boolean attribute on an in-play library card indicating it counts as equipment while in play
      * and does not count as a combat card (e.g., {@code Weighted Walking Stick} {@code 102169},
      * {@code Zip Gun} {@code 102208}, {@code Molotov Cocktail} {@code 101235}).

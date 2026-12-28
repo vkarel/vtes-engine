@@ -1011,6 +1011,16 @@ public final class ClientStateSerializer {
     }
 
     private static ClientCombatEffect projectCombatEffect(CombatEffectView effect) {
+        List<String> disciplines = effect.effectDisciplines();
+        if (disciplines.isEmpty()) {
+            String usedRaw = effect.optionalString(Attributes.EFFECT_USED_DISCIPLINES).orElse(null);
+            if (usedRaw != null && !usedRaw.isBlank()) {
+                disciplines = Arrays.stream(usedRaw.split(","))
+                        .map(String::trim)
+                        .filter(s -> !s.isEmpty())
+                        .toList();
+            }
+        }
         return new ClientCombatEffect(
                 effect.id(),
                 effect.definitionId(),
@@ -1022,7 +1032,8 @@ public final class ClientStateSerializer {
                 effect.optionalCardId().orElse(null),
                 effect.effectLevel().orElse(null),
                 effect.targetMinionId().orElse(null),
-                effect.amount().orElse(null));
+                effect.amount().orElse(null),
+                disciplines.isEmpty() ? null : disciplines);
     }
 
     private static ClientPrompts projectPrompts(
@@ -1331,7 +1342,7 @@ public final class ClientStateSerializer {
                 .map(avail -> new ClientPreventionOption(
                         avail.sourceId(),
                         avail.spec().grantId(),
-                        avail.spec().amount(),
+                        avail.remainingAmount(),
                         avail.targetPacketIds(),
                         avail.spec().allowedTypes().stream()
                                 .sorted(Comparator.comparingInt(DamageType::ordinal))

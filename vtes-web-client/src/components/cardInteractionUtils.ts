@@ -350,6 +350,41 @@ export interface ActionOverlayAvailableActions {
   blockingActions: ClientChooseAction[];
 }
 
+export interface PackedActionChoice {
+  choice: ClientChooseAction;
+  count: number;
+}
+
+/**
+ * Packs duplicate {@link ClientChooseAction} options provided by identical physical cards in
+ * {@code HAND} into a single representative entry with its copy {@code count}. Actions from
+ * in-play permanents, distinct minions, or distinct play modes are preserved separately.
+ */
+export function packDuplicateHandCardActions(
+  choices: readonly ClientChooseAction[],
+  entitiesById: Record<string, ClientEntity>,
+): PackedActionChoice[] {
+  const packed: PackedActionChoice[] = [];
+  const indexByKey = new Map<string, number>();
+
+  for (const choice of choices) {
+    const provider = choice.providerId ? entitiesById[choice.providerId] : undefined;
+    if (provider && provider.region === 'HAND' && provider.cardId) {
+      const discsKey = (choice.disciplines ?? []).join(',');
+      const key = `${choice.actionId}|${choice.subjectId ?? ''}|${provider.cardId}|${choice.effectLevel ?? ''}|${discsKey}|${choice.label ?? ''}`;
+      const existingIdx = indexByKey.get(key);
+      if (existingIdx !== undefined) {
+        packed[existingIdx].count += 1;
+        continue;
+      }
+      indexByKey.set(key, packed.length);
+    }
+    packed.push({ choice, count: 1 });
+  }
+
+  return packed;
+}
+
 const PHASE_CONTROL_ACTION_IDS = new Set(['standard_end_phase', 'standard_pass_phase']);
 
 /**
