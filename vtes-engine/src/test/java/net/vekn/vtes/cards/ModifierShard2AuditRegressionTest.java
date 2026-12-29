@@ -905,7 +905,7 @@ class ModifierShard2AuditRegressionTest {
         t.enterMinionPhase(t.alice());
 
         ActionView diab = declareDiablerie(t, t.alice(), redList, victim);
-        t.passActionImpulse(t.alice()).passActionImpulse(t.bob()); // -> BLOCKS_DECLINED
+        t.passActionImpulse(t.alice()).declineBlocks(t.bob()); // -> BLOCKS_DECLINED
         assertThat(diab.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
 
         t.playCardAction(t.alice(), rebirth, 0, redList);
@@ -1186,7 +1186,7 @@ class ModifierShard2AuditRegressionTest {
         ActionView bleed1 = t1.declareBleed(t1.alice(), attacker);
         int baseBleed = bleed1.bleedAmount();
         t1.playCardAction(t1.alice(), cond, 0, attacker); // +2 bleed
-        t1.passActionImpulse(t1.alice()).passActionImpulse(t1.bob()); // -> BLOCKS_DECLINED
+        t1.passActionImpulse(t1.alice()).declineBlocks(t1.bob()); // -> BLOCKS_DECLINED
         t1.passActionImpulse(t1.alice());
         t1.playCardAction(t1.bob(), qc, 1, defender); // [tem] -2 bleed
         assertThat(bleed1.bleedAmount()).isEqualTo(baseBleed);
@@ -1220,7 +1220,7 @@ class ModifierShard2AuditRegressionTest {
         t.enterMinionPhase(t.alice());
 
         declareDiablerie(t, t.alice(), diablerist, victim);
-        t.passActionImpulse(t.alice()).passActionImpulse(t.bob()); // -> BLOCKS_DECLINED
+        t.passActionImpulse(t.alice()).declineBlocks(t.bob()); // -> BLOCKS_DECLINED
         // Play Ritual of the Bitter Rose (Diablerie mode)
         t.playCardAction(t.alice(), rbr, 0, diablerist);
         t.passActionImpulse(t.alice()).passActionImpulse(t.bob());

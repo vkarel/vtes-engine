@@ -896,7 +896,7 @@ class MasterShard3AuditRegressionTest {
         assertThat(t.usableActions(magnum, anarch1)).isNotEmpty();
         t.playFirstUsableAction(t.alice(), anarch1, magnum);
         t.passActionImpulseTo(t.bob());
-        t.passActionImpulse(t.bob());
+        t.declineBlocks(t.bob());
         t.passActionImpulse(t.alice());
         t.passActionImpulse(t.bob());
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.PAY_COST);

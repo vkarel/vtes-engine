@@ -92,7 +92,9 @@ class StealthInterceptGatingTest {
             if (imp == null) {
                 break;
             }
-            if (cur.canPlayerCeaseBlock(imp)) {
+            if (cur.state() == ActionState.SELECT_BLOCKERS && cur.canPlayerDeclineBlocks(imp)) {
+                t.declineBlocks(t.player(imp));
+            } else if (cur.canPlayerCeaseBlock(imp)) {
                 t.ceaseBlock(t.player(imp));
             } else {
                 t.passActionImpulse(t.player(imp));

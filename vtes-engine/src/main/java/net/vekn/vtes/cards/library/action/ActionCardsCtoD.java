@@ -1023,8 +1023,11 @@ public final class ActionCardsCtoD {
                     }
 
                     @Override
-                    public Value<String> alter(View host, Value<String> current) {
-                        if (host == null) {
+                    public Value<String> alter(View provider, View host, Value<String> current) {
+                        if (provider == null || host == null || !provider.isInPlay()
+                                || provider.isAnyContested()
+                                || CombatModifier.isPermanentSuppressed(host.game(), provider)
+                                || !Optional.of(host.id()).equals(provider.attachedToId())) {
                             return current;
                         }
                         View winning = host.attachedViews().stream()
@@ -1037,10 +1040,12 @@ public final class ActionCardsCtoD {
                                         && a.optionalString(Attributes.CLAN).isPresent())
                                 .max(Comparator.comparingInt(a -> a.optionalInteger("clanOverrideSeq", 0)))
                                 .orElse(null);
-                        if (winning == null || !id.equals(winning.optionalString(Attributes.CARD_ID).orElse(null))) {
+                        if (winning == null || !provider.id().equals(winning.id())) {
                             return current;
                         }
-                        String override = winning.optionalString(Attributes.CLAN).orElse(null);
+                        String override = winning.optionalString(Attributes.CLAN)
+                                .map(raw -> Clan.fromName(raw).map(Clan::displayName).orElse(raw))
+                                .orElse(null);
                         return override != null
                                 ? current.alter(override, "Clan Impersonation (" + override + ")")
                                 : current;
@@ -1051,7 +1056,9 @@ public final class ActionCardsCtoD {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> {
-                                    String clan = action.optionalString(Attributes.CLAN).orElse(null);
+                                    String clan = action.optionalString(Attributes.CLAN)
+                                            .map(raw -> Clan.fromName(raw).map(Clan::displayName).orElse(raw))
+                                            .orElse(null);
                                     int seq = game.view().optionalInteger("clanOverrideCounter", 0) + 1;
                                     game.view().set("clanOverrideCounter", seq);
                                     action.sourceCard().ifPresent(card -> {

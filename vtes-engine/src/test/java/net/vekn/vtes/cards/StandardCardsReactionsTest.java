@@ -50,8 +50,13 @@ class StandardCardsReactionsTest {
         while (t.game().view().currentAction()
                 .map(a -> a.state() == ActionState.SELECT_BLOCKERS)
                 .orElse(false)) {
-            UUID impulse = t.currentAction().impulsePlayerId().orElseThrow();
-            t.passActionImpulse(t.player(impulse));
+            ActionView cur = t.currentAction();
+            UUID impulse = cur.impulsePlayerId().orElseThrow();
+            if (cur.canPlayerDeclineBlocks(impulse)) {
+                t.declineBlocks(t.player(impulse));
+            } else {
+                t.passActionImpulse(t.player(impulse));
+            }
         }
     }
 

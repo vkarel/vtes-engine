@@ -182,7 +182,7 @@ class EquipmentWave2BTest {
         heli.set(Attributes.LOCKED, false);
         t.declareBleed(t.alice(), aliceVamp);
         t.passActionImpulse(t.alice());
-        t.passActionImpulse(t.bob()); // declines block
+        t.declineBlocks(t.bob()); // declines block
         t.passActionImpulse(t.alice());
         t.passActionImpulse(t.bob()); // resolves bleed -> enters POST_ACTION window
         assertThat(t.currentAction().state()).isEqualTo(net.vekn.vtes.enums.ActionState.POST_ACTION);

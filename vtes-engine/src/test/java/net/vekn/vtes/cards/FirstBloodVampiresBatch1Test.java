@@ -167,6 +167,10 @@ class FirstBloodVampiresBatch1Test {
                 return;
             }
         }
+        if (act.state() == ActionState.SELECT_BLOCKERS && act.canPlayerDeclineBlocks(imp)) {
+            send(t, p, DeclineBlocks.builder().gameId(t.game().id()).playerId(imp).build());
+            return;
+        }
         send(t, p, PassActionImpulse.builder().gameId(t.game().id()).playerId(imp).build());
     }
 

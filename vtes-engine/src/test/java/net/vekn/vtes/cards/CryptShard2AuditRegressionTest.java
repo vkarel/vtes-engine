@@ -38,7 +38,7 @@ class CryptShard2AuditRegressionTest {
     private static final String CARD_WEREWOLF_PACK = "102174";      // Gangrel Werewolf ally
     private static final String CARD_BARRENS = "100135";            // The Barrens (Location)
     private static final String CARD_ARCANE_LIB = "100081";         // Arcane Library (Location)
-    private static final String CARD_HUNTING_GROUND = "100008";     // Academic Hunting Ground (Location)
+    private static final String CARD_HUNTING_GROUND = "100015";     // Academic Hunting Ground (Location)
 
     private static final String VAMP_VANILLA_CAP4 = "200002";       // Aaron Bathurst (cap 4)
     private static final String VAMP_VANILLA_CAP2 = "200003";       // Aaron Duggan (cap 2)
@@ -368,19 +368,29 @@ class CryptShard2AuditRegressionTest {
         t.game().reconcile();
         GameActionDefinition arikaTaxDef = t.game().gameActionDefinitions().byId("200135:resolve_location_tax");
         assertThat(arikaTaxDef.isMandatory(t.game(), t.bob())).isTrue();
+        assertThat(arikaTaxDef.description()).containsIgnoringCase("keep");
+        assertThat(arikaTaxDef.arguments()).hasSize(1);
+        assertThat(arikaTaxDef.arguments().get(0).targetActionLabel()).isEqualTo("Keep");
 
         int bobPoolBefore = t.bob().pool();
         t.playAction(t.bob(), "200135:resolve_location_tax", t.bob(), arika,
-                Arg.of(Attributes.TARGET_CARD, bobLoc1),
-                Arg.of(CryptCardHelpers.ARIKA_CHOICE_ARG, "PAY_POOL"));
-        t.playAction(t.bob(), "200135:resolve_location_tax", t.bob(), arika,
-                Arg.of(Attributes.TARGET_CARD, bobLoc2),
-                Arg.of(CryptCardHelpers.ARIKA_CHOICE_ARG, "BURN_LOCATION"));
+                Arg.of(Attributes.TARGET_CARD, bobLoc1));
         assertThat(arikaTaxDef.isMandatory(t.game(), t.bob())).isFalse();
         assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
         assertThat(bobLoc1.region()).isEqualTo(Region.IN_PLAY);
         assertThat(bobLoc2.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(bobLocLate.region()).isEqualTo(Region.IN_PLAY);
+
+        // Next Bob unlock phase: selecting 0 locations burns all snapshotted locations and costs 0 pool
+        t.advanceToNextUnlock(t.bob());
+        assertThat(arikaTaxDef.isMandatory(t.game(), t.bob())).isTrue();
+        int bobPoolBeforeZeroKeep = t.bob().pool();
+        t.playAction(t.bob(), "200135:resolve_location_tax", t.bob(), arika,
+                Arg.of(Attributes.TARGET_CARD, ""));
+        assertThat(arikaTaxDef.isMandatory(t.game(), t.bob())).isFalse();
+        assertThat(t.bob().pool()).isEqualTo(bobPoolBeforeZeroKeep);
+        assertThat(bobLoc1.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(bobLocLate.region()).isEqualTo(Region.ASH_HEAP);
 
         // Ash Harrison (200146): declaring strike via legalStrikeCandidates ("200146:combat") enforces once-per-round
         CombatView combat = t.startCombatAtStep(ash, bobOpp, CombatStep.CHOOSE_STRIKES, t.alice());

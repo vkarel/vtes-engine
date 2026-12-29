@@ -334,6 +334,84 @@ export function splitCardTextByEffectLevel(
   });
 }
 
+const SECT_DISPLAY_NAMES: Record<string, string> = {
+  CAMARILLA: 'Camarilla',
+  ANARCH: 'Anarch',
+  SABBAT: 'Sabbat',
+  INDEPENDENT: 'Independent',
+  LAIBON: 'Laibon',
+};
+
+const TITLE_BASE_VOTING_POWER: Record<string, { votes: number; ballots: number }> = {
+  PRIMOGEN: { votes: 1, ballots: 0 },
+  BISHOP: { votes: 1, ballots: 0 },
+  BARON: { votes: 2, ballots: 0 },
+  PRINCE: { votes: 2, ballots: 0 },
+  ARCHBISHOP: { votes: 2, ballots: 0 },
+  CARDINAL: { votes: 3, ballots: 0 },
+  JUSTICAR: { votes: 3, ballots: 0 },
+  IMPERATOR: { votes: 3, ballots: 0 },
+  INNER_CIRCLE: { votes: 4, ballots: 0 },
+  REGENT: { votes: 4, ballots: 0 },
+  LIAISON: { votes: 5, ballots: 0 },
+  PRISCUS: { votes: 0, ballots: 1 },
+  MAGAJI: { votes: 2, ballots: 0 },
+  KHOLO: { votes: 2, ballots: 0 },
+  VOTES_1: { votes: 1, ballots: 0 },
+  VOTES_2: { votes: 2, ballots: 0 },
+};
+
+function normalizeEnumKey(raw: string): string {
+  return raw
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+}
+
+function capitalizeFirstOnly(raw: string): string {
+  const cleaned = raw.trim().replace(/_/g, ' ').replace(/\s+/g, ' ');
+  if (!cleaned) {
+    return '';
+  }
+  return cleaned[0].toUpperCase() + cleaned.slice(1).toLowerCase();
+}
+
+/**
+ * Formats a VTES sect identifier (e.g. {@code CAMARILLA}) for display ({@code Camarilla}).
+ */
+export function formatSectLabel(raw: string): string {
+  const key = normalizeEnumKey(raw);
+  return SECT_DISPLAY_NAMES[key] ?? capitalizeFirstOnly(raw);
+}
+
+/**
+ * Formats a VTES political title (e.g. {@code INNER_CIRCLE}, {@code ARCHBISHOP}, {@code VOTES_1})
+ * with only the first letter capitalized ({@code Inner circle}, {@code Archbishop}, {@code 1 vote}).
+ */
+export function formatTitleLabel(raw: string, t: TFunction = i18n.t): string {
+  const key = normalizeEnumKey(raw);
+  if (key === 'VOTES_1') {
+    return `1 ${t('actionPanel.stats.voteUnitSingular')}`;
+  }
+  if (key === 'VOTES_2') {
+    return `2 ${t('actionPanel.stats.voteUnitPlural')}`;
+  }
+  return capitalizeFirstOnly(raw);
+}
+
+function formatCountWithUnit(
+  amount: number,
+  singularKey: string,
+  pluralKey: string,
+  t: TFunction,
+  signed = false,
+): string {
+  const abs = Math.abs(amount);
+  const unit = abs === 1 ? t(singularKey) : t(pluralKey);
+  const prefix = signed && amount > 0 ? '+' : '';
+  return `${prefix}${amount} ${unit}`;
+}
+
 function readExplanations(entity: ClientEntity, attr: string): string[] {
   const raw = entity.evaluatedAttributes?.[attr]?.explanations;
   if (!raw || raw.length === 0) {
@@ -358,10 +436,21 @@ export function buildEntityStats(
 ): EntityStatItem[] {
   const stats: EntityStatItem[] = [];
 
-  const sect = readEntityAttr(entity, 'sect');
-  const sectExp = sect ? readExplanations(entity, 'sect') : [];
-  const title = readEntityAttr(entity, 'title');
-  const titleExp = title ? readExplanations(entity, 'title') : [];
+  const rawSect = readEntityAttr(entity, 'sect');
+  const sect = rawSect ? formatSectLabel(rawSect) : null;
+  const sectExp = rawSect ? readExplanations(entity, 'sect') : [];
+  const rawTitle = readEntityAttr(entity, 'title');
+  const title = rawTitle ? formatTitleLabel(rawTitle, t) : null;
+  const titleExp = rawTitle ? readExplanations(entity, 'title') : [];
+  const votes = readEntityAttr(entity, 'votes');
+  const votesExp = readExplanations(entity, 'votes');
+  const parsedVotes = votes !== null ? Number(votes) : Number.NaN;
+  const extraVotes = Number.isFinite(parsedVotes) ? parsedVotes : 0;
+  const ballots = readEntityAttr(entity, 'ballots');
+  const ballotsExp = readExplanations(entity, 'ballots');
+  const parsedBallots = ballots !== null ? Number(ballots) : Number.NaN;
+  const extraBallots = Number.isFinite(parsedBallots) ? parsedBallots : 0;
+
   if (sect || title) {
     const city = title ? readEntityAttr(entity, 'city') : null;
     const titleText = title ? (city ? `${title} (${city})` : title) : null;
@@ -372,15 +461,79 @@ export function buildEntityStats(
         : titleText
       : null;
     const label = sect && titleDisplay ? `${sect} / ${titleDisplay}` : (sect ?? titleDisplay ?? '');
+
+    const titlePower = rawTitle ? TITLE_BASE_VOTING_POWER[normalizeEnumKey(rawTitle)] ?? null : null;
+    const titleTooltipLines: Array<string | null> = [];
+    if (titleText) {
+      let titleLine = t('actionPanel.stats.title', { value: titleText });
+      if (titlePower) {
+        const baseVotes = contestedTitle ? 0 : titlePower.votes;
+        const baseBallots = contestedTitle ? 0 : titlePower.ballots;
+        const powerParts: string[] = [];
+        if (titlePower.ballots > 0) {
+          powerParts.push(
+            formatCountWithUnit(
+              baseBallots,
+              'actionPanel.stats.ballotUnitSingular',
+              'actionPanel.stats.ballotUnitPlural',
+              t,
+            ),
+          );
+        } else {
+          powerParts.push(
+            formatCountWithUnit(
+              baseVotes,
+              'actionPanel.stats.voteUnitSingular',
+              'actionPanel.stats.voteUnitPlural',
+              t,
+            ),
+          );
+        }
+        titleLine = `${titleLine} (${powerParts.join(', ')})`;
+      }
+      titleTooltipLines.push(titleLine, ...titleExp);
+      if (extraVotes !== 0 || votesExp.length > 0) {
+        titleTooltipLines.push(
+          t('actionPanel.stats.additionalVotes', {
+            value: formatCountWithUnit(
+              extraVotes,
+              'actionPanel.stats.voteUnitSingular',
+              'actionPanel.stats.voteUnitPlural',
+              t,
+              true,
+            ),
+          }),
+          ...votesExp,
+        );
+      }
+      if (extraBallots !== 0 || ballotsExp.length > 0) {
+        titleTooltipLines.push(
+          t('actionPanel.stats.additionalBallots', {
+            value: formatCountWithUnit(
+              extraBallots,
+              'actionPanel.stats.ballotUnitSingular',
+              'actionPanel.stats.ballotUnitPlural',
+              t,
+              true,
+            ),
+          }),
+          ...ballotsExp,
+        );
+      }
+    }
+
     stats.push({
       key: 'sectTitle',
       label,
-      explanations: [...sectExp, ...titleExp],
+      explanations: [
+        ...sectExp,
+        ...titleExp,
+        ...(titleText ? [...votesExp, ...ballotsExp] : []),
+      ],
       tooltip: buildStatTooltip([
         sect ? t('actionPanel.stats.sect', { value: sect }) : null,
         ...sectExp,
-        titleText ? t('actionPanel.stats.title', { value: titleText }) : null,
-        ...titleExp,
+        ...titleTooltipLines,
       ]),
     });
   }
@@ -509,8 +662,6 @@ export function buildEntityStats(
     });
   }
 
-  const votes = readEntityAttr(entity, 'votes');
-  const votesExp = readExplanations(entity, 'votes');
   if (votes !== null && (votes !== '0' || votesExp.length > 0)) {
     const votesLabel = t('actionPanel.stats.votes', { value: votes });
     stats.push({
@@ -518,6 +669,16 @@ export function buildEntityStats(
       label: votesLabel,
       explanations: votesExp,
       tooltip: buildStatTooltip([votesLabel, ...votesExp]),
+    });
+  }
+
+  if (ballots !== null && (ballots !== '0' || ballotsExp.length > 0)) {
+    const ballotsLabel = t('actionPanel.stats.ballots', { value: ballots });
+    stats.push({
+      key: 'ballots',
+      label: ballotsLabel,
+      explanations: ballotsExp,
+      tooltip: buildStatTooltip([ballotsLabel, ...ballotsExp]),
     });
   }
 

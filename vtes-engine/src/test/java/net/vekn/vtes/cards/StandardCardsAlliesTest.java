@@ -199,7 +199,7 @@ class StandardCardsAlliesTest {
             ActionView action = t.game().view().currentAction().orElseThrow();
             UUID impulse = action.impulsePlayerId().orElseThrow();
             if (action.state() == ActionState.SELECT_BLOCKERS
-                    && Optional.of(impulse).equals(action.currentBlockingPlayerId())) {
+                    && action.canPlayerDeclineBlocks(impulse)) {
                 UUID extId = impulse.equals(t.alice().id()) ? t.aliceExt()
                         : impulse.equals(t.bob().id()) ? t.bobExt() : t.charlesExt();
                 t.game().input().receive(extId, DeclineBlocks.builder()

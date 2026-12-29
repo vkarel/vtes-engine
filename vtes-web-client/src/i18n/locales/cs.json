@@ -195,6 +195,13 @@
       "strength": "Síla {{value}}",
       "hunt": "Lov {{value}}",
       "votes": "Hlasy {{value}}",
+      "ballots": "Hlasovací lístky {{value}}",
+      "voteUnitSingular": "hlas",
+      "voteUnitPlural": "hlasy",
+      "ballotUnitSingular": "hlasovací lístek",
+      "ballotUnitPlural": "hlasovací lístky",
+      "additionalVotes": "Další hlasy: {{value}}",
+      "additionalBallots": "Další hlasovací lístky: {{value}}",
       "corruption": "Korupce {{value}}",
       "cost": "Cena {{value}}",
       "contestedTitle": "Sporný titul: {{title}}",
@@ -737,6 +744,7 @@
     "unlock": "Odemknout",
     "equip": "Vybavit",
     "employ": "Najmout",
-    "recruit": "Naverbovat"
+    "recruit": "Naverbovat",
+    "keep": "Ponechat"
   }
 }

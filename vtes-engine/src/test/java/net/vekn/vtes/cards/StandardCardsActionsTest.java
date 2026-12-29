@@ -449,9 +449,15 @@ class StandardCardsActionsTest {
                 .gameId(restored.id()).playerId(t.bob().id()).build());
         restored.handleAllEvents();
         while (restored.view().currentAction().isPresent()) {
-            UUID imp = restored.view().currentAction().flatMap(ActionView::impulsePlayerId).orElseThrow();
-            restored.input().receive(t.extFor(imp), PassActionImpulse.builder()
-                    .gameId(restored.id()).playerId(imp).build());
+            ActionView cur = restored.view().currentAction().orElseThrow();
+            UUID imp = cur.impulsePlayerId().orElseThrow();
+            if (cur.state() == ActionState.SELECT_BLOCKERS && cur.canPlayerDeclineBlocks(imp)) {
+                restored.input().receive(t.extFor(imp), DeclineBlocks.builder()
+                        .gameId(restored.id()).playerId(imp).build());
+            } else {
+                restored.input().receive(t.extFor(imp), PassActionImpulse.builder()
+                        .gameId(restored.id()).playerId(imp).build());
+            }
             restored.handleAllEvents();
         }
 

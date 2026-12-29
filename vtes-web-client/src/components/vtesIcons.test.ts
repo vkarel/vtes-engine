@@ -26,6 +26,25 @@ describe('vtesIcons', () => {
     expect(resolveClanIconUrl('Daughters of Cacophony')).toBe(
       `${KRCG_CLAN_SVG_BASE}/daughtersofcacophony.svg`,
     );
+    expect(resolveClanIconUrl('Daughter of Cacophony')).toBe(
+      `${KRCG_CLAN_SVG_BASE}/daughtersofcacophony.svg`,
+    );
+    expect(resolveClanIconUrl('DAUGHTER_OF_CACOPHONY')).toBe(
+      `${KRCG_CLAN_SVG_BASE}/daughtersofcacophony.svg`,
+    );
+    expect(resolveClanIconUrl('Abomination')).toBe(`${KRCG_CLAN_SVG_BASE}/abominations.svg`);
+    expect(resolveClanIconUrl('Ahrimane')).toBe(`${KRCG_CLAN_SVG_BASE}/ahrimanes.svg`);
+    expect(resolveClanIconUrl('Blood Brother')).toBe(`${KRCG_CLAN_SVG_BASE}/bloodbrothers.svg`);
+    expect(resolveClanIconUrl('Gargoyle')).toBe(`${KRCG_CLAN_SVG_BASE}/gargoyles.svg`);
+    expect(resolveClanIconUrl('Harbinger of Skulls')).toBe(
+      `${KRCG_CLAN_SVG_BASE}/harbingersofskulls.svg`,
+    );
+    expect(resolveClanIconUrl('Follower of Set')).toBe(
+      `${KRCG_CLAN_SVG_BASE}/followersofset.svg`,
+    );
+    expect(resolveClanIconUrl('VENTRUE_ANTITRIBU')).toBe(
+      `${KRCG_CLAN_SVG_BASE}/ventrueantitribu.svg`,
+    );
     expect(resolveClanIconUrl(null)).toBeNull();
     expect(resolveClanIconUrl('')).toBeNull();
   });

@@ -171,7 +171,11 @@ class TwoPlayerActionsBatchBTest {
                 return;
             }
             UUID ext = impulse.equals(first.id()) ? firstExt : secondExt;
-            if (current.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT && current.blockingMinionId().isPresent()) {
+            if (current.state() == net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS
+                    && current.canPlayerDeclineBlocks(impulse)) {
+                game.input().receive(ext, net.vekn.vtes.messages.DeclineBlocks.builder()
+                        .gameId(game.id()).playerId(impulse).build());
+            } else if (current.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT && current.blockingMinionId().isPresent()) {
                 if (impulse.equals(current.actingPlayerId()) && current.intercept() >= current.stealth()) {
                     game.input().receive(ext, net.vekn.vtes.messages.DeclareBlocked.builder()
                             .gameId(game.id()).playerId(impulse).build());

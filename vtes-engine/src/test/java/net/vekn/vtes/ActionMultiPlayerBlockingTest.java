@@ -189,11 +189,15 @@ class ActionMultiPlayerBlockingTest {
     }
 
     private static void passImpulseForCurrentHolder(FourPlayerTable t) {
-        UUID impulse = t.game().view().currentAction()
-                .flatMap(ActionView::impulsePlayerId)
-                .orElseThrow();
-        t.game().input().receive(t.externalIdFor(impulse), PassActionImpulse.builder()
-                .gameId(t.game().id()).playerId(impulse).build());
+        ActionView action = t.game().view().currentAction().orElseThrow();
+        UUID impulse = action.impulsePlayerId().orElseThrow();
+        if (action.state() == ActionState.SELECT_BLOCKERS && action.canPlayerDeclineBlocks(impulse)) {
+            t.game().input().receive(t.externalIdFor(impulse), DeclineBlocks.builder()
+                    .gameId(t.game().id()).playerId(impulse).build());
+        } else {
+            t.game().input().receive(t.externalIdFor(impulse), PassActionImpulse.builder()
+                    .gameId(t.game().id()).playerId(impulse).build());
+        }
         drainQueue(t.game());
     }
 
@@ -246,12 +250,21 @@ class ActionMultiPlayerBlockingTest {
         assertThat(hunt.blockingOrder()).containsExactly(t.bob().id(), t.dave().id());
         assertThat(hunt.currentBlockingPlayerId()).contains(t.bob().id());
 
-        // Charles cannot block during Bob's Tier-1 window; Charles passing completes full-table pass -> Bob auto-declines and predator Dave becomes current blocker
-        passImpulseUntilHolder(t, t.charles().id());
+        // During Bob's Tier-1 window: Bob cannot pass impulse without deciding, Charles cannot block,
+        // and Bob declining advances directly to predator Dave
+        passImpulseUntilHolder(t, t.bob().id());
+        assertThat(hunt.canPlayerPassImpulse(t.bob().id())).isFalse();
+        assertThat(hunt.canPlayerDeclineBlocks(t.bob().id())).isTrue();
+        assertThatThrownBy(() -> t.game().input().receive(t.bobExtId(), PassActionImpulse.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        assertThat(hunt.canPlayerDeclareBlock(t.charles().id())).isFalse();
         assertThatThrownBy(() -> t.game().input().receive(t.charlesExtId(), DeclareBlock.builder()
                 .gameId(t.game().id()).playerId(t.charles().id()).minionId(charlesBlocker.id()).build()))
                 .isInstanceOf(EngineInvalidArgumentException.class);
-        passImpulseForCurrentHolder(t); // 4th consecutive pass declines Bob and advances to predator Dave
+        t.game().input().receive(t.bobExtId(), DeclineBlocks.builder()
+                .gameId(t.game().id()).playerId(t.bob().id()).build());
+        drainQueue(t.game());
         assertThat(hunt.hasDeclinedBlocks(t.bob().id())).isTrue();
         assertThat(hunt.currentBlockingPlayerId()).contains(t.dave().id());
 

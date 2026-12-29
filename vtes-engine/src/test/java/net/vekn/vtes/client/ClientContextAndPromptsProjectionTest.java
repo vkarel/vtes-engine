@@ -329,12 +329,19 @@ class ClientContextAndPromptsProjectionTest {
                 .build());
         passAllCancelPriority(t.game());
 
-        // Pass SELECT_BLOCKERS: Alice passes, Bob declines
+        // Pass SELECT_BLOCKERS: Alice passes, Bob must decide to block or decline (cannot pass impulse)
         t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
                 .gameId(t.game().id())
                 .playerId(t.alice().id())
                 .build());
         drain(t.game());
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        ClientGameUpdate bobSelectBlockers = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        assertThat(bobSelectBlockers.prompts()).isNotNull();
+        assertThat(bobSelectBlockers.prompts().actionPrompt()).isNotNull();
+        assertThat(bobSelectBlockers.prompts().actionPrompt().state()).isEqualTo(ActionState.SELECT_BLOCKERS);
+        assertThat(bobSelectBlockers.prompts().actionPrompt().canPassImpulse()).isFalse();
+        assertThat(bobSelectBlockers.prompts().actionPrompt().canDeclineBlocks()).isTrue();
         t.game().input().receive(t.bobExt(), DeclineBlocks.builder()
                 .gameId(t.game().id())
                 .playerId(t.bob().id())
@@ -351,7 +358,6 @@ class ClientContextAndPromptsProjectionTest {
                 .build());
         drain(t.game());
 
-        ClientStateSerializer serializer = ClientStateSerializer.create();
         ClientGameUpdate prePolling = serializer.project(t.game(), t.alice(), ClientSerializationMode.ALL);
         assertThat(prePolling.game().activePlayerId()).isEqualTo(t.alice().id());
         assertThat(prePolling.game().impulsePlayerId()).isEqualTo(t.alice().id());
@@ -950,5 +956,153 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(meiaLuaPrompt.strikeOptions()).hasSize(1);
         assertThat(meiaLuaPrompt.strikeOptions().get(0).kind()).isEqualTo(StrikeKind.HAND_STRIKE);
         assertThat(meiaLuaPrompt.strikeOptions().get(0).damage()).isEqualTo(5);
+    }
+
+    @Test
+    void shouldProjectNormalizedClanInDirtyDeltasWhenClanImpersonationAttachesAndBurns() {
+        Table t = createTable();
+        View actor = addMinion(t.game(), t.alice(), "200135", 6); // Arika (Ventrue)
+        View ci = addHandCard(t.game(), t.alice(), "100353", 0);   // Clan Impersonation
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+
+        // Baseline: Ventrue
+        ClientGameUpdate initial = serializer.project(t.game(), t.bob(), ClientSerializationMode.ALL);
+        ClientEntity initialActor = initial.entities().stream()
+                .filter(e -> actor.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(initialActor.evaluatedAttributes().get(Attributes.CLAN).value()).isEqualTo("Ventrue");
+        t.game().clearDirty();
+
+        // Play Clan Impersonation choosing enum constant "DAUGHTER_OF_CACOPHONY"
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("100353")
+                .subjectId(actor.id())
+                .providerId(ci.id())
+                .build());
+        drain(t.game());
+        t.game().input().receive(t.aliceExt(), ProvideGameActionArgument.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .argumentName(Attributes.CLAN)
+                .value("DAUGHTER_OF_CACOPHONY")
+                .build());
+        passAllCancelPriority(t.game());
+        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .build());
+        drain(t.game());
+        t.game().input().receive(t.bobExt(), DeclineBlocks.builder()
+                .gameId(t.game().id())
+                .playerId(t.bob().id())
+                .build());
+        drain(t.game());
+        t.game().clearDirty();
+
+        // Pass BLOCKS_DECLINED -> resolves Clan Impersonation and attaches to actor
+        t.game().input().receive(t.aliceExt(), PassActionImpulse.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .build());
+        drain(t.game());
+        t.game().input().receive(t.bobExt(), PassActionImpulse.builder()
+                .gameId(t.game().id())
+                .playerId(t.bob().id())
+                .build());
+        drain(t.game());
+
+        assertThat(ci.attachedToId()).contains(actor.id());
+
+        // DIRTY projection for opponent Bob includes actor with normalized canonical display clan name
+        ClientGameUpdate bobDirty = serializer.project(t.game(), t.bob(), ClientSerializationMode.DIRTY);
+        ClientEntity bobActor = bobDirty.entities().stream()
+                .filter(e -> actor.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(bobActor.evaluatedAttributes().get(Attributes.CLAN).value())
+                .isEqualTo("Daughter of Cacophony");
+        assertThat(bobActor.evaluatedAttributes().get(Attributes.CLAN).explanations())
+                .anyMatch(exp -> exp.contains("Clan Impersonation (Daughter of Cacophony)"));
+
+        // In-place mutation of attached Clan Impersonation refreshes host vampire in DIRTY delta too
+        t.game().clearDirty();
+        ci.set(Attributes.CLAN, "VENTRUE_ANTITRIBU");
+        ClientGameUpdate bobMutated = serializer.project(t.game(), t.bob(), ClientSerializationMode.DIRTY);
+        ClientEntity bobMutatedActor = bobMutated.entities().stream()
+                .filter(e -> actor.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(bobMutatedActor.evaluatedAttributes().get(Attributes.CLAN).value())
+                .isEqualTo("Ventrue antitribu");
+
+        // Burning Clan Impersonation restores Ventrue in DIRTY delta
+        t.game().clearDirty();
+        net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(t.game(), ci);
+        ClientGameUpdate bobAfterBurn = serializer.project(t.game(), t.bob(), ClientSerializationMode.DIRTY);
+        ClientEntity bobRestoredActor = bobAfterBurn.entities().stream()
+                .filter(e -> actor.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(bobRestoredActor.evaluatedAttributes().get(Attributes.CLAN).value())
+                .isEqualTo("Ventrue");
+    }
+
+    @Test
+    void shouldProjectMinionVoteAndBallotModifiersOnEvaluatedAttributes() {
+        Table t = createTable();
+        // Anastasz di Zagreb (200078, Tremere Justicar; -1 vote if another Justicar is ready)
+        // + Madame Guil (200896, Toreador Justicar)
+        Entity anastaszE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "200078")
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.BLOOD, 8)
+                .attribute(Attributes.PERMANENT_VOTE_BONUS, 2)
+                .build();
+        t.game().registerEntity(anastaszE);
+        addMinion(t.game(), t.bob(), "200896", 10);
+        // Aziz (200155): +1 vote per status counter
+        View aziz = addMinion(t.game(), t.alice(), "200155", 10);
+        aziz.set(net.vekn.vtes.cards.crypt.CryptCardsAmToAz.AZIZ_STATUS_COUNTERS, 2);
+        // Gratiano (200534, Sabbat Priscus): +1 additional Priscus ballot from card text
+        View gratiano = addMinion(t.game(), t.alice(), "200534", 8);
+        t.game().reconcile();
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        ClientGameUpdate snap = serializer.project(t.game(), t.alice(), ClientSerializationMode.ALL);
+
+        ClientEntity anastaszProj = snap.entities().stream()
+                .filter(e -> anastaszE.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(anastaszProj.evaluatedAttributes().get(Attributes.VOTES)).isNotNull();
+        // +2 permanent votes - 1 Anastasz other-Justicar penalty = +1
+        assertThat(anastaszProj.evaluatedAttributes().get(Attributes.VOTES).value()).isEqualTo("1");
+        assertThat(anastaszProj.evaluatedAttributes().get(Attributes.VOTES).explanations())
+                .anyMatch(e -> e.contains("permanent votes"))
+                .anyMatch(e -> e.contains("-1 vote from Anastasz"));
+
+        ClientEntity azizProj = snap.entities().stream()
+                .filter(e -> aziz.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(azizProj.evaluatedAttributes().get(Attributes.VOTES)).isNotNull();
+        assertThat(azizProj.evaluatedAttributes().get(Attributes.VOTES).value()).isEqualTo("2");
+        assertThat(azizProj.evaluatedAttributes().get(Attributes.VOTES).explanations())
+                .anyMatch(e -> e.contains("+2 votes from Aziz"));
+
+        ClientEntity gratianoProj = snap.entities().stream()
+                .filter(e -> gratiano.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(gratianoProj.evaluatedAttributes().get("ballots")).isNotNull();
+        assertThat(gratianoProj.evaluatedAttributes().get("ballots").value()).isEqualTo("1");
+        assertThat(gratianoProj.evaluatedAttributes().get("ballots").explanations())
+                .anyMatch(e -> e.contains("+1 ballot from Gratiano"));
     }
 }

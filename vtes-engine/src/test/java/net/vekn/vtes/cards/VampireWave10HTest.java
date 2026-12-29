@@ -86,7 +86,7 @@ class VampireWave10HTest {
         int poolBeforeEquip = t.alice().pool();
         assertThat(isProvidedUsable(t, alanAdv, "200041:equip_from_investment", t.alice())).isFalse();
         t.passActionImpulseTo(t.bob());
-        t.passActionImpulse(t.bob()); // Bob declines block -> BLOCKS_DECLINED
+        t.declineBlocks(t.bob()); // Bob declines block -> BLOCKS_DECLINED
         t.passActionImpulse(t.alice()); // Alice passes BLOCKS_DECLINED
         t.passActionImpulse(t.bob()); // Bob passes BLOCKS_DECLINED -> enters PAY_COST for Magnum (2 pool)
         assertThat(t.game().view().currentWindow()).isEqualTo(net.vekn.vtes.enums.GameWindow.PAY_COST);

@@ -317,12 +317,14 @@ class ActionViewTest {
         assertThat(action.impulsePlayerId()).contains(f.bob().id());
         assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.REACTION_WINDOW);
 
-        // Bob and Charles pass impulse too -> full-table pass advances from Bob to
-        // Charles
-        action.passImpulse(f.bob().id());
-        assertThat(action.consecutivePasses()).isEqualTo(2);
-        assertThat(action.impulsePlayerId()).contains(f.charles().id());
-        action.passImpulse(f.charles().id());
+        // Blocking player in SELECT_BLOCKERS cannot pass impulse without deciding — must block or decline
+        assertThat(action.canPlayerPassImpulse(f.bob().id())).isFalse();
+        assertThat(action.canPlayerDeclineBlocks(f.bob().id())).isTrue();
+        assertThatThrownBy(() -> action.passImpulse(f.bob().id()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+
+        // Bob declines blocks -> advances from Bob to Charles
+        action.declineBlocks(f.bob().id());
         assertThat(action.currentBlockingPlayerId()).contains(f.charles().id());
         assertThat(action.hasDeclinedBlocks(f.bob().id())).isTrue();
         assertThat(action.state()).isEqualTo(ActionState.SELECT_BLOCKERS);
@@ -445,12 +447,16 @@ class ActionViewTest {
         assertThat(openAction.impulsePlayerId()).contains(f.alice().id());
         assertThat(f.game().view().currentWindow()).isEqualTo(GameWindow.ACTION_DECLARATION);
 
-        // All active players pass Tier-2 -> Charles declines -> BLOCKS_DECLINED
+        // Tier-2 cross-table window: Alice and already-declined Bob pass, then undecided Charles must block or decline
         openAction.passImpulse(f.alice().id());
         assertThat(openAction.impulsePlayerId()).contains(f.bob().id());
         openAction.passImpulse(f.bob().id());
         assertThat(openAction.impulsePlayerId()).contains(f.charles().id());
-        openAction.passImpulse(f.charles().id());
+        assertThat(openAction.canPlayerPassImpulse(f.charles().id())).isFalse();
+        assertThat(openAction.canPlayerDeclineBlocks(f.charles().id())).isTrue();
+        assertThatThrownBy(() -> openAction.passImpulse(f.charles().id()))
+                .isInstanceOf(EngineInvalidArgumentException.class);
+        openAction.declineBlocks(f.charles().id());
         assertThat(openAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);
         assertThat(openAction.currentBlockingPlayerId()).isEmpty();
         assertThat(openAction.impulsePlayerId()).contains(f.alice().id());

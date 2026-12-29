@@ -694,7 +694,7 @@ class PoliticalActionEndToEndTest {
         while (reloaded.view().currentAction().isPresent()) {
             UUID holder = bleedAction.impulsePlayerId().orElseThrow();
             if (bleedAction.state() == ActionState.SELECT_BLOCKERS
-                    && bleedAction.currentBlockingPlayerId().map(holder::equals).orElse(false)) {
+                    && bleedAction.canPlayerDeclineBlocks(holder)) {
                 reloaded.input().receive(t.extFor(holder), DeclineBlocks.builder()
                         .gameId(reloaded.id()).playerId(holder).build());
             } else {

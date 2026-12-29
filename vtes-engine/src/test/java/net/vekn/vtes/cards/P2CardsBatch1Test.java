@@ -143,9 +143,7 @@ class P2CardsBatch1Test {
         assertThat(t.game().gameActionDefinitions().byId("100492_2").isUsable(t.game(), aliceActor)).isTrue();
 
         // 3. Advance to BLOCKS_DECLINED with Alice holding impulse -> neither [for] nor [FOR] is usable
-        while (t.currentAction().state() != ActionState.BLOCKS_DECLINED) {
-            t.passActionImpulse(t.game().view().player(t.currentAction().impulsePlayerId().orElseThrow()));
-        }
+        t.advanceActionTo(ActionState.BLOCKS_DECLINED);
         assertThat(t.currentAction().state()).isEqualTo(ActionState.BLOCKS_DECLINED);
         assertThat(t.currentAction().impulsePlayerId()).contains(t.alice().id());
         assertThat(t.game().gameActionDefinitions().byId("100492").isUsable(t.game(), aliceActor)).isFalse();

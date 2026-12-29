@@ -411,7 +411,7 @@ class CryptShard20AuditRegressionTest {
                 CardTestHarness.Arg.of(Attributes.AMOUNT, "2"));
         assertThat(zhenga.blood()).isEqualTo(3);
         // Resolve primary employ unblocked -> stops at POST_ACTION because Zhenga can deploy extra allies/retainers!
-        t.passActionImpulse(alice).passActionImpulse(bob);
+        t.passActionImpulse(alice).declineBlocks(bob);
         t.passActionImpulse(alice).passActionImpulse(bob);
         ActionView zhengaPost = t.currentAction();
         assertThat(zhengaPost.state()).isEqualTo(ActionState.POST_ACTION);
@@ -435,7 +435,7 @@ class CryptShard20AuditRegressionTest {
         // Zygodat (201511): after successful bleed, optionally burn top 2 cards of bled Methuselah's library
         int bobLibBefore = bob.library().size();
         t.declareBleed(alice, zygodat);
-        t.passActionImpulse(alice).passActionImpulse(bob);
+        t.passActionImpulse(alice).declineBlocks(bob);
         t.passActionImpulse(alice).passActionImpulse(bob);
         assertThat(t.currentAction().state()).isEqualTo(ActionState.POST_ACTION);
         assertThat(isProvidedUsable(t, zygodat, "201511:burn_bled_library", alice)).isTrue();

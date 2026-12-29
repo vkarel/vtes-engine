@@ -152,7 +152,11 @@ class TwoPlayerVampiresBatch4Test {
             }
             net.vekn.vtes.views.ActionView act = t.game().view().currentAction().orElseThrow();
             UUID ext = impulse.equals(t.alice().id()) ? t.aliceExt() : t.bobExt();
-            if (act.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT && act.blockingMinionId().isPresent()) {
+            if (act.state() == net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS
+                    && act.canPlayerDeclineBlocks(impulse)) {
+                t.game().input().receive(ext, net.vekn.vtes.messages.DeclineBlocks.builder()
+                        .gameId(t.game().id()).playerId(impulse).build());
+            } else if (act.state() == net.vekn.vtes.enums.ActionState.BLOCK_ATTEMPT && act.blockingMinionId().isPresent()) {
                 if (impulse.equals(act.actingPlayerId()) && act.intercept() >= act.stealth()) {
                     t.game().input().receive(ext, net.vekn.vtes.messages.DeclareBlocked.builder()
                             .gameId(t.game().id()).playerId(impulse).build());

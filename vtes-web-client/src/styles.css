@@ -2467,53 +2467,110 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   gap: 6px;
 }
 
-.players-summary-row {
+.players-circle-stage {
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+  aspect-ratio: 280 / 220;
+  margin: 4px auto 0;
+}
+
+.players-circle-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.players-circle-ring {
+  fill: none;
+  stroke: #4c3d63;
+  stroke-width: 1.75;
+}
+
+.players-circle-arrow {
+  fill: #d4a84f;
+  stroke: #17121f;
+  stroke-width: 0.75;
+}
+
+.players-circle-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
+  max-width: 124px;
+  padding: 3px 7px;
   background: #17121f;
-  border: 1px solid #352a45;
+  border: 1px solid #453759;
   border-radius: 6px;
-  font-size: 0.875rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  z-index: 1;
 }
 
-.players-summary-row.is-active {
+.players-circle-node.is-self {
+  background: #1f172b;
+  border-color: #6b5885;
+}
+
+.players-circle-node.is-active {
   border-color: #d4a84f;
+  box-shadow: 0 0 0 1px rgba(212, 168, 79, 0.35), 0 2px 8px rgba(0, 0, 0, 0.5);
 }
 
-.players-summary-row.is-ousted {
-  opacity: 0.55;
+.players-circle-node.is-winner {
+  border-color: #10b981;
 }
 
-.players-summary-name {
+.players-circle-node-line {
   display: flex;
   align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.players-circle-node-label {
   font-weight: 600;
+  color: #f3effa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.players-summary-stats {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.players-circle-stars {
+  margin-top: 1px;
+  font-size: 0.78rem;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  color: #f5c542;
+}
+
+.players-edge-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  vertical-align: middle;
   flex-shrink: 0;
 }
 
-.players-stat-chip {
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: #241b31;
-  border: 1px solid #453759;
-  font-size: 0.8125rem;
-  font-weight: 600;
+.players-ousted-footer {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: #9e93b3;
 }
 
-.players-edge-pill {
-  border-color: #d97706;
-  color: #fde68a;
+.players-ousted-item {
+  opacity: 0.75;
 }
 
 .players-winner-pill {

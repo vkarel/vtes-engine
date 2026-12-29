@@ -223,8 +223,13 @@ class FirstBloodVampiresBatch2BTest {
             if (imp == null) {
                 return;
             }
-            t.game().input().receive(extIdFor(t, imp), PassActionImpulse.builder()
-                    .gameId(t.game().id()).playerId(imp).build());
+            if (action.state() == ActionState.SELECT_BLOCKERS && action.canPlayerDeclineBlocks(imp)) {
+                t.game().input().receive(extIdFor(t, imp), DeclineBlocks.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+            } else {
+                t.game().input().receive(extIdFor(t, imp), PassActionImpulse.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+            }
             drainEvents(t.game());
             passAllCancelPriority(t.game());
         }

@@ -1875,50 +1875,49 @@ export function PixiTableCanvas() {
       seatContainer.addChild(headerRow);
 
       if (hasEdge) {
-        const edgePillH = Math.max(24, Math.round(headerH - 8));
-        const edgeIconSize = 20;
-        const edgeLabel = new Text({
-          text: t('table.edge'),
-          style: {
-            fill: '#ffd982',
-            fontSize: scaledFont(11),
-            fontWeight: 'bold',
-            fontFamily: 'system-ui, sans-serif',
-          },
-        });
-        const edgePillW = 6 + edgeIconSize + 5 + Math.ceil(edgeLabel.width) + 7;
-        const edgePill = new Container();
-        edgePill.x = Math.max(headerStartX + 8, seatW - scale.pad - edgePillW);
-        edgePill.y = 4;
-
-        const edgePillBg = new Graphics();
-        edgePillBg
-          .roundRect(0, 0, edgePillW, edgePillH, 11)
-          .fill(0x2b1a14)
-          .stroke({ width: 1.2, color: 0xd4a84f });
-        edgePill.addChild(edgePillBg);
+        const edgeIconSize = Math.max(22, Math.round(headerH - 6));
+        const edgeBadge = new Container();
+        edgeBadge.x = Math.max(headerStartX + 8, seatW - scale.pad - edgeIconSize);
+        edgeBadge.y = Math.max(2, Math.round((headerH - edgeIconSize) / 2));
 
         const edgeTex = requestTexture(EDGE_TOKEN_URL);
         if (edgeTex) {
           const edgeSprite = new Sprite(edgeTex);
-          edgeSprite.x = 3;
-          edgeSprite.y = 1;
+          edgeSprite.x = 0;
+          edgeSprite.y = 0;
           edgeSprite.width = edgeIconSize;
           edgeSprite.height = edgeIconSize;
-          edgePill.addChild(edgeSprite);
+          edgeBadge.addChild(edgeSprite);
         } else {
           const fallbackCoin = new Graphics();
           fallbackCoin
-            .circle(3 + edgeIconSize / 2, edgePillH / 2, edgeIconSize / 2 - 1)
+            .circle(edgeIconSize / 2, edgeIconSize / 2, edgeIconSize / 2 - 1)
             .fill(0x5c1824)
             .stroke({ width: 1.5, color: 0xd4a84f });
-          edgePill.addChild(fallbackCoin);
+          edgeBadge.addChild(fallbackCoin);
         }
 
-        edgeLabel.x = 3 + edgeIconSize + 5;
-        edgeLabel.y = Math.round((edgePillH - edgeLabel.height) / 2);
-        edgePill.addChild(edgeLabel);
-        seatContainer.addChild(edgePill);
+        const edgeTooltip = t('table.edge');
+        edgeBadge.eventMode = 'static';
+        edgeBadge.cursor = 'help';
+        edgeBadge.on('pointerover', (event) => {
+          setHoveredHeadlineTooltip({
+            text: edgeTooltip,
+            x: event.clientX,
+            y: event.clientY,
+          });
+        });
+        edgeBadge.on('pointermove', (event) => {
+          setHoveredHeadlineTooltip({
+            text: edgeTooltip,
+            x: event.clientX,
+            y: event.clientY,
+          });
+        });
+        edgeBadge.on('pointerout', () => {
+          setHoveredHeadlineTooltip(null);
+        });
+        seatContainer.addChild(edgeBadge);
       }
 
       // Header divider

@@ -49,7 +49,7 @@ describe('buildEntityStats', () => {
     const byKey = Object.fromEntries(stats.map((s) => [s.key, s]));
     expect(byKey.sectTitle?.label).toBe('Sabbat / Archbishop (Budapest)');
     expect(byKey.sectTitle?.tooltip).toContain('Sect: Sabbat');
-    expect(byKey.sectTitle?.tooltip).toContain('Title: Archbishop (Budapest)');
+    expect(byKey.sectTitle?.tooltip).toContain('Title: Archbishop (Budapest) (2 votes)');
     expect(byKey.sectTitle?.explanations).toEqual(['Changed to Sabbat', 'Archbishop of Budapest']);
 
     expect(byKey.bloodCapacity?.label).toBe('Blood 4 / 8');
@@ -106,6 +106,83 @@ describe('buildEntityStats', () => {
     expect(allyByKey.huntAmount).toBeUndefined();
     expect(allyByKey.life?.label).toBe('Life 4');
     expect(allyByKey.stealth?.label).toBe('Stealth 1');
+  });
+
+  it('normalizes uppercase enum sects and titles and shows title votes plus additional votes/ballots in tooltip', async () => {
+    await i18n.changeLanguage('en');
+    const innerCircle: ClientEntity = {
+      id: 'v-ic',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        sect: { value: 'CAMARILLA', explanations: [] },
+        title: { value: 'INNER_CIRCLE', explanations: [] },
+        votes: { value: '2', explanations: ['+2 votes from Crown of Thorns'] },
+        ballots: { value: '1', explanations: ['+1 ballot from Gerald Windham'] },
+      },
+    };
+    const priscus: ClientEntity = {
+      id: 'v-pr',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        sect: { value: 'SABBAT', explanations: [] },
+        title: { value: 'PRISCUS', explanations: [] },
+      },
+    };
+    const anarchBaron: ClientEntity = {
+      id: 'v-an',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        sect: { value: 'ANARCH', explanations: [] },
+        title: { value: 'BARON', explanations: [] },
+        contestedTitle: { value: 'true', explanations: [] },
+      },
+    };
+    const laibonMagaji: ClientEntity = {
+      id: 'v-lb',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        sect: { value: 'LAIBON', explanations: [] },
+        title: { value: 'MAGAJI', explanations: [] },
+      },
+    };
+    const independentVotes: ClientEntity = {
+      id: 'v-in',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        sect: { value: 'INDEPENDENT', explanations: [] },
+        title: { value: 'VOTES_2', explanations: [] },
+      },
+    };
+
+    const icStat = buildEntityStats(innerCircle, i18n.t).find((s) => s.key === 'sectTitle');
+    expect(icStat?.label).toBe('Camarilla / Inner circle');
+    expect(icStat?.tooltip).toContain('Sect: Camarilla');
+    expect(icStat?.tooltip).toContain('Title: Inner circle (4 votes)');
+    expect(icStat?.tooltip).toContain('Additional votes: +2 votes');
+    expect(icStat?.tooltip).toContain('+2 votes from Crown of Thorns');
+    expect(icStat?.tooltip).toContain('Additional ballots: +1 ballot');
+    expect(icStat?.tooltip).toContain('+1 ballot from Gerald Windham');
+
+    const prStat = buildEntityStats(priscus, i18n.t).find((s) => s.key === 'sectTitle');
+    expect(prStat?.label).toBe('Sabbat / Priscus');
+    expect(prStat?.tooltip).toContain('Title: Priscus (1 ballot)');
+
+    const anStat = buildEntityStats(anarchBaron, i18n.t).find((s) => s.key === 'sectTitle');
+    expect(anStat?.label).toBe('Anarch / Contested Title: Baron');
+    expect(anStat?.tooltip).toContain('Title: Baron (0 votes)');
+
+    const lbStat = buildEntityStats(laibonMagaji, i18n.t).find((s) => s.key === 'sectTitle');
+    expect(lbStat?.label).toBe('Laibon / Magaji');
+    expect(lbStat?.tooltip).toContain('Title: Magaji (2 votes)');
+
+    const inStat = buildEntityStats(independentVotes, i18n.t).find((s) => s.key === 'sectTitle');
+    expect(inStat?.label).toBe('Independent / 2 votes');
+    expect(inStat?.tooltip).toContain('Title: 2 votes (2 votes)');
   });
 });
 

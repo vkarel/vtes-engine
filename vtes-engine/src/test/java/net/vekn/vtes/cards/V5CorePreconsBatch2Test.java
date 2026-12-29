@@ -156,15 +156,24 @@ class V5CorePreconsBatch2Test {
                 passCancelWindow(t);
                 continue;
             }
-            UUID impulse = t.game().view().impulsePlayerId().orElse(null);
+            ActionView act = t.game().view().currentAction().orElseThrow();
+            UUID impulse = act.impulsePlayerId().orElse(null);
             if (impulse == null) {
                 break;
             }
             UUID ext = impulse.equals(t.alice().id()) ? t.aliceExt() : t.bobExt();
-            t.game().input().receive(ext, PassActionImpulse.builder()
-                    .gameId(t.game().id())
-                    .playerId(impulse)
-                    .build());
+            if (act.state() == net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS
+                    && act.canPlayerDeclineBlocks(impulse)) {
+                t.game().input().receive(ext, net.vekn.vtes.messages.DeclineBlocks.builder()
+                        .gameId(t.game().id())
+                        .playerId(impulse)
+                        .build());
+            } else {
+                t.game().input().receive(ext, PassActionImpulse.builder()
+                        .gameId(t.game().id())
+                        .playerId(impulse)
+                        .build());
+            }
             t.game().handleAllEvents();
         }
     }

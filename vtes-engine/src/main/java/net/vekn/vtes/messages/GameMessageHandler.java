@@ -345,6 +345,11 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
                 "Cannot pass action impulse in state " + action.state());
         context.require(() -> Optional.of(message.playerId()).equals(action.impulsePlayerId()),
                 "Player does not hold action impulse");
+        if (action.state() == ActionState.SELECT_BLOCKERS) {
+            context.require(
+                    () -> !action.canPlayerDeclineBlocks(message.playerId()),
+                    "Blocking player cannot pass impulse in SELECT_BLOCKERS; must declare a block or decline blocks");
+        }
         if (action.state() == ActionState.BLOCK_ATTEMPT && action.blockingMinionId().isPresent()) {
             context.require(
                     () -> !(Optional.of(message.playerId()).equals(action.currentBlockingPlayerId())

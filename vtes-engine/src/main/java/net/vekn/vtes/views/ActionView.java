@@ -1311,12 +1311,19 @@ public class ActionView extends View {
 
     /**
      * Tests whether {@code playerId} may legally submit {@code PassActionImpulse} in the current
-     * action state. During {@link ActionState#BLOCK_ATTEMPT} with a declared blocker:
+     * action state.
      * <ul>
-     *   <li>The blocking player cannot pass impulse when {@code stealth() > intercept()} (must add
-     *       intercept / play a reaction, or cease/decline the block).</li>
-     *   <li>The acting player cannot pass impulse when {@code intercept() >= stealth()} (must add
-     *       stealth / play a modifier, or declare the action blocked).</li>
+     *   <li>During {@link ActionState#SELECT_BLOCKERS}, a player eligible to decline blocks
+     *       ({@link #canPlayerDeclineBlocks(UUID)}) cannot pass impulse without deciding — they
+     *       must declare a block, play a reaction, or decline blocks.</li>
+     *   <li>During {@link ActionState#BLOCK_ATTEMPT} with a declared blocker:
+     *     <ul>
+     *       <li>The blocking player cannot pass impulse when {@code stealth() > intercept()}
+     *           (must add intercept / play a reaction, or cease/decline the block).</li>
+     *       <li>The acting player cannot pass impulse when {@code intercept() >= stealth()}
+     *           (must add stealth / play a modifier, or declare the action blocked).</li>
+     *     </ul>
+     *   </li>
      * </ul>
      *
      * @param playerId the player UUID holding impulse
@@ -1335,6 +1342,9 @@ public class ActionView extends View {
                 && current != ActionState.BLOCKS_DECLINED
                 && current != ActionState.POST_BLOCK
                 && current != ActionState.POST_ACTION) {
+            return false;
+        }
+        if (current == ActionState.SELECT_BLOCKERS && canPlayerDeclineBlocks(playerId)) {
             return false;
         }
         if (current == ActionState.BLOCK_ATTEMPT && blockingMinionId().isPresent()) {
@@ -3132,6 +3142,10 @@ public class ActionView extends View {
                 "Cannot pass action impulse in state ${this.actionStep}");
         context.require(() -> Optional.of(playerId).equals(impulsePlayerId()),
                 "Player does not hold action impulse");
+        if (current == ActionState.SELECT_BLOCKERS) {
+            context.require(() -> !canPlayerDeclineBlocks(playerId),
+                    "Blocking player cannot pass impulse in SELECT_BLOCKERS; must declare a block or decline blocks");
+        }
         if (current == ActionState.BLOCK_ATTEMPT && blockingMinionId().isPresent()) {
             context.require(() -> !(Optional.of(playerId).equals(currentBlockingPlayerId())
                             && stealth() > intercept()
@@ -3243,18 +3257,6 @@ public class ActionView extends View {
             context.leave();
             return;
         }
-        if (current == ActionState.SELECT_BLOCKERS
-                && isCrossTableBlockWindowOpen()
-                && !playerId.equals(actingPlayerId())
-                && !hasDeclinedBlocks(playerId)) {
-            addDeclinedBlockPlayer(playerId);
-            if (!hasRemainingCrossTableBlockers()) {
-                advanceAfterBlockDecline();
-                context.leave();
-                return;
-            }
-        }
-
         int passes = consecutivePasses() + 1;
         set(Attributes.CONSECUTIVE_PASSES, passes);
         if (passes < order.size()) {

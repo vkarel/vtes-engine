@@ -356,7 +356,7 @@ class ActionShard3AuditRegressionTest {
         t2.provideArg(t2.alice(), Attributes.TARGET_MINION, bob2.id());
         t2.passCancelWindow();
         t2.passActionImpulse(t2.alice());
-        t2.passActionImpulse(t2.bob());
+        t2.declineBlocks(t2.bob());
         t2.passActionImpulse(t2.alice());
         t2.passActionImpulse(t2.bob());
         t2.playAction(t2.alice(), "100708:pay_blood", t2.alice(), fm, Arg.of(Attributes.AMOUNT, "2"));

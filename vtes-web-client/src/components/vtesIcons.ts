@@ -92,6 +92,16 @@ export interface EntityDisciplineIcon {
   url: string;
 }
 
+const CLAN_ICON_SLUG_ALIASES: Record<string, string> = {
+  abomination: 'abominations',
+  ahrimane: 'ahrimanes',
+  bloodbrother: 'bloodbrothers',
+  daughterofcacophony: 'daughtersofcacophony',
+  followerofset: 'followersofset',
+  gargoyle: 'gargoyles',
+  harbingerofskulls: 'harbingersofskulls',
+};
+
 /**
  * Resolves the KRCG SVG icon URL for a VTES clan name (e.g. `Ventrue antitribu` -> `ventrueantitribu.svg`).
  */
@@ -99,14 +109,15 @@ export function resolveClanIconUrl(clan: string | null | undefined): string | nu
   if (!clan) {
     return null;
   }
-  const slug = clan
+  const rawSlug = clan
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
-  if (!slug) {
+  if (!rawSlug) {
     return null;
   }
+  const slug = CLAN_ICON_SLUG_ALIASES[rawSlug] ?? rawSlug;
   return `${KRCG_CLAN_SVG_BASE}/${slug}.svg`;
 }
 

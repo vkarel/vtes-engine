@@ -365,14 +365,14 @@ public final class ClientStateSerializer {
 
         List<View> dirtyViews = new ArrayList<>();
         for (View candidate : tableCandidates) {
-            boolean directDirty = game.isDirty(candidate.id());
+            boolean directOrAttachedDirty = isViewOrAttachedDirty(game, viewsById, candidate.id());
             boolean refreshForGlobalEffect = globalEffectDirty && candidate.isInPlay();
             boolean refreshViewerActions = actionContextChanged
                     && viewerCanAct
                     && viewerPlayerId != null
                     && viewerPlayerId.equals(candidate.optionalId(Attributes.CONTROLLER).orElse(null))
                     && isActionRefreshEligible(game, candidate);
-            if (directDirty || refreshForGlobalEffect || refreshViewerActions) {
+            if (directOrAttachedDirty || refreshForGlobalEffect || refreshViewerActions) {
                 dirtyViews.add(candidate);
             }
         }
@@ -1505,8 +1505,66 @@ public final class ClientStateSerializer {
                     }
                 }
             }
+            enrichMinionVoteAndBallotModifiers(view, isVampire, result);
         }
         return result.isEmpty() ? null : result;
+    }
+
+    private static void enrichMinionVoteAndBallotModifiers(
+            View view, boolean isVampire, Map<String, ClientValue> result) {
+        Game game = view.game();
+        if (game == null || !game.hasView(game.id()) || view.isAnyContested()) {
+            return;
+        }
+        ReferendumView activeRef = game.view().currentReferendum().orElse(null);
+        net.vekn.vtes.effects.ReferendumModifier.BonusSummary voteSummary =
+                net.vekn.vtes.effects.ReferendumModifier.minionVoteBonusSummary(game, activeRef, view);
+        int rastaPenalty = 0;
+        if (isVampire && !view.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+            net.vekn.vtes.enums.Title title = view.enumValue(Attributes.TITLE, net.vekn.vtes.enums.Title.class, null).value();
+            if (title != null && title != net.vekn.vtes.enums.Title.PRISCUS && title.votes() > 0) {
+                rastaPenalty = (int) view.attachedViews().stream()
+                        .filter(att -> att.isInPlay()
+                                && !att.isAnyContested()
+                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
+                                && "101546".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                        .count();
+            }
+        }
+        int extraVoteDelta = voteSummary.total() - rastaPenalty;
+        if (extraVoteDelta != 0 || !voteSummary.explanations().isEmpty() || rastaPenalty > 0) {
+            ClientValue existing = result.get(Attributes.VOTES);
+            int baseVotes = 0;
+            List<String> mergedExp = new ArrayList<>();
+            if (existing != null) {
+                if (existing.value() != null && !existing.value().isBlank()) {
+                    try {
+                        baseVotes = Integer.parseInt(existing.value().trim());
+                    } catch (NumberFormatException ignored) {
+                        baseVotes = 0;
+                    }
+                }
+                if (existing.explanations() != null) {
+                    mergedExp.addAll(existing.explanations());
+                }
+            }
+            mergedExp.addAll(voteSummary.explanations());
+            if (rastaPenalty > 0) {
+                String unit = rastaPenalty == 1 ? "vote" : "votes";
+                mergedExp.add("-" + rastaPenalty + " " + unit + " from Rastacourere");
+            }
+            result.put(Attributes.VOTES, new ClientValue(
+                    Integer.toString(baseVotes + extraVoteDelta),
+                    List.copyOf(mergedExp)));
+        }
+
+        net.vekn.vtes.effects.ReferendumModifier.BonusSummary ballotSummary =
+                net.vekn.vtes.effects.ReferendumModifier.minionBallotBonusSummary(game, activeRef, view);
+        if (ballotSummary.total() != 0 || !ballotSummary.explanations().isEmpty()) {
+            result.put("ballots", new ClientValue(
+                    Integer.toString(ballotSummary.total()),
+                    ballotSummary.explanations()));
+        }
     }
 
     private static List<ClientChooseAction> collectPlayerPossibleActions(

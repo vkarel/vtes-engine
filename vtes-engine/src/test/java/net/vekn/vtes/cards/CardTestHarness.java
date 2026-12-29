@@ -885,11 +885,16 @@ public final class CardTestHarness {
     public CardTestHarness passActionImpulseTo(PlayerView targetPlayer) {
         int guard = 0;
         while (game.view().currentAction().isPresent() && guard++ < IMPULSE_GUARD) {
-            UUID imp = game.view().currentAction().orElseThrow().impulsePlayerId().orElse(null);
+            ActionView act = game.view().currentAction().orElseThrow();
+            UUID imp = act.impulsePlayerId().orElse(null);
             if (imp == null || imp.equals(targetPlayer.id())) {
                 break;
             }
-            passActionImpulse(player(imp));
+            if (act.state() == ActionState.SELECT_BLOCKERS && act.canPlayerDeclineBlocks(imp)) {
+                declineBlocks(player(imp));
+            } else {
+                passActionImpulse(player(imp));
+            }
         }
         return this;
     }
@@ -976,7 +981,9 @@ public final class CardTestHarness {
             if (imp == null) {
                 break;
             }
-            if (act.state() == ActionState.BLOCK_ATTEMPT && act.blockingMinionId().isPresent()) {
+            if (act.state() == ActionState.SELECT_BLOCKERS && act.canPlayerDeclineBlocks(imp)) {
+                declineBlocks(player(imp));
+            } else if (act.state() == ActionState.BLOCK_ATTEMPT && act.blockingMinionId().isPresent()) {
                 if (imp.equals(act.actingPlayerId()) && act.intercept() >= act.stealth()) {
                     declareBlocked(player(imp));
                 } else if (act.canPlayerCeaseBlock(imp)) {

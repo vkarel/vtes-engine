@@ -510,8 +510,14 @@ class ReferendumMessagesTest {
         // Pass through action declaration & block windows -> enters PRE_POLLING -> POLLING
         for (int i = 0; i < 20 && f.game().view().currentReferendum().isEmpty(); i++) {
             UUID holder = politicalAction.impulsePlayerId().orElseThrow();
-            f.game().input().receive(externalIdFor(f, holder),
-                    PassActionImpulse.builder().gameId(f.game().id()).playerId(holder).build());
+            if (politicalAction.state() == ActionState.SELECT_BLOCKERS
+                    && politicalAction.canPlayerDeclineBlocks(holder)) {
+                f.game().input().receive(externalIdFor(f, holder),
+                        DeclineBlocks.builder().gameId(f.game().id()).playerId(holder).build());
+            } else {
+                f.game().input().receive(externalIdFor(f, holder),
+                        PassActionImpulse.builder().gameId(f.game().id()).playerId(holder).build());
+            }
             drainEvents(f.game());
         }
         ReferendumView ref = f.game().view().currentReferendum().orElseThrow();

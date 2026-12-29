@@ -232,6 +232,101 @@ public interface ReferendumModifier {
     }
 
     /**
+     * Read-only summary of signed vote or ballot modifiers and their per-source explanations.
+     *
+     * @param total        signed cumulative modifier total
+     * @param explanations immutable list of human-readable source explanation lines
+     */
+    record BonusSummary(int total, List<String> explanations) {
+        /**
+         * Empty zero-delta summary.
+         */
+        static final BonusSummary EMPTY = new BonusSummary(0, List.of());
+    }
+
+    /**
+     * Evaluates bonus Priscus sub-referendum ballots granted to {@code minion} by all active
+     * uncontested in-play {@link ReferendumModifier}s along with per-source explanations.
+     * Safely skips referendum-scoped modifiers when {@code referendum} is {@code null}.
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view, or {@code null} outside a referendum
+     * @param minion     candidate minion view
+     * @return immutable {@link BonusSummary}
+     */
+    static BonusSummary minionBallotBonusSummary(Game game, ReferendumView referendum, View minion) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(minion, "minion is null");
+        if (minion.isAnyContested()) {
+            return BonusSummary.EMPTY;
+        }
+        int total = 0;
+        List<String> explanations = new ArrayList<>();
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
+                continue;
+            }
+            int sourceDelta = 0;
+            for (ReferendumModifier mod : modifiersOf(source)) {
+                try {
+                    sourceDelta += mod.minionBallotBonus(game, referendum, source, minion);
+                } catch (NullPointerException ignored) {
+                    // Modifier requires an active referendum
+                }
+            }
+            if (sourceDelta != 0) {
+                total += sourceDelta;
+                String sourceName = source.optionalCard().map(Card::name).orElse("effect");
+                String unit = Math.abs(sourceDelta) == 1 ? "ballot" : "ballots";
+                explanations.add((sourceDelta > 0 ? "+" : "") + sourceDelta + " " + unit + " from " + sourceName);
+            }
+        }
+        return explanations.isEmpty() ? BonusSummary.EMPTY : new BonusSummary(total, List.copyOf(explanations));
+    }
+
+    /**
+     * Evaluates bonus votes granted to (or subtracted from) {@code minion} by all active
+     * uncontested in-play {@link ReferendumModifier}s along with per-source explanations.
+     * Safely skips referendum-scoped modifiers when {@code referendum} is {@code null}.
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view, or {@code null} outside a referendum
+     * @param minion     voting minion view
+     * @return immutable {@link BonusSummary}
+     */
+    static BonusSummary minionVoteBonusSummary(Game game, ReferendumView referendum, View minion) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(minion, "minion is null");
+        if (minion.isAnyContested()) {
+            return BonusSummary.EMPTY;
+        }
+        int total = 0;
+        List<String> explanations = new ArrayList<>();
+        for (View source : game.views().toList()) {
+            if (!source.isInPlay() || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
+                continue;
+            }
+            int sourceDelta = 0;
+            for (ReferendumModifier mod : modifiersOf(source)) {
+                try {
+                    sourceDelta += mod.minionVoteBonus(game, referendum, source, minion);
+                } catch (NullPointerException ignored) {
+                    // Modifier requires an active referendum
+                }
+            }
+            if (sourceDelta != 0) {
+                total += sourceDelta;
+                String sourceName = source.optionalCard().map(Card::name).orElse("effect");
+                String unit = Math.abs(sourceDelta) == 1 ? "vote" : "votes";
+                explanations.add((sourceDelta > 0 ? "+" : "") + sourceDelta + " " + unit + " from " + sourceName);
+            }
+        }
+        return explanations.isEmpty() ? BonusSummary.EMPTY : new BonusSummary(total, List.copyOf(explanations));
+    }
+
+    /**
      * Sums bonus Priscus sub-referendum ballots granted to {@code minion} by all active
      * uncontested in-play {@link ReferendumModifier}s.
      *

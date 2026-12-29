@@ -425,8 +425,14 @@ class ActionEndToEndTest {
         } else {
             throw new IllegalStateException("Unexpected impulse player: " + impulse);
         }
-        game.input().receive(extId, PassActionImpulse.builder()
-                .gameId(game.id()).playerId(impulse).build());
+        ActionView currentAction = game.view().currentAction().orElseThrow();
+        if (currentAction.state() == ActionState.SELECT_BLOCKERS && currentAction.canPlayerDeclineBlocks(impulse)) {
+            game.input().receive(extId, DeclineBlocks.builder()
+                    .gameId(game.id()).playerId(impulse).build());
+        } else {
+            game.input().receive(extId, PassActionImpulse.builder()
+                    .gameId(game.id()).playerId(impulse).build());
+        }
         drainQueue(game);
     }
 

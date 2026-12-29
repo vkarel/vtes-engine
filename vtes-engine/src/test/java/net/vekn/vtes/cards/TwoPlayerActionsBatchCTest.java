@@ -170,12 +170,14 @@ class TwoPlayerActionsBatchCTest {
             if (impulse == null) {
                 return;
             }
-            if (impulse.equals(first.id())) {
-                game.input().receive(firstExt, PassActionImpulse.builder()
-                        .gameId(game.id()).playerId(first.id()).build());
+            UUID ext = impulse.equals(first.id()) ? firstExt : secondExt;
+            if (current.state() == net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS
+                    && current.canPlayerDeclineBlocks(impulse)) {
+                game.input().receive(ext, net.vekn.vtes.messages.DeclineBlocks.builder()
+                        .gameId(game.id()).playerId(impulse).build());
             } else {
-                game.input().receive(secondExt, PassActionImpulse.builder()
-                        .gameId(game.id()).playerId(second.id()).build());
+                game.input().receive(ext, PassActionImpulse.builder()
+                        .gameId(game.id()).playerId(impulse).build());
             }
             drain(game);
         }

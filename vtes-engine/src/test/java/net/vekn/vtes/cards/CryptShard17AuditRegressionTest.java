@@ -101,8 +101,8 @@ class CryptShard17AuditRegressionTest {
         // Blocked when impulse passed to defender
         t3.passActionImpulse(t3.alice());
         assertThat(spiridonas.usableGameActions().stream().map(a -> a.id())).doesNotContain("201310:burn_for_bleed");
-        // Return impulse to alice via defender pass
-        t3.passActionImpulse(t3.bob());
+        // Return impulse to alice via defender decline
+        t3.declineBlocks(t3.bob());
         bleed.set(Attributes.IMPULSE_PLAYER, t3.alice().id());
         t3.game().view().setWindow(GameWindow.ACTION_DECLARATION);
         t3.playAction(t3.alice(), "201310:burn_for_bleed", spiridonas, spiridonas,

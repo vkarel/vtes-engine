@@ -195,6 +195,13 @@
       "strength": "Strength {{value}}",
       "hunt": "Hunt {{value}}",
       "votes": "Votes {{value}}",
+      "ballots": "Ballots {{value}}",
+      "voteUnitSingular": "vote",
+      "voteUnitPlural": "votes",
+      "ballotUnitSingular": "ballot",
+      "ballotUnitPlural": "ballots",
+      "additionalVotes": "Additional votes: {{value}}",
+      "additionalBallots": "Additional ballots: {{value}}",
       "corruption": "Corruption {{value}}",
       "cost": "Cost {{value}}",
       "contestedTitle": "Contested Title: {{title}}",
@@ -737,6 +744,7 @@
     "unlock": "Unlock",
     "equip": "Equip",
     "employ": "Employ",
-    "recruit": "Recruit"
+    "recruit": "Recruit",
+    "keep": "Keep"
   }
 }

@@ -236,12 +236,15 @@ function buildKrcgMetaLine(
   krcgCard: KrcgCard,
   t: TFunction = i18n.t,
   includeDisciplines = true,
+  effectiveClan?: string | null,
 ): string {
   const parts: string[] = [];
   if (krcgCard.types.length > 0) {
     parts.push(krcgCard.types.join(' / '));
   }
-  if (krcgCard.clans && krcgCard.clans.length > 0) {
+  if (effectiveClan) {
+    parts.push(effectiveClan);
+  } else if (krcgCard.clans && krcgCard.clans.length > 0) {
     parts.push(krcgCard.clans.join(' / '));
   }
   if (krcgCard.capacity !== undefined) {
@@ -432,9 +435,23 @@ export function ActionPanel() {
     : [];
   const selectedClan = selectedEntity ? readEntityAttr(selectedEntity, 'clan') : null;
   const selectedClanIconUrl = resolveClanIconUrl(selectedClan);
+
+  useEffect(() => {
+    if (!selectedClanIconUrl) {
+      return;
+    }
+    setFailedIconUrls((prev) => {
+      if (!prev[selectedClanIconUrl]) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[selectedClanIconUrl];
+      return next;
+    });
+  }, [selectedClanIconUrl]);
   const selectedDisciplines = selectedEntity ? extractEntityDisciplines(selectedEntity) : [];
   const krcgMetaLine = krcgCard
-    ? buildKrcgMetaLine(krcgCard, t, selectedDisciplines.length === 0)
+    ? buildKrcgMetaLine(krcgCard, t, selectedDisciplines.length === 0, selectedClan)
     : '';
   const selectedInspectorActions = collectEntityInspectorActions(
     selectedEntity,
@@ -543,6 +560,7 @@ export function ActionPanel() {
                               title={clanTitle}
                             >
                               <img
+                                key={selectedClanIconUrl}
                                 className="vtes-clan-icon"
                                 src={selectedClanIconUrl}
                                 alt={selectedClan}

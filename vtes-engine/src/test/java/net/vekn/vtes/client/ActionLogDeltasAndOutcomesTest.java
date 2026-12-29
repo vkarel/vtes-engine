@@ -281,8 +281,14 @@ class ActionLogDeltasAndOutcomesTest {
                 break;
             }
             UUID imp = act.impulsePlayerId().orElseThrow();
-            t.game().input().receive(extFor(t, imp), PassActionImpulse.builder()
-                    .gameId(t.game().id()).playerId(imp).build());
+            if (act.state() == net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS
+                    && act.canPlayerDeclineBlocks(imp)) {
+                t.game().input().receive(extFor(t, imp), DeclineBlocks.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+            } else {
+                t.game().input().receive(extFor(t, imp), PassActionImpulse.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+            }
             t.game().handleAllEvents();
         }
 

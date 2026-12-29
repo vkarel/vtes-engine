@@ -646,16 +646,11 @@ public final class CryptCardHelpers {
 
     /**
      * Serialized CSV of in-play location UUIDs snapshotted at the start of Arika's prey's
-     * unlock phase ({@code [ANK 20250121]}), awaiting the prey's interactive choice to burn
-     * 1 pool or burn each location ({@code [ANK 20200629]}).
+     * unlock phase ({@code [ANK 20250121]}), awaiting the prey's interactive choice of which
+     * locations to keep by burning 1 pool each ({@code [ANK 20200629]}).
      */
     public static final String ARIKA_PENDING_LOCATIONS =
             MarkerLifetime.UNLOCK_PHASE_END.key("arikaPendingLocations");
-
-    /**
-     * Argument name for Arika's prey choice ({@code PAY_POOL} or {@code BURN_LOCATION}).
-     */
-    public static final String ARIKA_CHOICE_ARG = "arikaChoice";
 
     static TriggerDefinitionBuilder arikaPreyLocationsTaxTrigger() {
         return TriggerDefinitionBuilder.create("200135:prey_locations_tax")
@@ -709,30 +704,24 @@ public final class CryptCardHelpers {
 
     static GameActionDefinitionBuilder arikaResolvePreyLocationTax() {
         return GameActionDefinitionBuilder.create("200135:resolve_location_tax")
-                .name("Arika: Pay 1 Pool or Burn Location")
+                .name("Arika: Choose Locations to Keep")
+                .description("Choose locations to keep (burn 1 pool for each kept location; unselected locations are burned)")
                 .use()
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                        .description("Choose locations to keep (1 pool each; unselected locations are burned)")
+                        .targetActionLabel(net.vekn.vtes.client.ClientLocalizedText.of("targetAction.keep", "Keep"))
                         .entityTypes(EntityType.CARD)
                         .regions(Region.IN_PLAY, Region.READY)
+                        .selections(0, 1)
+                        .maxSelections(av -> {
+                            PlayerView ctrl = av.controller() instanceof PlayerView p ? p : null;
+                            int pendingCount = pendingArikaLocations(av.game(), ctrl).size();
+                            int maxAffordable = ctrl != null ? Math.max(0, ctrl.pool()) : 0;
+                            return Math.min(pendingCount, maxAffordable);
+                        })
                         .candidates(av -> {
                             PlayerView ctrl = av.controller() instanceof PlayerView p ? p : null;
                             return pendingArikaLocations(av.game(), ctrl);
-                        })
-                        .build())
-                .argument(net.vekn.vtes.effects.arguments.OptionChoiceArgument.builder(
-                                ARIKA_CHOICE_ARG,
-                                net.vekn.vtes.client.ArgumentPromptSpec.OptionDomain.CUSTOM)
-                        .description("Choose whether to burn 1 pool to keep the location or burn the location")
-                        .options(av -> {
-                            PlayerView ctrl = av.controller() instanceof PlayerView p ? p : null;
-                            List<net.vekn.vtes.client.ArgumentPromptSpec.OptionItem> opts = new ArrayList<>();
-                            if (ctrl != null && ctrl.pool() >= 1) {
-                                opts.add(new net.vekn.vtes.client.ArgumentPromptSpec.OptionItem(
-                                        "PAY_POOL", "Burn 1 pool to keep location"));
-                            }
-                            opts.add(new net.vekn.vtes.client.ArgumentPromptSpec.OptionItem(
-                                    "BURN_LOCATION", "Burn location"));
-                            return opts;
                         })
                         .build())
                 .assignable(isPlayer())
@@ -759,22 +748,22 @@ public final class CryptCardHelpers {
                     if (!(av.controller() instanceof PlayerView activePlayer)) {
                         return;
                     }
-                    UUID locId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
-                    String choice = av.optionalString(ARIKA_CHOICE_ARG).orElse("BURN_LOCATION");
-                    if (locId == null || !game.hasView(locId)) {
-                        return;
-                    }
-                    List<UUID> remaining = new ArrayList<>(pendingArikaLocations(game, activePlayer));
-                    remaining.remove(locId);
-                    activePlayer.set(ARIKA_PENDING_LOCATIONS,
-                            remaining.isEmpty()
-                                    ? (String) null
-                                    : String.join(",", remaining.stream().map(UUID::toString).toList()));
-                    View loc = game.getView(locId);
-                    if ("PAY_POOL".equals(choice) && activePlayer.pool() >= 1) {
-                        StandardGameActions.payPool(game, activePlayer, 1);
-                    } else if (loc.isInPlay()) {
-                        loc.burn(Region.ASH_HEAP);
+                    List<UUID> pending = pendingArikaLocations(game, activePlayer);
+                    activePlayer.set(ARIKA_PENDING_LOCATIONS, (String) null);
+                    Set<UUID> keepIds = new LinkedHashSet<>(
+                            parseUuidCsv(av.optionalString(Attributes.TARGET_CARD).orElse("")));
+                    for (UUID locId : pending) {
+                        if (!game.hasView(locId)) {
+                            continue;
+                        }
+                        if (keepIds.contains(locId) && activePlayer.pool() >= 1) {
+                            StandardGameActions.payPool(game, activePlayer, 1);
+                        } else {
+                            View loc = game.getView(locId);
+                            if (loc.isInPlay()) {
+                                loc.burn(Region.ASH_HEAP);
+                            }
+                        }
                     }
                 });
     }
@@ -1497,11 +1486,6 @@ public final class CryptCardHelpers {
          */
         ONCE_PER_TURN
     }
-
-    /**
-     * Optional serialized boolean on a location indicating prey prefers burning it over paying 1 pool to {@code Arika}.
-     */
-    public static final String ARIKA_PREFER_BURN = "arikaPreferBurn";
 
     /**
      * Shared crypt card helper (GRANT_ACTIVE_ATTR).

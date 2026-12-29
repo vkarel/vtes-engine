@@ -478,9 +478,9 @@ class ActionEventsTest {
         assertThat(log).isEmpty();
         assertThat(f.game().views().map(View::id)).contains(equipAction.id());
 
-        // Both players pass twice -> transitions to BLOCKS_DECLINED, then two more passes run ResolveActionEvent
+        // Alice passes impulse to Bob, then Bob declines blocks -> transitions to BLOCKS_DECLINED
         f.game().queue().push(Events.passActionImpulse(f.alice().id()));
-        f.game().queue().push(Events.passActionImpulse(f.bob().id()));
+        f.game().queue().push(Events.declineBlocks(f.bob().id()));
         assertThat(f.game().handleEvent()).isTrue();
         assertThat(f.game().handleEvent()).isTrue();
         assertThat(equipAction.state()).isEqualTo(ActionState.BLOCKS_DECLINED);

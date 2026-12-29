@@ -298,7 +298,7 @@ class CryptShard1AuditRegressionTest {
         assertThat(t.usableActions(magnum, alanAdv)).isNotEmpty();
         t.playFirstUsableAction(t.alice(), alanAdv, magnum);
         t.passActionImpulseTo(t.bob());
-        t.passActionImpulse(t.bob());
+        t.declineBlocks(t.bob());
         t.passActionImpulse(t.alice());
         t.passActionImpulse(t.bob());
         assertThat(t.game().view().currentWindow()).isEqualTo(GameWindow.PAY_COST);

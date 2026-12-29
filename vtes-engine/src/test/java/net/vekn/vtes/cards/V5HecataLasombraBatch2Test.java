@@ -156,8 +156,14 @@ class V5HecataLasombraBatch2Test {
             if (imp == null) {
                 return;
             }
-            t.game().input().receive(extFor(t, imp), PassActionImpulse.builder()
-                    .gameId(t.game().id()).playerId(imp).build());
+            if (current.state() == net.vekn.vtes.enums.ActionState.SELECT_BLOCKERS
+                    && current.canPlayerDeclineBlocks(imp)) {
+                t.game().input().receive(extFor(t, imp), net.vekn.vtes.messages.DeclineBlocks.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+            } else {
+                t.game().input().receive(extFor(t, imp), PassActionImpulse.builder()
+                        .gameId(t.game().id()).playerId(imp).build());
+            }
             t.game().handleAllEvents();
         }
     }

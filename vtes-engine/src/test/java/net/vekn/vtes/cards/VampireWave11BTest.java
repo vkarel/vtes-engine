@@ -65,16 +65,12 @@ class VampireWave11BTest {
         t.advanceToNextUnlock(t.alice());
         assertThat(t.alice().pool()).isEqualTo(alicePoolBefore + 1);
 
-        // Arika (200135): prey's unlock phase prompts prey to pay 1 pool or burn each snapshotted location
+        // Arika (200135): prey's unlock phase prompts prey to choose snapshotted locations to keep (1 pool each; unselected burn)
         assertThat(arika.region()).isEqualTo(Region.READY);
         int bobPoolBeforeArika = t.bob().pool();
         t.advanceToNextUnlock(t.bob());
         t.playAction(t.bob(), "200135:resolve_location_tax", t.bob(), arika,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobLocPay),
-                CardTestHarness.Arg.of(CryptCardHelpers.ARIKA_CHOICE_ARG, "PAY_POOL"));
-        t.playAction(t.bob(), "200135:resolve_location_tax", t.bob(), arika,
-                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobLocBurn),
-                CardTestHarness.Arg.of(CryptCardHelpers.ARIKA_CHOICE_ARG, "BURN_LOCATION"));
+                CardTestHarness.Arg.of(Attributes.TARGET_CARD, bobLocPay));
         t.pushAndHandle(Events.checkGameState());
         assertThat(t.bob().pool()).isEqualTo(bobPoolBeforeArika - 1);
         assertThat(bobLocPay.region()).isEqualTo(Region.IN_PLAY);
