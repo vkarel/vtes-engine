@@ -166,6 +166,8 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const combat = useAppSelector((state) => state.game.combat);
   const actionPrompt = useAppSelector((state) => state.game.prompts?.actionPrompt);
   const combatPrompt = useAppSelector((state) => state.game.prompts?.combatPrompt);
+  const argumentPrompt = useAppSelector((state) => state.game.prompts?.argumentPrompt);
+  const payCostPrompt = useAppSelector((state) => state.game.prompts?.payCost);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
 
@@ -353,6 +355,64 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
     !topStackResolved && asIsPlayed.length === 1
       ? resolveEntityCard(asIsPlayed[0].id, entitiesById, cardsById)
       : null;
+
+  const stackWaitingPlayerId = (() => {
+    if (!showStackSection) {
+      return null;
+    }
+    if (isCancelWindow) {
+      return cancelPriorityPlayerId;
+    }
+    if (
+      topStackItem &&
+      (topStackItem.state === 'GATHERING_ARGUMENTS' || topStackItem.state === 'PAY_COST')
+    ) {
+      if (argumentPrompt || payCostPrompt) {
+        return viewerPlayerId;
+      }
+      return game?.attributes?.argumentPromptPlayer ?? topStackItem.controllerId ?? impulsePlayerId;
+    }
+    return impulsePlayerId;
+  })();
+  const stackWaitingPlayerName =
+    stackWaitingPlayerId && stackWaitingPlayerId !== viewerPlayerId
+      ? resolvePlayerName(stackWaitingPlayerId, playersById)
+      : null;
+
+  const actionWaitingPlayerId =
+    !showStackSection && showActionSection && action
+      ? (referendum?.impulsePlayerId ?? action.impulsePlayerId ?? game?.impulsePlayerId ?? null)
+      : null;
+  const actionWaitingPlayerName =
+    actionWaitingPlayerId && actionWaitingPlayerId !== viewerPlayerId
+      ? resolvePlayerName(actionWaitingPlayerId, playersById)
+      : null;
+
+  const referendumWaitingPlayerId =
+    !showStackSection && showStandaloneReferendum && referendum
+      ? (referendum.impulsePlayerId ?? game?.impulsePlayerId ?? null)
+      : null;
+  const referendumWaitingPlayerName =
+    referendumWaitingPlayerId && referendumWaitingPlayerId !== viewerPlayerId
+      ? resolvePlayerName(referendumWaitingPlayerId, playersById)
+      : null;
+
+  const combatWaitingPlayerId =
+    !showStackSection && showCombatSection && combat
+      ? (combat.impulsePlayerId ?? game?.impulsePlayerId ?? null)
+      : null;
+  const combatWaitingPlayerName =
+    combatWaitingPlayerId && combatWaitingPlayerId !== viewerPlayerId
+      ? resolvePlayerName(combatWaitingPlayerId, playersById)
+      : null;
+
+  const renderWaitingFooter = (waitingName: string | null) =>
+    waitingName ? (
+      <div className="overlay-waiting-footer" role="status" aria-live="polite">
+        <span className="overlay-waiting-spinner" aria-hidden="true" />
+        <span>{t('contextOverlay.waitingForPlayer', { name: waitingName })}</span>
+      </div>
+    ) : null;
 
   const renderCardTypeIcons = (
     cardTypes?: readonly string[] | null,
@@ -590,6 +650,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                   })}
             </div>
           )}
+          {renderWaitingFooter(stackWaitingPlayerName)}
         </div>
       )}
 
@@ -617,13 +678,27 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
         const temporaryEffects = action.effects.filter(
           (e) => e.effectKind !== 'MODIFIER' && e.effectKind !== 'REACTION',
         );
+        const formatStatExplanations = (label: string, explanations?: string[] | null) =>
+          (explanations ?? []).map((exp) => `${label}: ${exp}`);
         const actingMinionExplanations = [
-          ...(actingMinion.entity?.evaluatedAttributes?.bleedAmount?.explanations ?? []),
-          ...(actingMinion.entity?.evaluatedAttributes?.stealth?.explanations ?? []),
-          ...(actingMinion.entity?.evaluatedAttributes?.huntAmount?.explanations ?? []),
+          ...formatStatExplanations(
+            t('actionDesc.action.bleed'),
+            actingMinion.entity?.evaluatedAttributes?.bleedAmount?.explanations,
+          ),
+          ...formatStatExplanations(
+            t('contextOverlay.action.stealthLabel'),
+            actingMinion.entity?.evaluatedAttributes?.stealth?.explanations,
+          ),
+          ...formatStatExplanations(
+            t('actionDesc.action.hunt'),
+            actingMinion.entity?.evaluatedAttributes?.huntAmount?.explanations,
+          ),
         ];
         const blockingMinionExplanations = [
-          ...(blockingMinion.entity?.evaluatedAttributes?.intercept?.explanations ?? []),
+          ...formatStatExplanations(
+            t('contextOverlay.action.interceptLabel'),
+            blockingMinion.entity?.evaluatedAttributes?.intercept?.explanations,
+          ),
         ];
         const declinedNames = action.declinedBlockPlayerIds
           .map((pid) => resolvePlayerName(pid, playersById) ?? pid.slice(0, 8));
@@ -1094,6 +1169,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
             )}
 
             {!collapsed && referendum && renderReferendumPanel(referendum)}
+            {renderWaitingFooter(actionWaitingPlayerName)}
           </div>
         );
       })()}
@@ -1132,6 +1208,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
               )}
             </div>
             {!collapsed && renderReferendumPanel(referendum)}
+            {renderWaitingFooter(referendumWaitingPlayerName)}
           </div>
         );
       })()}
@@ -1141,6 +1218,7 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
           combat={combat}
           combatPrompt={combatPrompt}
           impulsePlayerName={impulsePlayerName}
+          waitingForPlayerName={combatWaitingPlayerName}
           showCollapseToggle={!showStackSection}
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed((prev) => !prev)}

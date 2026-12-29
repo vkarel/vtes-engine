@@ -635,8 +635,8 @@ public final class CardBuilder {
      */
     public CardBuilder attributeEffect(String attribute, int delta, Predicate<View> condition, String effectLevel) {
         String cardName = attributes.get(Card.NAME);
-        String desc = (delta >= 0 ? "+" + delta : String.valueOf(delta)) + " " + attribute +
-                (cardName != null ? " from " + cardName : "");
+        String signed = delta >= 0 ? "+" + delta : String.valueOf(delta);
+        String desc = cardName != null ? signed + " from " + cardName : signed;
         return attributeEffect(NumericAttributeEffect.delta(attribute, delta, desc, condition, effectLevel));
     }
 

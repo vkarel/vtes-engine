@@ -324,7 +324,7 @@ class ViewAttributeEffectsTest {
         assertThat(totalBleed.value()).isEqualTo("3");
         assertThat(totalBleed.description()).containsExactly(
                 "Base from card Adrianne (G1)",
-                "+1 bleedAmount from Camera Phone");
+                "+1 from Camera Phone");
         assertThat(minion.allAttributeEffects()).containsExactlyElementsOf(cameraPhone.attributeEffects());
 
         minion.detachView(equip);
@@ -554,7 +554,7 @@ class ViewAttributeEffectsTest {
         Value<Integer> infBleed = minion.integerValue(Attributes.BLEED_AMOUNT, 1);
         assertThat(infBleed.value()).isEqualTo(3);
         assertThat(infBleed.description()).containsExactly("Base from card Adrianne (G1)",
-                "+1 bleedAmount from Heart of the City");
+                "+1 from Heart of the City");
 
         // Serialize to JSON, reconstruct Game, and reconcile -> inferior marker and +1
         // bleed persist
@@ -578,7 +578,7 @@ class ViewAttributeEffectsTest {
         Value<Integer> supBleed = minion.integerValue(Attributes.BLEED_AMOUNT, 1);
         assertThat(supBleed.value()).isEqualTo(4);
         assertThat(supBleed.description()).containsExactly("Base from card Adrianne (G1)",
-                "+2 bleedAmount from Heart of the City");
+                "+2 from Heart of the City");
 
         // Serialize and restore superior state as well
         String jsonSuperior = game.toJson();

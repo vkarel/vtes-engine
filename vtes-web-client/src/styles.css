@@ -1728,6 +1728,34 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   border-top: 1px solid #352a45;
 }
 
+@keyframes overlay-wait-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.overlay-waiting-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(139, 92, 246, 0.25);
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #dfd4f2;
+}
+
+.overlay-waiting-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(212, 168, 79, 0.28);
+  border-top-color: #d4a84f;
+  animation: overlay-wait-spin 0.85s linear infinite;
+  flex-shrink: 0;
+}
+
 .context-overlay-header {
   display: flex;
   align-items: center;

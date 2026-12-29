@@ -206,7 +206,7 @@ class ClientStateSerializerTest {
         assertThat(aliceSelf.handCount()).isEqualTo(2);
         assertThat(aliceSelf.evaluatedAttributes().get(Attributes.HAND_SIZE).value()).isEqualTo("8");
         assertThat(aliceSelf.evaluatedAttributes().get(Attributes.HAND_SIZE).explanations())
-                .containsExactly("Entity attribute", "+1 handSize from Elder Library");
+                .containsExactly("Entity attribute", "+1 from Elder Library");
         assertThat(aliceSelf.possibleGameActions())
                 .isNotNull()
                 .extracting(ClientChooseAction::actionId)
@@ -270,7 +270,7 @@ class ClientStateSerializerTest {
         ClientEntity madisonDto = aliceEntities.get(madison.id());
         assertThat(madisonDto.evaluatedAttributes().get(Attributes.BLEED_AMOUNT).value()).isEqualTo("2");
         assertThat(madisonDto.evaluatedAttributes().get(Attributes.BLEED_AMOUNT).explanations())
-                .containsExactly("Default value", "+1 bleedAmount from Laptop Computer");
+                .containsExactly("Default value", "+1 from Laptop Computer");
         assertThat(madisonDto.evaluatedAttributes().get(Attributes.STRENGTH).value()).isEqualTo("1");
         assertThat(madisonDto.evaluatedAttributes().get(Attributes.HUNT_AMOUNT).value()).isEqualTo("1");
         assertThat(madisonDto.evaluatedAttributes()).containsKey("Dominate");
@@ -1016,10 +1016,10 @@ class ClientStateSerializerTest {
         ClientValue handSizeVal = aliceDto.evaluatedAttributes().get(Attributes.HAND_SIZE);
         assertThat(handSizeVal.value()).isEqualTo("6"); // 7 + 1 (Nana Buruku) + 1 (EOT) - 3 (delayed)
         assertThat(handSizeVal.explanations())
-                .anyMatch(e -> e.contains("+1 hand size until end of turn"))
-                .contains("-1 hand size from Wake with Evening's Freshness (delayed replacement until next unlock phase)")
-                .contains("-1 hand size from Elder Impersonation (delayed replacement until end of action)")
-                .contains("-1 hand size from delayed replacement (until discard phase)");
+                .anyMatch(e -> e.contains("+1 until end of turn"))
+                .contains("-1 from Wake with Evening's Freshness (delayed replacement until next unlock phase)")
+                .contains("-1 from Elder Impersonation (delayed replacement until end of action)")
+                .contains("-1 from delayed replacement (until discard phase)");
 
         ClientValue masterVal = aliceDto.evaluatedAttributes().get(Attributes.MASTER_ACTIONS);
         assertThat(masterVal.value()).isEqualTo("1");

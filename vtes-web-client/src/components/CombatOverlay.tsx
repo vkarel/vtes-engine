@@ -34,6 +34,7 @@ export interface CombatOverlayProps {
   combat: ClientCombat;
   combatPrompt: ClientCombatPrompt | null | undefined;
   impulsePlayerName: string | null;
+  waitingForPlayerName?: string | null;
   showCollapseToggle: boolean;
   collapsed: boolean;
   onToggleCollapse: () => void;
@@ -73,6 +74,7 @@ export function CombatOverlay({
   combat,
   combatPrompt,
   impulsePlayerName,
+  waitingForPlayerName,
   showCollapseToggle,
   collapsed,
   onToggleCollapse,
@@ -586,6 +588,12 @@ export function CombatOverlay({
             actions: defendingActions,
             effects: defendingEffects,
           })}
+        </div>
+      )}
+      {waitingForPlayerName && (
+        <div className="overlay-waiting-footer" role="status" aria-live="polite">
+          <span className="overlay-waiting-spinner" aria-hidden="true" />
+          <span>{t('contextOverlay.waitingForPlayer', { name: waitingForPlayerName })}</span>
         </div>
       )}
     </div>

@@ -2533,7 +2533,7 @@ public final class StandardGameActions {
             effects.add(NumericAttributeEffect.delta(
                     Attributes.CAPACITY,
                     1,
-                    "+1 " + Attributes.CAPACITY + suffix));
+                    "+1" + suffix));
         }
         return Collections.unmodifiableList(effects);
     }

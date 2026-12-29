@@ -277,6 +277,7 @@
     "expand": "Expand",
     "minimize": "Minimize",
     "impulse": "Impulse: {{name}}",
+    "waitingForPlayer": "Waiting for {{name}}",
     "unknown": "Unknown",
     "stack": {
       "cancelWindowBadge": "Cancel Window",

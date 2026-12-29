@@ -1261,7 +1261,7 @@ class StandardGameActionsTest {
                 .isEqualTo(DisciplineLevel.INFERIOR);
         assertThat(targetVampire.capacity()).isEqualTo(5);
         assertThat(targetVampire.integerValue(Attributes.CAPACITY, 0).description())
-                .containsExactly("Base from card Aabbt Kindred (G2)", "+1 capacity from Auspex");
+                .containsExactly("Base from card Aabbt Kindred (G2)", "+1 from Auspex");
         assertThat(player.masterActions()).isZero();
 
         // Advance past MASTER phase and start next MASTER phase to replenish 1 master

@@ -115,7 +115,7 @@ public final class MasterShard4StubHelpersNtoO {
                 .location()
                 .clan(Clan.BRUJAH)
                 .poolCost(3)
-                .actionModifier(LibraryActionModifiers.newCarthageBleedBonus())
+                .attributeEffect(LibraryActionModifiers.newCarthageBleedEffect())
                 .referendumModifier(LibraryActionModifiers.newCarthageVoteModifier())
                 .gameAction(StandardGameActions.locationPlay(3, controlsReadyClan(Clan.BRUJAH)));
     }

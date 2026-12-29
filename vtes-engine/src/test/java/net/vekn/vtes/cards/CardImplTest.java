@@ -109,7 +109,7 @@ class CardImplTest {
         // Numeric effect auto-description
         AttributeEffect numEffect = card.attributeEffects().get(1);
         assertThat(numEffect.attribute()).isEqualTo(Attributes.BLEED_AMOUNT);
-        assertThat(numEffect.alter(null).description()).containsExactly("+1 bleedAmount from .44 Magnum");
+        assertThat(numEffect.alter(null).description()).containsExactly("+1 from .44 Magnum");
 
         // Enum effect auto-description
         AttributeEffect enumEffect = card.attributeEffects().get(2);

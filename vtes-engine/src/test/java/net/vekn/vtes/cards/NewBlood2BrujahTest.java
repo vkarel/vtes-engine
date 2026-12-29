@@ -1,6 +1,10 @@
 package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
+import net.vekn.vtes.client.ClientEntity;
+import net.vekn.vtes.client.ClientGameUpdate;
+import net.vekn.vtes.client.ClientSerializationMode;
+import net.vekn.vtes.client.ClientStateSerializer;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier.CostContext;
 import net.vekn.vtes.enums.*;
@@ -393,10 +397,32 @@ class NewBlood2BrujahTest {
         assertThat(newCarthage.region()).isEqualTo(Region.IN_PLAY);
         assertThat(t.alice().pool()).isEqualTo(alicePool - 3);
 
-        // Titled Brujah (Atiena) gets +1 bleed; untitled Brujah (Rayne) does not
+        // Card inspector / evaluatedAttributes reflect +1 bleed for titled Brujah even outside an action
+        assertThat(atiena.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
+        assertThat(atiena.integerValue(Attributes.BLEED_AMOUNT, 1).descriptions())
+                .contains("+1 from New Carthage");
+        assertThat(rayne.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
+
+        ClientGameUpdate update = ClientStateSerializer.builder().build()
+                .project(t.game(), t.alice().id(), ClientSerializationMode.ALL);
+        ClientEntity atienaDto = update.entities().stream()
+                .filter(e -> atiena.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        ClientEntity rayneDto = update.entities().stream()
+                .filter(e -> rayne.id().equals(e.id()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(atienaDto.evaluatedAttributes().get(Attributes.BLEED_AMOUNT).value()).isEqualTo("2");
+        assertThat(atienaDto.evaluatedAttributes().get(Attributes.BLEED_AMOUNT).explanations())
+                .contains("+1 from New Carthage");
+        assertThat(rayneDto.evaluatedAttributes().get(Attributes.BLEED_AMOUNT).value()).isEqualTo("1");
+
+        // Titled Brujah (Atiena) gets +1 bleed (no double-count); untitled Brujah (Rayne) does not
         t.enterMinionPhase(t.alice());
         t.declareBleed(t.alice(), atiena);
         assertThat(t.currentAction().bleedAmount()).isEqualTo(2);
+        assertThat(t.currentAction().bleedAmountExplanations()).contains("+1 from New Carthage");
         t.resolveCurrentActionUnblocked();
 
         t.declareBleed(t.alice(), rayne);

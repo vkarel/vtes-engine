@@ -243,16 +243,47 @@ public final class LibraryActionModifiers {
         };
     }
 
-    public static ActionModifier newCarthageBleedBonus() {
-        return new ActionModifier() {
+    /**
+     * Global {@link AttributeEffect} for {@code New Carthage} ({@code 101277}): titled Brujah
+     * vampires in play get {@code +1} bleed.
+     *
+     * @return global bleed attribute effect
+     */
+    public static AttributeEffect newCarthageBleedEffect() {
+        return new AttributeEffect() {
             @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                return CardRequirements.isVampire().test(game, actingMinion)
-                        && CardRequirements.hasClan(Clan.BRUJAH).test(game, actingMinion)
-                        && CardRequirements.isTitled().test(game, actingMinion)
-                        ? 1
-                        : 0;
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.BLEED_AMOUNT;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                if (provider == null || host == null || provider.game() == null) {
+                    return false;
+                }
+                Game game = provider.game();
+                return provider.isInPlay()
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
+                        && host.isInPlay()
+                        && !host.isAnyContested()
+                        && CardRequirements.isVampire().test(game, host)
+                        && CardRequirements.hasClan(Clan.BRUJAH).test(game, host)
+                        && CardRequirements.isTitled().test(game, host);
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                int base = current != null && current.value() != null && !current.value().isBlank()
+                        ? Integer.parseInt(current.value())
+                        : 1;
+                return (current != null ? current : Value.of(Integer.toString(base)))
+                        .alter(Integer.toString(base + 1), "+1 from New Carthage");
             }
         };
     }

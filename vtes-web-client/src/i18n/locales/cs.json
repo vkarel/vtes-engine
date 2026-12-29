@@ -277,6 +277,7 @@
     "expand": "Rozbalit",
     "minimize": "Sbalit",
     "impulse": "Impulz: {{name}}",
+    "waitingForPlayer": "Čeká se na hráče {{name}}",
     "unknown": "Neznámý",
     "stack": {
       "cancelWindowBadge": "Okno zrušení",

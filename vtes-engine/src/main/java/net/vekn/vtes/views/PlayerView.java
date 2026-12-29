@@ -253,15 +253,15 @@ public class PlayerView extends View {
         List<String> explanations = new ArrayList<>(integerValue(Attributes.HAND_SIZE, 0).descriptions());
         int untilUnlock = optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_UNLOCK, 0);
         if (untilUnlock != 0) {
-            explanations.add(formatSigned(untilUnlock) + " hand size until unlock");
+            explanations.add(formatSigned(untilUnlock) + " until unlock");
         }
         int untilDiscard = optionalInteger(Attributes.TEMP_HAND_SIZE_UNTIL_DISCARD, 0);
         if (untilDiscard != 0) {
-            explanations.add(formatSigned(untilDiscard) + " hand size until discard");
+            explanations.add(formatSigned(untilDiscard) + " until discard");
         }
         int untilEot = optionalInteger(Attributes.TEMP_HAND_SIZE_EOT, 0);
         if (untilEot != 0) {
-            explanations.add(formatSigned(untilEot) + " hand size until end of turn");
+            explanations.add(formatSigned(untilEot) + " until end of turn");
         }
         if (game() != null) {
             int bellonaBonus = game().view().currentCombat()
@@ -269,13 +269,13 @@ public class PlayerView extends View {
                     .map(c -> c.optionalInteger(Attributes.GIFT_OF_BELLONA_HAND_BONUS, 0))
                     .orElse(0);
             if (bellonaBonus != 0) {
-                explanations.add(formatSigned(bellonaBonus) + " hand size from Gift of Bellona");
+                explanations.add(formatSigned(bellonaBonus) + " from Gift of Bellona");
             }
             int combatHandBonus = game().view().currentCombat()
                     .map(c -> c.combatHandSizeBonus(id()))
                     .orElse(0);
             if (combatHandBonus != 0) {
-                explanations.add(formatSigned(combatHandBonus) + " hand size during combat");
+                explanations.add(formatSigned(combatHandBonus) + " during combat");
             }
             int hourglassBonus = game().views()
                     .filter(v -> v.isInPlay()
@@ -290,7 +290,7 @@ public class PlayerView extends View {
                     .mapToInt(v -> v.optionalInteger(Attributes.COUNTERS, 0))
                     .sum();
             if (hourglassBonus > 0) {
-                explanations.add("+" + hourglassBonus + " hand size from Hourglass of the Mind");
+                explanations.add("+" + hourglassBonus + " from Hourglass of the Mind");
             }
         }
         appendDelayedReplacementExplanations(explanations);
@@ -347,14 +347,14 @@ public class PlayerView extends View {
         for (int i = 0; i < matched; i++) {
             String cardName = resolveDelayedReplacementCardName(bucketContexts.get(i));
             if (cardName != null && !cardName.isBlank()) {
-                explanations.add("-1 hand size from " + cardName + " (delayed replacement " + timeframe + ")");
+                explanations.add("-1 from " + cardName + " (delayed replacement " + timeframe + ")");
             } else {
-                explanations.add("-1 hand size from delayed replacement (" + timeframe + ")");
+                explanations.add("-1 from delayed replacement (" + timeframe + ")");
             }
         }
         int remaining = totalCount - matched;
         if (remaining > 0) {
-            explanations.add("-" + remaining + " hand size from "
+            explanations.add("-" + remaining + " from "
                     + (remaining == 1 ? "delayed replacement" : remaining + " delayed replacements")
                     + " (" + timeframe + ")");
         }
@@ -1261,7 +1261,7 @@ public class PlayerView extends View {
                                     : 7;
                             return (current != null ? current : Value.of(Integer.toString(base)))
                                     .alter(Integer.toString(base + bonus),
-                                            "+" + bonus + " hand size from Servius Marius Pustula");
+                                            "+" + bonus + " from Servius Marius Pustula");
                         }
                     });
                 }
@@ -1297,7 +1297,7 @@ public class PlayerView extends View {
                                         ? Integer.parseInt(current.value())
                                         : 7;
                                 return (current != null ? current : Value.of(Integer.toString(base)))
-                                        .alter(Integer.toString(base + 1), "+1 hand size from Tomaine");
+                                        .alter(Integer.toString(base + 1), "+1 from Tomaine");
                             }
                         });
                     }
