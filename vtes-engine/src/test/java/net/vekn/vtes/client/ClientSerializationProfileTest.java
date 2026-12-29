@@ -335,7 +335,12 @@ class ClientSerializationProfileTest {
                 List.of(strikeOpt),
                 List.of(new ClientPreventionOption(sourceId, "prev-1", 2, List.of(0),
                         List.of(DamageType.NORMAL), List.of(DamageSourceKind.MINION), CombatGrantUsage.ONCE_PER_COMBAT)),
-                List.of(new ClientPressOption(sourceId, "press-1", PressDirection.CONTINUE, true, CombatGrantUsage.ONCE_PER_COMBAT)));
+                List.of(new ClientPressOption(sourceId, "press-1", PressDirection.CONTINUE, true, CombatGrantUsage.ONCE_PER_COMBAT)),
+                true);
+        assertThat(combatPrompt.strikeCommitted()).isTrue();
+        ClientStrikeOption handOpt = new ClientStrikeOption(
+                StrikeKind.HAND_STRIKE, null, null, null, false, List.of(CombatRange.CLOSE), 5);
+        assertThat(handOpt.damage()).isEqualTo(5);
 
         ClientPrompts populatedPrompts = new ClientPrompts(argPrompt, actionPrompt, refPrompt, combatPrompt);
         assertThat(populatedPrompts.isEmpty()).isFalse();

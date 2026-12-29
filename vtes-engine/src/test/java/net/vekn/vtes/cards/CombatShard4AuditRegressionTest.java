@@ -281,6 +281,12 @@ class CombatShard4AuditRegressionTest {
         striker.set(Disciplines.POTENCE, "SUPERIOR");
         CardView opp = t.spawnVampire(t.bob(), VAMP_ADELAIDE, 6);
         CardView ml = t.spawnHandCard(t.alice(), "102385"); // Meia Lua
+        assertThat(t.game().gameActionDefinitions().byId("102385").description(t.game(), striker))
+                .isEqualTo("Strike: dodge.");
+        assertThat(t.game().gameActionDefinitions().byId("102385_2").description(t.game(), striker))
+                .isEqualTo("Strike: hand strike at +1 damage.");
+        assertThat(t.game().gameActionDefinitions().byId("102385_3").description(t.game(), striker))
+                .isEqualTo("Strike: dodge, with 1 additional strike: hand strike at +2 damage (limited).");
 
         t.startCombatAtStep(striker, opp, CombatStep.CHOOSE_STRIKES, t.alice());
         t.playCardAction(t.alice(), ml, 1, striker); // [cel][pot] Strike: hand strike at +1 damage
@@ -288,6 +294,45 @@ class CombatShard4AuditRegressionTest {
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
         t.passCombatStep(); // DAMAGE_RESOLUTION
         assertThat(opp.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(4); // 1 strength + 1 bonus = 2 dmg
+
+        // [CEL][POT]: dodge + fixed additional hand strike at +2 damage (forbids strike card override,
+        // logs 5 damage, and gates Chun Hei's uncounted additional strike until after Meia Lua's strike resolves)
+        CardTestHarness tSup = CardTestHarness.twoPlayer();
+        CardView celPot = tSup.spawnVampire(tSup.alice(), "201638", 7); // Chun Hei (+1 str innate -> base 2)
+        celPot.set(Disciplines.CELERITY, "SUPERIOR");
+        celPot.set(Disciplines.POTENCE, "SUPERIOR");
+        celPot.set(Attributes.STRENGTH, 3);
+        CardView target = tSup.spawnVampire(tSup.bob(), VAMP_ADELAIDE, 7);
+        CardView mlSup = tSup.spawnHandCard(tSup.alice(), "102385");
+        CardView secondMl = tSup.spawnHandCard(tSup.alice(), "102385");
+
+        CombatView cSup = tSup.startCombatAtStep(celPot, target, CombatStep.CHOOSE_STRIKES, tSup.alice());
+        tSup.playCardAction(tSup.alice(), mlSup, 2, celPot);
+        tSup.chooseStrike(tSup.bob(), StrikeKind.HAND_STRIKE);
+        assertThat(cSup.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        assertThat(cSup.additionalStrikes(celPot.id())).isEqualTo(1);
+        // [LSJ 20001206]: Chun Hei cannot burn blood for another additional strike while Meia Lua's is pending
+        assertThat(tSup.game().gameActionDefinitions().byId("201638:additional_strike")
+                .isUsable(tSup.game(), celPot)).isFalse();
+
+        tSup.passCombatStep(); // GAIN_ADDITIONAL_STRIKE -> CHOOSE_STRIKES pass 1
+        assertThat(cSup.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
+        assertThat(cSup.isStrikeCommitted(celPot.id())).isTrue();
+        // Cannot replace the fixed additional hand strike with another strike card (e.g., second Meia Lua)
+        assertThat(tSup.usableActions(secondMl, celPot)).isEmpty();
+        assertThat(cSup.previewStrikeDamage(celPot.id(), cSup.legalStrikeCandidates(celPot.id()).getFirst()))
+                .isEqualTo(5);
+        tSup.chooseStrike(tSup.alice(), StrikeKind.HAND_STRIKE);
+        // Combat log records the full 5 damage (not 3)
+        assertThat(cSup.combatLog())
+                .anyMatch(e -> "DAMAGE".equals(e.kind()) && e.message().contains("takes 5 normal damage"));
+        tSup.passCombatStep(); // DAMAGE_RESOLUTION -> GAIN_ADDITIONAL_STRIKE (target has 2 blood left)
+        assertThat(target.optionalInteger(Attributes.BLOOD, 0)).isEqualTo(2); // 7 - (3 + 2) = 2
+        // Now that Meia Lua's additional strike has resolved (additionalStrikes == 0), Chun Hei CAN burn 1 blood
+        assertThat(cSup.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        assertThat(cSup.additionalStrikes(celPot.id())).isZero();
+        assertThat(tSup.game().gameActionDefinitions().byId("201638:additional_strike")
+                .isUsable(tSup.game(), celPot)).isTrue();
     }
 
     // ==================== SLICE 2 REGRESSIONS ====================

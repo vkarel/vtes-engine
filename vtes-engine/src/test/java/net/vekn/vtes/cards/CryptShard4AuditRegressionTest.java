@@ -294,15 +294,20 @@ class CryptShard4AuditRegressionTest {
         assertThat(cesewayoAdv.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         t.resolveCurrentActionUnblocked();
 
-        // 201638 Chun Hei: burn 1 blood for uncounted additional strike — can STILL play Blur ([cel]) in same round!
+        // 201638 Chun Hei: burn 1 blood for uncounted additional strike — can STILL play Blur ([cel]) after resolving it!
         CombatView chunCombat = t.startCombatAtStep(chunHei, bobVamp, CombatStep.GAIN_ADDITIONAL_STRIKE, t.alice());
         int chunBlood = chunHei.blood();
         t.playAction(t.alice(), "201638:additional_strike", chunHei, chunHei);
         assertThat(chunHei.blood()).isEqualTo(chunBlood - 1);
         assertThat(chunCombat.additionalStrikes(chunHei.id())).isEqualTo(1);
-        // Blur ([cel]) is STILL playable once impulse returns to Alice because Chun Hei's strike does not count against the limit!
+        // [LSJ 20001206]: Blur ([cel]) waits until Chun Hei's pending additional strike resolves, then IS playable!
         t.passCombatImpulse(t.bob());
         String blurId = blurHand.card().gameActionIds().getFirst();
+        assertThat(t.game().gameActionDefinitions().byId(blurId).isUsable(t.game(), blurHand, chunHei)).isFalse();
+        t.passCombatStep() // -> CHOOSE_STRIKES pass 1
+                .chooseStrike(t.alice(), StrikeKind.HAND_STRIKE)
+                .passCombatStep(); // DAMAGE_RESOLUTION -> GAIN_ADDITIONAL_STRIKE (0 remaining)
+        assertThat(chunCombat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
         assertThat(t.game().gameActionDefinitions().byId(blurId).isUsable(t.game(), blurHand, chunHei)).isTrue();
         chunCombat.enterEndOfCombat();
         t.finishCombat();

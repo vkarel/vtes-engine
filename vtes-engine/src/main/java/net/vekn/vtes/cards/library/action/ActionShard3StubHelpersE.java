@@ -24,6 +24,7 @@ import net.vekn.vtes.effects.standard.StandardMinionLifecycleActions;
 import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
+import net.vekn.vtes.utils.Conversions;
 import net.vekn.vtes.views.*;
 
 import java.util.*;
@@ -509,17 +510,7 @@ public final class ActionShard3StubHelpersE {
                 .type(CardTypes.ACTION)
                 .unique()
                 .disciplines("pot pre")
-                .combatModifier(new CombatModifier() {
-                    @Override
-                    public int strengthDelta(
-                            Game game, CombatView combat, View source, View minion, View opponent) {
-                        if (source != null && minion != null
-                                && Objects.equals(source.controllerId(), minion.controllerId())) {
-                            return 1;
-                        }
-                        return 0;
-                    }
-                })
+                .attributeEffect(espritDeCorpsStrengthEffect())
                 .gameAction(espritDeCorpsPlayMode(Attributes.EFFECT_LEVEL_INFERIOR, vampireWithAll("pot", "pre")))
                 .gameAction(espritDeCorpsPlayMode(Attributes.EFFECT_LEVEL_SUPERIOR, vampireWithAllSuperior("pot", "pre")))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
@@ -565,6 +556,41 @@ public final class ActionShard3StubHelpersE {
                             av.provider().ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
                             av.cancelParent();
                         }));
+    }
+
+    private static AttributeEffect espritDeCorpsStrengthEffect() {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.STRENGTH;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                if (provider == null || host == null || provider.game() == null) {
+                    return false;
+                }
+                Game game = provider.game();
+                return provider.isInPlay()
+                        && !provider.isAnyContested()
+                        && !CombatModifier.isPermanentSuppressed(game, provider)
+                        && Objects.equals(provider.controllerId(), host.controllerId())
+                        && host.isInPlay()
+                        && !host.isAnyContested()
+                        && isMinion().test(game, host);
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                int base = Conversions.toInteger(current.value());
+                return current.alter(String.valueOf(base + 1), "+1 strength from Esprit de Corps");
+            }
+        };
     }
 
     private static GameActionDefinitionBuilder espritDeCorpsPlayMode(

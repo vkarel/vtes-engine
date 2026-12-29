@@ -20,6 +20,7 @@ import java.util.UUID;
  * @param sourceCardId       optional physical source combat card or effect entity UUID
  * @param firstStrike        {@code true} if declaring this strike carries First Strike timing
  * @param allowedRanges      non-empty ordered list of {@link CombatRange} values permitted for this strike
+ * @param damage             optional preview damage amount for this strike (e.g., hand strike total including bonuses)
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ClientStrikeOption(
@@ -28,7 +29,21 @@ public record ClientStrikeOption(
         UUID weaponCardId,
         UUID sourceCardId,
         boolean firstStrike,
-        List<CombatRange> allowedRanges) {
+        List<CombatRange> allowedRanges,
+        Integer damage) {
+
+    /**
+     * Backward-compatible constructor omitting {@code damage}.
+     */
+    public ClientStrikeOption(
+            StrikeKind kind,
+            String strikeDefinitionId,
+            UUID weaponCardId,
+            UUID sourceCardId,
+            boolean firstStrike,
+            List<CombatRange> allowedRanges) {
+        this(kind, strikeDefinitionId, weaponCardId, sourceCardId, firstStrike, allowedRanges, null);
+    }
 
     /**
      * Constructs a {@link ClientStrikeOption}, validating non-null kind and non-empty allowed ranges.
@@ -51,6 +66,19 @@ public record ClientStrikeOption(
      * @throws NullPointerException if {@code candidate} is null
      */
     public static ClientStrikeOption from(StrikeCandidate candidate) {
+        return from(candidate, null);
+    }
+
+    /**
+     * Converts a legal {@link StrikeCandidate} into its {@link ClientStrikeOption} DTO with an
+     * optional preview damage total, sorting permitted ranges in canonical enum order.
+     *
+     * @param candidate legal strike candidate, must not be null
+     * @param damage    optional preview damage total
+     * @return projected strike option DTO
+     * @throws NullPointerException if {@code candidate} is null
+     */
+    public static ClientStrikeOption from(StrikeCandidate candidate, Integer damage) {
         Objects.requireNonNull(candidate, "candidate is null");
         List<CombatRange> orderedRanges = candidate.allowedRanges().stream()
                 .sorted(Comparator.comparingInt(CombatRange::ordinal))
@@ -61,6 +89,7 @@ public record ClientStrikeOption(
                 candidate.weaponCardId(),
                 candidate.sourceCardId(),
                 candidate.firstStrike(),
-                orderedRanges);
+                orderedRanges,
+                damage);
     }
 }

@@ -1,9 +1,11 @@
 import type {
+  ClientCombat,
   ClientEntity,
   ClientPlayer,
   ClientPrompts,
   OutboundGameplayCommand,
 } from '../types/protocol';
+import { buildChooseStrikeCommand } from './combatPromptUtils';
 
 export interface AutoPassParams {
   gameId: string | null;
@@ -12,6 +14,76 @@ export interface AutoPassParams {
   viewer: ClientPlayer | null;
   entitiesById: Record<string, ClientEntity>;
   prompts: ClientPrompts | null;
+}
+
+export interface CommittedCombatParams extends AutoPassParams {
+  combat: ClientCombat | null;
+}
+
+/**
+ * Resolves an automatic combat command when the viewer is already committed to their sole outcome
+ * and has no playable cards or abilities to modify it (always active, regardless of the user's
+ * {@code autoPassOnlyOption} preference):
+ * <ul>
+ *   <li>{@code CHOOSE_STRIKES}: {@code strikeCommitted === true} with a single legal strike option
+ *       (e.g., {@code .44 Magnum} maneuver commitment, {@code Meia Lua [CEL][POT]} fixed additional
+ *       hand strike, or forced {@code NONE}).</li>
+ *   <li>{@code GAIN_ADDITIONAL_STRIKE}: the viewer's combatant already has at least one queued
+ *       additional strike and can legally pass impulse.</li>
+ * </ul>
+ */
+export function resolveCommittedCombatCommand({
+  gameId,
+  viewerPlayerId,
+  isSpectator,
+  viewer,
+  entitiesById,
+  combat,
+  prompts,
+}: CommittedCombatParams): OutboundGameplayCommand | null {
+  if (
+    !gameId ||
+    !viewerPlayerId ||
+    isSpectator ||
+    !viewer ||
+    !combat ||
+    !prompts?.combatPrompt ||
+    prompts.argumentPrompt
+  ) {
+    return null;
+  }
+
+  for (const entity of Object.values(entitiesById)) {
+    if ((entity.usableGameActions?.length ?? 0) > 0) {
+      return null;
+    }
+  }
+  if ((viewer.possibleGameActions?.length ?? 0) > 0) {
+    return null;
+  }
+
+  const cp = prompts.combatPrompt;
+  if (cp.step === 'CHOOSE_STRIKES' && cp.strikeCommitted && cp.strikeOptions.length === 1) {
+    return buildChooseStrikeCommand(gameId, viewerPlayerId, cp.strikeOptions[0]);
+  }
+
+  if (cp.step === 'GAIN_ADDITIONAL_STRIKE' && cp.canPassImpulse) {
+    const viewerAdditionalStrikes =
+      cp.minionId === combat.actingMinionId
+        ? combat.actingAdditionalStrikes
+        : cp.minionId === combat.defendingMinionId
+          ? combat.defendingAdditionalStrikes
+          : 0;
+    if (viewerAdditionalStrikes > 0) {
+      return {
+        type: 'PASS_COMBAT_IMPULSE',
+        gameId,
+        playerId: viewerPlayerId,
+      };
+    }
+  }
+
+  return null;
 }
 
 /**

@@ -617,7 +617,7 @@ body.is-resizing-sidebar .pixi-table-wrapper {
 .entity-disciplines-slot {
   margin-top: auto;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   align-items: center;
   gap: 5px;
 }
@@ -910,6 +910,22 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.current-action-bleed-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.current-action-bleed-chip {
+  font-size: 0.75rem;
+  color: #d6c8eb;
+  background: #221a30;
+  border: 1px solid #3c2f52;
+  border-radius: 4px;
+  padding: 1px 6px;
 }
 
 .current-action-args ul {

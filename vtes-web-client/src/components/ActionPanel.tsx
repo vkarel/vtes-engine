@@ -32,7 +32,7 @@ import type {
 } from '../types/protocol';
 import { ActionLogTree } from './ActionLogTree';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
-import { resolveAutoPassCommand } from './autoPassUtils';
+import { resolveAutoPassCommand, resolveCommittedCombatCommand } from './autoPassUtils';
 import {
   collectActionWindowMinionActions,
   collectEntityInspectorActions,
@@ -284,6 +284,7 @@ export function ActionPanel() {
   const [clientEventLogCollapsed, setClientEventLogCollapsed] = useState(false);
 
   const lastAutoPassKeyRef = useRef<string | null>(null);
+  const lastCommittedCombatKeyRef = useRef<string | null>(null);
 
   const selectedEntity = selectedEntityId ? entitiesById[selectedEntityId] ?? null : null;
   const currentActionLogId = game?.attributes?.currentActionLogId ?? null;
@@ -319,9 +320,49 @@ export function ActionPanel() {
   const parsedRound = game?.attributes?.round ? Number.parseInt(game.attributes.round, 10) : Number.NaN;
   const currentRound = Number.isNaN(parsedRound) ? null : parsedRound;
 
+  const committedCombatCmd = useMemo(
+    () =>
+      resolveCommittedCombatCommand({
+        gameId,
+        viewerPlayerId,
+        isSpectator,
+        viewer,
+        entitiesById,
+        combat,
+        prompts,
+      }),
+    [combat, entitiesById, gameId, isSpectator, prompts, viewer, viewerPlayerId],
+  );
+
+  useEffect(() => {
+    if (
+      !committedCombatCmd ||
+      connectionStatus !== 'connected' ||
+      lastError ||
+      lastSequence === null
+    ) {
+      return;
+    }
+    const dedupeKey = `${gameId}:${viewerPlayerId}:${lastSequence}:${committedCombatCmd.type}`;
+    if (lastCommittedCombatKeyRef.current === dedupeKey) {
+      return;
+    }
+    lastCommittedCombatKeyRef.current = dedupeKey;
+    dispatch(sendGameMessage(committedCombatCmd));
+  }, [
+    committedCombatCmd,
+    connectionStatus,
+    dispatch,
+    gameId,
+    lastError,
+    lastSequence,
+    viewerPlayerId,
+  ]);
+
   useEffect(() => {
     if (
       !autoPassOnlyOption ||
+      committedCombatCmd ||
       connectionStatus !== 'connected' ||
       lastError ||
       lastSequence === null
@@ -352,6 +393,7 @@ export function ActionPanel() {
     };
   }, [
     autoPassOnlyOption,
+    committedCombatCmd,
     connectionStatus,
     dispatch,
     entitiesById,
@@ -1100,7 +1142,7 @@ export function ActionPanel() {
           );
         })()}
 
-        {prompts?.combatPrompt && gameId && viewerPlayerId && (() => {
+        {prompts?.combatPrompt && !committedCombatCmd && gameId && viewerPlayerId && (() => {
           const combatPrompt = prompts.combatPrompt;
           const combatantName = resolveEntityName(combatPrompt.minionId, entitiesById, cardsById);
           const combatantStrength = getCombatantStrength(combat, combatPrompt.minionId);
@@ -1290,10 +1332,12 @@ export function ActionPanel() {
       </section>
 
       {currentAction && (() => {
-        const currentActionModeBadge = formatPlayModeBadge(
-          currentAction.effectLevel,
-          currentAction.disciplines,
-        );
+        const currentActionCard = currentAction.cardId
+          ? (cardsById[currentAction.cardId] ?? null)
+          : currentAction.sourceCardId && entitiesById[currentAction.sourceCardId]?.cardId
+            ? (cardsById[entitiesById[currentAction.sourceCardId].cardId!] ?? null)
+            : null;
+        const bleedBreakdown = currentAction.bleedAmountExplanations ?? [];
         return (
         <section className="panel-section">
           <h3>{t('actionPanel.currentActionTitle')}</h3>
@@ -1303,18 +1347,16 @@ export function ActionPanel() {
                 {translateActionState(t, currentAction.state)}
               </span>
               <strong>{formatActionTitle(currentAction, cardsById, t)}</strong>
-              {currentActionModeBadge && (
-                <span
-                  className={`entity-stat-pill${
-                    currentActionModeBadge.level === 'superior'
-                      ? ' is-mode-sup'
-                      : currentActionModeBadge.level === 'inferior'
-                        ? ' is-mode-inf'
-                        : ''
-                  }`}
-                >
-                  {currentActionModeBadge.label}
-                </span>
+              {(currentAction.effectLevel || (currentAction.disciplines?.length ?? 0) > 0) && (
+                <PlayModeBadge
+                  effectLevel={currentAction.effectLevel}
+                  disciplines={currentAction.disciplines}
+                  fallbackCardDisciplines={currentActionCard?.disciplines}
+                  failedIconUrls={failedIconUrls}
+                  onIconError={(url) =>
+                    setFailedIconUrls((prev) => ({ ...prev, [url]: true }))
+                  }
+                />
               )}
               <span className="entity-stat-pill">
                 {t(`actionTypes.${currentAction.actionKind}`, {
@@ -1335,9 +1377,23 @@ export function ActionPanel() {
               </div>
               {currentAction.actionKind === 'BLEED' && (
                 <div>
-                  <span className="muted">{t('actionPanel.currentAction.bleed')}</span>{' '}
-                  {currentAction.bleedAmount}
-                  {targetPlayerName ? ` → ${targetPlayerName}` : ''}
+                  <span
+                    className={bleedBreakdown.length > 0 ? 'has-explanation' : undefined}
+                    title={bleedBreakdown.length > 0 ? bleedBreakdown.join('\n') : undefined}
+                  >
+                    <span className="muted">{t('actionPanel.currentAction.bleed')}</span>{' '}
+                    <strong>{currentAction.bleedAmount}</strong>
+                    {targetPlayerName ? ` → ${targetPlayerName}` : ''}
+                  </span>
+                  {bleedBreakdown.length > 0 && (
+                    <div className="current-action-bleed-breakdown">
+                      {bleedBreakdown.map((line, idx) => (
+                        <span key={`bleed-exp-${idx}`} className="current-action-bleed-chip">
+                          {line}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
               {currentAction.actionKind !== 'BLEED' &&
@@ -1366,12 +1422,6 @@ export function ActionPanel() {
                         intercept: currentAction.intercept,
                       })}
               </div>
-              {currentAction.effectLevel && (
-                <div>
-                  <span className="muted">{t('actionPanel.currentAction.level')}</span>{' '}
-                  {currentActionModeBadge?.label ?? currentAction.effectLevel}
-                </div>
-              )}
               {actionArgs.length > 0 && (
                 <div className="current-action-args">
                   <span className="muted">{t('actionPanel.currentAction.arguments')}</span>
@@ -1396,6 +1446,12 @@ export function ActionPanel() {
           currentGameAction.effectLevel,
           currentGameAction.disciplines,
         );
+        const pendingProviderCardId = currentGameAction.providerId
+          ? (entitiesById[currentGameAction.providerId]?.cardId ?? null)
+          : null;
+        const pendingCard = pendingProviderCardId
+          ? (cardsById[pendingProviderCardId] ?? null)
+          : null;
         const showPendingCard =
           gameActionArgs.length > 0 ||
           pendingModeBadge !== null ||
@@ -1418,18 +1474,16 @@ export function ActionPanel() {
                   {translateGameActionState(t, currentGameAction.state)}
                 </span>
                 <strong>{formatGameActionTitle(currentGameAction, entitiesById, cardsById, t)}</strong>
-                {pendingModeBadge && (
-                  <span
-                    className={`entity-stat-pill${
-                      pendingModeBadge.level === 'superior'
-                        ? ' is-mode-sup'
-                        : pendingModeBadge.level === 'inferior'
-                          ? ' is-mode-inf'
-                          : ''
-                    }`}
-                  >
-                    {pendingModeBadge.label}
-                  </span>
+                {(currentGameAction.effectLevel || (currentGameAction.disciplines?.length ?? 0) > 0) && (
+                  <PlayModeBadge
+                    effectLevel={currentGameAction.effectLevel}
+                    disciplines={currentGameAction.disciplines}
+                    fallbackCardDisciplines={pendingCard?.disciplines}
+                    failedIconUrls={failedIconUrls}
+                    onIconError={(url) =>
+                      setFailedIconUrls((prev) => ({ ...prev, [url]: true }))
+                    }
+                  />
                 )}
               </div>
               {gameActionArgs.length > 0 && (

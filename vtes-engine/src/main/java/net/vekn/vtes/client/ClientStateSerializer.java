@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
+import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.arguments.GameActionArgument;
 import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
@@ -337,6 +338,7 @@ public final class ClientStateSerializer {
             Map<UUID, Integer> handCounts) {
 
         boolean contextEntityDirty = isContextEntityDirty(game, viewsById);
+        boolean globalEffectDirty = hasDirtyGlobalAttributeEffect(game, viewsById);
         ClientGame clientGame = (game.isDirty(game.id()) || contextEntityDirty) ? projectGame(game.view()) : null;
 
         Set<UUID> affectedPlayerIds = collectAffectedPlayerIds(game, viewsById);
@@ -344,7 +346,8 @@ public final class ClientStateSerializer {
 
         List<ClientPlayer> players = new ArrayList<>();
         for (PlayerView player : orderedPlayers) {
-            boolean includePlayer = affectedPlayerIds.contains(player.id())
+            boolean includePlayer = globalEffectDirty
+                    || affectedPlayerIds.contains(player.id())
                     || (player.id().equals(viewerPlayerId) && actionContextChanged);
             if (includePlayer) {
                 players.add(projectPlayer(
@@ -363,12 +366,13 @@ public final class ClientStateSerializer {
         List<View> dirtyViews = new ArrayList<>();
         for (View candidate : tableCandidates) {
             boolean directDirty = game.isDirty(candidate.id());
+            boolean refreshForGlobalEffect = globalEffectDirty && candidate.isInPlay();
             boolean refreshViewerActions = actionContextChanged
                     && viewerCanAct
                     && viewerPlayerId != null
                     && viewerPlayerId.equals(candidate.optionalId(Attributes.CONTROLLER).orElse(null))
                     && isActionRefreshEligible(game, candidate);
-            if (directDirty || refreshViewerActions) {
+            if (directDirty || refreshForGlobalEffect || refreshViewerActions) {
                 dirtyViews.add(candidate);
             }
         }
@@ -506,6 +510,33 @@ public final class ClientStateSerializer {
             }
         }
         return affected;
+    }
+
+    private static boolean hasDirtyGlobalAttributeEffect(Game game, Map<UUID, View> viewsById) {
+        for (UUID dirtyId : game.dirtyEntities()) {
+            View dirtyView = viewsById.get(dirtyId);
+            if (dirtyView != null && hasAnyGlobalAttributeEffect(dirtyView)) {
+                return true;
+            }
+        }
+        for (Game.DirtyOrigin origin : game.removedOrigins().values()) {
+            Region r = origin.region();
+            if (r == Region.IN_PLAY || r == Region.READY || r == Region.TORPOR) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasAnyGlobalAttributeEffect(View view) {
+        if (view.optionalCard().map(ClientStateSerializer::cardHasGlobalAttributeEffect).orElse(false)) {
+            return true;
+        }
+        return view.optionalMergedCard().map(ClientStateSerializer::cardHasGlobalAttributeEffect).orElse(false);
+    }
+
+    private static boolean cardHasGlobalAttributeEffect(Card card) {
+        return card.attributeEffects().stream().anyMatch(AttributeEffect::isGlobal);
     }
 
     private static boolean isContextEntityDirty(Game game, Map<UUID, View> viewsById) {
@@ -890,6 +921,9 @@ public final class ClientStateSerializer {
                 .map(ClientStateSerializer::projectActionEffect)
                 .toList();
         List<String> disciplines = action.effectDisciplines();
+        List<String> bleedExplanations = action.actionKind() == ActionKind.BLEED
+                ? action.bleedAmountExplanations()
+                : null;
         return new ClientAction(
                 action.id(),
                 action.actionDefinitionId(),
@@ -919,7 +953,8 @@ public final class ClientStateSerializer {
                 action.huntAmount(),
                 arguments,
                 effects,
-                disciplines.isEmpty() ? null : disciplines);
+                disciplines.isEmpty() ? null : disciplines,
+                bleedExplanations);
     }
 
     private static ClientActionEffect projectActionEffect(ActionEffectView effect) {
@@ -1361,9 +1396,13 @@ public final class ClientStateSerializer {
 
         List<ClientStrikeOption> strikeOptions = step == CombatStep.CHOOSE_STRIKES
                 ? combat.legalStrikeCandidates(minionId).stream()
-                .map(ClientStrikeOption::from)
+                .map(candidate -> ClientStrikeOption.from(
+                        candidate, combat.previewStrikeDamage(minionId, candidate)))
                 .toList()
                 : List.of();
+        boolean strikeCommitted = step == CombatStep.CHOOSE_STRIKES
+                && (combat.isStrikeCommitted(minionId)
+                || (strikeOptions.size() == 1 && strikeOptions.getFirst().kind() == StrikeKind.NONE));
 
         List<ClientPreventionOption> preventionOptions = step == CombatStep.DAMAGE_RESOLUTION
                 ? combat.availablePreventionGrants(minionId).stream()
@@ -1403,7 +1442,8 @@ public final class ClientStateSerializer {
                 maneuverOptions,
                 strikeOptions,
                 preventionOptions,
-                pressOptions);
+                pressOptions,
+                strikeCommitted);
     }
 
     private static Map<String, String> projectPlainAttributes(View view, Set<String> keys) {

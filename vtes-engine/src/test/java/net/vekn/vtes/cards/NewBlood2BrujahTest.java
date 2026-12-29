@@ -272,7 +272,13 @@ class NewBlood2BrujahTest {
         assertThat(atiena.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(rayne.optionalBoolean(Attributes.LOCKED, false)).isFalse();
 
-        // Combat: Brujah gets +1 strength and 1 optional maneuver; non-Brujah does not
+        // Outside combat: Brujah gets +1 strength with explanation; non-Brujah does not
+        Value<Integer> atienaStr = atiena.integerValue(Attributes.STRENGTH, 1);
+        assertThat(atienaStr.value()).isEqualTo(2);
+        assertThat(atienaStr.descriptions()).contains("+1 strength from Brujah Debate");
+        assertThat(alexa.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(1);
+
+        // Combat: Brujah gets +1 strength (no double counting) and 1 optional maneuver; non-Brujah does not
         t.enterMinionPhase(t.alice());
         t.startStandaloneCombat(atiena, alexa);
         CombatView combat = t.currentCombat();
@@ -297,6 +303,7 @@ class NewBlood2BrujahTest {
         t.playAction(t.bob(), "100260:burn", adri, debate);
         t.resolveCurrentActionUnblocked();
         assertThat(debate.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(atiena.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(1);
     }
 
     @Test

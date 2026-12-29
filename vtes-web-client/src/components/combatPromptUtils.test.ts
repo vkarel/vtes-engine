@@ -66,6 +66,9 @@ describe('combatPromptUtils', () => {
     expect(formatStrikeOptionLabel(handStrike, null, resolveName)).toBe(
       'Hand Strike (Close)',
     );
+    expect(
+      formatStrikeOptionLabel({ ...handStrike, damage: 5 }, 3, resolveName),
+    ).toBe('Hand Strike (Strength 5, Close)');
 
     const weaponStrike: ClientStrikeOption = {
       kind: 'WEAPON_STRIKE',

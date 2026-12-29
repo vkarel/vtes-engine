@@ -193,6 +193,7 @@ export interface ClientStrikeOption {
   sourceCardId?: string | null;
   firstStrike: boolean;
   allowedRanges: string[];
+  damage?: number | null;
 }
 
 export interface ClientManeuverOption {
@@ -308,6 +309,7 @@ export interface ClientCombatPrompt {
   strikeOptions: ClientStrikeOption[];
   preventionOptions: ClientPreventionOption[];
   pressOptions: ClientPressOption[];
+  strikeCommitted?: boolean;
 }
 
 export interface ClientSecretChoicePlayerStatus {
@@ -419,6 +421,7 @@ export interface ClientAction {
   stealth: number;
   intercept: number;
   bleedAmount: number;
+  bleedAmountExplanations?: string[] | null;
   huntAmount: number;
   arguments?: Record<string, string> | null;
   effects: ClientActionEffect[];

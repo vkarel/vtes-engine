@@ -293,12 +293,126 @@ public class PlayerView extends View {
                 explanations.add("+" + hourglassBonus + " hand size from Hourglass of the Mind");
             }
         }
-        int delayed = delayedReplacementCount();
-        if (delayed > 0) {
-            explanations.add("-" + delayed + " from " + delayed + " delayed card replacement"
-                    + (delayed == 1 ? "" : "s"));
-        }
+        appendDelayedReplacementExplanations(explanations);
         return List.copyOf(explanations);
+    }
+
+    private void appendDelayedReplacementExplanations(List<String> explanations) {
+        Map<String, List<DrawContext>> contextsByBucket = parseDelayedDrawContextsByBucket();
+        for (Map.Entry<Phase, Integer> entry : parseDelayedReplacements().entrySet()) {
+            appendBucketReplacementExplanations(
+                    explanations,
+                    "PHASE:" + entry.getKey().name(),
+                    entry.getValue(),
+                    formatDelayedReplacementTimeframe("PHASE:" + entry.getKey().name()),
+                    contextsByBucket);
+        }
+        appendBucketReplacementExplanations(
+                explanations,
+                "ACTION",
+                optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0),
+                formatDelayedReplacementTimeframe("ACTION"),
+                contextsByBucket);
+        appendBucketReplacementExplanations(
+                explanations,
+                "COMBAT",
+                optionalInteger(Attributes.DELAYED_COMBAT_REPLACEMENTS, 0),
+                formatDelayedReplacementTimeframe("COMBAT"),
+                contextsByBucket);
+        appendBucketReplacementExplanations(
+                explanations,
+                "END_OF_TURN",
+                optionalInteger(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, 0),
+                formatDelayedReplacementTimeframe("END_OF_TURN"),
+                contextsByBucket);
+        appendBucketReplacementExplanations(
+                explanations,
+                "HAGAR",
+                optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0),
+                formatDelayedReplacementTimeframe("HAGAR"),
+                contextsByBucket);
+    }
+
+    private void appendBucketReplacementExplanations(
+            List<String> explanations,
+            String bucket,
+            int totalCount,
+            String timeframe,
+            Map<String, List<DrawContext>> contextsByBucket) {
+        if (totalCount <= 0) {
+            return;
+        }
+        List<DrawContext> bucketContexts = contextsByBucket.getOrDefault(bucket, List.of());
+        int matched = Math.min(totalCount, bucketContexts.size());
+        for (int i = 0; i < matched; i++) {
+            String cardName = resolveDelayedReplacementCardName(bucketContexts.get(i));
+            if (cardName != null && !cardName.isBlank()) {
+                explanations.add("-1 hand size from " + cardName + " (delayed replacement " + timeframe + ")");
+            } else {
+                explanations.add("-1 hand size from delayed replacement (" + timeframe + ")");
+            }
+        }
+        int remaining = totalCount - matched;
+        if (remaining > 0) {
+            explanations.add("-" + remaining + " hand size from "
+                    + (remaining == 1 ? "delayed replacement" : remaining + " delayed replacements")
+                    + " (" + timeframe + ")");
+        }
+    }
+
+    private Map<String, List<DrawContext>> parseDelayedDrawContextsByBucket() {
+        Map<String, List<DrawContext>> result = new LinkedHashMap<>();
+        String raw = optionalString(Attributes.DELAYED_DRAW_CONTEXTS).orElse("");
+        if (raw.isBlank()) {
+            return result;
+        }
+        for (String item : raw.split(";")) {
+            int sep = item.indexOf('=');
+            if (sep <= 0 || sep >= item.length() - 1) {
+                continue;
+            }
+            String bucket = item.substring(0, sep);
+            DrawContext.decode(item.substring(sep + 1))
+                    .ifPresent(ctx -> result.computeIfAbsent(bucket, k -> new ArrayList<>()).add(ctx));
+        }
+        return result;
+    }
+
+    private String resolveDelayedReplacementCardName(DrawContext ctx) {
+        if (ctx == null || game() == null) {
+            return null;
+        }
+        String defId = ctx.sourceCardDefId();
+        if (defId != null && !defId.isBlank() && game().cards() != null) {
+            try {
+                Card card = game().cards().byId(defId);
+                if (card != null && card.name() != null && !card.name().isBlank()) {
+                    return card.name();
+                }
+            } catch (RuntimeException ignored) {
+                // fall through to entity lookup
+            }
+        }
+        UUID cardEntityId = ctx.sourceCardId();
+        if (cardEntityId != null && game().hasView(cardEntityId)) {
+            return game().getView(cardEntityId).optionalCard().map(Card::name).orElse(null);
+        }
+        return null;
+    }
+
+    private static String formatDelayedReplacementTimeframe(String bucket) {
+        return switch (bucket) {
+            case "PHASE:UNLOCK" -> "until next unlock phase";
+            case "PHASE:MASTER" -> "until next master phase";
+            case "PHASE:MINION" -> "until next minion phase";
+            case "PHASE:INFLUENCE" -> "until next influence phase";
+            case "PHASE:DISCARD" -> "until discard phase";
+            case "ACTION" -> "until end of action";
+            case "COMBAT" -> "until end of combat";
+            case "END_OF_TURN" -> "until end of turn";
+            case "HAGAR" -> "while Hagar Stone is unlocked";
+            default -> "delayed";
+        };
     }
 
     /**

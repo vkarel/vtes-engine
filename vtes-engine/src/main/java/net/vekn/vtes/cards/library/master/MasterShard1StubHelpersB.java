@@ -1316,6 +1316,39 @@ public final class MasterShard1StubHelpersB {
      * @param id KRCG card identifier
      * @return configured {@link CardBuilder}
      */
+    private static AttributeEffect brujahDebateStrengthEffect() {
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return Attributes.STRENGTH;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                if (provider == null || host == null || provider.game() == null) {
+                    return false;
+                }
+                Game game = provider.game();
+                return isActiveInPlayPermanent(game, provider)
+                        && host.isInPlay()
+                        && !host.isAnyContested()
+                        && isVampire().test(game, host)
+                        && hasClan(Clan.BRUJAH).test(game, host);
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                int base = Conversions.toInteger(current.value());
+                return current.alter(String.valueOf(base + 1), "+1 strength from Brujah Debate");
+            }
+        };
+    }
+
     public static CardBuilder brujahDebate(String id) {
         Objects.requireNonNull(id, "Card id is null");
         String lockKey = id + ":lock";
@@ -1324,7 +1357,7 @@ public final class MasterShard1StubHelpersB {
                 .type(CardTypes.MASTER)
                 .clan(Clan.BRUJAH)
                 .poolCost(1)
-                .combatModifier(LibraryActionModifiers.brujahDebateStrength())
+                .attributeEffect(brujahDebateStrengthEffect())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .usable(allOf(canPayPool(1), controlsReadyClan(Clan.BRUJAH)))

@@ -2047,6 +2047,10 @@ public class CombatView extends View {
             }
         }
         bonus += CombatModifier.handStrikeDamageBonus(game(), this, minionId);
+        if (net.vekn.vtes.cards.library.combat.CombatShard4StubHelpers
+                .hasActiveMeiaLuaAdditionalStrike(this, minionId)) {
+            bonus += 2;
+        }
         return bonus;
     }
 
@@ -2982,6 +2986,56 @@ public class CombatView extends View {
         return optionalId(isActingMinion(Objects.requireNonNull(minionId, "minionId is null"))
                 ? Attributes.ACTING_COMMITTED_STRIKE_SOURCE
                 : Attributes.DEFENDING_COMMITTED_STRIKE_SOURCE);
+    }
+
+    /**
+     * Returns {@code true} if {@code minionId}'s strike on the current pass is already committed
+     * to a specific source or fixed strike (e.g., a maneuver-committed weapon/effect on pass 0,
+     * a restricted additional-strike weapon, or {@code Meia Lua [CEL][POT]}'s fixed additional
+     * hand strike).
+     *
+     * @param minionId acting or defending minion UUID, must not be null
+     * @return {@code true} if the strike choice is already committed
+     */
+    public boolean isStrikeCommitted(UUID minionId) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        if (strikePass() == 0 && committedStrikeSource(minionId).isPresent()) {
+            return true;
+        }
+        if (strikePass() > 0) {
+            boolean hasRestrictedWeapon = optionalId(isActingMinion(minionId)
+                    ? Attributes.ACTING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON
+                    : Attributes.DEFENDING_RESTRICTED_ADDITIONAL_STRIKE_WEAPON).isPresent();
+            if (hasRestrictedWeapon) {
+                return true;
+            }
+            if (net.vekn.vtes.cards.library.combat.CombatShard4StubHelpers
+                    .hasActiveMeiaLuaAdditionalStrike(this, minionId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Computes the preview damage value for a legal {@link StrikeCandidate} when applicable
+     * (currently plain {@link StrikeKind#HAND_STRIKE}, including {@link #effectiveStrength(UUID)},
+     * {@link #handStrikeDamageBonus(UUID)}, and active {@code Meia Lua [CEL][POT]} +2 bonus),
+     * or {@code null} for strikes whose damage is defined elsewhere.
+     *
+     * @param minionId  combatant minion UUID, must not be null
+     * @param candidate legal strike candidate, must not be null
+     * @return preview damage amount, or {@code null} when not applicable
+     */
+    public Integer previewStrikeDamage(UUID minionId, StrikeCandidate candidate) {
+        Objects.requireNonNull(minionId, "minionId is null");
+        Objects.requireNonNull(candidate, "candidate is null");
+        if (candidate.kind() == StrikeKind.HAND_STRIKE
+                && candidate.strikeDefinitionId() == null
+                && candidate.sourceCardId() == null) {
+            return Math.max(0, effectiveStrength(minionId) + handStrikeDamageBonus(minionId));
+        }
+        return null;
     }
 
     /**

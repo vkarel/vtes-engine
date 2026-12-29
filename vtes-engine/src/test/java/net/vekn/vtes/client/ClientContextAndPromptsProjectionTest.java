@@ -11,6 +11,7 @@ import net.vekn.vtes.messages.*;
 import net.vekn.vtes.model.Entity;
 import net.vekn.vtes.utils.EntityUtils;
 import net.vekn.vtes.views.Attributes;
+import net.vekn.vtes.views.CombatView;
 import net.vekn.vtes.views.PlayerView;
 import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
@@ -842,5 +843,112 @@ class ClientContextAndPromptsProjectionTest {
         assertThat(afterModSnap.action().effects()).hasSize(1);
         assertThat(afterModSnap.action().effects().get(0).effectLevel()).isEqualTo(Attributes.EFFECT_LEVEL_SUPERIOR);
         assertThat(afterModSnap.action().effects().get(0).disciplines()).containsExactly("DOM");
+        assertThat(afterModSnap.action().bleedAmount()).isEqualTo(6); // 1 base + 2 Govern [dom] + 3 Conditioning [DOM]
+        assertThat(afterModSnap.action().bleedAmountExplanations())
+                .isNotNull()
+                .anyMatch(e -> e.contains("Base bleed: 1"))
+                .anyMatch(e -> e.contains("Govern") || e.contains("+2"))
+                .anyMatch(e -> e.contains("Conditioning"));
+    }
+
+    @Test
+    void shouldProjectCommittedStrikeAndPreviewDamageForMagnumAndMeiaLua() {
+        Table t = createTable();
+        View actor = addMinion(t.game(), t.alice(), "201557", 6);
+        actor.set(net.vekn.vtes.cards.Disciplines.CELERITY, DisciplineLevel.SUPERIOR);
+        actor.set(net.vekn.vtes.cards.Disciplines.POTENCE, DisciplineLevel.SUPERIOR);
+        actor.set(Attributes.STRENGTH, 3);
+        View defender = addMinion(t.game(), t.bob(), "200012", 6);
+
+        // 1. .44 Magnum maneuver -> CHOOSE_STRIKES projects strikeCommitted=true with sole WEAPON_STRIKE
+        Entity magnumE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "100001")
+                .attribute(Attributes.REGION, Region.IN_PLAY)
+                .build();
+        t.game().registerEntity(magnumE);
+        View magnum = t.game().getView(magnumE.id());
+        actor.attachView(magnum);
+        t.alice().reconcile();
+        CombatView combat1 = CombatView.createStandalone(t.game(), actor.id(), defender.id());
+        t.game().reconcile();
+        // Advance BEFORE_RANGE -> DETERMINE_RANGE
+        while (combat1.step() != CombatStep.DETERMINE_RANGE) {
+            combat1.passImpulse(combat1.impulsePlayerId().orElseThrow());
+        }
+        combat1.declareManeuver(t.alice().id(), magnum.id(), "100001:maneuver", CombatRange.LONG);
+        while (combat1.step() != CombatStep.CHOOSE_STRIKES) {
+            combat1.passImpulse(combat1.impulsePlayerId().orElseThrow());
+        }
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+        ClientGameUpdate magnumPromptUpdate = serializer.project(
+                t.game(), t.alice(), ClientSerializationMode.ALL);
+        ClientCombatPrompt magnumPrompt = magnumPromptUpdate.prompts().combatPrompt();
+        assertThat(magnumPrompt.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
+        assertThat(magnumPrompt.strikeCommitted()).isTrue();
+        assertThat(magnumPrompt.strikeOptions()).hasSize(1);
+        assertThat(magnumPrompt.strikeOptions().get(0).kind()).isEqualTo(StrikeKind.WEAPON_STRIKE);
+        assertThat(magnumPrompt.strikeOptions().get(0).weaponCardId()).isEqualTo(magnum.id());
+
+        // End combat1 cleanly and detach magnum
+        combat1.enterEndOfCombat();
+        combat1.passImpulse(t.alice().id());
+        combat1.passImpulse(t.bob().id());
+        drain(t.game());
+        actor.detachView(magnum);
+        magnum.moveTo(Region.ASH_HEAP);
+
+        // 2. Meia Lua [CEL][POT] -> additional strike pass projects strikeCommitted=true & hand strike damage=5 (3+2)
+        View meiaLua = addHandCard(t.game(), t.alice(), "102385", 0);
+        Entity libE = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, t.alice().id())
+                .attribute(Attributes.CONTROLLER, t.alice().id())
+                .attribute(Attributes.CARD_ID, "100199")
+                .attribute(Attributes.REGION, Region.LIBRARY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+        t.game().registerEntity(libE);
+        t.alice().reconcile();
+        CombatView combat2 = CombatView.createStandalone(t.game(), actor.id(), defender.id());
+        t.game().reconcile();
+        combat2.passImpulse(t.alice().id());
+        combat2.passImpulse(t.bob().id()); // -> DETERMINE_RANGE
+        combat2.passImpulse(t.alice().id());
+        combat2.passImpulse(t.bob().id()); // -> BEFORE_STRIKES
+        combat2.passImpulse(t.alice().id());
+        combat2.passImpulse(t.bob().id()); // -> CHOOSE_STRIKES
+
+        // Alice plays Meia Lua [CEL][POT] (index 2 -> 102385_3)
+        t.game().input().receive(t.aliceExt(), ChooseGameAction.builder()
+                .gameId(t.game().id())
+                .playerId(t.alice().id())
+                .actionId("102385_3")
+                .subjectId(actor.id())
+                .providerId(meiaLua.id())
+                .build());
+        passAllCancelPriority(t.game());
+
+        // Bob chooses plain hand strike -> pass 0 resolves (dodged) -> GAIN_ADDITIONAL_STRIKE
+        combat2.chooseStrike(t.bob().id(), StrikeKind.HAND_STRIKE, null, null, null, false, false);
+        assertThat(combat2.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        assertThat(combat2.additionalStrikes(actor.id())).isEqualTo(1);
+
+        // Pass GAIN_ADDITIONAL_STRIKE -> CHOOSE_STRIKES pass 1
+        combat2.passImpulse(t.alice().id());
+        combat2.passImpulse(t.bob().id());
+        assertThat(combat2.step()).isEqualTo(CombatStep.CHOOSE_STRIKES);
+        assertThat(combat2.strikePass()).isEqualTo(1);
+
+        ClientGameUpdate meiaLuaPromptUpdate = serializer.project(
+                t.game(), t.alice(), ClientSerializationMode.ALL);
+        ClientCombatPrompt meiaLuaPrompt = meiaLuaPromptUpdate.prompts().combatPrompt();
+        assertThat(meiaLuaPrompt.strikeCommitted()).isTrue();
+        assertThat(meiaLuaPrompt.strikeOptions()).hasSize(1);
+        assertThat(meiaLuaPrompt.strikeOptions().get(0).kind()).isEqualTo(StrikeKind.HAND_STRIKE);
+        assertThat(meiaLuaPrompt.strikeOptions().get(0).damage()).isEqualTo(5);
     }
 }

@@ -783,8 +783,9 @@ public final class CombatShard4StubHelpers {
     // -------------------------------------------------------------------------
 
     /**
-     * Enforces {@code Meia Lua [CEL][POT]}'s ({@code 102385}) hand-strike restriction on the
-     * limited additional strike granted by this card.
+     * Enforces {@code Meia Lua [CEL][POT]}'s ({@code 102385}) fixed hand-strike restriction on the
+     * limited additional strike granted by this card (only plain {@link StrikeKind#HAND_STRIKE} or
+     * {@link StrikeKind#NONE} is permitted; combat strike cards cannot replace it).
      *
      * @param combat    active combat view
      * @param eff       attached {@code Meia Lua [CEL][POT]} combat effect view
@@ -799,16 +800,38 @@ public final class CombatShard4StubHelpers {
                 || !eff.subjectId().map(striker.id()::equals).orElse(false)) {
             return Optional.empty();
         }
-        if (candidate.kind() != StrikeKind.HAND_STRIKE && candidate.kind() != StrikeKind.NONE) {
+        boolean plainHandStrike = candidate.kind() == StrikeKind.HAND_STRIKE
+                && candidate.strikeDefinitionId() == null
+                && candidate.sourceCardId() == null;
+        if (!plainHandStrike && candidate.kind() != StrikeKind.NONE) {
             return Optional.of("Meia Lua [CEL][POT] additional strike must be a hand strike");
         }
         return Optional.empty();
     }
 
     /**
-     * Applies {@code Meia Lua [CEL][POT]}'s ({@code 102385}) {@code +2} hand-strike damage bonus
-     * on the additional strike pass during {@code onDamageQueued} (working for both First Strike
-     * and normal additional strikes).
+     * Returns {@code true} if {@code minionId} is currently resolving the fixed additional hand
+     * strike (+2 damage) granted by {@code Meia Lua [CEL][POT]} ({@code 102385}).
+     *
+     * @param combat   active combat view, may be null
+     * @param minionId combatant minion UUID, may be null
+     * @return {@code true} when {@code Meia Lua [CEL][POT]}'s additional hand strike is active
+     */
+    public static boolean hasActiveMeiaLuaAdditionalStrike(CombatView combat, UUID minionId) {
+        if (combat == null || minionId == null || combat.strikePass() <= 0) {
+            return false;
+        }
+        return combat.attachedEffects().stream()
+                .anyMatch(eff -> "102385:sup".equals(eff.definition().id())
+                        && !eff.isUsedInCombatRound("meia_lua_add_used")
+                        && eff.subjectId().map(minionId::equals).orElse(false));
+    }
+
+    /**
+     * Marks {@code Meia Lua [CEL][POT]}'s ({@code 102385}) additional hand-strike bonus as spent
+     * once its additional strike resolves during {@code onDamageQueued}. The {@code +2} hand-strike
+     * damage bonus itself is applied upfront via {@link CombatView#handStrikeDamageBonus(UUID)} so
+     * the queued {@link DamagePacket}, combat log, and strike preview all reflect the full amount.
      *
      * @param combat active combat view
      * @param eff    attached {@code Meia Lua [CEL][POT]} combat effect view
@@ -821,17 +844,16 @@ public final class CombatShard4StubHelpers {
         if (selfId == null) {
             return;
         }
-        boolean boosted = false;
-        for (DamagePacket pkt : List.copyOf(combat.pendingDamagePackets())) {
-            if (selfId.equals(pkt.sourceEntityId())
-                    && pkt.sourceKind() == DamageSourceKind.MINION
-                    && pkt.fromHandStrike()
-                    && pkt.initialAmount() > 0) {
-                combat.updateDamagePacket(pkt.withInitialAmount(pkt.initialAmount() + 2));
-                boosted = true;
-            }
-        }
-        if (boosted) {
+        boolean queuedHandStrike = combat.pendingDamagePackets().stream()
+                .anyMatch(pkt -> selfId.equals(pkt.sourceEntityId())
+                        && pkt.sourceKind() == DamageSourceKind.MINION
+                        && pkt.fromHandStrike()
+                        && pkt.initialAmount() > 0);
+        boolean waitingForNormalAfterOppFirstStrike = !queuedHandStrike
+                && combat.declaredStrike(selfId).map(s -> !s.firstStrike()).orElse(false)
+                && combat.declaredStrike(combat.opposingMinionId(selfId))
+                        .map(DeclaredStrike::firstStrike).orElse(false);
+        if (queuedHandStrike || !waitingForNormalAfterOppFirstStrike) {
             eff.markUsedInCombatRound("meia_lua_add_used");
         }
     }

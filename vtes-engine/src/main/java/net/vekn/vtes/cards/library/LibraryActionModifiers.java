@@ -550,49 +550,11 @@ public final class LibraryActionModifiers {
     // Combat Modifiers
     // =========================================================================
 
-    public static CombatModifier heroicMightStrength() {
-        return new CombatModifier() {
-            @Override
-            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
-                if (!isAttachedTo(source, minion)) {
-                    return 0;
-                }
-                boolean sup = Attributes.EFFECT_LEVEL_SUPERIOR.equals(
-                        source.optionalString(Attributes.EFFECT_LEVEL).orElse(null));
-                return sup ? 2 : 1;
-            }
-        };
-    }
-
     public static CombatModifier ecstaticAgonyStrength() {
         return new CombatModifier() {
             @Override
             public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
                 return isAttachedTo(source, minion) ? combat.damageInflictedPrevRound(minion.id()) : 0;
-            }
-        };
-    }
-
-    public static CombatModifier gangrelRevelStrength() {
-        return new CombatModifier() {
-            @Override
-            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
-                return CardRequirements.hasClan(Clan.GANGREL).test(game, minion)
-                        && Objects.equals(minion.controllerId(), source.controllerId())
-                        ? 1
-                        : 0;
-            }
-        };
-    }
-
-    public static CombatModifier brujahDebateStrength() {
-        return new CombatModifier() {
-            @Override
-            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
-                return CardRequirements.isVampire().test(game, minion)
-                        && CardRequirements.hasClan(Clan.BRUJAH).test(game, minion)
-                        ? 1
-                        : 0;
             }
         };
     }

@@ -993,7 +993,12 @@ class ClientStateSerializerTest {
         Table t = createTable();
         ClientStateSerializer serializer = ClientStateSerializer.create();
 
-        // Delayed replacement + temporary hand-size bonus reflected on effective handSize explanations
+        // Delayed replacements (card-backed + fallback) + temporary hand-size bonus reflected on effective handSize explanations
+        t.alice().addDelayedReplacement(
+                Phase.UNLOCK,
+                net.vekn.vtes.effects.DrawContext.cardPlayReplacement(null, "102137", null, null, false));
+        t.alice().addDelayedActionReplacement(
+                net.vekn.vtes.effects.DrawContext.cardPlayReplacement(null, "100617", null, null, true));
         t.alice().addDelayedReplacement(Phase.DISCARD);
         t.alice().set(Attributes.TEMP_HAND_SIZE_EOT, 1);
 
@@ -1009,10 +1014,12 @@ class ClientStateSerializerTest {
         ClientPlayer aliceDto = playerById(update.players(), t.alice().id());
 
         ClientValue handSizeVal = aliceDto.evaluatedAttributes().get(Attributes.HAND_SIZE);
-        assertThat(handSizeVal.value()).isEqualTo("8"); // 7 + 1 (Nana Buruku) + 1 (EOT) - 1 (delayed)
+        assertThat(handSizeVal.value()).isEqualTo("6"); // 7 + 1 (Nana Buruku) + 1 (EOT) - 3 (delayed)
         assertThat(handSizeVal.explanations())
                 .anyMatch(e -> e.contains("+1 hand size until end of turn"))
-                .anyMatch(e -> e.contains("-1 from 1 delayed card replacement"));
+                .contains("-1 hand size from Wake with Evening's Freshness (delayed replacement until next unlock phase)")
+                .contains("-1 hand size from Elder Impersonation (delayed replacement until end of action)")
+                .contains("-1 hand size from delayed replacement (until discard phase)");
 
         ClientValue masterVal = aliceDto.evaluatedAttributes().get(Attributes.MASTER_ACTIONS);
         assertThat(masterVal.value()).isEqualTo("1");
@@ -1132,6 +1139,47 @@ class ClientStateSerializerTest {
                 t.game(), t.alice().id(), ClientSerializationMode.ALL);
         assertThat(closedUpdate.action()).isNull();
         assertThat(closedUpdate.prompts() == null ? null : closedUpdate.prompts().actionPrompt()).isNull();
+    }
+
+    @Test
+    void shouldRefreshInPlayMinionStrengthInDirtyDeltaWhenGlobalEffectCardEntersAndLeavesPlay() {
+        Table t = createTable();
+        View aliceVamp = addMinion(t.game(), t.alice(), "200881", Region.READY, 4);
+        View bobVamp = addMinion(t.game(), t.bob(), "200012", Region.READY, 4);
+        View esprit = addCard(t.game(), t.alice(), "100663", Region.HAND, 0);
+        t.game().reconcile();
+        t.game().clearDirty();
+
+        ClientStateSerializer serializer = ClientStateSerializer.create();
+
+        // Moving Esprit de Corps into play (without touching aliceVamp directly) refreshes aliceVamp in DIRTY delta
+        esprit.moveTo(Region.IN_PLAY);
+        t.alice().reconcile();
+
+        ClientGameUpdate enterDeltaForBob = serializer.project(
+                t.game(), t.bob().id(), ClientSerializationMode.DIRTY);
+        ClientEntity aliceDtoOnEnter = mapById(enterDeltaForBob.entities()).get(aliceVamp.id());
+        assertThat(aliceDtoOnEnter).isNotNull();
+        assertThat(aliceDtoOnEnter.evaluatedAttributes().get(Attributes.STRENGTH).value()).isEqualTo("2");
+        assertThat(aliceDtoOnEnter.evaluatedAttributes().get(Attributes.STRENGTH).explanations())
+                .contains("+1 strength from Esprit de Corps");
+        ClientEntity bobDtoOnEnter = mapById(enterDeltaForBob.entities()).get(bobVamp.id());
+        assertThat(bobDtoOnEnter).isNotNull();
+        assertThat(bobDtoOnEnter.evaluatedAttributes().get(Attributes.STRENGTH).value()).isEqualTo("1");
+
+        t.game().clearDirty();
+
+        // Burning Esprit de Corps to ASH_HEAP refreshes aliceVamp back to 1 in DIRTY delta
+        esprit.moveTo(Region.ASH_HEAP);
+        t.alice().reconcile();
+
+        ClientGameUpdate leaveDeltaForBob = serializer.project(
+                t.game(), t.bob().id(), ClientSerializationMode.DIRTY);
+        ClientEntity aliceDtoOnLeave = mapById(leaveDeltaForBob.entities()).get(aliceVamp.id());
+        assertThat(aliceDtoOnLeave).isNotNull();
+        assertThat(aliceDtoOnLeave.evaluatedAttributes().get(Attributes.STRENGTH).value()).isEqualTo("1");
+        assertThat(aliceDtoOnLeave.evaluatedAttributes().get(Attributes.STRENGTH).explanations())
+                .doesNotContain("+1 strength from Esprit de Corps");
     }
 
     private static Map<UUID, ClientEntity> mapById(List<ClientEntity> entities) {

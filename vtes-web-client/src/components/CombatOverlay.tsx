@@ -16,6 +16,7 @@ import type {
   KrcgCard,
 } from '../types/protocol';
 import { splitLabelDisciplineTokens } from './ActionLogTree';
+import { resolveCommittedCombatCommand } from './autoPassUtils';
 import {
   buildCombatantActions,
   buildCombatantEffects,
@@ -81,6 +82,8 @@ export function CombatOverlay({
   const dispatch = useAppDispatch();
   const game = useAppSelector((state) => state.game.game);
   const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
+  const isSpectator = useAppSelector((state) => state.game.isSpectator);
+  const prompts = useAppSelector((state) => state.game.prompts);
   const playersById = useAppSelector((state) => state.game.playersById);
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
@@ -93,6 +96,19 @@ export function CombatOverlay({
   };
 
   const gameId = game?.id ?? null;
+  const viewer = viewerPlayerId ? (playersById[viewerPlayerId] ?? null) : null;
+  const suppressCommittedPrompt = Boolean(
+    resolveCommittedCombatCommand({
+      gameId,
+      viewerPlayerId,
+      isSpectator,
+      viewer,
+      entitiesById,
+      combat,
+      prompts,
+    }),
+  );
+  const visibleCombatPrompt = suppressCommittedPrompt ? null : combatPrompt;
   const actingPlayerName = resolvePlayerName(combat.actingPlayerId, playersById);
   const defendingPlayerName = resolvePlayerName(combat.defendingPlayerId, playersById);
   const actingMinion = resolveEntityCard(combat.actingMinionId, entitiesById, cardsById);
@@ -126,7 +142,7 @@ export function CombatOverlay({
     gameId,
     viewerPlayerId,
     combat,
-    combatPrompt,
+    combatPrompt: visibleCombatPrompt,
     entitiesById,
     cardsById,
     t,
@@ -136,7 +152,7 @@ export function CombatOverlay({
     gameId,
     viewerPlayerId,
     combat,
-    combatPrompt,
+    combatPrompt: visibleCombatPrompt,
     entitiesById,
     cardsById,
     t,
@@ -447,7 +463,7 @@ export function CombatOverlay({
               {t('contextOverlay.impulse', { name: impulsePlayerName })}
             </span>
           )}
-          {combatPrompt?.canPassImpulse && gameId && viewerPlayerId && (
+          {visibleCombatPrompt?.canPassImpulse && gameId && viewerPlayerId && (
             <button
               type="button"
               className="combat-pass-btn"

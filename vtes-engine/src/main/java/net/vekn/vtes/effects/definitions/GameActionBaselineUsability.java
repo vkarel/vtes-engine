@@ -665,6 +665,15 @@ final class GameActionBaselineUsability {
             } else if (combatEffectDef.additionalStrikes() > 0) {
                 base = base.and(CardRequirements.canGainAdditionalStrike());
             }
+            // [LSJ 20001206]: Wait until pending additional strikes are resolved before gaining
+            // further additional strikes during GAIN_ADDITIONAL_STRIKE.
+            if (combatEffectDef.limitedAdditionalStrike() || combatEffectDef.additionalStrikes() > 0) {
+                base = base.and((game, subject) -> game == null || subject == null
+                        || game.view().currentCombat()
+                        .map(c -> c.step() != CombatStep.GAIN_ADDITIONAL_STRIKE
+                                || c.additionalStrikes(subject.id()) == 0)
+                        .orElse(true));
+            }
             if (hasDamageResolutionOnlyPrevention(combatEffectDef)) {
                 base = base.and(combatDamagePreventionUsability(config, combatEffectDef));
             }

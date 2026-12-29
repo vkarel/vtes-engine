@@ -265,8 +265,12 @@ class V5BrujahTest {
         assertThat(heroic.isInPlay()).isTrue();
         assertThat(brujah.attachedViews()).contains(heroic);
         assertThat(brujah.blood()).isEqualTo(3);
+        // Outside combat: +2 strength at superior is visible on the minion's STRENGTH attribute
+        var brujahStr = brujah.integerValue(Attributes.STRENGTH, 1);
+        assertThat(brujahStr.value()).isEqualTo(3);
+        assertThat(brujahStr.descriptions()).contains("+2 strength from Heroic Might");
 
-        // Combat: +2 strength at superior and can strike: burn equipment
+        // Combat: +2 strength at superior (no double counting) and can strike: burn equipment
         brujah.set(Attributes.LOCKED, false);
         CombatView combat = t.bleedAndBlock(t.alice(), brujah, t.bob(), opp);
         assertThat(combat.effectiveStrength(brujah.id())).isEqualTo(3);
@@ -278,9 +282,10 @@ class V5BrujahTest {
                 .finishCombat();
         assertThat(eq.region()).isEqualTo(Region.ASH_HEAP);
 
-        // Entering torpor burns Heroic Might
+        // Entering torpor burns Heroic Might and removes its strength bonus
         t.pushAndHandle(Events.changeMinionRegion(brujah.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));
         assertThat(heroic.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(brujah.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(1);
     }
 
     @Test

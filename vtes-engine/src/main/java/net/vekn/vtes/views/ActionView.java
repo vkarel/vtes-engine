@@ -1933,6 +1933,125 @@ public class ActionView extends View {
     }
 
     /**
+     * Collects read-only explanation lines detailing how {@link #bleedAmount()} was calculated,
+     * starting from the acting minion's base bleed and listing every active permanent, action
+     * card, modifier, reaction, and special cap contributing to the total.
+     *
+     * @return immutable list of bleed calculation explanation lines
+     */
+    public List<String> bleedAmountExplanations() {
+        View actor = actingMinion();
+        List<String> explanations = new ArrayList<>();
+
+        String rawActorBase = actor.getEntity().get(Attributes.BLEED_AMOUNT);
+        int printedBase = 1;
+        if (rawActorBase != null && !rawActorBase.isBlank()) {
+            try {
+                printedBase = Integer.parseInt(rawActorBase.trim());
+            } catch (NumberFormatException ignored) {
+                printedBase = 1;
+            }
+        }
+        explanations.add("Base bleed: " + printedBase);
+
+        Value<Integer> actorBleedVal = actor.integerValue(Attributes.BLEED_AMOUNT, 1);
+        for (String desc : actorBleedVal.descriptions()) {
+            if (desc != null && !desc.isBlank()
+                    && !"Default value".equalsIgnoreCase(desc.trim())
+                    && !"Entity attribute".equalsIgnoreCase(desc.trim())) {
+                explanations.add(desc.trim());
+            }
+        }
+
+        String rawActionBonus = getEntity().get(Attributes.BLEED_AMOUNT);
+        if (rawActionBonus != null && !rawActionBonus.isBlank()) {
+            try {
+                int actionBonus = Integer.parseInt(rawActionBonus.trim());
+                if (actionBonus != 0) {
+                    String actionSourceName = sourceCard()
+                            .flatMap(View::optionalCard)
+                            .map(Card::name)
+                            .or(() -> optionalCard().map(Card::name))
+                            .orElse("action");
+                    explanations.add((actionBonus > 0 ? "+" : "") + actionBonus
+                            + " bleed from " + actionSourceName);
+                }
+            } catch (NumberFormatException ignored) {
+                // ignore non-numeric attribute
+            }
+        }
+
+        Value<Integer> actionDeltaVal = integerValue(Attributes.BLEED_AMOUNT, 0);
+        for (String desc : actionDeltaVal.descriptions()) {
+            if (desc != null && !desc.isBlank()
+                    && !"Default value".equalsIgnoreCase(desc.trim())
+                    && !"Entity attribute".equalsIgnoreCase(desc.trim())) {
+                explanations.add(desc.trim());
+            }
+        }
+
+        PlayerView target = targetPlayer()
+                .or(() -> effectiveTargetPlayerId()
+                        .flatMap(id -> findPlayerView(game(), id)))
+                .orElse(null);
+
+        for (ActionEffectView eff : attachedEffects()) {
+            if ("100974:sup".equals(eff.actionEffectDefinitionId())) {
+                int invBonus = target != null ? target.ashHeap().size() / 10 : 0;
+                if (invBonus != 0) {
+                    explanations.add((invBonus > 0 ? "+" : "") + invBonus + " bleed from Inevitability of the Void");
+                }
+                continue;
+            }
+            String raw = eff.getEntity().get(Attributes.BLEED_AMOUNT);
+            if (raw != null && !raw.isBlank()) {
+                try {
+                    int val = Integer.parseInt(raw.trim());
+                    if (val != 0) {
+                        String sourceName = eff.optionalId(Attributes.SOURCE_CARD)
+                                .map(id -> game().getView(id))
+                                .flatMap(View::optionalCard)
+                                .map(Card::name)
+                                .or(() -> eff.optionalCard().map(Card::name))
+                                .orElse("action effect");
+                        explanations.add((val > 0 ? "+" : "") + val + " bleed from " + sourceName);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // ignore non-numeric attribute
+                }
+            }
+        }
+
+        int unholyBonus = unholyPenanceBleedBonus(actor, target);
+        if (unholyBonus != 0) {
+            explanations.add((unholyBonus > 0 ? "+" : "") + unholyBonus + " bleed from Unholy Penance");
+        }
+
+        explanations.addAll(ActionModifier.bleedDeltaExplanations(game(), this, actor, target));
+
+        int hexapedBonus = hexapedLinkBonus(actor);
+        if (hexapedBonus != 0) {
+            explanations.add((hexapedBonus > 0 ? "+" : "") + hexapedBonus + " bleed from Hexaped");
+        }
+
+        int cameraPhoneDeduction = net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                .isCameraPhoneBleedAction(this)
+                ? net.vekn.vtes.cards.library.equipment.EquipmentShard1StubHelpersAtoC
+                .excludedOtherEquipmentBleedBonus(game(), this, actor)
+                : 0;
+        if (cameraPhoneDeduction > 0) {
+            explanations.add("-" + cameraPhoneDeduction
+                    + " bleed (Camera Phone excludes other equipment bleed bonuses)");
+        }
+
+        if (optionalBoolean(Attributes.CONTINGENCY_PLANNING_BLEED_CAP, false)) {
+            explanations.add("Capped at 1 bleed (Contingency Planning)");
+        }
+
+        return List.copyOf(explanations);
+    }
+
+    /**
      * Computes the live hunt blood gain amount by combining the acting minion's
      * evaluated hunt
      * amount (default {@code 1}) with active action-level hunt modifiers, floored

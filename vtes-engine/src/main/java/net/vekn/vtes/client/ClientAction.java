@@ -40,6 +40,7 @@ import java.util.*;
  * @param arguments               serialized declared action arguments, or {@code null} when empty
  * @param effects                 attached modifier and reaction effects in play order
  * @param disciplines             optional chosen discipline codes for the played action card (e.g. {@code ["dom"]} or {@code ["DOM"]})
+ * @param bleedAmountExplanations optional breakdown lines explaining how {@code bleedAmount} was calculated during a bleed action
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record ClientAction(
@@ -71,7 +72,8 @@ public record ClientAction(
         int huntAmount,
         Map<String, String> arguments,
         List<ClientActionEffect> effects,
-        List<String> disciplines) {
+        List<String> disciplines,
+        List<String> bleedAmountExplanations) {
 
     /**
      * Constructs a {@link ClientAction}, validating mandatory identity fields and defensively
@@ -93,6 +95,9 @@ public record ClientAction(
         effects = effects != null ? List.copyOf(effects) : List.of();
         disciplines = disciplines != null && !disciplines.isEmpty()
                 ? List.copyOf(disciplines)
+                : null;
+        bleedAmountExplanations = bleedAmountExplanations != null && !bleedAmountExplanations.isEmpty()
+                ? List.copyOf(bleedAmountExplanations)
                 : null;
     }
 
@@ -162,6 +167,47 @@ public record ClientAction(
                 targetCardId, blockingMinionId, currentBlockingPlayerId, blockAttempt,
                 blockingOrder, declinedBlockPlayerIds, attemptedBlockerIds, impulsePlayerId,
                 consecutivePasses, stealth, intercept, bleedAmount, huntAmount, arguments, effects,
-                null);
+                null, null);
+    }
+
+    /**
+     * Convenience constructor omitting optional bleed explanation lines.
+     */
+    public ClientAction(
+            UUID id,
+            String actionDefinitionId,
+            ActionKind actionKind,
+            ActionState state,
+            ActionOutcome outcome,
+            UUID actingMinionId,
+            UUID actingPlayerId,
+            String cardId,
+            UUID sourceCardId,
+            String effectLevel,
+            boolean directed,
+            UUID targetPlayerId,
+            UUID targetMinionId,
+            UUID targetCardId,
+            UUID blockingMinionId,
+            UUID currentBlockingPlayerId,
+            int blockAttempt,
+            List<UUID> blockingOrder,
+            List<UUID> declinedBlockPlayerIds,
+            List<UUID> attemptedBlockerIds,
+            UUID impulsePlayerId,
+            int consecutivePasses,
+            int stealth,
+            int intercept,
+            int bleedAmount,
+            int huntAmount,
+            Map<String, String> arguments,
+            List<ClientActionEffect> effects,
+            List<String> disciplines) {
+        this(id, actionDefinitionId, actionKind, state, outcome, actingMinionId, actingPlayerId,
+                cardId, sourceCardId, effectLevel, directed, targetPlayerId, targetMinionId,
+                targetCardId, blockingMinionId, currentBlockingPlayerId, blockAttempt,
+                blockingOrder, declinedBlockPlayerIds, attemptedBlockerIds, impulsePlayerId,
+                consecutivePasses, stealth, intercept, bleedAmount, huntAmount, arguments, effects,
+                disciplines, null);
     }
 }

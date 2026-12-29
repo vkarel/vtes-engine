@@ -971,6 +971,59 @@ public interface ActionModifier {
     }
 
     /**
+     * Collects read-only explanation lines for each non-zero passive bleed delta contributed by
+     * {@link #bleedDelta(Game, ActionView, View, PlayerView)}.
+     *
+     * @param game         current game instance, must not be null
+     * @param action       ongoing action view, must not be null
+     * @param actingMinion acting minion view, must not be null
+     * @param targetPlayer target Methuselah view, may be null
+     * @return immutable list of human-readable bleed modifier explanation lines
+     */
+    static List<String> bleedDeltaExplanations(
+            Game game, ActionView action, View actingMinion, PlayerView targetPlayer) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(action, "action is null");
+        Objects.requireNonNull(actingMinion, "actingMinion is null");
+        if (targetPlayer == null) {
+            return List.of();
+        }
+        List<String> explanations = new ArrayList<>();
+        for (View source : game.views().toList()) {
+            if (!isActiveModifierSource(game, source)) {
+                continue;
+            }
+            int sourceTotal = 0;
+            for (ActionModifier mod : modifiersOf(source)) {
+                sourceTotal += mod.bleedDelta(game, action, source, actingMinion, targetPlayer);
+            }
+            if (sourceTotal != 0) {
+                String name = source.optionalCard().map(Card::name).orElse("card effect");
+                explanations.add((sourceTotal > 0 ? "+" : "") + sourceTotal + " bleed from " + name);
+            }
+        }
+        View actionSource = action.sourceCard().orElse(null);
+        if (actionSource != null) {
+            int sourceTotal = 0;
+            for (ActionModifier mod : actionCardModifiers(game, action, actionSource)) {
+                sourceTotal += mod.bleedDelta(game, action, actionSource, actingMinion, targetPlayer);
+            }
+            if (sourceTotal != 0) {
+                String name = actionSource.optionalCard().map(Card::name).orElse("action card");
+                explanations.add((sourceTotal > 0 ? "+" : "") + sourceTotal + " bleed from " + name);
+            }
+        }
+        if (CardRequirements.isVampire().test(game, actingMinion)
+                && CardRequirements.hasClan(Clan.TOREADOR).test(game, actingMinion)) {
+            int annabelle = game.view().optionalInteger(CryptCardsAmToAz.ANNABELLE_TOREADOR_BLEED_TURN, 0);
+            if (annabelle != 0) {
+                explanations.add((annabelle > 0 ? "+" : "") + annabelle + " bleed from Annabelle Triabell");
+            }
+        }
+        return List.copyOf(explanations);
+    }
+
+    /**
      * Sums passive stealth deltas for {@code actingMinion} performing {@code action} from all
      * active uncontested in-play {@link ActionModifier}s.
      *

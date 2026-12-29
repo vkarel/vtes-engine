@@ -189,8 +189,8 @@ class AdditionalStrikeRulesTest {
         assertActionNotUsable(t, quickness, "101532", torque);
         assertActionNotUsable(t, torque, "201820:additional_strike", torque);
 
-        // Unrestricted Quickness [CEL] IS STILL USABLE because it does not count against the limit!
-        assertActionUsable(t, quickness, "101532_2", torque);
+        // [LSJ 20001206]: Cannot gain further additional strikes while Blur's 2 strikes are still pending
+        assertActionNotUsable(t, quickness, "101532_2", torque);
 
         // Advancing to pass 1 CHOOSE_STRIKES (1 of Blur's 2 strikes consumed -> 1 remaining):
         // Dust Up [cel] MUST NOT be usable after Blur already used the limited additional-strike slot,
@@ -200,11 +200,23 @@ class AdditionalStrikeRulesTest {
         assertThat(combat.additionalStrikes(torque.id())).isEqualTo(1);
         assertActionNotUsable(t, dustUp, "100597_2", torque);
         assertActionUsable(t, dustUp, "100597_3", torque);
+
+        // Resolve both Blur additional strikes -> back in GAIN_ADDITIONAL_STRIKE with 0 pending ->
+        // unrestricted Quickness [CEL] IS NOW USABLE (while limited cards remain blocked)!
+        t.chooseStrike(t.alice(), StrikeKind.HAND_STRIKE)
+                .passCombatStep() // DAMAGE_RESOLUTION -> GAIN_ADDITIONAL_STRIKE (1 remaining)
+                .passCombatStep() // -> CHOOSE_STRIKES pass 2 (0 remaining)
+                .chooseStrike(t.alice(), StrikeKind.HAND_STRIKE)
+                .passCombatStep(); // DAMAGE_RESOLUTION -> GAIN_ADDITIONAL_STRIKE (0 remaining)
+        assertThat(combat.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
+        assertThat(combat.additionalStrikes(torque.id())).isZero();
+        assertActionNotUsable(t, blur2, "100227", torque);
+        assertActionUsable(t, quickness, "101532_2", torque);
     }
 
     @Test
     void unrestrictedAdditionalStrikesStackWithLimitedInEitherOrder() {
-        // Order A: Quickness [CEL] (unrestricted) FIRST, then Blur [cel] (limited)
+        // Order A: Quickness [CEL] (unrestricted) FIRST -> resolve strike -> Blur [cel] (limited)
         CardTestHarness t1 = CardTestHarness.twoPlayer();
         CardView v1 = t1.spawnVampire(t1.alice(), TORQUE, 7);
         CardView o1 = t1.spawnVampire(t1.bob(), OPPONENT, 6);
@@ -217,12 +229,18 @@ class AdditionalStrikeRulesTest {
         assertThat(c1.limitedAdditionalStrikeUsed(v1.id())).isFalse();
         assertThat(c1.canGainLimitedAdditionalStrike(v1.id())).isTrue();
 
+        // [LSJ 20001206]: Must resolve Quickness's additional strike before playing Blur
         t1.passCombatImpulseTo(t1.alice());
+        assertActionNotUsable(t1, b1, "100227", v1);
+        t1.passCombatStep() // -> CHOOSE_STRIKES pass 1
+                .chooseStrike(t1.alice(), StrikeKind.HAND_STRIKE)
+                .passCombatStep(); // DAMAGE_RESOLUTION -> GAIN_ADDITIONAL_STRIKE (0 remaining)
+        assertThat(c1.step()).isEqualTo(CombatStep.GAIN_ADDITIONAL_STRIKE);
         t1.playAction(t1.alice(), "100227", v1, b1);
-        assertThat(c1.additionalStrikes(v1.id())).isEqualTo(2);
+        assertThat(c1.additionalStrikes(v1.id())).isEqualTo(1);
         assertThat(c1.limitedAdditionalStrikeUsed(v1.id())).isTrue();
 
-        // Order B: Blur [cel] (limited) FIRST, then Jacko (unrestricted) and Hell-for-Leather [cel] (unrestricted)
+        // Order B: Blur [cel] (limited) FIRST -> resolve -> Jacko (unrestricted) -> resolve -> Hell-for-Leather [cel]
         CardTestHarness t2 = CardTestHarness.twoPlayer();
         CardView jacko = t2.spawnVampire(t2.alice(), JACKO, 8);
         jacko.set(Disciplines.CELERITY, DisciplineLevel.SUPERIOR);
@@ -236,13 +254,19 @@ class AdditionalStrikeRulesTest {
         assertThat(c2.additionalStrikes(jacko.id())).isEqualTo(1);
         assertThat(c2.limitedAdditionalStrikeUsed(jacko.id())).isTrue();
 
-        t2.passCombatImpulseTo(t2.alice());
+        // Resolve Blur's strike first, then gain Jacko's unrestricted strike
+        t2.passCombatStep() // -> CHOOSE_STRIKES pass 1
+                .chooseStrike(t2.alice(), StrikeKind.HAND_STRIKE)
+                .passCombatStep(); // DAMAGE_RESOLUTION -> GAIN_ADDITIONAL_STRIKE (0 remaining)
         t2.playAction(t2.alice(), "200659:round1_additional_strike", jacko, jacko);
-        assertThat(c2.additionalStrikes(jacko.id())).isEqualTo(2);
+        assertThat(c2.additionalStrikes(jacko.id())).isEqualTo(1);
 
-        t2.passCombatImpulseTo(t2.alice());
+        // Resolve Jacko's strike first, then gain Hell-for-Leather [cel]'s unrestricted strike
+        t2.passCombatStep() // -> CHOOSE_STRIKES pass 2
+                .chooseStrike(t2.alice(), StrikeKind.HAND_STRIKE)
+                .passCombatStep(); // DAMAGE_RESOLUTION -> GAIN_ADDITIONAL_STRIKE (0 remaining)
         t2.playAction(t2.alice(), "100910_2", jacko, hfl);
-        assertThat(c2.additionalStrikes(jacko.id())).isEqualTo(3);
+        assertThat(c2.additionalStrikes(jacko.id())).isEqualTo(1);
     }
 
     @Test

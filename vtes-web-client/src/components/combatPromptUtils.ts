@@ -78,9 +78,10 @@ export function formatStrikeOptionLabel(
   let baseLabel: string;
   switch (option.kind) {
     case 'HAND_STRIKE': {
+      const effectiveDamage = option.damage ?? strength;
       const handBase =
-        strength !== null
-          ? t('combatStrikes.handStrikeWithStrength', { strength })
+        effectiveDamage !== null
+          ? t('combatStrikes.handStrikeWithStrength', { strength: effectiveDamage })
           : t('combatStrikes.handStrike');
       const sourceName =
         resolveEntityName(option.sourceCardId) ??

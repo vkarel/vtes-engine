@@ -234,10 +234,16 @@ class ActionShard3AuditRegressionTest {
         CardView enemyPre = t2.spawnVampire(t2.bob(), VAMP_ANARCH_9, 6);
         CardView esprit = t2.spawnHandCard(t2.alice(), "100663");
         t2.enterMinionPhase(t2.alice());
+        assertThat(potPre.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(1);
         t2.playCardAction(t2.alice(), esprit, 1, potPre);
         t2.resolveCurrentActionUnblocked();
         assertThat(esprit.region()).isEqualTo(Region.IN_PLAY);
         assertThat(potPre.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+        // Outside combat: controlled minion gets +1 strength with explanation; opponent does not
+        Value<Integer> potPreStr = potPre.integerValue(Attributes.STRENGTH, 1);
+        assertThat(potPreStr.value()).isEqualTo(2);
+        assertThat(potPreStr.descriptions()).contains("+1 strength from Esprit de Corps");
+        assertThat(enemyPre.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(1);
 
         // Enemy plays Enrage [PRE] targeting potPre -> Alice burns Esprit in CANCEL_WINDOW to cancel it
         t2.enterMinionPhase(t2.bob());
@@ -248,6 +254,7 @@ class ActionShard3AuditRegressionTest {
         assertThat(esprit.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(enemyEnrage.region()).isEqualTo(Region.ASH_HEAP);
         assertThat(potPre.attachedViews()).isEmpty();
+        assertThat(potPre.integerValue(Attributes.STRENGTH, 1).value()).isEqualTo(1);
 
         // 3. The Eternal Mask (100665) [SER]: brings unique vampire from ash heap, locks down host, burns both
         CardTestHarness t3 = CardTestHarness.twoPlayer();
