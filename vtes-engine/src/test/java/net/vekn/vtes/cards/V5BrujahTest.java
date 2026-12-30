@@ -268,7 +268,7 @@ class V5BrujahTest {
         // Outside combat: +2 strength at superior is visible on the minion's STRENGTH attribute
         var brujahStr = brujah.integerValue(Attributes.STRENGTH, 1);
         assertThat(brujahStr.value()).isEqualTo(3);
-        assertThat(brujahStr.descriptions()).contains("+2 strength from Heroic Might");
+        assertThat(brujahStr.descriptions()).contains("+2 from Heroic Might");
 
         // Combat: +2 strength at superior (no double counting) and can strike: burn equipment
         brujah.set(Attributes.LOCKED, false);
