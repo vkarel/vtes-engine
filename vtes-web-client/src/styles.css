@@ -1737,9 +1737,12 @@ body.is-resizing-sidebar .pixi-table-wrapper {
 }
 
 .auth-modal-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 8px;
+}
+
+.auth-modal-tabs > button {
+  flex: 1;
 }
 
 .auth-form {

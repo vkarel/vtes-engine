@@ -15,9 +15,14 @@ class PlayerAuthProtocolTest {
     @Test
     void shouldRoundTripPlayerAuthContractsAndNormalizeOptionalFields() throws Exception {
         PlayerAuth.AuthProvidersResponse providers = new PlayerAuth.AuthProvidersResponse(
-                true, false, List.of("google", "discord"));
+                true, true, false, List.of("google", "discord"));
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(providers), PlayerAuth.AuthProvidersResponse.class))
                 .isEqualTo(providers);
+
+        PlayerAuth.GuestLoginRequest guest = new PlayerAuth.GuestLoginRequest("  Guest Methuselah  ");
+        assertThat(guest.displayName()).isEqualTo("Guest Methuselah");
+        assertThat(MAPPER.readValue(MAPPER.writeValueAsString(guest), PlayerAuth.GuestLoginRequest.class))
+                .isEqualTo(guest);
 
         PlayerAuth.RegisterRequest register = new PlayerAuth.RegisterRequest(
                 "  alice_vtes  ", "secret1234", "  ", "  alice@example.org  ");
@@ -83,6 +88,8 @@ class PlayerAuthProtocolTest {
                 PlayerAuth.AuthProvider.GOOGLE, "  ", null, false, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new PlayerAuth.SessionTokenRequest("   "))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new PlayerAuth.GuestLoginRequest("   "))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

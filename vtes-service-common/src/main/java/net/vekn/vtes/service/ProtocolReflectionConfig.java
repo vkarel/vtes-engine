@@ -44,6 +44,7 @@ import net.vekn.vtes.protocol.*;
         PlayerAuth.PlayerProfile.class,
         PlayerAuth.RegisterRequest.class,
         PlayerAuth.LoginRequest.class,
+        PlayerAuth.GuestLoginRequest.class,
         PlayerAuth.OAuthLoginRequest.class,
         PlayerAuth.SessionTokenRequest.class,
         PlayerAuth.AuthSessionResponse.class,

@@ -30,6 +30,7 @@ public class FrontendAuthConfig {
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final long OAUTH_STATE_TTL_MS = 600_000L; // 10 minutes
     private static final int DEFAULT_SESSION_MAX_AGE_SECONDS = 604_800; // 7 days
+    private static final int DEFAULT_GUEST_SESSION_MAX_AGE_SECONDS = 86_400; // 24 hours
 
     /**
      * Verified OAuth state and PKCE verifier decoded from the signed {@code vtes_oauth_state} cookie.
@@ -45,6 +46,7 @@ public class FrontendAuthConfig {
     }
 
     private final boolean passwordEnabled;
+    private final boolean guestPlayEnabled;
     private final boolean guestDevEnabled;
     private final boolean googleEnabled;
     private final String googleClientId;
@@ -55,28 +57,32 @@ public class FrontendAuthConfig {
     private final String publicBaseUrl;
     private final boolean cookieSecure;
     private final int sessionMaxAgeSeconds;
+    private final int guestSessionMaxAgeSeconds;
     private final byte[] signingKey;
     private final Clock clock;
 
     /**
      * Constructs the CDI-managed authentication configuration from MicroProfile Config properties.
      *
-     * @param passwordEnabled      whether local username + password registration/login is enabled
-     * @param guestDevEnabled      whether unauthenticated local UUID / Scenario guest access is enabled
-     * @param googleEnabled        whether Google OIDC login is enabled
-     * @param googleClientId       optional Google OAuth client ID
-     * @param googleClientSecret   optional Google OAuth client secret
-     * @param discordEnabled       whether Discord OAuth2 login is enabled
-     * @param discordClientId      optional Discord OAuth client ID
-     * @param discordClientSecret  optional Discord OAuth client secret
-     * @param publicBaseUrl        optional public base URL used for OAuth redirect URIs
-     * @param cookieSecure         whether cookies carry the {@code Secure} attribute
-     * @param sessionMaxAgeSeconds session cookie max-age in seconds
-     * @param sessionSecret        optional shared HMAC secret for signing OAuth state cookies
+     * @param passwordEnabled           whether local username + password registration/login is enabled
+     * @param guestPlayEnabled          whether server-backed "Continue as Guest" sessions are enabled
+     * @param guestDevEnabled           whether unauthenticated local UUID / Scenario guest access is enabled
+     * @param googleEnabled             whether Google OIDC login is enabled
+     * @param googleClientId            optional Google OAuth client ID
+     * @param googleClientSecret        optional Google OAuth client secret
+     * @param discordEnabled            whether Discord OAuth2 login is enabled
+     * @param discordClientId           optional Discord OAuth client ID
+     * @param discordClientSecret       optional Discord OAuth client secret
+     * @param publicBaseUrl             optional public base URL used for OAuth redirect URIs
+     * @param cookieSecure              whether cookies carry the {@code Secure} attribute
+     * @param sessionMaxAgeSeconds      registered session cookie max-age in seconds
+     * @param guestSessionMaxAgeSeconds guest session cookie max-age in seconds
+     * @param sessionSecret             optional shared HMAC secret for signing OAuth state cookies
      */
     @Inject
     public FrontendAuthConfig(
             @ConfigProperty(name = "vtes.auth.password.enabled", defaultValue = "true") boolean passwordEnabled,
+            @ConfigProperty(name = "vtes.auth.guest-play.enabled", defaultValue = "true") boolean guestPlayEnabled,
             @ConfigProperty(name = "vtes.auth.guest-dev.enabled", defaultValue = "true") boolean guestDevEnabled,
             @ConfigProperty(name = "vtes.auth.google.enabled", defaultValue = "false") boolean googleEnabled,
             @ConfigProperty(name = "vtes.auth.google.client-id") Optional<String> googleClientId,
@@ -88,9 +94,12 @@ public class FrontendAuthConfig {
             @ConfigProperty(name = "vtes.auth.cookie-secure", defaultValue = "false") boolean cookieSecure,
             @ConfigProperty(name = "vtes.auth.session-max-age-seconds", defaultValue = "604800")
             int sessionMaxAgeSeconds,
+            @ConfigProperty(name = "vtes.auth.guest-session-max-age-seconds", defaultValue = "86400")
+            int guestSessionMaxAgeSeconds,
             @ConfigProperty(name = "vtes.auth.session-secret") Optional<String> sessionSecret) {
         this(
                 passwordEnabled,
+                guestPlayEnabled,
                 guestDevEnabled,
                 googleEnabled,
                 googleClientId.orElse(""),
@@ -101,6 +110,7 @@ public class FrontendAuthConfig {
                 publicBaseUrl.orElse(""),
                 cookieSecure,
                 sessionMaxAgeSeconds,
+                guestSessionMaxAgeSeconds,
                 sessionSecret.orElse(""),
                 Clock.systemUTC());
     }
@@ -119,7 +129,42 @@ public class FrontendAuthConfig {
             int sessionMaxAgeSeconds,
             String sessionSecret,
             Clock clock) {
+        this(
+                passwordEnabled,
+                true,
+                guestDevEnabled,
+                googleEnabled,
+                googleClientId,
+                googleClientSecret,
+                discordEnabled,
+                discordClientId,
+                discordClientSecret,
+                publicBaseUrl,
+                cookieSecure,
+                sessionMaxAgeSeconds,
+                DEFAULT_GUEST_SESSION_MAX_AGE_SECONDS,
+                sessionSecret,
+                clock);
+    }
+
+    FrontendAuthConfig(
+            boolean passwordEnabled,
+            boolean guestPlayEnabled,
+            boolean guestDevEnabled,
+            boolean googleEnabled,
+            String googleClientId,
+            String googleClientSecret,
+            boolean discordEnabled,
+            String discordClientId,
+            String discordClientSecret,
+            String publicBaseUrl,
+            boolean cookieSecure,
+            int sessionMaxAgeSeconds,
+            int guestSessionMaxAgeSeconds,
+            String sessionSecret,
+            Clock clock) {
         this.passwordEnabled = passwordEnabled;
+        this.guestPlayEnabled = guestPlayEnabled;
         this.guestDevEnabled = guestDevEnabled;
         this.googleEnabled = googleEnabled;
         this.googleClientId = trimToEmpty(googleClientId);
@@ -130,6 +175,9 @@ public class FrontendAuthConfig {
         this.publicBaseUrl = trimTrailingSlash(trimToEmpty(publicBaseUrl));
         this.cookieSecure = cookieSecure;
         this.sessionMaxAgeSeconds = sessionMaxAgeSeconds > 0 ? sessionMaxAgeSeconds : DEFAULT_SESSION_MAX_AGE_SECONDS;
+        this.guestSessionMaxAgeSeconds = guestSessionMaxAgeSeconds > 0
+                ? guestSessionMaxAgeSeconds
+                : DEFAULT_GUEST_SESSION_MAX_AGE_SECONDS;
         this.clock = Objects.requireNonNull(clock, "clock is null");
 
         String trimmedSecret = trimToEmpty(sessionSecret);
@@ -149,6 +197,15 @@ public class FrontendAuthConfig {
      */
     public boolean passwordEnabled() {
         return passwordEnabled;
+    }
+
+    /**
+     * Returns whether server-backed "Continue as Guest" sessions are enabled.
+     *
+     * @return {@code true} if enabled
+     */
+    public boolean guestPlayEnabled() {
+        return guestPlayEnabled;
     }
 
     /**
@@ -222,7 +279,8 @@ public class FrontendAuthConfig {
      * @return {@link PlayerAuth.AuthProvidersResponse}
      */
     public PlayerAuth.AuthProvidersResponse toProvidersResponse() {
-        return new PlayerAuth.AuthProvidersResponse(passwordEnabled, guestDevEnabled, enabledOAuthProviders());
+        return new PlayerAuth.AuthProvidersResponse(
+                passwordEnabled, guestPlayEnabled, guestDevEnabled, enabledOAuthProviders());
     }
 
     /**
@@ -245,12 +303,21 @@ public class FrontendAuthConfig {
     }
 
     /**
-     * Returns the configured session cookie max-age in seconds.
+     * Returns the configured session cookie max-age in seconds for registered accounts.
      *
      * @return max-age in seconds
      */
     public int sessionMaxAgeSeconds() {
         return sessionMaxAgeSeconds;
+    }
+
+    /**
+     * Returns the configured session cookie max-age in seconds for guest sessions.
+     *
+     * @return guest max-age in seconds
+     */
+    public int guestSessionMaxAgeSeconds() {
+        return guestSessionMaxAgeSeconds;
     }
 
     /**

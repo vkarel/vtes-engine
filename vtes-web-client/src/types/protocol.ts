@@ -841,6 +841,7 @@ export interface ScenarioSeatIdentity {
 
 export interface AuthProvidersResponse {
   passwordEnabled: boolean;
+  guestPlayEnabled: boolean;
   guestDevEnabled: boolean;
   oauthProviders: string[];
 }
@@ -851,6 +852,7 @@ export interface PlayerProfile {
   displayName: string;
   email?: string | null;
   linkedProviders: string[];
+  guest?: boolean;
 }
 
 export interface RegisterAccountPayload {
@@ -863,4 +865,8 @@ export interface RegisterAccountPayload {
 export interface LoginAccountPayload {
   username: string;
   password: string;
+}
+
+export interface GuestLoginPayload {
+  displayName: string;
 }

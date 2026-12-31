@@ -70,8 +70,6 @@ export function ConnectionBar() {
     void dispatch(fetchCurrentUser());
   }, [dispatch]);
 
-  const [wsUrl, setWsUrl] = useState(DEFAULT_WS_URL);
-  const [playerExternalId, setPlayerExternalId] = useState('');
   const [gameId, setGameId] = useState('');
   const [asSpectator, setAsSpectator] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -79,7 +77,7 @@ export function ConnectionBar() {
   const lastAutoSwitchKeyRef = useRef<string | null>(null);
   const serverVersions = useServerVersions(connectionStatus);
 
-  const effectivePlayerId = playerExternalId.trim() || lobbyPlayerId.trim();
+  const effectivePlayerId = authUser?.playerId || lobbyPlayerId.trim();
   const effectiveGameId = gameId.trim() || activeLobby?.gameId || scenarioGameId || '';
 
   const impulseTargetId = game?.impulsePlayerId || game?.activePlayerId || null;
@@ -109,12 +107,11 @@ export function ConnectionBar() {
       return;
     }
     lastAutoSwitchKeyRef.current = switchKey;
-    setPlayerExternalId('');
     setGameId('');
     dispatch(setLobbyIdentity({ playerExternalId: impulseSeat.playerExternalId }));
     dispatch(
       connectWs({
-        wsUrl: wsUrl.trim() || DEFAULT_WS_URL,
+        wsUrl: DEFAULT_WS_URL,
         playerExternalId: impulseSeat.playerExternalId,
         gameId: scenarioGameId,
         asSpectator: false,
@@ -130,18 +127,17 @@ export function ConnectionBar() {
     impulseTargetId,
     scenarioGameId,
     scenarioSeats.length,
-    wsUrl,
   ]);
 
   const handleConnect = (event: FormEvent) => {
     event.preventDefault();
-    if (!wsUrl.trim() || !effectivePlayerId) {
+    if (!effectivePlayerId) {
       return;
     }
     dispatch(setViewMode('table'));
     dispatch(
       connectWs({
-        wsUrl: wsUrl.trim(),
+        wsUrl: DEFAULT_WS_URL,
         playerExternalId: effectivePlayerId,
         gameId: effectiveGameId || undefined,
         asSpectator,
@@ -200,28 +196,6 @@ export function ConnectionBar() {
       <form className="connection-form" onSubmit={handleConnect}>
         <input
           type="text"
-          value={wsUrl}
-          onChange={(e) => setWsUrl(e.target.value)}
-          placeholder="ws://localhost:8080/ws"
-          aria-label={t('connectionBar.wsUrlAria')}
-        />
-        <input
-          type="text"
-          value={playerExternalId || lobbyPlayerId}
-          onChange={(e) => setPlayerExternalId(e.target.value)}
-          placeholder={t('connectionBar.playerUuid')}
-          aria-label={t('connectionBar.playerUuid')}
-        />
-        <button
-          type="button"
-          className="secondary-btn"
-          onClick={() => setPlayerExternalId(globalThis.crypto.randomUUID())}
-          title={t('connectionBar.generateUuidTitle')}
-        >
-          {t('connectionBar.generateUuid')}
-        </button>
-        <input
-          type="text"
           value={gameId || activeLobby?.gameId || scenarioGameId || ''}
           onChange={(e) => setGameId(e.target.value)}
           placeholder={t('connectionBar.gameUuid')}
@@ -236,7 +210,9 @@ export function ConnectionBar() {
           {t('connectionBar.spectator')}
         </label>
         {connectionStatus === 'disconnected' ? (
-          <button type="submit">{t('connectionBar.connect')}</button>
+          <button type="submit" disabled={!effectivePlayerId}>
+            {t('connectionBar.connect')}
+          </button>
         ) : (
           <>
             <button
@@ -347,13 +323,12 @@ export function ConnectionBar() {
                   if (autoFollowImpulse && !hasImpulse) {
                     setAutoFollowImpulse(false);
                   }
-                  setPlayerExternalId('');
                   setGameId('');
                   dispatch(setLobbyIdentity({ playerExternalId: seat.playerExternalId }));
                   dispatch(setViewMode('table'));
                   dispatch(
                     connectWs({
-                      wsUrl: wsUrl.trim() || DEFAULT_WS_URL,
+                      wsUrl: DEFAULT_WS_URL,
                       playerExternalId: seat.playerExternalId,
                       gameId: scenarioGameId,
                       asSpectator: false,

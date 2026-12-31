@@ -4,6 +4,7 @@ import {
   fetchAuthProviders,
   fetchCurrentUser,
   loginAccount,
+  loginAsGuest,
   logoutAccount,
   oauthStartUrl,
   registerAccount,
@@ -27,6 +28,7 @@ describe('authSlice', () => {
   it('loads enabled providers, handles register/login/me/logout with credentials include', async () => {
     const providers: AuthProvidersResponse = {
       passwordEnabled: true,
+      guestPlayEnabled: true,
       guestDevEnabled: false,
       oauthProviders: ['google', 'discord'],
     };
@@ -93,6 +95,18 @@ describe('authSlice', () => {
     expect(oauthStartUrl('google', 'http://localhost:8080')).toBe(
       'http://localhost:8080/api/v1/frontend/auth/oauth/google/start',
     );
+
+    const guestProfile: PlayerProfile = {
+      playerId: '00000000-0000-0000-0000-000000000222',
+      displayName: 'Guest Bob',
+      linkedProviders: [],
+      guest: true,
+    };
+    fetchSpy.mockResolvedValueOnce(jsonResponse(guestProfile, 201));
+    await store.dispatch(
+      loginAsGuest({ apiBaseUrl: 'http://localhost:8080', displayName: '  Guest Bob  ' }),
+    );
+    expect(store.getState().auth.user).toEqual(guestProfile);
   });
 
   it('surfaces backend error details on failed login', async () => {

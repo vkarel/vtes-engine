@@ -10,5 +10,6 @@
 
     <include file="db/migrations/001-create-game-snapshots.xml"/>
     <include file="db/migrations/002-create-player-accounts.xml"/>
+    <include file="db/migrations/003-add-player-guest-flag.xml"/>
 
 </databaseChangeLog>

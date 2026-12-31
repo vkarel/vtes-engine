@@ -352,6 +352,16 @@ public interface FrontendClusterClient {
     }
 
     /**
+     * Creates a server-backed guest account and session in {@code vtes-registry}.
+     *
+     * @param request guest display name request, must not be null
+     * @return raw HTTP status and JSON body returned by {@code vtes-registry}
+     */
+    default ProxyHttpResponse loginAsGuest(PlayerAuth.GuestLoginRequest request) {
+        return new ProxyHttpResponse(503, "{\"code\":\"AUTH_UNAVAILABLE\",\"message\":\"Auth service unavailable\"}");
+    }
+
+    /**
      * Resolves or creates a player account for a verified OAuth2/OIDC identity in
      * {@code vtes-registry}.
      *

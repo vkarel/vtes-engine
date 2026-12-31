@@ -27,34 +27,42 @@ import java.util.Optional;
 public class AuthResource {
 
     private static final long DEFAULT_SESSION_TTL_MS = 604_800_000L; // 7 days
+    private static final long DEFAULT_GUEST_SESSION_TTL_MS = 86_400_000L; // 24 hours
 
     private final PlayerAccountStore accountStore;
     private final long sessionTtlMs;
+    private final long guestSessionTtlMs;
     private final Counter registrationsCounter;
     private final Counter loginsOkCounter;
     private final Counter loginsFailedCounter;
     private final Counter oauthLoginsCounter;
+    private final Counter guestLoginsCounter;
 
     /**
      * Constructs the registry authentication REST resource.
      *
-     * @param accountStore  backing JDBC account store, must not be null
-     * @param meterRegistry Micrometer registry for auth counters, must not be null
-     * @param sessionTtlMs  lifetime in milliseconds for newly minted sessions
+     * @param accountStore      backing JDBC account store, must not be null
+     * @param meterRegistry     Micrometer registry for auth counters, must not be null
+     * @param sessionTtlMs      lifetime in milliseconds for newly minted registered sessions
+     * @param guestSessionTtlMs lifetime in milliseconds for newly minted guest sessions
      */
     @Inject
     public AuthResource(
             PlayerAccountStore accountStore,
             MeterRegistry meterRegistry,
             @ConfigProperty(name = "vtes.registry.session-ttl-ms", defaultValue = "604800000")
-            long sessionTtlMs) {
+            long sessionTtlMs,
+            @ConfigProperty(name = "vtes.registry.guest-session-ttl-ms", defaultValue = "86400000")
+            long guestSessionTtlMs) {
         this.accountStore = Objects.requireNonNull(accountStore, "accountStore is null");
         Objects.requireNonNull(meterRegistry, "meterRegistry is null");
         this.sessionTtlMs = sessionTtlMs > 0L ? sessionTtlMs : DEFAULT_SESSION_TTL_MS;
+        this.guestSessionTtlMs = guestSessionTtlMs > 0L ? guestSessionTtlMs : DEFAULT_GUEST_SESSION_TTL_MS;
         this.registrationsCounter = meterRegistry.counter("vtes.registry.auth.registrations");
         this.loginsOkCounter = meterRegistry.counter("vtes.registry.auth.logins", "outcome", "ok");
         this.loginsFailedCounter = meterRegistry.counter("vtes.registry.auth.logins", "outcome", "failed");
         this.oauthLoginsCounter = meterRegistry.counter("vtes.registry.auth.oauth_logins");
+        this.guestLoginsCounter = meterRegistry.counter("vtes.registry.auth.guest_logins");
     }
 
     /**
@@ -101,6 +109,27 @@ public class AuthResource {
         } catch (PlayerAccountStore.InvalidCredentialsException e) {
             loginsFailedCounter.increment();
             return error(Response.Status.UNAUTHORIZED, "INVALID_CREDENTIALS", e.getMessage());
+        } catch (IllegalArgumentException e) {
+            return error(Response.Status.BAD_REQUEST, "INVALID_AUTH_REQUEST", e.getMessage());
+        }
+    }
+
+    /**
+     * Creates a server-backed guest player account and mints a temporary guest session.
+     *
+     * @param request guest login payload carrying the chosen display name
+     * @return {@code 201 Created} with {@link PlayerAuth.AuthSessionResponse}
+     */
+    @POST
+    @Path("/guest")
+    public Response loginAsGuest(PlayerAuth.GuestLoginRequest request) {
+        if (request == null) {
+            return error(Response.Status.BAD_REQUEST, "INVALID_AUTH_REQUEST", "Request body must not be null");
+        }
+        try {
+            PlayerAuth.AuthSessionResponse session = accountStore.loginAsGuest(request, guestSessionTtlMs);
+            guestLoginsCounter.increment();
+            return Response.status(Response.Status.CREATED).entity(session).build();
         } catch (IllegalArgumentException e) {
             return error(Response.Status.BAD_REQUEST, "INVALID_AUTH_REQUEST", e.getMessage());
         }

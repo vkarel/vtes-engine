@@ -128,10 +128,51 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
             List<String> linkedProviders = findLinkedProviders(conn, stored.playerId);
             LOG.info("Authenticated local player playerId={} username={}", stored.playerId, stored.username);
             PlayerAuth.PlayerProfile profile = new PlayerAuth.PlayerProfile(
-                    stored.playerId, stored.username, stored.displayName, stored.email, linkedProviders);
+                    stored.playerId, stored.username, stored.displayName, stored.email, linkedProviders, stored.guest);
             return new PlayerAuth.AuthSessionResponse(session.rawToken, session.expiresAtEpochMs, profile);
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to authenticate player", e);
+        }
+    }
+
+    @Override
+    public PlayerAuth.AuthSessionResponse loginAsGuest(PlayerAuth.GuestLoginRequest request, long sessionTtlMs) {
+        Objects.requireNonNull(request, "request is null");
+        validateSessionTtl(sessionTtlMs);
+
+        UUID playerId = UUID.randomUUID();
+        long now = clock.millis();
+
+        try (Connection conn = dataSource.getConnection()) {
+            boolean originalAutoCommit = conn.getAutoCommit();
+            conn.setAutoCommit(false);
+            try {
+                String insertSql = "INSERT INTO players "
+                        + "(player_id, username, username_lower, display_name, email, email_lower, "
+                        + "password_hash, is_guest, created_at_epoch_ms, updated_at_epoch_ms) "
+                        + "VALUES (?, NULL, NULL, ?, NULL, NULL, NULL, TRUE, ?, ?)";
+                try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+                    ps.setString(1, playerId.toString());
+                    ps.setString(2, request.displayName());
+                    ps.setLong(3, now);
+                    ps.setLong(4, now);
+                    ps.executeUpdate();
+                }
+                SessionRecord session = insertSession(conn, playerId, now, sessionTtlMs);
+                conn.commit();
+                LOG.info("Created server-backed guest player session playerId={} displayName={}",
+                        playerId, request.displayName());
+                PlayerAuth.PlayerProfile profile = new PlayerAuth.PlayerProfile(
+                        playerId, null, request.displayName(), null, List.of(), true);
+                return new PlayerAuth.AuthSessionResponse(session.rawToken, session.expiresAtEpochMs, profile);
+            } catch (RuntimeException | SQLException e) {
+                rollbackQuietly(conn);
+                throw e;
+            } finally {
+                restoreAutoCommitQuietly(conn, originalAutoCommit);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Failed to create guest player session", e);
         }
     }
 
@@ -194,7 +235,7 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
                 conn.commit();
 
                 PlayerAuth.PlayerProfile profile = new PlayerAuth.PlayerProfile(
-                        player.playerId, player.username, player.displayName, player.email, linkedProviders);
+                        player.playerId, player.username, player.displayName, player.email, linkedProviders, player.guest);
                 return new PlayerAuth.AuthSessionResponse(session.rawToken, session.expiresAtEpochMs, profile);
             } catch (RuntimeException | SQLException e) {
                 rollbackQuietly(conn);
@@ -216,7 +257,7 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
         }
         String tokenHash = PasswordHasher.sha256Hex(trimmed);
         long now = clock.millis();
-        String sql = "SELECT p.player_id, p.username, p.display_name, p.email "
+        String sql = "SELECT p.player_id, p.username, p.display_name, p.email, p.is_guest "
                 + "FROM player_sessions s "
                 + "JOIN players p ON p.player_id = s.player_id "
                 + "WHERE s.token_hash = ? AND s.expires_at_epoch_ms > ?";
@@ -232,9 +273,10 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
                 String username = rs.getString(2);
                 String displayName = rs.getString(3);
                 String email = rs.getString(4);
+                boolean guest = rs.getBoolean(5);
                 List<String> linkedProviders = findLinkedProviders(conn, playerId);
                 return Optional.of(new PlayerAuth.PlayerProfile(
-                        playerId, username, displayName, email, linkedProviders));
+                        playerId, username, displayName, email, linkedProviders, guest));
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Failed to lookup player session", e);
@@ -342,7 +384,7 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
 
     private static Optional<StoredPlayer> findPlayerByUsernameLower(Connection conn, String usernameLower)
             throws SQLException {
-        String sql = "SELECT player_id, username, display_name, email, password_hash "
+        String sql = "SELECT player_id, username, display_name, email, password_hash, is_guest "
                 + "FROM players WHERE username_lower = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, usernameLower);
@@ -352,7 +394,7 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
 
     private static Optional<StoredPlayer> findPlayerByEmailLower(Connection conn, String emailLower)
             throws SQLException {
-        String sql = "SELECT player_id, username, display_name, email, password_hash "
+        String sql = "SELECT player_id, username, display_name, email, password_hash, is_guest "
                 + "FROM players WHERE email_lower = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, emailLower);
@@ -361,7 +403,7 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
     }
 
     private static Optional<StoredPlayer> findPlayerById(Connection conn, UUID playerId) throws SQLException {
-        String sql = "SELECT player_id, username, display_name, email, password_hash "
+        String sql = "SELECT player_id, username, display_name, email, password_hash, is_guest "
                 + "FROM players WHERE player_id = ?";
         try (PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, playerId.toString());
@@ -379,7 +421,8 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
                     rs.getString(2),
                     rs.getString(3),
                     rs.getString(4),
-                    rs.getString(5)));
+                    rs.getString(5),
+                    rs.getBoolean(6)));
         }
     }
 
@@ -471,7 +514,8 @@ public class JdbcPlayerAccountStore implements PlayerAccountStore {
             String username,
             String displayName,
             String email,
-            String passwordHash) {
+            String passwordHash,
+            boolean guest) {
     }
 
     private record SessionRecord(String rawToken, long expiresAtEpochMs) {

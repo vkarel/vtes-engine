@@ -97,13 +97,15 @@ public final class PlayerAuth {
      * Public discovery payload advertising which authentication methods are enabled on this
      * deployment so the web client hides disabled cloud SSO methods locally.
      *
-     * @param passwordEnabled whether local username + password registration and login are enabled
-     * @param guestDevEnabled whether unauthenticated guest / local UUID mode is enabled
-     * @param oauthProviders  ordered list of enabled and configured OAuth provider IDs (e.g. {@code ["google", "discord"]})
+     * @param passwordEnabled  whether local username + password registration and login are enabled
+     * @param guestPlayEnabled whether server-backed "Continue as Guest" sessions are enabled
+     * @param guestDevEnabled  whether unauthenticated local UUID / Scenario dev override is enabled
+     * @param oauthProviders   ordered list of enabled and configured OAuth provider IDs (e.g. {@code ["google", "discord"]})
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record AuthProvidersResponse(
             boolean passwordEnabled,
+            boolean guestPlayEnabled,
             boolean guestDevEnabled,
             List<String> oauthProviders) {
 
@@ -114,17 +116,32 @@ public final class PlayerAuth {
             Objects.requireNonNull(oauthProviders, "oauthProviders is null");
             oauthProviders = List.copyOf(oauthProviders);
         }
+
+        /**
+         * Convenience constructor defaulting {@code guestPlayEnabled} to {@code false}.
+         *
+         * @param passwordEnabled whether local username + password auth is enabled
+         * @param guestDevEnabled whether unauthenticated local dev UUID mode is enabled
+         * @param oauthProviders  enabled OAuth provider IDs
+         */
+        public AuthProvidersResponse(
+                boolean passwordEnabled,
+                boolean guestDevEnabled,
+                List<String> oauthProviders) {
+            this(passwordEnabled, false, guestDevEnabled, oauthProviders);
+        }
     }
 
     /**
-     * Public profile of a registered Methuselah account. {@link #playerId()} is the canonical
-     * {@code playerExternalId} UUID used across lobbies, games, and WebSocket sessions.
+     * Public profile of a Methuselah account (registered or server-backed guest). {@link #playerId()}
+     * is the canonical {@code playerExternalId} UUID used across games and WebSocket sessions.
      *
      * @param playerId        canonical external player UUID
-     * @param username        optional local login handle, or {@code null} for SSO-only accounts
+     * @param username        optional local login handle, or {@code null} for SSO-only or guest accounts
      * @param displayName     table display name
      * @param email           optional account email address, or {@code null}
      * @param linkedProviders lowercase IDs of linked external SSO providers
+     * @param guest           whether this account is a temporary server-backed guest session
      */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record PlayerProfile(
@@ -132,7 +149,8 @@ public final class PlayerAuth {
             String username,
             String displayName,
             String email,
-            List<String> linkedProviders) {
+            List<String> linkedProviders,
+            boolean guest) {
 
         /**
          * Validates non-null identity fields and defensively copies linked providers.
@@ -157,6 +175,48 @@ public final class PlayerAuth {
                 }
             }
             linkedProviders = linkedProviders != null ? List.copyOf(linkedProviders) : List.of();
+        }
+
+        /**
+         * Convenience constructor for a non-guest registered player profile.
+         *
+         * @param playerId        canonical external player UUID
+         * @param username        optional local login handle
+         * @param displayName     table display name
+         * @param email           optional email address
+         * @param linkedProviders linked external SSO provider IDs
+         */
+        public PlayerProfile(
+                UUID playerId,
+                String username,
+                String displayName,
+                String email,
+                List<String> linkedProviders) {
+            this(playerId, username, displayName, email, linkedProviders, false);
+        }
+    }
+
+    /**
+     * Request to start a server-backed guest session with a chosen display name.
+     *
+     * @param displayName table display name (1–64 chars)
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record GuestLoginRequest(String displayName) {
+
+        /**
+         * Validates and trims the guest display name.
+         */
+        public GuestLoginRequest {
+            Objects.requireNonNull(displayName, "displayName is null");
+            displayName = displayName.trim();
+            if (displayName.isEmpty()) {
+                throw new IllegalArgumentException("displayName must not be blank");
+            }
+            if (displayName.length() > MAX_DISPLAY_NAME_LENGTH) {
+                throw new IllegalArgumentException(
+                        "displayName must be at most " + MAX_DISPLAY_NAME_LENGTH + " characters");
+            }
         }
     }
 

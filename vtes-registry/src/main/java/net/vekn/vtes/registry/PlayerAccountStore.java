@@ -70,6 +70,16 @@ public interface PlayerAccountStore {
     PlayerAuth.AuthSessionResponse login(PlayerAuth.LoginRequest request, long sessionTtlMs);
 
     /**
+     * Creates a server-backed guest player account with a chosen display name and opens a new
+     * session.
+     *
+     * @param request      guest login payload, must not be null
+     * @param sessionTtlMs session lifetime in milliseconds, must be positive
+     * @return newly created session token and guest player profile
+     */
+    PlayerAuth.AuthSessionResponse loginAsGuest(PlayerAuth.GuestLoginRequest request, long sessionTtlMs);
+
+    /**
      * Resolves or creates a player account for an external OAuth2/OIDC login (Google, Discord) and
      * opens a new session. Automatically links to an existing account by email only when the
      * provider explicitly verified that email address.

@@ -127,7 +127,7 @@ public class FrontendAuthResource {
             return errorResponse(Response.Status.BAD_REQUEST, "INVALID_AUTH_REQUEST", "Request body must not be null");
         }
         FrontendClusterClient.ProxyHttpResponse upstream = clusterClient.registerAccount(request);
-        return buildAuthCookieResponse(upstream, Response.Status.CREATED);
+        return buildAuthCookieResponse(upstream, Response.Status.CREATED, authConfig.sessionMaxAgeSeconds());
     }
 
     /**
@@ -151,7 +151,31 @@ public class FrontendAuthResource {
             return errorResponse(Response.Status.BAD_REQUEST, "INVALID_AUTH_REQUEST", "Request body must not be null");
         }
         FrontendClusterClient.ProxyHttpResponse upstream = clusterClient.loginAccount(request);
-        return buildAuthCookieResponse(upstream, Response.Status.OK);
+        return buildAuthCookieResponse(upstream, Response.Status.OK, authConfig.sessionMaxAgeSeconds());
+    }
+
+    /**
+     * Creates a server-backed guest player session with the chosen display name and sets the
+     * {@code HttpOnly} session cookie.
+     *
+     * @param request guest display name request
+     * @return {@code 201 Created} with {@link PlayerAuth.PlayerProfile}, or {@code 403 AUTH_METHOD_DISABLED}
+     */
+    @POST
+    @Path("/guest")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response loginAsGuest(PlayerAuth.GuestLoginRequest request) {
+        if (!authConfig.guestPlayEnabled()) {
+            return errorResponse(
+                    Response.Status.FORBIDDEN,
+                    "AUTH_METHOD_DISABLED",
+                    "Guest play is disabled");
+        }
+        if (request == null) {
+            return errorResponse(Response.Status.BAD_REQUEST, "INVALID_AUTH_REQUEST", "Request body must not be null");
+        }
+        FrontendClusterClient.ProxyHttpResponse upstream = clusterClient.loginAsGuest(request);
+        return buildAuthCookieResponse(upstream, Response.Status.CREATED, authConfig.guestSessionMaxAgeSeconds());
     }
 
     /**
@@ -281,7 +305,9 @@ public class FrontendAuthResource {
     }
 
     private Response buildAuthCookieResponse(
-            FrontendClusterClient.ProxyHttpResponse upstream, Response.Status successStatus) {
+            FrontendClusterClient.ProxyHttpResponse upstream,
+            Response.Status successStatus,
+            int cookieMaxAgeSeconds) {
         if (upstream.statusCode() < 200 || upstream.statusCode() >= 300) {
             return Response.status(upstream.statusCode())
                     .type(MediaType.APPLICATION_JSON)
@@ -292,7 +318,7 @@ public class FrontendAuthResource {
             PlayerAuth.AuthSessionResponse session = objectMapper.readValue(
                     upstream.bodyJson(), PlayerAuth.AuthSessionResponse.class);
             return Response.status(successStatus)
-                    .cookie(buildCookie(SESSION_COOKIE, session.sessionToken(), authConfig.sessionMaxAgeSeconds()))
+                    .cookie(buildCookie(SESSION_COOKIE, session.sessionToken(), cookieMaxAgeSeconds))
                     .entity(session.profile())
                     .build();
         } catch (JacksonException e) {

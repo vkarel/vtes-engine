@@ -3,6 +3,7 @@ import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/tool
 import type {
   ApiErrorResponse,
   AuthProvidersResponse,
+  GuestLoginPayload,
   LoginAccountPayload,
   PlayerProfile,
   RegisterAccountPayload,
@@ -22,6 +23,7 @@ export interface AuthState {
 const initialState: AuthState = {
   providers: {
     passwordEnabled: true,
+    guestPlayEnabled: true,
     guestDevEnabled: true,
     oauthProviders: [],
   },
@@ -138,6 +140,21 @@ export const loginAccount = createAsyncThunk<
   );
 });
 
+export const loginAsGuest = createAsyncThunk<
+  PlayerProfile,
+  GuestLoginPayload & { apiBaseUrl?: string }
+>('auth/guest', async ({ apiBaseUrl, ...payload }) => {
+  return authApiRequest<PlayerProfile>(
+    apiUrl('/api/v1/frontend/auth/guest', apiBaseUrl),
+    {
+      method: 'POST',
+      body: {
+        displayName: payload.displayName.trim(),
+      },
+    },
+  );
+});
+
 export const logoutAccount = createAsyncThunk<void, { apiBaseUrl?: string } | undefined>(
   'auth/logout',
   async (arg) => {
@@ -201,6 +218,20 @@ const authSlice = createSlice({
       .addCase(loginAccount.rejected, (state, action) => {
         state.busy = false;
         state.error = action.error.message ?? 'Sign in failed';
+      })
+      .addCase(loginAsGuest.pending, (state) => {
+        state.busy = true;
+        state.error = null;
+      })
+      .addCase(loginAsGuest.fulfilled, (state, action) => {
+        state.busy = false;
+        state.user = action.payload;
+        state.sessionChecked = true;
+        state.error = null;
+      })
+      .addCase(loginAsGuest.rejected, (state, action) => {
+        state.busy = false;
+        state.error = action.error.message ?? 'Guest sign in failed';
       })
       .addCase(logoutAccount.pending, (state) => {
         state.busy = true;

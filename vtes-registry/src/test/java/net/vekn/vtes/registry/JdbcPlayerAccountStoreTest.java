@@ -44,7 +44,10 @@ class JdbcPlayerAccountStoreTest {
                 appliedIds.add(rs.getString(1));
             }
         }
-        assertThat(appliedIds).contains("001-create-game-snapshots", "002-create-player-accounts");
+        assertThat(appliedIds).contains(
+                "001-create-game-snapshots",
+                "002-create-player-accounts",
+                "003-add-player-guest-flag");
     }
 
     @Test
@@ -101,6 +104,15 @@ class JdbcPlayerAccountStoreTest {
         accountStore.revokeSession(registered.sessionToken());
         assertThat(accountStore.lookupSession(registered.sessionToken())).isEmpty();
         assertThat(accountStore.lookupSession(loggedIn.sessionToken())).isPresent();
+
+        // Server-backed guest session creates a guest player profile and resolves on lookup
+        PlayerAuth.AuthSessionResponse guest = accountStore.loginAsGuest(
+                new PlayerAuth.GuestLoginRequest("Visiting Neonate"), 30_000L);
+        assertThat(guest.profile().guest()).isTrue();
+        assertThat(guest.profile().username()).isNull();
+        assertThat(guest.profile().displayName()).isEqualTo("Visiting Neonate");
+        assertThat(accountStore.lookupSession(guest.sessionToken()))
+                .contains(guest.profile());
     }
 
     @Test

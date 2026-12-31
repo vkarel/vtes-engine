@@ -5,13 +5,14 @@ import { useAppDispatch, useAppSelector } from '../store';
 import {
   clearAuthError,
   loginAccount,
+  loginAsGuest,
   oauthStartUrl,
   registerAccount,
 } from '../store/authSlice';
 import { DismissibleAlert } from './DismissibleAlert';
 import { Modal } from './Modal';
 
-export type AuthModalMode = 'login' | 'register';
+export type AuthModalMode = 'login' | 'register' | 'guest';
 
 export interface AuthModalProps {
   open: boolean;
@@ -68,8 +69,8 @@ function SsoProviderIcon({ provider }: { provider: string }) {
 }
 
 /**
- * Top-down authentication modal supporting local Sign In / Create Account and branded SSO
- * provider buttons (Google, Discord) at the bottom.
+ * Top-down authentication modal supporting local Sign In, Create Account, server-backed Guest
+ * Play, and branded SSO provider buttons (Google, Discord) at the bottom.
  */
 export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
   const { t } = useTranslation();
@@ -81,6 +82,7 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
+  const [guestDisplayName, setGuestDisplayName] = useState('');
 
   useEffect(() => {
     if (open) {
@@ -98,6 +100,13 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (mode === 'guest') {
+      if (!guestDisplayName.trim()) {
+        return;
+      }
+      void dispatch(loginAsGuest({ displayName: guestDisplayName.trim() }));
+      return;
+    }
     if (!username.trim() || !password) {
       return;
     }
@@ -120,10 +129,22 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
     }
   };
 
+  const availableTabs: AuthModalMode[] = [
+    ...(providers.passwordEnabled ? (['login', 'register'] as const) : []),
+    ...(providers.guestPlayEnabled ? (['guest'] as const) : []),
+  ];
+  const effectiveMode: AuthModalMode = availableTabs.includes(mode)
+    ? mode
+    : (availableTabs[0] ?? 'login');
+
   const title =
-    providers.passwordEnabled && mode === 'register'
+    effectiveMode === 'register'
       ? t('auth.createAccount')
-      : t('auth.signIn');
+      : effectiveMode === 'guest'
+        ? t('auth.playAsGuest')
+        : t('auth.signIn');
+
+  const hasForm = availableTabs.length > 0;
 
   return (
     <Modal
@@ -139,32 +160,27 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
       closeButtonClassName="settings-modal-close"
     >
       <div className="settings-modal-body auth-modal-body">
-        {providers.passwordEnabled && (
+        {availableTabs.length > 1 && (
           <div className="auth-modal-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'login'}
-              className={mode === 'login' ? '' : 'secondary-btn'}
-              onClick={() => {
-                setMode('login');
-                dispatch(clearAuthError());
-              }}
-            >
-              {t('auth.signIn')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'register'}
-              className={mode === 'register' ? '' : 'secondary-btn'}
-              onClick={() => {
-                setMode('register');
-                dispatch(clearAuthError());
-              }}
-            >
-              {t('auth.createAccount')}
-            </button>
+            {availableTabs.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === tab}
+                className={effectiveMode === tab ? '' : 'secondary-btn'}
+                onClick={() => {
+                  setMode(tab);
+                  dispatch(clearAuthError());
+                }}
+              >
+                {tab === 'login'
+                  ? t('auth.signIn')
+                  : tab === 'register'
+                    ? t('auth.createAccount')
+                    : t('auth.guest')}
+              </button>
+            ))}
           </div>
         )}
 
@@ -176,7 +192,32 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
           />
         )}
 
-        {providers.passwordEnabled && (
+        {hasForm && effectiveMode === 'guest' && (
+          <form className="auth-form" onSubmit={handleSubmit}>
+            <div className="field-group">
+              <label htmlFor="auth-guest-name">{t('auth.displayName')}</label>
+              <input
+                id="auth-guest-name"
+                type="text"
+                maxLength={64}
+                required
+                value={guestDisplayName}
+                onChange={(e) => setGuestDisplayName(e.target.value)}
+                placeholder={t('lobby.displayNamePlaceholder')}
+              />
+            </div>
+            <div className="muted">{t('auth.guestHint')}</div>
+            <button
+              type="submit"
+              className="auth-submit-btn"
+              disabled={busy || !guestDisplayName.trim()}
+            >
+              {busy ? t('auth.submitting') : t('auth.continueAsGuest')}
+            </button>
+          </form>
+        )}
+
+        {hasForm && effectiveMode !== 'guest' && (
           <form className="auth-form" onSubmit={handleSubmit}>
             <div className="field-group">
               <label htmlFor="auth-username">{t('auth.username')}</label>
@@ -198,8 +239,8 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
               <input
                 id="auth-password"
                 type="password"
-                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                minLength={mode === 'register' ? 8 : 1}
+                autoComplete={effectiveMode === 'register' ? 'new-password' : 'current-password'}
+                minLength={effectiveMode === 'register' ? 8 : 1}
                 maxLength={128}
                 required
                 value={password}
@@ -208,7 +249,7 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
               />
             </div>
 
-            {mode === 'register' && (
+            {effectiveMode === 'register' && (
               <>
                 <div className="field-group">
                   <label htmlFor="auth-display-name">{t('auth.displayNameOptional')}</label>
@@ -244,12 +285,12 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
                 busy ||
                 !username.trim() ||
                 !password ||
-                (mode === 'register' && password.length < 8)
+                (effectiveMode === 'register' && password.length < 8)
               }
             >
               {busy
                 ? t('auth.submitting')
-                : mode === 'register'
+                : effectiveMode === 'register'
                   ? t('auth.createAccount')
                   : t('auth.signIn')}
             </button>
@@ -258,7 +299,7 @@ export function AuthModal({ open, initialMode, onClose }: AuthModalProps) {
 
         {providers.oauthProviders.length > 0 && (
           <>
-            {providers.passwordEnabled && (
+            {hasForm && (
               <div className="auth-divider">
                 <span>{t('auth.orDivider')}</span>
               </div>

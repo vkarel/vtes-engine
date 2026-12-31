@@ -378,6 +378,12 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
     }
 
     @Override
+    public ProxyHttpResponse loginAsGuest(PlayerAuth.GuestLoginRequest request) {
+        Objects.requireNonNull(request, "request is null");
+        return proxyToBackend("POST", registryBaseUrl + "/api/v1/registry/auth/guest", request, null);
+    }
+
+    @Override
     public ProxyHttpResponse loginWithOAuth(PlayerAuth.OAuthLoginRequest request) {
         Objects.requireNonNull(request, "request is null");
         return proxyToBackend("POST", registryBaseUrl + "/api/v1/registry/auth/oauth", request, null);

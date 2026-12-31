@@ -198,6 +198,19 @@ class FrontendAuthTest {
         assertThat(logoutResp.getStatus()).isEqualTo(204);
         assertThat(logoutResp.getCookies().get(FrontendAuthResource.SESSION_COOKIE).getMaxAge()).isZero();
         assertThat(resource.me("opaque-token-1").getStatus()).isEqualTo(401);
+
+        // Guest play returns 201 with HttpOnly cookie when guestPlayEnabled=true
+        Response guestResp = resource.loginAsGuest(new PlayerAuth.GuestLoginRequest("Guest Bob"));
+        assertThat(guestResp.getStatus()).isEqualTo(201);
+        assertThat(guestResp.getCookies().get(FrontendAuthResource.SESSION_COOKIE)).isNotNull();
+
+        // Guest play returns 403 when guestPlayEnabled=false
+        FrontendAuthConfig noGuestCfg = new FrontendAuthConfig(
+                true, false, false, false, "", "", false, "", "", "", true, 3600, 1800, "sec",
+                Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC));
+        FrontendAuthResource noGuestResource = new FrontendAuthResource(noGuestCfg, stubCluster, stubOAuth, MAPPER);
+        assertThat(noGuestResource.loginAsGuest(new PlayerAuth.GuestLoginRequest("Guest Bob")).getStatus())
+                .isEqualTo(403);
     }
 
     private static HttpResponse<String> fakeResponse(int statusCode, String body) {
@@ -339,6 +352,12 @@ class FrontendAuthTest {
         public ProxyHttpResponse loginAccount(PlayerAuth.LoginRequest request) {
             activeToken.set("opaque-token-1");
             return new ProxyHttpResponse(200, sessionJson);
+        }
+
+        @Override
+        public ProxyHttpResponse loginAsGuest(PlayerAuth.GuestLoginRequest request) {
+            activeToken.set("opaque-token-1");
+            return new ProxyHttpResponse(201, sessionJson);
         }
 
         @Override
