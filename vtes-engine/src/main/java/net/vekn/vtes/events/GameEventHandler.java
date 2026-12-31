@@ -1946,6 +1946,12 @@ public class GameEventHandler {
         }
         Region currentRegion = minionView.optionalEnum(Attributes.REGION, Region.class, null);
         Region targetRegion = event.targetRegion();
+        // Imbued reduced to zero life become incapacitated instead of burning to the ash heap.
+        if (event.cause() == RegionChangeCause.ZERO_LIFE
+                && targetRegion == Region.ASH_HEAP
+                && CardRequirements.isImbued().test(game, minionView)) {
+            targetRegion = Region.INCAPACITATED;
+        }
         if (currentRegion == targetRegion
                 || currentRegion == Region.ASH_HEAP
                 || currentRegion == Region.REMOVED) {

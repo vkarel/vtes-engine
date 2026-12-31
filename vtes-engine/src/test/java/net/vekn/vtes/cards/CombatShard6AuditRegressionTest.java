@@ -389,8 +389,12 @@ class CombatShard6AuditRegressionTest {
         t.playCardAction(t.alice(), too, 1, obl); // [OBL]
         t.passCombatImpulseTo(t.bob());
         t.chooseStrike(t.bob(), StrikeKind.HAND_STRIKE);
-        // Must NOT send Imbued to torpor!
-        assertThat(cb.pendingRegionChange(imbued.id())).isEmpty();
+        // Since Imbued are allies, [OBL] ("burn the opposing ally") burns the opposing Imbued directly to ASH_HEAP
+        assertThat(cb.pendingRegionChange(imbued.id()))
+                .isPresent()
+                .get()
+                .extracting(c -> c.targetRegion())
+                .isEqualTo(Region.ASH_HEAP);
     }
 
     @Test

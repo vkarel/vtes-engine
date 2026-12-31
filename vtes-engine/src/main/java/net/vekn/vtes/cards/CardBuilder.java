@@ -1941,12 +1941,19 @@ public final class CardBuilder {
         }
         String type = attributes.get(Card.TYPE);
         boolean isVampire = "Vampire".equals(type);
-        boolean isCrypt = isVampire || "Imbued".equals(type) || attributes.get(Card.GROUP) != null;
+        boolean isImbued = "Imbued".equals(type);
+        if (isImbued && attributes.get(Card.LIFE) == null && attributes.get(Card.CAPACITY) != null) {
+            attributes.put(Card.LIFE, attributes.get(Card.CAPACITY));
+        }
+        boolean isCrypt = isVampire || isImbued || attributes.get(Card.GROUP) != null;
         if (isCrypt) {
             addUnique(resolvedGameActions, StandardGameActions.INFLUENCE_TO);
             addUnique(resolvedGameActions, StandardGameActions.INFLUENCE_FROM);
             addUnique(resolvedGameActions, StandardGameActions.INFLUENCE_OUT);
             addUnique(resolvedGameActions, StandardGameActions.BLEED);
+        }
+        if (isImbued) {
+            addUnique(resolvedGameActions, StandardGameActions.IMBUED_RECOVER_FROM_INCAPACITATED);
         }
         if (isVampire) {
             addUnique(resolvedGameActions, StandardGameActions.HUNT);

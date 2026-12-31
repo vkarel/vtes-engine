@@ -1289,7 +1289,7 @@ public final class CardRequirements {
     }
 
     /**
-     * Requires the subject to be an Ally.
+     * Requires the subject to be an Ally (including Imbued in any region per VTES rules).
      *
      * @return ally requirement predicate
      */
@@ -1303,7 +1303,9 @@ public final class CardRequirements {
                 || subject.optionalBoolean(Attributes.SPELL_OF_LIFE_MUMMY_ALLY, false)
                 || subject.optionalBoolean(Attributes.IMBUED_CONVERTED_TO_ALLY, false)
                 || subject.optionalBoolean(Attributes.ABSIMILIARD_GHOUL, false)
-                || "Ally".equals(subject.get(Card.TYPE)));
+                || "Ally".equals(subject.get(Card.TYPE))
+                || "Imbued".equals(subject.get(Card.TYPE))
+                || subject.optionalCard().map(Card::isImbued).orElse(false));
     }
 
     /**

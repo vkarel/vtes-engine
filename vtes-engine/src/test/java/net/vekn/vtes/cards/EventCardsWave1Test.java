@@ -310,7 +310,8 @@ class EventCardsWave1Test {
         assertThat(bigVamp.blood()).isEqualTo(9);
         assertThat(smallVamp.integerValue(Attributes.CAPACITY, 0).value()).isEqualTo(3);
 
-        // Break the Code: imbued gets -1 intercept vs monster, and monster can rush imbued
+        // Break the Code: imbued gets -1 intercept vs monster (offsetting +1 from The Unmasking
+        // since Imbued are allies -> net 0 while both are in play), and monster can rush imbued
         t.advanceToNextUnlock(t.alice());
         t.enterMinionPhase(t.alice());
         assertThat(bigVamp.usableGameActions().stream()
@@ -318,7 +319,7 @@ class EventCardsWave1Test {
         t.playAction(t.alice(), "100248:enter_combat", bigVamp, breakCode,
                 Arg.of(Attributes.TARGET_MINION, bobImbued));
         assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bigVamp, bobImbued))
-                .isEqualTo(-1);
+                .isEqualTo(0);
         t.resolveCurrentActionUnblocked();
         assertThat(t.game().view().currentCombat()).isPresent();
         t.currentCombat().enterEndOfCombat();

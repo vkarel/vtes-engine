@@ -197,6 +197,7 @@ class CardRequirementsTest {
         assertThat(CardRequirements.isImbued().test(game, imbuedView)).isTrue();
         assertThat(CardRequirements.isImbued().test(game, caineVampire)).isFalse();
         assertThat(CardRequirements.isAlly().test(game, allyView)).isTrue();
+        assertThat(CardRequirements.isAlly().test(game, imbuedView)).isTrue();
         assertThat(CardRequirements.isAlly().test(game, caineVampire)).isFalse();
     }
 

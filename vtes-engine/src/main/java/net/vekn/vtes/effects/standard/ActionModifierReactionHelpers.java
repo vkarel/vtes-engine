@@ -1203,7 +1203,7 @@ public final class ActionModifierReactionHelpers {
         boolean genuineVampire = isVampire().test(game, entity)
                 && entity.optionalCard().map(Card::isVampire).orElse(false);
         boolean genuineAlly = isAlly().test(game, entity)
-                && entity.optionalCard().map(Card::isAlly).orElse(false);
+                && entity.optionalCard().map(c -> c.isAlly() || c.isImbued()).orElse(false);
         boolean genuineRetainer = entity.optionalCard()
                 .map(c -> c.get(Card.TYPE) != null && c.get(Card.TYPE).contains("Retainer"))
                 .orElse(false)

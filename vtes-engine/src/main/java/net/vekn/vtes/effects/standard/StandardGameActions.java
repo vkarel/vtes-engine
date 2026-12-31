@@ -210,6 +210,12 @@ public final class StandardGameActions {
     public static final String INFERNAL_UNLOCK = "standard_infernal_unlock";
 
     /**
+     * Standard game action identifier for an incapacitated Imbued burning 3 conviction
+     * during its controller's unlock phase to return to the ready region with full life.
+     */
+    public static final String IMBUED_RECOVER_FROM_INCAPACITATED = "standard_imbued_recover_from_incapacitated";
+
+    /**
      * Standard game action identifier for discarding and replacing a Burn Option
      * card from hand during any Methuselah's unlock phase when controlling no
      * eligible minion (once per unlock phase per Methuselah).
@@ -1276,6 +1282,15 @@ public final class StandardGameActions {
      */
     public static GameActionDefinition infernalUnlock() {
         return StandardMinionLifecycleActions.infernalUnlock();
+    }
+
+    /**
+     * Delegates to {@link StandardMinionLifecycleActions#imbuedRecoverFromIncapacitated}.
+     *
+     * @return the {@link GameActionDefinition} for recovering an incapacitated Imbued
+     */
+    public static GameActionDefinition imbuedRecoverFromIncapacitated() {
+        return StandardMinionLifecycleActions.imbuedRecoverFromIncapacitated();
     }
 
     /**
@@ -3137,9 +3152,10 @@ public final class StandardGameActions {
             int remaining = Math.max(0, minion.optionalInteger(Attributes.LIFE, 0) - amount);
             minion.set(Attributes.LIFE, remaining);
             if (remaining <= 0 && minion.isInPlay()) {
-                boolean isImbued = "Imbued".equalsIgnoreCase(minion.get(Card.TYPE));
+                boolean isImbued = CardRequirements.isImbued().test(minion.game(), minion);
                 if (isImbued) {
                     minion.moveTo(Region.INCAPACITATED);
+                    minion.set(Attributes.LOCKED, true);
                     minion.game().reconcile();
                 } else {
                     burnPermanentToAshHeap(minion.game(), minion);
@@ -3840,6 +3856,7 @@ public final class StandardGameActions {
                 PoliticalReferendumActions.sabbatThreatUnlockBurn(),
                 PoliticalReferendumActions.sabbatThreatBurnEdge(),
                 infernalUnlock(),
+                imbuedRecoverFromIncapacitated(),
                 burnOptionDiscard(),
                 redListMark(),
                 redListEnterCombat(),

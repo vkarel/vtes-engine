@@ -599,14 +599,14 @@ class CombatShard1AuditRegressionTest {
                 t2.game(), striker, domCard)).isTrue();
         t2.playCardAction(t2.alice(), absorb, 2, striker, Arg.of(Attributes.TARGET_CARD, domCard.id()));
 
-        // 3. Alpha Glint (100040) permits Imbued opposing minion (neither ally nor older vampire)
+        // 3. Alpha Glint (100040) is NOT usable against Imbued (since Imbued are allies)
         CardTestHarness t3 = CardTestHarness.twoPlayer();
         CardView adh3 = t3.spawnVampire(t3.alice(), VAMP_ADHIAMBO, 5);
         adh3.set(Disciplines.FORTITUDE, "INFERIOR");
         CardView imbued = t3.spawnVampire(t3.bob(), IMBUED_BEATRICE, 3);
         CardView ag = t3.spawnHandCard(t3.alice(), "100040");
         t3.startCombatAtStep(adh3, imbued, CombatStep.CHOOSE_STRIKES, t3.alice());
-        assertThat(t3.usableActions(ag, adh3)).isNotEmpty();
+        assertThat(t3.usableActions(ag, adh3)).isEmpty();
     }
 
     @Test

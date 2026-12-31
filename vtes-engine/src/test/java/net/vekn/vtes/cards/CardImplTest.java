@@ -194,7 +194,8 @@ class CardImplTest {
                 StandardGameActions.INFLUENCE_TO,
                 StandardGameActions.INFLUENCE_FROM,
                 StandardGameActions.INFLUENCE_OUT,
-                StandardGameActions.BLEED);
+                StandardGameActions.BLEED,
+                StandardGameActions.IMBUED_RECOVER_FROM_INCAPACITATED);
         assertThat(imbued.providedGameActionIds()).isEmpty();
 
         Card equipment = CardBuilder.create("100001")

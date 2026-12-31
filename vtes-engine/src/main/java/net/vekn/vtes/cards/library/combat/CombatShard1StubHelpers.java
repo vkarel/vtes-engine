@@ -814,8 +814,8 @@ public final class CombatShard1StubHelpers {
 
     /**
      * Returns {@code true} if {@code subject} is playing against an opposing minion that is not
-     * an ally and not an older vampire (permits Imbued and younger/equal vampires, using evaluated
-     * capacity; for {@code Alpha Glint} {@code 100040}).
+     * an ally (including Imbued) and not an older vampire (using evaluated capacity; for
+     * {@code Alpha Glint} {@code 100040}).
      *
      * @param game    the current game instance
      * @param subject the vampire playing {@code Alpha Glint}

@@ -630,9 +630,16 @@ public final class StandardMinionLifecycleActions {
                                     && card.id().equals(v.optionalId(Attributes.TOMB_RAMESES_TARGET).orElse(null)))
                             .toList()
                             .forEach(tomb -> StandardGameActions.burnPermanentToAshHeap(game, tomb));
-                    // Cap blood immediately upon entering play to effective capacity (e.g., Tariq [ANK 20190522])
+                    // Cap blood immediately upon entering play to effective capacity (e.g., Tariq [ANK 20190522]);
+                    // for Imbued, convert uncontrolled counters into starting life instead of blood.
                     int effectiveCap = card.integerValue(Attributes.CAPACITY, 0).value();
-                    if (effectiveCap > 0 && card.optionalInteger(Attributes.BLOOD, 0) > effectiveCap) {
+                    boolean enteringImbued = card.optionalCard().map(Card::isImbued).orElse(false);
+                    if (enteringImbued) {
+                        int startingLife = effectiveCap > 0 ? effectiveCap : Math.max(1, capacity);
+                        card.set(Attributes.BLOOD, 0);
+                        card.set(Attributes.LIFE, startingLife);
+                        card.set(Attributes.STARTING_LIFE, startingLife);
+                    } else if (effectiveCap > 0 && card.optionalInteger(Attributes.BLOOD, 0) > effectiveCap) {
                         card.set(Attributes.BLOOD, effectiveCap);
                     }
                     player.reconcile();
@@ -713,6 +720,84 @@ public final class StandardMinionLifecycleActions {
                             "Burned 1 pool to unlock Infernal " + name);
                 })
                 .build();
+    }
+
+    /**
+     * Creates the definition for the standard unlock-phase recovery action allowing the active
+     * Methuselah to burn 3 conviction from an incapacitated Imbued they control to move it back
+     * to the ready region with full (starting) life.
+     *
+     * @return the {@link GameActionDefinition} for recovering an incapacitated Imbued
+     */
+    public static GameActionDefinition imbuedRecoverFromIncapacitated() {
+        return GameActionDefinitionBuilder.create(IMBUED_RECOVER_FROM_INCAPACITATED)
+                .name("Recover from Incapacitated (Burn 3 Conviction)")
+                .use()
+                .assignable(isImbued())
+                .usable(allOf(
+                        isImbued(),
+                        inPhase(Phase.UNLOCK),
+                        inWindow(GameWindow.UNLOCK_PHASE),
+                        isActivePlayer(),
+                        inRegion(Region.INCAPACITATED),
+                        (game, subject) -> game != null
+                                && subject != null
+                                && game.view().currentGameAction().isEmpty()
+                                && !subject.isAnyContested()
+                                && !hasHostageCounters(subject)
+                                && convictionCount(subject) >= 3))
+                .evaluate((game, actionView) -> {
+                    View imbued = actionView.subject()
+                            .orElseThrow(() -> TraceContext.of(actionView, "imbuedRecoverFromIncapacitated")
+                                    .noSuchElement("Subject Imbued is missing").build());
+                    TraceContext.of(imbued, "imbuedRecoverFromIncapacitated")
+                            .require(() -> imbued.isInRegion(Region.INCAPACITATED),
+                                    "Subject Imbued must be incapacitated: ${this}")
+                            .require(() -> convictionCount(imbued) >= 3,
+                                    "Insufficient conviction to recover from incapacitated: ${this}");
+                    payConviction(imbued, 3);
+                    int fullLife = resolveImbuedStartingLife(imbued);
+                    if (fullLife > 0) {
+                        imbued.set(Attributes.LIFE, fullLife);
+                    }
+                    imbued.moveTo(Region.READY);
+                    imbued.optionalControllerId()
+                            .map(game.view()::player)
+                            .ifPresent(PlayerView::reconcile);
+                    game.reconcile();
+                    String name = imbued.optionalCard().map(Card::name).orElse("Imbued");
+                    game.view().appendActionLogDetail(
+                            actionView.optionalId(Attributes.ACTION_LOG_ID).orElse(null),
+                            name + " burned 3 conviction to recover to ready with " + fullLife + " life");
+                })
+                .build();
+    }
+
+    private static int resolveImbuedStartingLife(View imbued) {
+        int explicit = imbued.optionalInteger(Attributes.STARTING_LIFE, 0);
+        if (explicit > 0) {
+            return explicit;
+        }
+        int printed = imbued.optionalCard()
+                .map(c -> {
+                    String raw = c.get(Card.LIFE);
+                    if (raw == null || raw.isBlank()) {
+                        raw = c.get(Card.CAPACITY);
+                    }
+                    if (raw == null || raw.isBlank()) {
+                        return 0;
+                    }
+                    try {
+                        return Integer.parseInt(raw.trim());
+                    } catch (NumberFormatException ignored) {
+                        return 0;
+                    }
+                })
+                .orElse(0);
+        if (printed > 0) {
+            return printed;
+        }
+        return Math.max(0, imbued.integerValue(Attributes.CAPACITY, 0).value());
     }
 
     /**

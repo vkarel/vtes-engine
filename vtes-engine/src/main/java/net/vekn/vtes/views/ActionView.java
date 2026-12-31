@@ -2811,7 +2811,7 @@ public class ActionView extends View {
                 minion.set(Attributes.LIFE, remaining);
                 if (remaining <= 0) {
                     if (CardRequirements.isImbued().test(game(), minion)) {
-                        minion.set(Attributes.LOCKED, false);
+                        minion.set(Attributes.LOCKED, true);
                         minion.moveTo(Region.INCAPACITATED);
                     } else {
                         minion.burn(Region.ASH_HEAP);

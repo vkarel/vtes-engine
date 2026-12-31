@@ -390,8 +390,8 @@ public final class CombatShard6StubHelpers {
     /**
      * Resolves {@code Touch of Oblivion [OBL]} ({@code 102283}): sends an opposing vampire to
      * torpor (respecting {@code Undead Persistence} / {@code Undying Tenacity} per
-     * {@code [LSJ 20090622-2]}), burns an opposing ally (or mortal-ally vampire), and has no
-     * effect on an opposing Imbued.
+     * {@code [LSJ 20090622-2]}) or burns an opposing ally (including Imbued and mortal-ally
+     * vampires).
      *
      * @param game     current game instance
      * @param combat   active combat view
