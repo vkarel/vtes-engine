@@ -2155,24 +2155,7 @@ public final class MasterShard6StubHelpersS2 {
     }
 
     private static boolean wouldContestInPlay(Game game, View unc) {
-        String cardId = unc.optionalCardId().orElse(null);
-        String baseName = normalizeCardName(unc.optionalCard().map(Card::name).orElse(null));
-        if (cardId == null && baseName == null) {
-            return false;
-        }
-        return game.views()
-                .filter(v -> !v.id().equals(unc.id()) && !v.optionalBoolean(Attributes.NON_CONTESTING, false)
-                        && (v.isInPlay() || v.isAnyContested()))
-                .anyMatch(v -> (cardId != null && cardId.equals(v.optionalCardId().orElse(null)))
-                        || (baseName != null && baseName.equals(normalizeCardName(v.optionalCard().map(Card::name).orElse(null)))));
-    }
-
-    private static String normalizeCardName(String name) {
-        if (name == null || name.isBlank()) {
-            return null;
-        }
-        String trimmed = name.trim();
-        return trimmed.endsWith(" (ADV)") ? trimmed.substring(0, trimmed.length() - 6).trim() : trimmed;
+        return game.wouldContestAnyInPlay(unc);
     }
 
     private static List<UUID> readyBloodBrothersWithUncontrolledMatch(Game game, UUID ctrlId) {

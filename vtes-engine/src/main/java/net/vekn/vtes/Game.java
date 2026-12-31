@@ -625,9 +625,10 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     }
 
     /**
-     * Returns the normalized base name of a unique vampire card (stripping group and {@code ADV}
-     * suffixes such as {@code " (G2)"} or {@code " (G2 ADV)"}), so base, advanced, and multi-group
-     * printings of the same vampire share a single uniqueness identity per VTES Rulebook &sect;6.5.
+     * Returns the normalized base name of a unique crypt card (stripping group, {@code ADV}, and
+     * {@code ANY} suffixes such as {@code " (G2)"}, {@code " (G2 ADV)"}, or {@code " (ANY)"}),
+     * so base, advanced, and multi-group printings of the same vampire or imbued share a single
+     * uniqueness identity per VTES Rulebook &sect;6.5.
      *
      * @param card card definition, may be {@code null}
      * @return trimmed normalized base name, or {@code ""} when {@code card} is null or unnamed
@@ -641,14 +642,36 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
             return "";
         }
         return name.replaceAll("\\s*\\(G\\d+(?:\\s+ADV)?\\)\\s*$", "")
-                .replaceAll("\\s*\\(ADV\\)\\s*$", "")
+                .replaceAll("\\s*\\((?:ADV|ANY)\\)\\s*$", "")
                 .trim();
     }
 
     /**
+     * Returns a canonical uniqueness key for {@code card} under VTES contesting rules:
+     * normalized lowercase base name for crypt cards (so multi-group and base/advanced printings
+     * like {@code Theo Bell (G2)} and {@code Theo Bell (G6)} share one key), or card ID for
+     * non-crypt unique cards.
+     *
+     * @param card card definition, may be {@code null}
+     * @return canonical uniqueness key, or {@code ""} if {@code card} is null
+     */
+    public static String uniqueContestKey(Card card) {
+        if (card == null) {
+            return "";
+        }
+        if (card.isCrypt()) {
+            String base = normalizedUniqueVampireName(card);
+            if (!base.isEmpty()) {
+                return "crypt:" + base.toLowerCase(java.util.Locale.ROOT);
+            }
+        }
+        return card.id() != null ? "card:" + card.id() : "";
+    }
+
+    /**
      * Tests whether {@code first} and {@code second} represent the same unique card under VTES
-     * contesting rules (both unique and sharing either the same card ID or, for vampires, the same
-     * normalized base vampire name across base/advanced and multi-group printings).
+     * contesting rules (both unique and sharing either the same card ID or, for crypt cards, the
+     * same normalized base name across base/advanced and multi-group printings).
      *
      * @param first  first card definition, may be {@code null}
      * @param second second card definition, may be {@code null}
@@ -661,7 +684,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         if (Objects.equals(first.id(), second.id())) {
             return true;
         }
-        if (first.isVampire() && second.isVampire()) {
+        if (first.isCrypt() && second.isCrypt()) {
             String baseA = normalizedUniqueVampireName(first);
             String baseB = normalizedUniqueVampireName(second);
             return !baseA.isEmpty() && baseA.equalsIgnoreCase(baseB);
@@ -709,7 +732,7 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
         if (c1.isUnique() && c2.isUnique()) {
             return isSameUniqueCard(c1, c2);
         }
-        if (c1.isVampire() && c2.isVampire()) {
+        if (c1.isCrypt() && c2.isCrypt()) {
             String baseA = normalizedUniqueVampireName(c1);
             String baseB = normalizedUniqueVampireName(c2);
             return !baseA.isEmpty() && baseA.equalsIgnoreCase(baseB);

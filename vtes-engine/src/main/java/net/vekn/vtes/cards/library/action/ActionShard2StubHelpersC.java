@@ -377,7 +377,7 @@ public final class ActionShard2StubHelpersC {
                                 View v = av.game().getView(uid);
                                 Card c = v.optionalCard().orElse(null);
                                 if (c != null && c.isUnique()) {
-                                    String key = c.name();
+                                    String key = Game.uniqueContestKey(c);
                                     if (!seenUniqueKeys.add(key)) {
                                         return false;
                                     }
@@ -411,11 +411,10 @@ public final class ActionShard2StubHelpersC {
         if (candCard == null || !candCard.isUnique()) {
             return false;
         }
-        String name = candCard.name();
         return game.views().anyMatch(v -> !v.id().equals(candidate.id())
                 && (v.isInPlay() || v.isAnyContested())
                 && isVampire().test(game, v)
-                && v.optionalCard().filter(Card::isUnique).map(c -> name.equals(c.name())).orElse(false));
+                && v.optionalCard().map(c -> Game.isSameUniqueCard(candCard, c)).orElse(false));
     }
 
     /**
@@ -1475,15 +1474,11 @@ public final class ActionShard2StubHelpersC {
             return false;
         }
         for (View mine : callerContested) {
-            String myName = mine.optionalCard().map(Card::name).orElse(null);
-            if (myName == null) {
-                continue;
-            }
             boolean match = game.views().anyMatch(v -> !v.id().equals(mine.id())
                     && v.isAnyContested()
                     && otherPlayerId.equals(v.optionalControllerId().orElse(null))
                     && (!vampiresOnly || isVampire().test(game, v))
-                    && myName.equals(v.optionalCard().map(Card::name).orElse(null)));
+                    && Game.isSameUniqueView(mine, v));
             if (match) {
                 return true;
             }
@@ -1498,15 +1493,12 @@ public final class ActionShard2StubHelpersC {
                         && isVampire().test(game, v))
                 .toList();
         for (View mine : callerContestedVamps) {
-            String myName = mine.optionalCard().map(Card::name).orElse(null);
-            if (myName == null) {
-                continue;
-            }
             List<View> theirs = game.views()
-                    .filter(v -> v.isAnyContested()
+                    .filter(v -> !v.id().equals(mine.id())
+                            && v.isAnyContested()
                             && targetPlayerId.equals(v.optionalControllerId().orElse(null))
                             && isVampire().test(game, v)
-                            && myName.equals(v.optionalCard().map(Card::name).orElse(null)))
+                            && Game.isSameUniqueView(mine, v))
                     .toList();
             for (View yielded : theirs) {
                 for (View att : List.copyOf(yielded.attachedViews())) {
@@ -1536,7 +1528,7 @@ public final class ActionShard2StubHelpersC {
             boolean stillContestedByOthers = game.views().anyMatch(v -> !v.id().equals(mine.id())
                     && v.isAnyContested()
                     && isVampire().test(game, v)
-                    && myName.equals(v.optionalCard().map(Card::name).orElse(null)));
+                    && Game.isSameUniqueView(mine, v));
             if (!stillContestedByOthers && mine.isAnyContested()) {
                 Region restore = mine.optionalEnum(Attributes.PRE_CONTEST_REGION, Region.class, Region.READY);
                 if (restore != Region.READY && restore != Region.TORPOR) {

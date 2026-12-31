@@ -2,7 +2,10 @@ package net.vekn.vtes;
 
 import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardBuilder;
+import net.vekn.vtes.cards.CardTestHarness;
+import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.cards.CardsRepository;
+import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.ClientGameUpdate;
 import net.vekn.vtes.client.ClientStateSerializer;
@@ -454,5 +457,73 @@ class PermanentContestingTest {
         assertThat(t.game().checkContest(kemAdvBob)).isTrue();
         assertThat(kemBaseAlice.isContested()).isTrue();
         assertThat(kemAdvBob.isContested()).isTrue();
+    }
+
+    @Test
+    void multiGroupVampiresContestByNormalizedNameAcrossCoreContestTaxCliosKissAndChainOfCommand() {
+        // 1. Theo Bell (G2) (201362) vs Theo Bell (G6) (201613) contest across players,
+        //    prevent self-contesting, and trigger Democritus (200335) contest tax.
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        CardView democritus = t.spawnVampire(t.alice(), "200335", 10);
+        assertThat(democritus.isInReadyRegion()).isTrue();
+        CardView theoG2Alice = t.spawnVampire(t.alice(), "201362", 7);
+        CardView theoG6UnctrlAlice = t.spawnUncontrolled(t.alice(), "201613", 8);
+
+        assertThat(Game.uniqueContestKey(theoG2Alice.card()))
+                .isEqualTo(Game.uniqueContestKey(theoG6UnctrlAlice.card()));
+        assertThat(t.game().wouldSelfContest(t.alice().id(), theoG6UnctrlAlice)).isTrue();
+        t.enterPhase(t.alice(), Phase.INFLUENCE);
+        assertThat(t.usableActionIds(theoG6UnctrlAlice)).doesNotContain(StandardGameActions.INFLUENCE_OUT);
+
+        // Bob brings out Theo Bell (G6) -> contests Alice's Theo Bell (G2)
+        CardView theoG6Bob = t.spawnVampire(t.bob(), "201613", 8);
+        assertThat(t.game().checkContest(theoG6Bob)).isTrue();
+        assertThat(theoG2Alice.region()).isEqualTo(Region.CONTESTED);
+        assertThat(theoG6Bob.region()).isEqualTo(Region.CONTESTED);
+        assertThat(t.game().hasOtherPermanentContender(theoG2Alice)).isTrue();
+        assertThat(t.game().hasOtherPermanentContender(theoG6Bob)).isTrue();
+
+        // Bob's unlock phase: paying to continue contesting Theo Bell (G6) against Alice's Theo Bell (G2)
+        // costs 2 pool (base 1 + Democritus contestTax 1)
+        int bobPoolBefore = t.bob().pool();
+        t.advanceToNextUnlock(t.bob());
+        t.playAction(t.bob(), StandardGameActions.PAY_PERMANENT_CONTEST, theoG6Bob, theoG6Bob);
+        assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 2);
+        assertThat(theoG6Bob.region()).isEqualTo(Region.CONTESTED);
+
+        // 2. Clio's Kiss (100359) [TEM] recognizes Alice's Theo Bell (G2) contesting Bob's Theo Bell (G6)
+        //    and forces Bob to yield, returning Alice's Theo Bell (G2) to READY unlocked.
+        CardView temVamp = t.spawnVampire(t.alice(), "201047", 4);
+        temVamp.set(Disciplines.TEMPORIS, DisciplineLevel.SUPERIOR);
+        CardView cliosKiss = t.spawnHandCard(t.alice(), "100359");
+        t.enterMinionPhase(t.alice());
+        t.playCardAction(t.alice(), cliosKiss, 2, temVamp, Arg.of(Attributes.TARGET_PLAYER, t.bob().id()));
+        t.resolveCurrentActionUnblocked();
+
+        assertThat(theoG6Bob.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(theoG2Alice.region()).isEqualTo(Region.READY);
+        assertThat(theoG2Alice.optionalBoolean(Attributes.LOCKED, false)).isFalse();
+
+        // 3. Chain of Command (100316): rejects uncontrolled Theo Bell (G6) when Theo Bell (G2) is in play,
+        //    and rejects selecting both Theo Bell (G2) and Theo Bell (G6) simultaneously from uncontrolled.
+        CardView cap10Dom = t.spawnVampire(t.alice(), "200049", 10); // Alexandra (cap 10)
+        cap10Dom.set(Disciplines.DOMINATE, DisciplineLevel.SUPERIOR);
+        CardView coc = t.spawnHandCard(t.alice(), "100316");
+        t.game().reconcile();
+
+        // With Theo Bell (G2) in play, Theo Bell (G6) in uncontrolled is NOT a legal Chain of Command target
+        assertThat(t.usableActions(coc, cap10Dom)).isEmpty();
+
+        // Move Theo Bell (G2) back to uncontrolled alongside Theo Bell (G6): selecting BOTH is rejected
+        theoG2Alice.set(Attributes.INDEX, 1);
+        theoG2Alice.moveTo(Region.UNCONTROLLED);
+        t.game().reconcile();
+        var cocActions = t.usableActions(coc, cap10Dom);
+        assertThat(cocActions).isNotEmpty();
+        t.chooseAction(t.alice(), cocActions.getLast().id(), cap10Dom, coc);
+        GameActionView cocGa = t.game().view().currentGameAction().orElseThrow();
+        var argDef = cocGa.definition().arguments().get(0);
+        assertThat(argDef.validate(cocGa, theoG2Alice.id() + "," + theoG6UnctrlAlice.id())).isFalse();
+        assertThat(argDef.validate(cocGa, theoG2Alice.id().toString())).isTrue();
     }
 }

@@ -1851,7 +1851,7 @@ public final class StandardGameActions {
                     return game.views()
                             .filter(other -> !other.id().equals(contestedView.id()))
                             .filter(other -> taxCtrlId.equals(other.optionalControllerId().orElse(null)))
-                            .filter(other -> cardId.equals(other.optionalCardId().orElse(null)))
+                            .filter(other -> Game.isSameUniqueView(contestedView, other))
                             .anyMatch(other -> other.isInPlay()
                                     || other.isAnyContested()
                                     || (other.isInRegion(Region.UNCONTROLLED)
