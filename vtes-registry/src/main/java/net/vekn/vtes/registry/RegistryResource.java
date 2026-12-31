@@ -28,17 +28,22 @@ public class RegistryResource {
     private static final Logger LOG = LoggerFactory.getLogger(RegistryResource.class);
 
     private final RegistryStore store;
+    private final GameSnapshotStore snapshotStore;
     private final long defaultGameLeaseTtlMs;
     private final Counter claimsAssignedCounter;
     private final Counter claimsNoBackendCounter;
     private final Counter playerRegistrationsCounter;
     private final Counter leaseConflictsCounter;
+    private final Counter snapshotsCreatedCounter;
+    private final Counter snapshotsSavedCounter;
+    private final Counter snapshotsConflictCounter;
     private final String version;
 
     /**
      * Constructs the registry REST resource.
      *
      * @param store                 backing registry store, must not be null
+     * @param snapshotStore         backing game snapshot store, must not be null
      * @param meterRegistry         Micrometer meter registry, must not be null
      * @param defaultGameLeaseTtlMs default game lease duration in milliseconds
      * @param serviceVersion        base registry version string
@@ -47,17 +52,22 @@ public class RegistryResource {
     @Inject
     public RegistryResource(
             RegistryStore store,
+            GameSnapshotStore snapshotStore,
             MeterRegistry meterRegistry,
             @ConfigProperty(name = "vtes.registry.default-game-lease-ttl-ms", defaultValue = "30000")
             long defaultGameLeaseTtlMs,
             @ConfigProperty(name = "vtes.service.version", defaultValue = "dev") String serviceVersion,
             @ConfigProperty(name = "vtes.build.number") Optional<String> buildNumber) {
         this.store = store;
+        this.snapshotStore = snapshotStore;
         this.defaultGameLeaseTtlMs = defaultGameLeaseTtlMs;
         this.claimsAssignedCounter = meterRegistry.counter("vtes.registry.claims", "outcome", "assigned");
         this.claimsNoBackendCounter = meterRegistry.counter("vtes.registry.claims", "outcome", "no_backend");
         this.playerRegistrationsCounter = meterRegistry.counter("vtes.registry.player.registrations");
         this.leaseConflictsCounter = meterRegistry.counter("vtes.registry.lease.conflicts");
+        this.snapshotsCreatedCounter = meterRegistry.counter("vtes.registry.snapshots", "outcome", "created");
+        this.snapshotsSavedCounter = meterRegistry.counter("vtes.registry.snapshots", "outcome", "saved");
+        this.snapshotsConflictCounter = meterRegistry.counter("vtes.registry.snapshots", "outcome", "conflict");
         this.version = net.vekn.vtes.service.ServiceVersion.format(serviceVersion, buildNumber);
     }
 
@@ -348,6 +358,114 @@ public class RegistryResource {
                         .build();
             }
         };
+    }
+
+    /**
+     * Lists metadata summaries for all saved game snapshots in the database.
+     *
+     * @return {@code 200 OK} with ordered list of {@link GameSnapshot.Summary}
+     */
+    @GET
+    @Path("/snapshots")
+    public List<GameSnapshot.Summary> listSnapshots() {
+        return snapshotStore.listSummaries();
+    }
+
+    /**
+     * Loads the latest persisted game snapshot for {@code gameId}.
+     *
+     * @param gameId target game UUID
+     * @return {@code 200 OK} with {@link GameSnapshot.Snapshot}, or {@code 404 Not Found}
+     */
+    @GET
+    @Path("/games/{gameId}/snapshot")
+    public Response loadGameSnapshot(@PathParam("gameId") UUID gameId) {
+        return snapshotStore.load(gameId)
+                .<Response>map(snap -> Response.ok(snap).build())
+                .orElseGet(() -> notFound("GAME_SNAPSHOT_NOT_FOUND",
+                        "No saved snapshot for game " + gameId, gameId));
+    }
+
+    /**
+     * Creates the initial version {@code 1} database snapshot for {@code gameId}.
+     *
+     * @param gameId  target game UUID
+     * @param request create snapshot payload
+     * @return {@code 201 Created} with {@link GameSnapshot.Snapshot}, {@code 400 Bad Request},
+     * or {@code 409 Conflict} if a snapshot already exists
+     */
+    @POST
+    @Path("/games/{gameId}/snapshot")
+    public Response createGameSnapshot(
+            @PathParam("gameId") UUID gameId,
+            GameSnapshot.CreateRequest request) {
+        if (request == null) {
+            return badRequest("INVALID_SNAPSHOT_REQUEST", "Snapshot create payload must not be null", gameId);
+        }
+        try {
+            GameSnapshot.Snapshot created = snapshotStore.create(gameId, request.leaseEpoch(), request.stateJson());
+            snapshotsCreatedCounter.increment();
+            LOG.info("Created game snapshot game={} leaseEpoch={} version={}",
+                    gameId, created.leaseEpoch(), created.version());
+            return Response.status(Response.Status.CREATED).entity(created).build();
+        } catch (GameSnapshotStore.SnapshotAlreadyExistsException e) {
+            snapshotsConflictCounter.increment();
+            LOG.warn("Duplicate game snapshot create rejected game={}", gameId);
+            return Response.status(Response.Status.CONFLICT)
+                    .entity(new ErrorResponse("SNAPSHOT_ALREADY_EXISTS", e.getMessage(), gameId))
+                    .build();
+        }
+    }
+
+    /**
+     * Atomically saves a new revision of an existing game snapshot with lease-epoch and version
+     * fencing.
+     *
+     * @param gameId  target game UUID
+     * @param request save snapshot payload
+     * @return {@code 200 OK} with updated {@link GameSnapshot.Snapshot}, {@code 400 Bad Request},
+     * {@code 404 Not Found}, or {@code 409 Conflict} on fencing/version conflict
+     */
+    @PUT
+    @Path("/games/{gameId}/snapshot")
+    public Response saveGameSnapshot(
+            @PathParam("gameId") UUID gameId,
+            GameSnapshot.SaveRequest request) {
+        if (request == null) {
+            return badRequest("INVALID_SNAPSHOT_REQUEST", "Snapshot save payload must not be null", gameId);
+        }
+        try {
+            GameSnapshot.Snapshot updated = snapshotStore.save(
+                    gameId, request.leaseEpoch(), request.expectedVersion(), request.stateJson());
+            snapshotsSavedCounter.increment();
+            LOG.debug("Saved game snapshot game={} leaseEpoch={} version={}",
+                    gameId, updated.leaseEpoch(), updated.version());
+            return Response.ok(updated).build();
+        } catch (GameSnapshotStore.SnapshotNotFoundException e) {
+            return notFound("GAME_SNAPSHOT_NOT_FOUND", e.getMessage(), gameId);
+        } catch (GameSnapshotStore.StaleLeaseException e) {
+            snapshotsConflictCounter.increment();
+            leaseConflictsCounter.increment();
+            LOG.warn("Rejected stale game snapshot save game={} leaseEpoch={} expectedVersion={}: {}",
+                    gameId, request.leaseEpoch(), request.expectedVersion(), e.getMessage());
+            return Response.status(Response.Status.CONFLICT)
+                    .entity(new ErrorResponse("STALE_LEASE", e.getMessage(), gameId))
+                    .build();
+        }
+    }
+
+    /**
+     * Deletes any stored database snapshot for {@code gameId}.
+     *
+     * @param gameId target game UUID
+     * @return {@code 204 No Content}
+     */
+    @DELETE
+    @Path("/games/{gameId}/snapshot")
+    public Response deleteGameSnapshot(@PathParam("gameId") UUID gameId) {
+        snapshotStore.delete(gameId);
+        LOG.info("Deleted game snapshot game={}", gameId);
+        return Response.noContent().build();
     }
 
     private static Response badRequest(String code, String message, UUID gameId) {

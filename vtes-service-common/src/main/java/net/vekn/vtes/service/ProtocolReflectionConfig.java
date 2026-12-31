@@ -35,6 +35,10 @@ import net.vekn.vtes.protocol.*;
         GameLobby.StartLobbyRequest.class,
         GameLobby.SeatState.class,
         GameLobby.LobbyState.class,
+        GameSnapshot.Snapshot.class,
+        GameSnapshot.CreateRequest.class,
+        GameSnapshot.SaveRequest.class,
+        GameSnapshot.Summary.class,
         ErrorResponse.class
 })
 public final class ProtocolReflectionConfig {

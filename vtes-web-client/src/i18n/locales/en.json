@@ -26,8 +26,9 @@
     "krcgCards": "KRCG: {{count}} cards",
     "krcgStatus": "KRCG: {{status}}",
     "settings": "Settings",
-    "versionBadge": "FE {{frontend}} · BE {{backend}}",
-    "versionTooltip": "Frontend: {{frontend}}\nBackend: {{backend}}\nGateway: {{gateway}}",
+    "versionBadge": "v{{version}}",
+    "versionTooltip": "Web Client: {{webClient}}\nFrontend: {{frontend}}\nBackend: {{backend}}",
+    "versionUnavailable": "unavailable",
     "controlPlayer": "Control Player:",
     "autoFollowImpulse": "Auto-follow impulse",
     "status": {
@@ -47,11 +48,7 @@
     "showClientEventLog": "Show Client Event Log",
     "reset": "Reset",
     "close": "Close",
-    "closeAria": "Close settings modal",
-    "versionFrontend": "Frontend: {{version}}",
-    "versionBackend": "Backend: {{version}}",
-    "versionGateway": "Gateway: {{version}}",
-    "versionUnavailable": "unavailable"
+    "closeAria": "Close settings modal"
   },
   "workspace": {
     "resizeSidebar": "Resize sidebar",
@@ -181,6 +178,8 @@
     "cardIdFallback": "Card {{cardId}}",
     "regionLabel": "Region: {{region}}",
     "clanTitle": "Clan: {{clan}}",
+    "mergedBadge": "Merged",
+    "mergedBaseTextTitle": "Merged Base Card ({{name}})",
     "availableActionsTitle": "Available Actions & Prompts",
     "minionPhaseEntitiesTitle": "Minions With Actions",
     "influencePhaseEntitiesTitle": "Uncontrolled Cards With Actions",
@@ -212,6 +211,8 @@
       "corruption": "Corruption {{value}}",
       "cost": "Cost {{value}}",
       "contestedTitle": "Contested Title: {{title}}",
+      "merged": "Merged",
+      "mergedTooltip": "Merged — Advanced and base card abilities both apply",
       "locked": "Locked"
     },
     "payCost": {
@@ -474,6 +475,7 @@
       "counters": "Counters {{counters}}",
       "corruption": "Corruption {{count}}",
       "path": "Path: {{path}}",
+      "merged": "Merged",
       "contestedInPlay": "Contested (In Play)",
       "contestedTitle": "Contested Title"
     }

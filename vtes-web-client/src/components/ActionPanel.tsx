@@ -69,6 +69,7 @@ import { PlayersSummaryPanel } from './PlayersSummaryPanel';
 import { readEntityAttr } from './tableLayout';
 import {
   extractEntityDisciplines,
+  resolveCardTypeIconUrl,
   resolveClanIconUrl,
   resolveDisciplineDisplayName,
 } from './vtesIcons';
@@ -204,6 +205,14 @@ export function ActionPanel() {
   const krcgCard = useAppSelector((state) =>
     selectCardById(state, selectedEntity?.cardId),
   );
+  const selectedMerged = selectedEntity ? readEntityAttr(selectedEntity, 'merged') === 'true' : false;
+  const selectedMergedCardId = selectedEntity
+    ? readEntityAttr(selectedEntity, 'mergedCardId')
+    : null;
+  const mergedBaseCard = useAppSelector((state) =>
+    selectCardById(state, selectedMergedCardId),
+  );
+  const mergedIconUrl = resolveCardTypeIconUrl('merged');
   const previewImageUrl =
     selectedEntity?.region === 'CONTESTED' && krcgCard?.url
       ? krcgCard.url
@@ -318,6 +327,8 @@ export function ActionPanel() {
 
   const selectedCardName = resolveLocalizedCardName(krcgCard, activeI18n.language);
   const selectedCardText = resolveLocalizedCardText(krcgCard, activeI18n.language);
+  const mergedBaseCardName = resolveLocalizedCardName(mergedBaseCard, activeI18n.language);
+  const mergedBaseCardText = resolveLocalizedCardText(mergedBaseCard, activeI18n.language);
   const entityStats = selectedEntity ? buildEntityStats(selectedEntity, t, playersById) : [];
   const selectedEffectLevel = selectedEntity ? readEntityAttr(selectedEntity, 'effectLevel') : null;
   const selectedEffectDisciplines = selectedEntity
@@ -540,6 +551,25 @@ export function ActionPanel() {
                         ? t('actionPanel.uncontrolledCryptCard')
                         : selectedEntity.type)}
                 </div>
+                {selectedMerged && (
+                  <span
+                    className="entity-stat-pill is-merged"
+                    title={t('actionPanel.stats.mergedTooltip')}
+                  >
+                    {mergedIconUrl && !failedIconUrls[mergedIconUrl] && (
+                      <img
+                        className="merged-badge-icon"
+                        src={mergedIconUrl}
+                        alt=""
+                        aria-hidden="true"
+                        onError={() =>
+                          setFailedIconUrls((prev) => ({ ...prev, [mergedIconUrl]: true }))
+                        }
+                      />
+                    )}
+                    {t('actionPanel.mergedBadge')}
+                  </span>
+                )}
                 {selectedEffectLevel && (
                   <PlayModeBadge
                     effectLevel={selectedEffectLevel}
@@ -562,7 +592,7 @@ export function ActionPanel() {
                   {entityStats.map((stat) => (
                     <span
                       key={stat.key}
-                      className={`entity-stat-pill${stat.key === 'corruptionCounters' ? ' is-corruption' : ''}${stat.explanations.length > 0 ? ' has-explanation' : ''}`}
+                      className={`entity-stat-pill${stat.key === 'corruptionCounters' ? ' is-corruption' : ''}${stat.key === 'merged' ? ' is-merged' : ''}${stat.explanations.length > 0 ? ' has-explanation' : ''}`}
                       title={
                         stat.tooltip ??
                         (stat.explanations.length > 0 ? stat.explanations.join('\n') : undefined)
@@ -582,6 +612,22 @@ export function ActionPanel() {
                     setFailedIconUrls((prev) => ({ ...prev, [url]: true }))
                   }
                 />
+              )}
+              {selectedMerged && mergedBaseCardText && (
+                <div className="inspector-merged-base">
+                  <div className="inspector-merged-base-title">
+                    {t('actionPanel.mergedBaseTextTitle', {
+                      name: mergedBaseCardName ?? selectedMergedCardId ?? '',
+                    })}
+                  </div>
+                  <CardTextDisplay
+                    cardText={mergedBaseCardText}
+                    failedIconUrls={failedIconUrls}
+                    onIconError={(url) =>
+                      setFailedIconUrls((prev) => ({ ...prev, [url]: true }))
+                    }
+                  />
+                </div>
               )}
             </div>
             {selectedInspectorActions.length > 0 && (

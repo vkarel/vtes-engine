@@ -670,6 +670,36 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   font-weight: 700;
 }
 
+.entity-stat-pill.is-merged {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #3a2459;
+  border-color: #c084fc;
+  color: #f5d0fe;
+  font-weight: 700;
+}
+
+.merged-badge-icon {
+  width: 13px;
+  height: 13px;
+  object-fit: contain;
+  filter: invert(1);
+}
+
+.inspector-merged-base {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #4a3568;
+}
+
+.inspector-merged-base-title {
+  font-size: 0.78em;
+  font-weight: 600;
+  color: #d8b4fe;
+  margin-bottom: 4px;
+}
+
 .overlay-card-type-badge {
   display: inline-flex;
   align-items: center;
@@ -1703,17 +1733,6 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   font-size: 0.78em;
   opacity: 0.8;
   white-space: nowrap;
-}
-
-.settings-version-info {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  padding-top: 8px;
-  border-top: 1px solid #2b2238;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.8em;
-  color: #a99bb8;
 }
 
 .context-overlay {

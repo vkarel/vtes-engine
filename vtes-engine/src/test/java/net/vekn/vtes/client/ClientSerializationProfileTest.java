@@ -54,6 +54,8 @@ class ClientSerializationProfileTest {
                 .containsEntry(Attributes.VOTES, null);
         assertThat(standard.inPlayAttributes())
                 .containsKey(Attributes.ATTACHED_TO)
+                .containsKey(Attributes.MERGED)
+                .containsKey(Attributes.MERGED_CARD_ID)
                 .containsKey(Attributes.CORRUPTION_COUNTERS)
                 .containsKey(Attributes.STRENGTH)
                 .containsKey(Attributes.HUNT_AMOUNT)

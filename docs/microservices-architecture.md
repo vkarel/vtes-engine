@@ -140,6 +140,11 @@ Key immutable Java `record` DTOs in `vtes-protocol`:
 | `POST /games/{gameId}/claim` | `vtes-frontend`, `vtes-backend` | **Atomic placement / lease claim**: returns existing valid `GameRoute` if live, or picks the least-loaded healthy backend (or caller if backend-initiated creation), increments `leaseEpoch`, and returns the authoritative `GameRoute`. |
 | `PUT /games/{gameId}/lease` | `vtes-backend` | Renew active game lease while `leaseEpoch` matches (`409 Conflict` if fenced/superseded). |
 | `DELETE /games/{gameId}?leaseEpoch=...` | `vtes-backend` | Compare-and-release lease on idle eviction or clean shutdown. |
+| `GET /games/{gameId}/snapshot` | `vtes-backend` | Load latest persisted `GameSnapshot.Snapshot` from PostgreSQL (`404 Not Found` if absent). |
+| `POST /games/{gameId}/snapshot` | `vtes-backend` | Atomically create initial version `1` game snapshot in PostgreSQL (`201 Created`, or `409 Conflict` if already exists). |
+| `PUT /games/{gameId}/snapshot` | `vtes-backend` | Atomically update an existing game snapshot with `lease_epoch <= :epoch AND version = :expected` fencing (`200 OK`, `404`, or `409 STALE_LEASE`). |
+| `DELETE /games/{gameId}/snapshot` | `vtes-backend` | Delete stored game snapshot (`204 No Content`). |
+| `GET /snapshots` | Admin / Diagnostics | List metadata summaries (`GameSnapshot.Summary`) of saved games ordered by last update. |
 
 #### B. `vtes-backend` (`/api/v1/backend`)
 
@@ -265,10 +270,10 @@ sequenceDiagram
   - `Optional<StoredGameSnapshot> load(UUID gameId)`
   - `void create(UUID gameId, long leaseEpoch, String stateJson)`
   - `void save(UUID gameId, long leaseEpoch, long expectedVersion, String stateJson)` *(throws `StaleLeaseException` on fencing mismatch)*
-- **Default implementations**:
-  - `InMemoryGameStore` (`ConcurrentHashMap` with atomic `compute`) for fast single-node/unit tests.
-  - `FileGameStore` (atomic temp-file + rename per `gameId` directory) selectable via config (`vtes.backend.store=file`) so `vtes-backend` restarts and multi-instance reconstitution against shared disk work locally without PostgreSQL.
-- **Production upgrade path**: `PostgresGameStore` (`JSONB` column + `WHERE lease_epoch <= :epoch AND version = :expected`).
+- **Implementations**:
+  - `RegistryGameStore` (`vtes.backend.store.type=registry`, default in Docker Compose): delegates snapshot persistence over HTTP to `vtes-registry`'s PostgreSQL-backed `JdbcGameSnapshotStore` (`JSONB` column with atomic `WHERE lease_epoch <= ? AND version = ?` fencing), keeping `vtes-backend` nodes completely stateless.
+  - `FileGameStore` (`vtes.backend.store.type=file`): atomic temp-file + rename per `gameId` directory for local disk testing without PostgreSQL.
+  - `InMemoryGameStore` (`vtes.backend.store.type=memory`, default in unit tests): `ConcurrentHashMap` with atomic `compute` for fast unit tests.
 
 ---
 

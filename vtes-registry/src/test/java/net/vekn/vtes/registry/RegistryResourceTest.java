@@ -21,9 +21,13 @@ class RegistryResourceTest {
     @Inject
     RegistryStore store;
 
+    @Inject
+    GameSnapshotStore snapshotStore;
+
     @BeforeEach
     void resetStore() {
         store.clear();
+        snapshotStore.clear();
     }
 
     @Test
@@ -165,5 +169,85 @@ class RegistryResourceTest {
                 .statusCode(200)
                 .body(containsString("vtes_registry_backends_active"))
                 .body(containsString("vtes_registry_claims_total"));
+    }
+
+    @Test
+    void shouldPersistLoadUpdateListAndDeleteGameSnapshotsOverRest() {
+        UUID gameId = UUID.randomUUID();
+
+        // Missing snapshot -> 404
+        given()
+                .when().get("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(404)
+                .body("code", is("GAME_SNAPSHOT_NOT_FOUND"));
+
+        // Create snapshot -> 201
+        GameSnapshot.Snapshot created = given()
+                .contentType(ContentType.JSON)
+                .body(new GameSnapshot.CreateRequest(1L, "[{\"id\":\"e1\"}]"))
+                .post("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(201)
+                .extract().as(GameSnapshot.Snapshot.class);
+        assertThat(created.gameId()).isEqualTo(gameId);
+        assertThat(created.leaseEpoch()).isEqualTo(1L);
+        assertThat(created.version()).isEqualTo(1L);
+
+        // Duplicate create -> 409
+        given()
+                .contentType(ContentType.JSON)
+                .body(new GameSnapshot.CreateRequest(1L, "[{\"id\":\"dup\"}]"))
+                .post("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(409)
+                .body("code", is("SNAPSHOT_ALREADY_EXISTS"));
+
+        // Load -> 200
+        GameSnapshot.Snapshot loaded = given()
+                .when().get("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(200)
+                .extract().as(GameSnapshot.Snapshot.class);
+        assertThat(loaded).isEqualTo(created);
+
+        // Save -> 200 with incremented version
+        GameSnapshot.Snapshot updated = given()
+                .contentType(ContentType.JSON)
+                .body(new GameSnapshot.SaveRequest(2L, 1L, "[{\"id\":\"e1\",\"v\":2}]"))
+                .put("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(200)
+                .extract().as(GameSnapshot.Snapshot.class);
+        assertThat(updated.leaseEpoch()).isEqualTo(2L);
+        assertThat(updated.version()).isEqualTo(2L);
+
+        // Stale lease epoch -> 409
+        given()
+                .contentType(ContentType.JSON)
+                .body(new GameSnapshot.SaveRequest(1L, 2L, "[{\"stale\":true}]"))
+                .put("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(409)
+                .body("code", is("STALE_LEASE"));
+
+        // Stale version -> 409
+        given()
+                .contentType(ContentType.JSON)
+                .body(new GameSnapshot.SaveRequest(2L, 1L, "[{\"stale\":true}]"))
+                .put("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(409)
+                .body("code", is("STALE_LEASE"));
+
+        // List summaries -> 200
+        List<GameSnapshot.Summary> summaries = given()
+                .when().get("/api/v1/registry/snapshots")
+                .then().statusCode(200)
+                .extract().jsonPath().getList("", GameSnapshot.Summary.class);
+        assertThat(summaries)
+                .extracting(GameSnapshot.Summary::gameId)
+                .containsExactly(gameId);
+
+        // Delete -> 204, then GET -> 404
+        given()
+                .when().delete("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(204);
+        given()
+                .when().get("/api/v1/registry/games/{gameId}/snapshot", gameId)
+                .then().statusCode(404);
     }
 }

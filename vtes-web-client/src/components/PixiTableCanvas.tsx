@@ -1414,6 +1414,11 @@ export function PixiTableCanvas() {
         drawBadgePill(tile, 'TITLE CONTEST', 4, nextBadgeY, 0x4a1d0d, '#ffd59e', 0xe68a2e, cardW - 8, pillFont);
         nextBadgeY -= 17;
       }
+      const isMerged = readEntityAttr(entity, 'merged') === 'true';
+      if (isMerged && (texture || faceDown)) {
+        drawBadgePill(tile, 'MERGED', 4, nextBadgeY, 0x3a2459, '#f5d0fe', 0xc084fc, cardW - 8, pillFont);
+        nextBadgeY -= 17;
+      }
 
       if (entity.region === 'READY' || entity.region === 'TORPOR' || entity.region === 'INCAPACITATED') {
         const pathAttr = readEntityAttr(entity, 'path');
@@ -3193,6 +3198,9 @@ export function PixiTableCanvas() {
               : ''}
             {hoveredCorruptionTotal > 0
               ? ` · ${t('table.hover.corruption', { count: hoveredCorruptionTotal })}`
+              : ''}
+            {readEntityAttr(hoveredEntity, 'merged') === 'true'
+              ? ` · ${t('table.hover.merged')}`
               : ''}
             {readEntityAttr(hoveredEntity, 'contestedInPlay') === 'true'
               ? ` · ${t('table.hover.contestedInPlay')}`

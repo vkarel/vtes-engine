@@ -184,6 +184,33 @@ describe('buildEntityStats', () => {
     expect(inStat?.label).toBe('Independent / 2 votes');
     expect(inStat?.tooltip).toContain('Title: 2 votes (2 votes)');
   });
+
+  it('includes a merged stat pill when merged attribute is true and omits it otherwise', () => {
+    const mergedVamp: ClientEntity = {
+      id: 'v-merged',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        merged: { value: 'true', explanations: [] },
+        mergedCardId: { value: '201362', explanations: [] },
+      },
+    };
+    const normalVamp: ClientEntity = {
+      id: 'v-normal',
+      type: 'CARD',
+      region: 'READY',
+      evaluatedAttributes: {
+        blood: { value: '5', explanations: [] },
+      },
+    };
+
+    const mergedStat = buildEntityStats(mergedVamp, i18n.t).find((s) => s.key === 'merged');
+    expect(mergedStat).toBeDefined();
+    expect(mergedStat?.label).toBe('Merged');
+    expect(mergedStat?.tooltip).toContain('Advanced and base card abilities');
+
+    expect(buildEntityStats(normalVamp, i18n.t).find((s) => s.key === 'merged')).toBeUndefined();
+  });
 });
 
 describe('ally/permanent effectLevel UI helpers', () => {

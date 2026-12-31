@@ -26,8 +26,9 @@
     "krcgCards": "KRCG: {{count}} karet",
     "krcgStatus": "KRCG: {{status}}",
     "settings": "Nastavení",
-    "versionBadge": "FE {{frontend}} · BE {{backend}}",
-    "versionTooltip": "Frontend: {{frontend}}\nBackend: {{backend}}\nBrána: {{gateway}}",
+    "versionBadge": "v{{version}}",
+    "versionTooltip": "Webový klient: {{webClient}}\nFrontend: {{frontend}}\nBackend: {{backend}}",
+    "versionUnavailable": "nedostupná",
     "controlPlayer": "Ovládat hráče:",
     "autoFollowImpulse": "Automaticky sledovat impulz",
     "status": {
@@ -47,11 +48,7 @@
     "showClientEventLog": "Zobrazit klientský protokol událostí",
     "reset": "Obnovit",
     "close": "Zavřít",
-    "closeAria": "Zavřít okno nastavení",
-    "versionFrontend": "Frontend: {{version}}",
-    "versionBackend": "Backend: {{version}}",
-    "versionGateway": "Brána: {{version}}",
-    "versionUnavailable": "nedostupná"
+    "closeAria": "Zavřít okno nastavení"
   },
   "workspace": {
     "resizeSidebar": "Změnit šířku postranního panelu",
@@ -181,6 +178,8 @@
     "cardIdFallback": "Karta {{cardId}}",
     "regionLabel": "Oblast: {{region}}",
     "clanTitle": "Klan: {{clan}}",
+    "mergedBadge": "Sloučen",
+    "mergedBaseTextTitle": "Sloučená základní karta ({{name}})",
     "availableActionsTitle": "Dostupné akce a dotazy",
     "minionPhaseEntitiesTitle": "Minioni s dostupnou akcí",
     "influencePhaseEntitiesTitle": "Nekontrolované karty s akcí",
@@ -212,6 +211,8 @@
       "corruption": "Korupce {{value}}",
       "cost": "Cena {{value}}",
       "contestedTitle": "Sporný titul: {{title}}",
+      "merged": "Sloučen",
+      "mergedTooltip": "Sloučen — platí schopnosti pokročilé i základní karty",
       "locked": "Uzamčeno (Locked)"
     },
     "payCost": {
@@ -474,6 +475,7 @@
       "counters": "Žetony {{counters}}",
       "corruption": "Korupce {{count}}",
       "path": "Cesta: {{path}}",
+      "merged": "Sloučen",
       "contestedInPlay": "Sporná karta (Ve hře)",
       "contestedTitle": "Sporný titul"
     }

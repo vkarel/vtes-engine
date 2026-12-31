@@ -4,8 +4,9 @@
 #   - 1x caddy           (ports 80, 443 -> automatic Let's Encrypt HTTPS + /api & /ws load balancing)
 #   - 1x vtes-web-client (internal port 80 -> static SPA)
 #   - 2x vtes-frontend   (internal port 8080 -> vtes-frontend-1, vtes-frontend-2)
-#   - 2x vtes-backend    (internal port 8080 -> vtes-backend-1, vtes-backend-2, shared vtes-game-store)
-#   - 1x vtes-registry   (internal port 8080 -> player/game directory & leases)
+#   - 2x vtes-backend    (internal port 8080 -> vtes-backend-1, vtes-backend-2, stateless via vtes-registry)
+#   - 1x vtes-registry   (internal port 8080 -> player/game directory, leases & PostgreSQL snapshot persistence)
+#   - 1x vtes-db         (PostgreSQL 17, internal port 5432 -> persistent game snapshots)
 #
 # Recommended GCE VM sizing:
 #   - Native images (default, IMAGE_TAG=native): e2-small (2 vCPU, 2 GB RAM) or e2-medium (4 GB RAM)
@@ -26,7 +27,7 @@ x-backend-env: &backend-env
   VTES_BACKEND_LEASE_TTL_MS: "${VTES_BACKEND_LEASE_TTL_MS:-30000}"
   VTES_BACKEND_HEARTBEAT_INTERVAL_MS: "${VTES_BACKEND_HEARTBEAT_INTERVAL_MS:-10000}"
   VTES_BACKEND_HEARTBEAT_ENABLED: "true"
-  VTES_BACKEND_STORE_TYPE: "${VTES_BACKEND_STORE_TYPE:-file}"
+  VTES_BACKEND_STORE_TYPE: "${VTES_BACKEND_STORE_TYPE:-registry}"
   VTES_BACKEND_STORE_DIR: /var/lib/vtes/games
   VTES_BACKEND_MAX_OPEN_LOBBIES: "${VTES_MAX_OPEN_LOBBIES:-50}"
   VTES_BACKEND_LOBBY_TTL_MS: "${VTES_LOBBY_TTL_MS:-1800000}"
@@ -76,14 +77,39 @@ x-frontend-common: &frontend-common
     - vtes-net
 
 services:
+  vtes-db:
+    image: postgres:17-alpine
+    container_name: vtes-db
+    environment:
+      POSTGRES_DB: "${VTES_DB_NAME:-vtes}"
+      POSTGRES_USER: "${VTES_DB_USER:-vtes}"
+      POSTGRES_PASSWORD: "${VTES_DB_PASSWORD:?VTES_DB_PASSWORD must be set in .env}"
+    volumes:
+      - vtes-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${VTES_DB_USER:-vtes} -d ${VTES_DB_NAME:-vtes}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - vtes-net
+
   vtes-registry:
     image: "${REGISTRY_IMAGE:-${CI_REGISTRY_IMAGE}}/vtes-registry:${REGISTRY_IMAGE_TAG:-${IMAGE_TAG:-native}}"
     container_name: vtes-registry
+    depends_on:
+      vtes-db:
+        condition: service_healthy
     environment:
       QUARKUS_HTTP_PORT: "8080"
       QUARKUS_LOG_LEVEL: "${VTES_LOG_LEVEL:-INFO}"
       QUARKUS_OTEL_TRACES_EXPORTER: "${VTES_OTEL_TRACES_EXPORTER:-none}"
       QUARKUS_OTEL_LOGS_EXPORTER: "${VTES_OTEL_LOGS_EXPORTER:-none}"
+      VTES_DB_URL: "jdbc:postgresql://vtes-db:5432/${VTES_DB_NAME:-vtes}"
+      VTES_DB_USER: "${VTES_DB_USER:-vtes}"
+      VTES_DB_PASSWORD: "${VTES_DB_PASSWORD:?VTES_DB_PASSWORD must be set in .env}"
       VTES_REGISTRY_DEFAULT_GAME_LEASE_TTL_MS: "${VTES_REGISTRY_GAME_LEASE_TTL_MS:-30000}"
       VTES_REGISTRY_DEFAULT_PLAYER_TTL_MS: "${VTES_REGISTRY_PLAYER_TTL_MS:-60000}"
       VTES_REGISTRY_SWEEP_INTERVAL_MS: "${VTES_REGISTRY_SWEEP_INTERVAL_MS:-5000}"
@@ -170,6 +196,7 @@ services:
       - vtes-net
 
 volumes:
+  vtes-db-data:
   vtes-game-store:
   caddy_data:
   caddy_config:

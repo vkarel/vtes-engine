@@ -698,6 +698,17 @@ export function buildEntityStats(
     });
   }
 
+  if (readEntityAttr(entity, 'merged') === 'true') {
+    const mergedExp = readExplanations(entity, 'merged');
+    const mergedLabel = t('actionPanel.stats.merged');
+    stats.push({
+      key: 'merged',
+      label: mergedLabel,
+      explanations: mergedExp,
+      tooltip: buildStatTooltip([t('actionPanel.stats.mergedTooltip'), ...mergedExp]),
+    });
+  }
+
   if (isEntityLocked(entity)) {
     const lockedExp = readExplanations(entity, 'locked');
     const lockedLabel = t('actionPanel.stats.locked');

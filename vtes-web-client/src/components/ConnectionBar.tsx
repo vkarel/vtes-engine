@@ -286,14 +286,13 @@ export function ConnectionBar() {
         <span
           className="meta version-badge"
           title={t('connectionBar.versionTooltip', {
-            frontend: FRONTEND_VERSION,
-            backend: serverVersions.backend ?? t('settings.versionUnavailable'),
-            gateway: serverVersions.gateway ?? t('settings.versionUnavailable'),
+            webClient: FRONTEND_VERSION,
+            frontend: serverVersions.gateway ?? t('connectionBar.versionUnavailable'),
+            backend: serverVersions.backend ?? t('connectionBar.versionUnavailable'),
           })}
         >
           {t('connectionBar.versionBadge', {
-            frontend: FRONTEND_VERSION,
-            backend: serverVersions.backend ?? '—',
+            version: FRONTEND_VERSION,
           })}
         </span>
         <button
@@ -305,12 +304,7 @@ export function ConnectionBar() {
         </button>
       </div>
 
-      <SettingsModal
-        open={showSettings}
-        onClose={() => setShowSettings(false)}
-        backendVersion={serverVersions.backend}
-        gatewayVersion={serverVersions.gateway}
-      />
+      <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
 
       {scenarioGameId && scenarioSeats.length > 0 && (
         <div className="scenario-switcher">

@@ -1,11 +1,12 @@
 # Full local VTES microservices testing stack.
 #
 # Topology:
-#   - 1x vtes-registry   (host port 8081 -> container 8080): player/game directory, lease management
-#   - 1x vtes-backend-1  (host port 8082 -> container 8080): game engine, lobby & snapshot store
+#   - 1x vtes-db         (PostgreSQL 17, internal port 5432): persistent game snapshot database
+#   - 1x vtes-registry   (host port 8081 -> container 8080): player/game directory, lease management & DB snapshot API
+#   - 1x vtes-backend-1  (host port 8082 -> container 8080): game engine & lobby (persists snapshots via vtes-registry)
 #   - 1x vtes-frontend-1 (host port 8080 -> container 8080): WebSocket gateway & HTTP API proxy
 #   - 1x vtes-web-client (host port 5173 -> container 80): React/Redux/PixiJS web UI + nginx /ws proxy to vtes-frontend-1
-#   - vtes-game-store    named volume for persisted game snapshots
+#   - vtes-db-data       named volume for PostgreSQL database persistence
 #
 # Build & startup modes (run from repository root):
 #   - Native mode (default, uses pre-built target/*-runner):
@@ -38,7 +39,7 @@ x-backend-env: &backend-env
   VTES_BACKEND_LEASE_TTL_MS: "${VTES_BACKEND_LEASE_TTL_MS:-30000}"
   VTES_BACKEND_HEARTBEAT_INTERVAL_MS: "${VTES_BACKEND_HEARTBEAT_INTERVAL_MS:-10000}"
   VTES_BACKEND_HEARTBEAT_ENABLED: "true"
-  VTES_BACKEND_STORE_TYPE: "${VTES_BACKEND_STORE_TYPE:-file}"
+  VTES_BACKEND_STORE_TYPE: "${VTES_BACKEND_STORE_TYPE:-registry}"
   VTES_BACKEND_STORE_DIR: /var/lib/vtes/games
 
 x-backend-common: &backend-common
@@ -90,11 +91,33 @@ x-frontend-common: &frontend-common
     - vtes-net
 
 services:
+  vtes-db:
+    image: postgres:17-alpine
+    container_name: vtes-db
+    environment:
+      POSTGRES_DB: "${VTES_DB_NAME:-vtes}"
+      POSTGRES_USER: "${VTES_DB_USER:-vtes}"
+      POSTGRES_PASSWORD: "${VTES_DB_PASSWORD:-vtes}"
+    volumes:
+      - vtes-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${VTES_DB_USER:-vtes} -d ${VTES_DB_NAME:-vtes}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+    networks:
+      - vtes-net
+
   vtes-registry:
     build:
       context: ../vtes-registry
       dockerfile: "${VTES_DOCKERFILE:-src/main/docker/Dockerfile.native}"
     container_name: vtes-registry
+    depends_on:
+      vtes-db:
+        condition: service_healthy
     ports:
       - "8081:8080"
     environment:
@@ -104,6 +127,9 @@ services:
       QUARKUS_OTEL_LOGS_EXPORTER: "${VTES_OTEL_LOGS_EXPORTER:-none}"
       QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT: "${VTES_OTEL_ENDPOINT:-http://otel-lgtm:4317}"
       QUARKUS_OTEL_RESOURCE_ATTRIBUTES: service.instance.id=registry-1
+      VTES_DB_URL: "jdbc:postgresql://vtes-db:5432/${VTES_DB_NAME:-vtes}"
+      VTES_DB_USER: "${VTES_DB_USER:-vtes}"
+      VTES_DB_PASSWORD: "${VTES_DB_PASSWORD:-vtes}"
       VTES_REGISTRY_DEFAULT_GAME_LEASE_TTL_MS: "${VTES_REGISTRY_GAME_LEASE_TTL_MS:-30000}"
       VTES_REGISTRY_DEFAULT_PLAYER_TTL_MS: "${VTES_REGISTRY_PLAYER_TTL_MS:-60000}"
       VTES_REGISTRY_SWEEP_INTERVAL_MS: "${VTES_REGISTRY_SWEEP_INTERVAL_MS:-5000}"
@@ -178,6 +204,7 @@ services:
       - vtes-net
 
 volumes:
+  vtes-db-data:
   vtes-game-store:
 
 networks:

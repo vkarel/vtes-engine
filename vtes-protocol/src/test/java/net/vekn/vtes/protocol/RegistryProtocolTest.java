@@ -60,6 +60,23 @@ class RegistryProtocolTest {
         GameRoute gameRoute = new GameRoute(
                 gameId, "backend-2", "http://vtes-backend-2:8080", 3L, 1_700_000_045_000L);
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(gameRoute), GameRoute.class)).isEqualTo(gameRoute);
+
+        GameSnapshot.CreateRequest createSnap = new GameSnapshot.CreateRequest(1L, "[{\"id\":\"g1\"}]");
+        assertThat(MAPPER.readValue(MAPPER.writeValueAsString(createSnap), GameSnapshot.CreateRequest.class))
+                .isEqualTo(createSnap);
+
+        GameSnapshot.SaveRequest saveSnap = new GameSnapshot.SaveRequest(2L, 3L, "[{\"id\":\"g1\",\"v\":3}]");
+        assertThat(MAPPER.readValue(MAPPER.writeValueAsString(saveSnap), GameSnapshot.SaveRequest.class))
+                .isEqualTo(saveSnap);
+
+        GameSnapshot.Snapshot snapshot = new GameSnapshot.Snapshot(
+                gameId, 2L, 4L, "[{\"id\":\"g1\"}]", 1_700_000_123_000L);
+        assertThat(MAPPER.readValue(MAPPER.writeValueAsString(snapshot), GameSnapshot.Snapshot.class))
+                .isEqualTo(snapshot);
+
+        GameSnapshot.Summary summary = new GameSnapshot.Summary(gameId, 2L, 4L, 1_700_000_123_000L);
+        assertThat(MAPPER.readValue(MAPPER.writeValueAsString(summary), GameSnapshot.Summary.class))
+                .isEqualTo(summary);
     }
 
     @Test
