@@ -127,7 +127,7 @@ public final class CryptCardHelpers {
                     if (ref == null || ref.hasUsedPollingAbility(provider.id(), actionId)) {
                         return false;
                     }
-                    return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                    return game.views().anyMatch(v -> v.isInRegion(Region.HAND)
                             && subject.id().equals(v.controllerId())
                             && v.optionalCard().map(cardFilter::test).orElse(false));
                 })
@@ -151,7 +151,7 @@ public final class CryptCardHelpers {
                         }
                         PlayerView ctrl = game.view().player(playerId);
                         if (ctrl != null && discarded instanceof CardView cv) {
-                            String discardedDefId = cv.optionalString(Attributes.CARD_ID).orElse(null);
+                            String discardedDefId = cv.optionalCardId().orElse(null);
                             ctrl.discardCard(cv);
                             ctrl.enqueueDrawContext(net.vekn.vtes.effects.DrawContext.discardReplacement(
                                     cv.id(), discardedDefId));
@@ -176,7 +176,7 @@ public final class CryptCardHelpers {
                 .candidates(actionView -> {
                     UUID ctrlId = actionView.controllerId();
                     return actionView.game().views()
-                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                            .filter(v -> v.isInRegion(Region.HAND)
                                     && ctrlId.equals(v.controllerId())
                                     && v.optionalCard().map(cardFilter::test).orElse(false))
                             .map(View::id)
@@ -240,14 +240,14 @@ public final class CryptCardHelpers {
                     return CostDelta.ZERO;
                 }
                 if (source != null) {
-                    if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    if (!source.isInReadyRegion()
                             || source.isAnyContested()
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else if (ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                         || ctx.payingMinion().isAnyContested()
-                        || !vampireCardId.equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        || !vampireCardId.equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 if ((!ctx.card().isAlly() && !"Retainer".equalsIgnoreCase(ctx.card().get(Card.TYPE)))
@@ -268,7 +268,7 @@ public final class CryptCardHelpers {
     static long readyMinionCount(PlayerView player) {
         Objects.requireNonNull(player, "player is null");
         return player.game().views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isContested()
                         && player.id().equals(v.controllerId())
                         && CardRequirements.isMinion().test(player.game(), v))
@@ -308,7 +308,7 @@ public final class CryptCardHelpers {
     }
 
     static boolean hasMatchingHandCard(Game game, UUID controllerId, Predicate<Card> filter) {
-        return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+        return game.views().anyMatch(v -> v.isInRegion(Region.HAND)
                 && controllerId.equals(v.controllerId())
                 && v.optionalCard().map(filter::test).orElse(false));
     }
@@ -323,7 +323,7 @@ public final class CryptCardHelpers {
             return actionView.game().views()
                     .filter(v -> targetId.equals(v.id()))
                     .findFirst()
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                    .filter(v -> v.isInRegion(Region.HAND)
                             && ctrlId != null
                             && ctrlId.equals(v.controllerId())
                             && v.optionalCard().map(filter::test).orElse(false))
@@ -364,7 +364,7 @@ public final class CryptCardHelpers {
 
     static boolean isHopeBleedUsable(View provider, View subject, Game game) {
         if (provider == null || game == null || !provider.isInPlay() || provider.isContested()
-                || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !provider.isInReadyRegion()
                 || provider.optionalInteger(Attributes.BLOOD, 0) < 1
                 || subject == null || !subject.id().equals(provider.controllerId())
                 || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
@@ -483,7 +483,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested()
                                 && !v.optionalBoolean(Attributes.LOCKED, false))
                         .ifPresent(v -> {
@@ -501,11 +501,11 @@ public final class CryptCardHelpers {
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> v.isInPlay()
-                                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.CONTESTED)
+                                || v.isInRegion(Region.CONTESTED))
                         .filter(v -> context.subjectId() != null && context.subjectId().equals(v.ownerId()))
                         .filter(v -> v.optionalBoolean(CryptCardsPtoQ.PARMENIDES_RETURN_ON_UNLOCK, false))
                         .ifPresent(parm -> {
-                            UUID prevCtrlId = parm.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID prevCtrlId = parm.optionalControllerId().orElse(null);
                             UUID ownerId = parm.ownerId();
                             parm.set(Attributes.CONTROLLER, ownerId);
                             parm.set(CryptCardsPtoQ.PARMENIDES_RETURN_ON_UNLOCK, (String) null);
@@ -534,7 +534,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested()
                                 && v.optionalInteger(Attributes.BLOOD, 0) == 0)
                         .ifPresent(danielle -> StandardGameActions.gainBloodCapped(danielle, 2)));
@@ -547,7 +547,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(ozzy -> {
                             int forced = ozzy.optionalInteger(OZZY_FORCED_ROLL, 0);
@@ -594,7 +594,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(jeremy -> {
                             int activePool = game.view().player(jeremy.controllerId()).pool();
@@ -613,7 +613,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested()
                                 && v.controllerId().equals(game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null)))
                         .ifPresent(lucina -> StandardGameActions.gainBloodCapped(lucina, 1)));
@@ -626,14 +626,14 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(rosa -> {
                             PlayerView ctrl = game.view().player(rosa.controllerId());
                             boolean hasOtherReadyRegent = ctrl.controlledPermanents().stream()
                                     .anyMatch(other -> !other.id().equals(rosa.id())
-                                            && other.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && other.isInReadyRegion()
                                             && !other.isAnyContested()
                                             && CardRequirements.isVampire().test(game, other)
                                             && !other.optionalBoolean(Attributes.CONTESTED_TITLE, false)
@@ -659,7 +659,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(arika -> {
                             if (context.subjectId() == null) {
@@ -696,7 +696,7 @@ public final class CryptCardHelpers {
                 .map(game::getView)
                 .filter(v -> v.isInPlay()
                         && !v.isContested()
-                        && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && player.id().equals(v.optionalControllerId().orElse(null))
                         && v.optionalCard().map(Card::isLocation).orElse(false))
                 .map(View::id)
                 .toList();
@@ -775,7 +775,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(marianna -> {
                             if (context.subjectId() == null || context.subjectId().equals(marianna.controllerId())) {
@@ -783,7 +783,7 @@ public final class CryptCardHelpers {
                             }
                             PlayerView activePlayer = game.view().player(context.subjectId());
                             boolean activeControlsReadyGiovanni = activePlayer.controlledPermanents().stream()
-                                    .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    .anyMatch(v -> v.isInReadyRegion()
                                             && !v.isContested()
                                             && CardRequirements.isVampire().test(game, v)
                                             && CardRequirements.hasClan(Clan.GIOVANNI).test(game, v));
@@ -800,7 +800,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(leandro -> {
                             if (context.subjectId() == null || context.subjectId().equals(leandro.controllerId())) {
@@ -818,7 +818,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(egothha -> {
                             PlayerView ctrl = game.view().player(egothha.controllerId());
@@ -935,7 +935,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(husamettin -> {
                             UUID burnedId = context.subjectId();
@@ -958,12 +958,12 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(mina -> {
                             UUID burnedId = context.subjectId();
                             UUID prevCtrl = context.previousControllerId().orElse(null);
-                            UUID minaCtrl = mina.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID minaCtrl = mina.optionalControllerId().orElse(null);
                             if (burnedId == null || burnedId.equals(mina.id())
                                     || !context.wasVampire()
                                     || context.wasContested()
@@ -994,7 +994,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(monty -> {
                             UUID burnedId = context.subjectId();
@@ -1029,7 +1029,7 @@ public final class CryptCardHelpers {
                                         StandardGameActions.payBlood(opp, 4);
                                     } else {
                                         opp.set(Attributes.BLOOD, 0);
-                                        if (opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                        if (opp.isInReadyRegion()) {
                                             opp.set(Attributes.LOCKED, true);
                                             game.queue().push(Events.changeMinionRegion(
                                                     opp.id(),
@@ -1064,7 +1064,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(q -> q.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                        .filter(q -> q.isInRegion(Region.ASH_HEAP))
                         .filter(q -> !context.wasContested()
                                 && context.fromRegion()
                                 .map(r -> r == Region.READY || r == Region.TORPOR)
@@ -1082,9 +1082,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay()
-                                && !v.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, v))
+                        .filter(v -> v.isActiveInPlay())
                         .ifPresent(unre -> {
                             if (!context.wasMinion()
                                     || !context.combatOpponentId().filter(unre.id()::equals).isPresent()) {
@@ -1102,7 +1100,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(blackhorse -> {
                             UUID drawnId = context.subjectId();
@@ -1124,7 +1122,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(slag -> {
@@ -1142,7 +1140,7 @@ public final class CryptCardHelpers {
                             slag.set(SLAG_LAST_REVEALED_CARD, drawnId);
                             slag.set(SLAG_LAST_REVEALED_NAME, drawnName);
                             slag.set(Attributes.SLAG_PEEKED_CARD, drawnName);
-                            slag.optionalId(Attributes.CONTROLLER).ifPresent(slagCtrl ->
+                            slag.optionalControllerId().ifPresent(slagCtrl ->
                                     slag.set(Attributes.PRIVATE_PEEK_VIEWER, slagCtrl));
                         }));
     }
@@ -1154,7 +1152,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(yseult -> {
@@ -1204,7 +1202,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(vladimir -> {
                             UUID drawingPlayerId = context.drawingPlayerId().orElse(null);
@@ -1236,7 +1234,7 @@ public final class CryptCardHelpers {
                 .subjectScope(TriggerSubjectScope.SELF)
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(duality -> {
                             UUID drawingPlayerId = context.drawingPlayerId().orElse(null);
@@ -1292,7 +1290,7 @@ public final class CryptCardHelpers {
                         hagar.set(CryptCardsHtoI.HAGAR_DELAYED_DRAW, (String) null);
                     }
                     UUID ctrlId = context.previousControllerId()
-                            .or(() -> hagar.optionalId(Attributes.CONTROLLER))
+                            .or(() -> hagar.optionalControllerId())
                             .orElse(null);
                     if (ctrlId == null) {
                         return;
@@ -1325,7 +1323,7 @@ public final class CryptCardHelpers {
             @Override
             public Value<String> alter(View provider, View host, Value<String> current) {
                 if (provider == null
-                        || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || !provider.isInReadyRegion()
                         || provider.isContested()
                         || !(host instanceof PlayerView)) {
                     return current;
@@ -1356,13 +1354,13 @@ public final class CryptCardHelpers {
             @Override
             public Value<String> alter(View provider, View host, Value<String> current) {
                 if (provider == null
-                        || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || !provider.isInReadyRegion()
                         || provider.isContested()
                         || !(host instanceof PlayerView target)) {
                     return current;
                 }
                 PlayerView predator = target.predator();
-                UUID providerCtrl = provider.optionalId(Attributes.CONTROLLER).orElse(null);
+                UUID providerCtrl = provider.optionalControllerId().orElse(null);
                 if (predator == null || predator.isOusted() || predator.id().equals(target.id())
                         || !predator.id().equals(providerCtrl)) {
                     return current;
@@ -1398,8 +1396,8 @@ public final class CryptCardHelpers {
                 }
                 boolean activeRegion = allowTorpor
                         ? provider.isInPlay()
-                        : provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY;
-                if (!activeRegion || !target.id().equals(provider.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                        : provider.isInReadyRegion();
+                if (!activeRegion || !target.id().equals(provider.optionalControllerId().orElse(null))) {
                     return current;
                 }
                 int counters = provider.optionalInteger(counterAttribute, 0);
@@ -1432,10 +1430,10 @@ public final class CryptCardHelpers {
             @Override
             public Value<String> alter(View provider, View host, Value<String> current) {
                 if (provider == null
-                        || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || !provider.isInReadyRegion()
                         || provider.isContested()
                         || !(host instanceof PlayerView target)
-                        || !target.id().equals(provider.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                        || !target.id().equals(provider.optionalControllerId().orElse(null))) {
                     return current;
                 }
                 Game game = provider.game();
@@ -1527,16 +1525,12 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (actionDefBleedBonus).
      */
     public static ActionModifier actionDefBleedBonus(String actionDefId, int delta, boolean requireSelf) {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (requireSelf && !source.id().equals(actingMinion.id())) {
-                    return 0;
-                }
-                return actionDefId.equals(action.actionDefinitionId()) ? delta : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (requireSelf && !source.id().equals(actingMinion.id())) {
+                return 0;
             }
-        };
+            return actionDefId.equals(action.actionDefinitionId()) ? delta : 0;
+                });
     }
 
     /**
@@ -1595,7 +1589,7 @@ public final class CryptCardHelpers {
             int blood = minion.optionalInteger(Attributes.BLOOD, 0);
             if (blood >= 1) {
                 minion.set(Attributes.BLOOD, blood - 1);
-            } else if (minion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+            } else if (minion.isInReadyRegion()) {
                 game.queue().push(Events.changeMinionRegion(
                         minion.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
             }
@@ -1614,39 +1608,31 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (bleedVsTargetWithReadyClan).
      */
     public static ActionModifier bleedVsTargetWithReadyClan(String clan, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                return source.id().equals(actingMinion.id())
-                        && ActionModifier.controlsReadyClanVampire(game, targetPlayer.id(), clan)
-                        ? delta
-                        : 0;
-            }
-        };
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            return source.id().equals(actingMinion.id())
+                    && ActionModifier.controlsReadyClanVampire(game, targetPlayer.id(), clan)
+                    ? delta
+                    : 0;
+                });
     }
 
     /**
      * Shared crypt card helper (bleedVsTargetWithReadySect).
      */
     public static ActionModifier bleedVsTargetWithReadySect(Sect sect, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!source.id().equals(actingMinion.id())) {
-                    return 0;
-                }
-                UUID targetPid = targetPlayer.id();
-                boolean hasSect = game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested()
-                                && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v)
-                                && CardRequirements.hasSect(sect).test(game, v));
-                return hasSect ? delta : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!source.id().equals(actingMinion.id())) {
+                return 0;
             }
-        };
+            UUID targetPid = targetPlayer.id();
+            boolean hasSect = game.views().anyMatch(v ->
+                    v.isInReadyRegion()
+                            && !v.isContested()
+                            && targetPid.equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasSect(sect).test(game, v));
+            return hasSect ? delta : 0;
+                });
     }
 
     /**
@@ -1779,16 +1765,16 @@ public final class CryptCardHelpers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(minion, "minion is null");
         Objects.requireNonNull(newController, "newController is null");
-        UUID prevCtrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID prevCtrlId = minion.optionalControllerId().orElse(null);
         minion.set(Attributes.CONTROLLER, newController.id());
         for (View attached : List.copyOf(minion.attachedViews())) {
             // [RTR 19951017]: Vast Wealth (102092) retains its controller when host minion changes control.
-            if ("102092".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+            if (attached.hasCardId("102092")) {
                 continue;
             }
             if (attached.isInPlay()
                     && prevCtrlId != null
-                    && prevCtrlId.equals(attached.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                    && prevCtrlId.equals(attached.optionalControllerId().orElse(null))) {
                 attached.set(Attributes.CONTROLLER, newController.id());
                 game.checkContest(attached);
             }
@@ -1888,7 +1874,7 @@ public final class CryptCardHelpers {
             @Override
             public boolean requiresBloodToVoteAgainst(
                     Game game, ReferendumView referendum, View source, View minion) {
-                return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                return source.isInReadyRegion()
                         && !source.isContested()
                         && referendum.callingMinionId().map(source.id()::equals).orElse(false)
                         && CardRequirements.isVampire().test(game, minion);
@@ -1900,44 +1886,32 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (cannotBeBlockedByAllies).
      */
     public static ActionModifier cannotBeBlockedByAllies() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return actor != null && source.id().equals(actor.id())
-                        && CardRequirements.isAlly().test(game, candidateBlocker);
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return actor != null && source.id().equals(actor.id())
+                    && CardRequirements.isAlly().test(game, candidateBlocker);
+                });
     }
 
     /**
      * Shared crypt card helper (cannotBlock).
      */
     public static ActionModifier cannotBlock() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return source.id().equals(candidateBlocker.id());
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return source.id().equals(candidateBlocker.id());
+                });
     }
 
     /**
      * Shared crypt card helper (cannotBlockOlderVampires).
      */
     public static ActionModifier cannotBlockOlderVampires() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return source.id().equals(candidateBlocker.id())
-                        && actor != null
-                        && CardRequirements.isVampire().test(game, actor)
-                        && actor.integerValue(Attributes.CAPACITY, 0).value()
-                        > candidateBlocker.integerValue(Attributes.CAPACITY, 0).value();
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return source.id().equals(candidateBlocker.id())
+                    && actor != null
+                    && CardRequirements.isVampire().test(game, actor)
+                    && actor.integerValue(Attributes.CAPACITY, 0).value()
+                    > candidateBlocker.integerValue(Attributes.CAPACITY, 0).value();
+                });
     }
 
     /**
@@ -2163,7 +2137,7 @@ public final class CryptCardHelpers {
                             if (!context.diableristId().filter(self.id()::equals).isPresent()) {
                                 return;
                             }
-                            UUID ctrlId = self.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID ctrlId = self.optionalControllerId().orElse(null);
                             ReferendumView ref = resolveCandidateReferendum(game, context);
                             if (ctrlId != null && ref != null) {
                                 ref.addPlayerBonusVotes(ctrlId, bonusVotes);
@@ -2176,18 +2150,14 @@ public final class CryptCardHelpers {
      */
     public static ActionModifier defensiveClanBleedAura(int delta, String... attackerClans) {
         Clan[] requiredClans = parseClansOrThrow(attackerClans);
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && targetPlayer.id().equals(source.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && CardRequirements.isVampire().test(game, actingMinion)
-                        && CardRequirements.hasAnyClan(requiredClans).test(game, actingMinion)
-                        ? delta
-                        : 0;
-            }
-        };
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            return source.isInReadyRegion()
+                    && targetPlayer.id().equals(source.optionalControllerId().orElse(null))
+                    && CardRequirements.isVampire().test(game, actingMinion)
+                    && CardRequirements.hasAnyClan(requiredClans).test(game, actingMinion)
+                    ? delta
+                    : 0;
+                });
     }
 
     /**
@@ -2241,7 +2211,7 @@ public final class CryptCardHelpers {
                     if (target == null
                             || !target.isInPlay()
                             || target.isAnyContested()
-                            || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !target.isInReadyRegion()
                             || !CardRequirements.isMinion().test(game, target)
                             || !targetPredicate.test(actor, target)) {
                         return;
@@ -2267,11 +2237,11 @@ public final class CryptCardHelpers {
                             }
                             return av.game().views()
                                     .filter(v -> v.isInPlay() && !v.isAnyContested())
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> v.isInReadyRegion())
                                     .filter(v -> CardRequirements.isMinion().test(av.game(), v))
                                     .filter(v -> !v.id().equals(actor.id()))
                                     .filter(v -> !Objects.equals(actor.controllerId(),
-                                            v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                            v.optionalControllerId().orElse(null)))
                                     .filter(v -> targetPredicate.test(actor, v))
                                     .map(View::id)
                                     .toList();
@@ -2289,11 +2259,11 @@ public final class CryptCardHelpers {
                 (game, subject) -> !CombatModifier.isPermanentSuppressed(game, subject)
                         && game.views().anyMatch(v -> v.isInPlay()
                         && !v.isAnyContested()
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && v.isInReadyRegion()
                         && isMinion().test(game, v)
                         && !v.id().equals(subject.id())
                         && !Objects.equals(subject.controllerId(),
-                        v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        v.optionalControllerId().orElse(null))
                         && targetPredicate.test(subject, v)));
         if (bloodCost > 0) {
             usable = allOf(usable, canPayBlood(bloodCost));
@@ -2338,9 +2308,9 @@ public final class CryptCardHelpers {
     public static List<UUID> findOtherPlayersReadyByClan(Game game, UUID controllerId, String clan) {
         Clan requiredClan = parseClanOrThrow(clan);
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
-                .filter(v -> !Objects.equals(controllerId, v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> !Objects.equals(controllerId, v.optionalControllerId().orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
                 .filter(v -> CardRequirements.hasClan(requiredClan).test(game, v))
                 .map(View::id)
@@ -2366,7 +2336,7 @@ public final class CryptCardHelpers {
                 UUID id = UUID.fromString(trimmed);
                 if (game.hasView(id)) {
                     View card = game.getView(id);
-                    if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                    if (card.isInRegion(Region.ASH_HEAP)
                             && ctrlId.equals(card.optionalId(Attributes.OWNER).orElse(null))) {
                         result.add(id);
                     }
@@ -2382,24 +2352,18 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (flatStealth).
      */
     public static ActionModifier flatStealth(int delta) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return source.id().equals(actingMinion.id()) ? delta : 0;
-            }
-        };
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            return source.id().equals(actingMinion.id()) ? delta : 0;
+                });
     }
 
     /**
      * Shared crypt card helper (flatVoteBonus).
      */
     public static ReferendumModifier flatVoteBonus(int delta) {
-        return new ReferendumModifier() {
-            @Override
-            public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                return source.id().equals(minion.id()) ? delta : 0;
-            }
-        };
+        return ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+            return source.id().equals(minion.id()) ? delta : 0;
+                });
     }
 
     /**
@@ -2455,68 +2419,56 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (interceptOnActionKind).
      */
     public static ActionModifier interceptOnActionKind(ActionKind kind, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                return source.id().equals(blocker.id()) && action.actionKind() == kind ? delta : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return source.id().equals(blocker.id()) && action.actionKind() == kind ? delta : 0;
+                });
     }
 
     /**
      * Shared crypt card helper (interceptOnDirected).
      */
     public static ActionModifier interceptOnDirected(int delta, boolean requireMerged) {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                if (!source.id().equals(blocker.id()) || !action.isDirected()) {
-                    return 0;
-                }
-                if (requireMerged && !blocker.optionalBoolean(Attributes.MERGED, false)) {
-                    return 0;
-                }
-                return delta;
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            if (!source.id().equals(blocker.id()) || !action.isDirected()) {
+                return 0;
             }
-        };
+            if (requireMerged && !blocker.optionalBoolean(Attributes.MERGED, false)) {
+                return 0;
+            }
+            return delta;
+                });
     }
 
     /**
      * Shared crypt card helper (interceptVsClan).
      */
     public static ActionModifier interceptVsClan(int delta, boolean requireVampire, boolean requireOther, String... clans) {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                if (!source.id().equals(blocker.id()) || actor == null) {
-                    return 0;
-                }
-                if (requireOther && actor.id().equals(blocker.id())) {
-                    return 0;
-                }
-                if (requireVampire && !CardRequirements.isVampire().test(game, actor)) {
-                    return 0;
-                }
-                return CardRequirements.hasAnyClan(parseClansOrThrow(clans)).test(game, actor) ? delta : 0;
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            if (!source.id().equals(blocker.id()) || actor == null) {
+                return 0;
             }
-        };
+            if (requireOther && actor.id().equals(blocker.id())) {
+                return 0;
+            }
+            if (requireVampire && !CardRequirements.isVampire().test(game, actor)) {
+                return 0;
+            }
+            return CardRequirements.hasAnyClan(parseClansOrThrow(clans)).test(game, actor) ? delta : 0;
+                });
     }
 
     /**
      * Shared crypt card helper (interceptVsSect).
      */
     public static ActionModifier interceptVsSect(Sect sect, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                return source.id().equals(blocker.id())
-                        && actor != null
-                        && CardRequirements.isVampire().test(game, actor)
-                        && CardRequirements.hasSect(sect).test(game, actor)
-                        ? delta
-                        : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return source.id().equals(blocker.id())
+                    && actor != null
+                    && CardRequirements.isVampire().test(game, actor)
+                    && CardRequirements.hasSect(sect).test(game, actor)
+                    ? delta
+                    : 0;
+                });
     }
 
     /**
@@ -2531,8 +2483,8 @@ public final class CryptCardHelpers {
         if (actor == null || candidate == null || actor.game() == null) {
             return false;
         }
-        UUID actorCtrlId = actor.optionalId(Attributes.CONTROLLER).orElse(null);
-        UUID candCtrlId = candidate.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID actorCtrlId = actor.optionalControllerId().orElse(null);
+        UUID candCtrlId = candidate.optionalControllerId().orElse(null);
         if (actorCtrlId == null || candCtrlId == null || actorCtrlId.equals(candCtrlId)) {
             return false;
         }
@@ -2601,7 +2553,7 @@ public final class CryptCardHelpers {
                             View found = action.optionalId(SEARCH_LIBRARY_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
-                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY)
+                                    .filter(c -> c.isInRegion(Region.LIBRARY))
                                     .orElse(null);
                             if (actor == null || found == null) {
                                 return;
@@ -2711,18 +2663,15 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (mergedVoteBonus).
      */
     public static ReferendumModifier mergedVoteBonus(int delta, boolean requireUncontestedTitle) {
-        return new ReferendumModifier() {
-            @Override
-            public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                if (!source.id().equals(minion.id()) || !minion.optionalBoolean(Attributes.MERGED, false)) {
-                    return 0;
-                }
-                if (requireUncontestedTitle && minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
-                    return 0;
-                }
-                return delta;
+        return ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+            if (!source.id().equals(minion.id()) || !minion.optionalBoolean(Attributes.MERGED, false)) {
+                return 0;
             }
-        };
+            if (requireUncontestedTitle && minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+                return 0;
+            }
+            return delta;
+                });
     }
 
     /**
@@ -2832,10 +2781,7 @@ public final class CryptCardHelpers {
     public static CombatEffectDefinition.Builder optionalPressEachCombat(String cardId) {
         return CombatEffectDefinition.builder(cardId + ":combat")
                 .duration(CombatEffectDuration.COMBAT)
-                .pressGrant(PressGrant.builder(cardId + ":press")
-                        .direction(PressDirection.EITHER)
-                        .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                        .build());
+                .pressGrant(PressGrant.of(cardId + ":press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT));
     }
 
     /**
@@ -3009,7 +2955,7 @@ public final class CryptCardHelpers {
                             && ref.state() == ReferendumState.POLLING
                             && (!politicalActionOnly || !ref.isBloodHunt())
                             && !ref.optionalBoolean(Attributes.AUTO_PASSED, false)
-                            && vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && vamp.isInReadyRegion()
                             && !vamp.isAnyContested()
                             && !CombatModifier.isPermanentSuppressed(game, vamp)
                             && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1) {
@@ -3050,7 +2996,7 @@ public final class CryptCardHelpers {
                 .name(cardName + ": Vampires Voting Against Called Referendum Burn 1 Blood")
                 .onReferendumResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(caller -> {
                             ReferendumView ref = resolveReferendum(game, context);
@@ -3128,13 +3074,13 @@ public final class CryptCardHelpers {
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> !v.isContested()
                                 && (requireSelfReady
-                                ? v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                ? v.isInReadyRegion()
                                 : v.isInPlay())
                                 && (!requireSelfLocked || v.optionalBoolean(Attributes.LOCKED, false)))
                         .ifPresent(self -> {
                             View opp = opposingCombatant(game, self, context);
                             if (opp != null
-                                    && opp.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                                    && !opp.isInReadyRegion()) {
                                 self.set(flagAttr, true);
                             }
                         }));
@@ -3173,11 +3119,11 @@ public final class CryptCardHelpers {
                 .onCombatEnd()
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> !v.isContested()
-                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                && v.isInReadyRegion())
                         .ifPresent(self -> {
                             View opp = opposingCombatant(game, self, context);
                             if (opp != null
-                                    && opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                    && opp.isInReadyRegion()) {
                                 self.set(targetAttr, opp.id());
                             }
                         }));
@@ -3192,7 +3138,7 @@ public final class CryptCardHelpers {
                 .name(cardName + ": Record Bled Methuselah After Successful Bleed")
                 .onActionResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(actor -> {
@@ -3297,7 +3243,7 @@ public final class CryptCardHelpers {
         Card card = null;
         if (source != null) {
             card = source.optionalCard()
-                    .or(() -> source.optionalString(Attributes.CARD_ID).map(id -> safeCardById(game, id)))
+                    .or(() -> source.optionalCardId().map(id -> safeCardById(game, id)))
                     .or(() -> source.optionalId(Attributes.SOURCE_CARD)
                             .filter(game::hasView)
                             .map(game::getView)
@@ -3353,7 +3299,7 @@ public final class CryptCardHelpers {
                                 StandardGameActions.ROUND_TREAT_AGGRAVATED_AS_NORMAL,
                                 vamp.id(),
                                 vamp.id(),
-                                vamp.optionalString(Attributes.CARD_ID).orElse(null));
+                                vamp.optionalCardId().orElse(null));
                     }
                 }));
     }
@@ -3409,7 +3355,7 @@ public final class CryptCardHelpers {
                                 StandardGameActions.ROUND_AGGRAVATED_HAND_DAMAGE,
                                 vamp.id(),
                                 vamp.id(),
-                                vamp.optionalString(Attributes.CARD_ID).orElse(null));
+                                vamp.optionalCardId().orElse(null));
                     }
                 }));
     }
@@ -3425,37 +3371,29 @@ public final class CryptCardHelpers {
      * @return configured {@link CostModifier}
      */
     public static CostModifier allyRetainerCostDiscount(int amount) {
-        return new CostModifier() {
-            @Override
-            public CostDelta delta(CostContext context) {
-                return CostDelta.ZERO;
+        return CostModifier.of((source, context) -> {
+            if (source == null || source.isContested() || context.payingMinion() == null
+                    || !source.id().equals(context.payingMinion().id())
+                    || context.card() == null
+                    || context.actionType() != GameActionType.ACTION
+                    || (context.sourceCardView() != null && context.sourceCardView().isInPlay())) {
+                return CostModifier.CostDelta.ZERO;
             }
-
-            @Override
-            public CostDelta delta(View source, CostContext context) {
-                if (source == null || source.isContested() || context.payingMinion() == null
-                        || !source.id().equals(context.payingMinion().id())
-                        || context.card() == null
-                        || context.actionType() != GameActionType.ACTION
-                        || (context.sourceCardView() != null && context.sourceCardView().isInPlay())) {
-                    return CostDelta.ZERO;
-                }
-                boolean isAllyOrRetainer = context.card().isAlly()
-                        || "Retainer".equalsIgnoreCase(context.card().get(Card.TYPE));
-                if (!isAllyOrRetainer) {
-                    return CostDelta.ZERO;
-                }
-                int totalPool = context.basePoolCost() + context.variablePoolCost();
-                int totalBlood = context.baseBloodCost() + context.variableBloodCost();
-                if (totalPool > 0) {
-                    return CostDelta.pool(-amount);
-                }
-                if (totalBlood > 0) {
-                    return CostDelta.blood(-amount);
-                }
-                return CostDelta.ZERO;
+            boolean isAllyOrRetainer = context.card().isAlly()
+                    || "Retainer".equalsIgnoreCase(context.card().get(Card.TYPE));
+            if (!isAllyOrRetainer) {
+                return CostModifier.CostDelta.ZERO;
             }
-        };
+            int totalPool = context.basePoolCost() + context.variablePoolCost();
+            int totalBlood = context.baseBloodCost() + context.variableBloodCost();
+            if (totalPool > 0) {
+                return CostModifier.CostDelta.pool(-amount);
+            }
+            if (totalBlood > 0) {
+                return CostModifier.CostDelta.blood(-amount);
+            }
+            return CostModifier.CostDelta.ZERO;
+                });
     }
 
     /**
@@ -3503,14 +3441,14 @@ public final class CryptCardHelpers {
                 if (source != null) {
                     if (source.isAnyContested()
                             || (ctx.game() != null && CombatModifier.isPermanentSuppressed(ctx.game(), source))
-                            || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !source.isInReadyRegion()
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else if (ctx.payingMinion().isAnyContested()
                         || (ctx.game() != null && CombatModifier.isPermanentSuppressed(ctx.game(), ctx.payingMinion()))
                         || ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                        || !cardId.equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        || !cardId.equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 if (combatOnly && ctx.actionType() != GameActionType.COMBAT
@@ -3524,7 +3462,7 @@ public final class CryptCardHelpers {
                     if (ctx.game().view().currentGameAction().isPresent()) {
                         net.vekn.vtes.views.GameActionView activeGa = ctx.game().view().currentGameAction().get();
                         String activeCardId = activeGa.definition().cardId()
-                                .or(() -> activeGa.provider().flatMap(p -> p.optionalString(Attributes.CARD_ID)))
+                                .or(() -> activeGa.provider().flatMap(p -> p.optionalCardId()))
                                 .orElse(null);
                         if (ctx.card().id().equals(activeCardId)) {
                             List<String> reqDiscs = activeGa.definition().requiredDisciplines();
@@ -3580,13 +3518,13 @@ public final class CryptCardHelpers {
                 }
                 if (source != null) {
                     if (source.isAnyContested()
-                            || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !source.isInReadyRegion()
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else if (ctx.payingMinion().isAnyContested()
                         || ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                        || !cardId.equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        || !cardId.equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 if (ctx.card().get(canonical) == null) {
@@ -3596,7 +3534,7 @@ public final class CryptCardHelpers {
                     if (ctx.game().view().currentGameAction().isPresent()) {
                         net.vekn.vtes.views.GameActionView activeGa = ctx.game().view().currentGameAction().get();
                         String activeCardId = activeGa.definition().cardId()
-                                .or(() -> activeGa.provider().flatMap(p -> p.optionalString(Attributes.CARD_ID)))
+                                .or(() -> activeGa.provider().flatMap(p -> p.optionalCardId()))
                                 .orElse(null);
                         if (ctx.card().id().equals(activeCardId)) {
                             List<String> reqDiscs = activeGa.definition().requiredDisciplines();
@@ -3649,73 +3587,58 @@ public final class CryptCardHelpers {
      * Shared crypt card helper (stealthOnActionDefinition).
      */
     public static ActionModifier stealthOnActionDefinition(String actionDefId, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return source.id().equals(actingMinion.id()) && actionDefId.equals(action.actionDefinitionId())
-                        ? delta
-                        : 0;
-            }
-        };
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            return source.id().equals(actingMinion.id()) && actionDefId.equals(action.actionDefinitionId())
+                    ? delta
+                    : 0;
+                });
     }
 
     /**
      * Shared crypt card helper (stealthOnActionKind).
      */
     public static ActionModifier stealthOnActionKind(ActionKind kind, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return source.id().equals(actingMinion.id()) && action.actionKind() == kind ? delta : 0;
-            }
-        };
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            return source.id().equals(actingMinion.id()) && action.actionKind() == kind ? delta : 0;
+                });
     }
 
     /**
      * Shared crypt card helper (stealthOnDiscipline).
      */
     public static ActionModifier stealthOnDiscipline(String disciplineKey, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return source.id().equals(actingMinion.id())
-                        && ActionModifier.actionRequiresDiscipline(game, action, disciplineKey)
-                        ? delta
-                        : 0;
-            }
-        };
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            return source.id().equals(actingMinion.id())
+                    && ActionModifier.actionRequiresDiscipline(game, action, disciplineKey)
+                    ? delta
+                    : 0;
+                });
     }
 
     /**
      * Shared crypt card helper (stealthOnRecruitOrEmploy).
      */
     public static ActionModifier stealthOnRecruitOrEmploy(int delta, boolean strictActionKind) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                if (!source.id().equals(actingMinion.id())) {
-                    return 0;
-                }
-                boolean match = strictActionKind
-                        ? (action.actionKind() == ActionKind.EMPLOY || action.actionKind() == ActionKind.RECRUIT)
-                        : ActionModifier.isRecruitOrEmployAction(game, action);
-                return match ? delta : 0;
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            if (!source.id().equals(actingMinion.id())) {
+                return 0;
             }
-        };
+            boolean match = strictActionKind
+                    ? (action.actionKind() == ActionKind.EMPLOY || action.actionKind() == ActionKind.RECRUIT)
+                    : ActionModifier.isRecruitOrEmployAction(game, action);
+            return match ? delta : 0;
+                });
     }
 
     /**
      * Shared crypt card helper (stealthOnUndirected).
      */
     public static ActionModifier stealthOnUndirected(int delta) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return source.id().equals(actingMinion.id())
-                        && source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !action.isDirected() ? delta : 0;
-            }
-        };
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            return source.id().equals(actingMinion.id())
+                    && source.isInReadyRegion()
+                    && !action.isDirected() ? delta : 0;
+                });
     }
 
     /**
@@ -3755,7 +3678,7 @@ public final class CryptCardHelpers {
         return subject != null
                 && !subject.isAnyContested()
                 && (subject.game() == null || !CombatModifier.isPermanentSuppressed(subject.game(), subject))
-                && "201446".equals(subject.optionalString(Attributes.CARD_ID).orElse(null));
+                && subject.hasCardId("201446");
     }
 
     /**

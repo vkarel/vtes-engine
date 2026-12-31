@@ -712,4 +712,43 @@ class GameTest {
         assertThat(game.textFormatter().format("Removed=${target.name}", source))
                 .isEqualTo("Removed=");
     }
+
+    @Test
+    void shouldIncludeMergedCardModifiersInTitleContestBloodCost() {
+        Card baseCard = CardBuilder.create("base-vamp")
+                .name("Base Vampire")
+                .type("Vampire")
+                .titleContestCostModifier((g, provider, contesting) -> 2)
+                .build();
+        Card advCard = CardBuilder.create("adv-vamp")
+                .name("Advanced Vampire")
+                .type("Vampire")
+                .build();
+        var customCards = new CardsRepository(Map.of(baseCard.id(), baseCard, advCard.id(), advCard));
+        Environment customEnv = Environment.builder()
+                .cards(customCards)
+                .views(Views.instance())
+                .build();
+
+        Entity mergedVamp = Entity.builder()
+                .type(EntityType.CARD)
+                .attribute(Attributes.OWNER, playerEntity.id())
+                .attribute(Attributes.CONTROLLER, playerEntity.id())
+                .attribute(Attributes.CARD_ID, advCard.id())
+                .attribute(Attributes.MERGED_CARD_ID, baseCard.id())
+                .attribute(Attributes.REGION, Region.READY)
+                .attribute(Attributes.INDEX, 0)
+                .build();
+
+        Game customGame = new Game.Builder()
+                .environment(customEnv)
+                .id(gameEntity.id())
+                .entity(gameEntity)
+                .entity(playerEntity)
+                .entity(mergedVamp)
+                .build();
+
+        View vampView = customGame.getView(mergedVamp.id());
+        assertThat(customGame.titleContestBloodCost(vampView)).isEqualTo(3);
+    }
 }

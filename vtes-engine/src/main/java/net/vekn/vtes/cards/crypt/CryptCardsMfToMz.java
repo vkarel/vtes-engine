@@ -82,7 +82,7 @@ public final class CryptCardsMfToMz {
                             View actor = action.actingMinion();
                             if (actor == null || actor.id().equals(provider.id())
                                     || !subject.id().equals(actor.controllerId())
-                                    || actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !actor.isInReadyRegion()
                                     || actor.isAnyContested()
                                     || !actor.optionalBoolean(Attributes.LOCKED, false)
                                     || !hasClan(Clan.HECATA).test(game, actor)) {
@@ -838,7 +838,7 @@ public final class CryptCardsMfToMz {
 
     private static List<UUID> findOtherReadyVampires(Game game, View miriam) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.id().equals(miriam.id()))
                 .filter(v -> isVampire().test(game, v))
@@ -848,7 +848,7 @@ public final class CryptCardsMfToMz {
 
     private static List<UUID> findReadyCamarillaVampires(Game game) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> CardRequirements.isVampire().test(game, v))
                 .filter(v -> v.enumValue(Attributes.SECT, Sect.class, null).value() == Sect.CAMARILLA)
@@ -1086,10 +1086,10 @@ public final class CryptCardsMfToMz {
                                 return;
                             }
                             game.views()
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> v.isInReadyRegion())
                                     .filter(v -> !v.isAnyContested())
                                     .filter(v -> !v.id().equals(mictlan.id()))
-                                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> CardRequirements.isVampire().test(game, v))
                                     .toList()
                                     .forEach(other -> StandardGameActions.gainBloodCapped(other, 1));
@@ -1319,7 +1319,7 @@ public final class CryptCardsMfToMz {
 
                         Optional<View> goggles = mikael.attachedViews().stream()
                                 .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                        && "101106".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        && v.hasCardId("101106"))
                                 .findFirst();
                         if (goggles.isPresent()) {
                             aimCard.moveTo(Region.IN_PLAY);
@@ -1460,52 +1460,45 @@ public final class CryptCardsMfToMz {
     }
 
     private static ActionModifier mollyPreyNonCamarillaBleed() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!source.id().equals(actingMinion.id()) || actingMinion.controllerId() == null) {
-                    return 0;
-                }
-                PlayerView ctrl = game.view().player(actingMinion.controllerId());
-                UUID preyId = ctrl != null ? ctrl.preyId() : null;
-                if (preyId == null) {
-                    return 0;
-                }
-                boolean preyHasNonCam = game.views().anyMatch(v ->
-                        (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
-                                && !v.isContested()
-                                && preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v)
-                                && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA);
-                return preyHasNonCam ? 1 : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!source.id().equals(actingMinion.id()) || actingMinion.controllerId() == null) {
+                return 0;
             }
-        };
+            PlayerView ctrl = game.view().player(actingMinion.controllerId());
+            UUID preyId = ctrl != null ? ctrl.preyId() : null;
+            if (preyId == null) {
+                return 0;
+            }
+            boolean preyHasNonCam = game.views().anyMatch(v ->
+                    (v.isInReadyRegion()
+                            || v.isInTorpor())
+                            && !v.isContested()
+                            && preyId.equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA);
+            return preyHasNonCam ? 1 : 0;
+                });
     }
 
     private static ReferendumModifier mollyPreyNonCamarillaBonus() {
-        return new ReferendumModifier() {
-            @Override
-            public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                if (!source.id().equals(minion.id()) || minion.controllerId() == null) {
-                    return 0;
-                }
-                PlayerView ctrl = game.view().player(minion.controllerId());
-                UUID preyId = ctrl != null ? ctrl.preyId() : null;
-                if (preyId == null) {
-                    return 0;
-                }
-                boolean preyHasNonCamarilla = game.views().anyMatch(v ->
-                        (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
-                                && !v.isContested()
-                                && preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v)
-                                && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA);
-                return preyHasNonCamarilla ? 1 : 0;
+        return ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+            if (!source.id().equals(minion.id()) || minion.controllerId() == null) {
+                return 0;
             }
-        };
+            PlayerView ctrl = game.view().player(minion.controllerId());
+            UUID preyId = ctrl != null ? ctrl.preyId() : null;
+            if (preyId == null) {
+                return 0;
+            }
+            boolean preyHasNonCamarilla = game.views().anyMatch(v ->
+                    (v.isInReadyRegion()
+                            || v.isInTorpor())
+                            && !v.isContested()
+                            && preyId.equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA);
+            return preyHasNonCamarilla ? 1 : 0;
+                });
     }
 
     /**
@@ -1685,7 +1678,7 @@ public final class CryptCardsMfToMz {
                     return CostDelta.ZERO;
                 }
                 if (source != null) {
-                    if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    if (!source.isInReadyRegion()
                             || source.isAnyContested()
                             || !oppId.equals(source.id())) {
                         return CostDelta.ZERO;
@@ -1693,9 +1686,9 @@ public final class CryptCardsMfToMz {
                     return CostDelta.blood(1);
                 }
                 View opp = ctx.game().getView(oppId);
-                if (opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                if (opp.isInReadyRegion()
                         && !opp.isAnyContested()
-                        && "201022".equals(opp.optionalString(Attributes.CARD_ID).orElse(null))) {
+                        && opp.hasCardId("201022")) {
                     return CostDelta.blood(1);
                 }
                 return CostDelta.ZERO;
@@ -1738,7 +1731,7 @@ public final class CryptCardsMfToMz {
                 if (acting) {
                     return true;
                 }
-                return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                return source.isInReadyRegion()
                         && game.view().currentCombat()
                         .map(c -> c.isCombatant(source.id()))
                         .orElse(false);

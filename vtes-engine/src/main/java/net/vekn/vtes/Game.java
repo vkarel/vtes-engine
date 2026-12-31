@@ -367,6 +367,55 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
     }
 
     /**
+     * Looks up a {@link View} by ID in O(1) time without throwing when absent or {@code null}.
+     *
+     * @param entityId the UUID of the entity, may be {@code null}
+     * @return optional containing the view if registered, or empty otherwise
+     */
+    public Optional<View> optionalView(UUID entityId) {
+        return entityId != null ? Optional.ofNullable(views.get(entityId)) : Optional.empty();
+    }
+
+    /**
+     * Looks up a {@link View} by ID in O(1) time and casts it to {@code type} when it matches.
+     *
+     * @param <T>      the target view type
+     * @param entityId the UUID of the entity, may be {@code null}
+     * @param type     the target class of the view, must not be null
+     * @return optional containing the typed view if registered and assignable, or empty otherwise
+     */
+    public <T extends View> Optional<T> optionalView(UUID entityId, Class<T> type) {
+        Objects.requireNonNull(type, "Type is null");
+        if (entityId == null) {
+            return Optional.empty();
+        }
+        View view = views.get(entityId);
+        return type.isInstance(view) ? Optional.of(type.cast(view)) : Optional.empty();
+    }
+
+    /**
+     * Streams all active in-play views (in play, uncontested, and not permanently suppressed).
+     *
+     * @return stream of active in-play views
+     */
+    public Stream<View> activeInPlayViews() {
+        return views.values().stream().filter(View::isActiveInPlay);
+    }
+
+    /**
+     * Streams all active in-play views matching {@code cardId}.
+     *
+     * @param cardId KRCG card ID to match, may be {@code null}
+     * @return stream of matching active in-play views
+     */
+    public Stream<View> activeInPlayViewsWithCardId(String cardId) {
+        if (cardId == null || cardId.isBlank()) {
+            return Stream.empty();
+        }
+        return views.values().stream().filter(v -> v.isActiveInPlay() && v.hasCardId(cardId));
+    }
+
+    /**
      * Retrieves the underlying raw {@link Entity} by its identifier.
      *
      * @param entityId the UUID of the entity, must not be null
@@ -1073,20 +1122,11 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      */
     public int titleContestBloodCost(View contestingVampire) {
         Objects.requireNonNull(contestingVampire, "contestingVampire is null");
-        int cost = 1;
-        for (View provider : views().toList()) {
-            if (!provider.isInPlay() || provider.isAnyContested()
-                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(this, provider)) {
-                continue;
-            }
-            List<CostModifier.TitleContestCostModifier> modifiers = provider.optionalCard()
-                    .map(Card::titleContestCostModifiers)
-                    .orElse(List.of());
-            for (CostModifier.TitleContestCostModifier modifier : modifiers) {
-                cost += modifier.extraBloodCost(this, provider, contestingVampire);
-            }
-        }
-        return Math.max(0, cost);
+        int extra = net.vekn.vtes.effects.ActiveModifiers.sumInt(
+                this,
+                Card::titleContestCostModifiers,
+                (provider, modifier) -> modifier.extraBloodCost(this, provider, contestingVampire));
+        return Math.max(0, 1 + extra);
     }
 
     /**

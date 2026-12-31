@@ -1,11 +1,9 @@
 package net.vekn.vtes.messages;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -15,16 +13,13 @@ import java.util.UUID;
  * {@link net.vekn.vtes.enums.ReferendumState#POST_REFERENDUM}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class PassReferendumImpulse implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class PassReferendumImpulse extends AbstractInboundGameMessage {
 
     @JsonCreator
     private PassReferendumImpulse(
             @JsonProperty("gameId") UUID gameId,
             @JsonProperty("playerId") UUID playerId) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
     }
 
     /**
@@ -34,18 +29,6 @@ public class PassReferendumImpulse implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     @Override

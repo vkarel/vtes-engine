@@ -118,14 +118,7 @@ public class FrontendWebSocketRouter {
     }
 
     private static UUID parseUuid(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(raw.trim());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return net.vekn.vtes.service.ErrorResponses.parseOptionalUuid(raw);
     }
 
     private static final class VertxClientSocket implements FrontendSessionManager.ClientSocket {

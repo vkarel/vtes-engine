@@ -31,7 +31,7 @@ public final class CombatStateSupport {
         Game game = combat.game();
         if (game.hasView(minionId)) {
             View minion = game.getView(minionId);
-            if ("102326".equals(minion.optionalString(Attributes.CARD_ID).orElse(null))
+            if (minion.hasCardId("102326")
                     || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                     || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
                     || minion.booleanValue(Attributes.CANNOT_USE_EQUIPMENT, false).value()) {
@@ -50,10 +50,8 @@ public final class CombatStateSupport {
             if (oppId != null && game.hasView(oppId)) {
                 View opp = game.getView(oppId);
                 if (!opp.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
-                        && opp.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && "101853".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        && opp.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                        && att.hasCardId("101853"))) {
                     return true;
                 }
             }
@@ -91,7 +89,7 @@ public final class CombatStateSupport {
         if (game.hasView(minionId) && combat.isCombatant(minionId)) {
             View minion = game.getView(minionId);
             UUID oppId = combat.opposingMinionId(minionId);
-            View opp = oppId != null && game.hasView(oppId) ? game.getView(oppId) : null;
+            View opp = game.optionalView(oppId).orElse(null);
             if (CombatModifier.isManeuverToCloseForbidden(game, combat, minion, opp)) {
                 return true;
             }
@@ -156,8 +154,8 @@ public final class CombatStateSupport {
         CombatRange currentRange = combat.range();
         boolean allVampAgg = combat.optionalBoolean(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, false);
         UUID opponentId = combat.opposingMinionId(strikerId);
-        View strikerView = game.hasView(strikerId) ? game.getView(strikerId) : null;
-        View opponentView = opponentId != null && game.hasView(opponentId) ? game.getView(opponentId) : null;
+        View strikerView = game.optionalView(strikerId).orElse(null);
+        View opponentView = game.optionalView(opponentId).orElse(null);
         boolean clanAgg = hasAggravatedAgainstClan(game, strikerView, opponentView);
         return switch (strike.kind()) {
             case HAND_STRIKE -> {
@@ -687,7 +685,7 @@ public final class CombatStateSupport {
         boolean removedAny = false;
         for (View v : game.views().toList()) {
             if (v.optionalBoolean(Attributes.ILLUSION_REMOVE_AFTER_COMBAT, false)
-                    && v.optionalEnum(Attributes.REGION, Region.class, null) != Region.REMOVED) {
+                    && !v.isInRegion(Region.REMOVED)) {
                 v.set(Attributes.ILLUSION_REMOVE_AFTER_COMBAT, (String) null);
                 v.set(Attributes.NON_CONTESTING, (String) null);
                 v.moveTo(Region.REMOVED);
@@ -874,8 +872,8 @@ public final class CombatStateSupport {
         UUID targetId = UUID.fromString(parts[1]);
         int penalty = Integer.parseInt(parts[2]);
         Game game = combat.game();
-        View card = game.hasView(cardId) ? game.getView(cardId) : null;
-        View target = game.hasView(targetId) ? game.getView(targetId) : null;
+        View card = game.optionalView(cardId).orElse(null);
+        View target = game.optionalView(targetId).orElse(null);
         if (card == null || target == null) {
             return;
         }
@@ -953,7 +951,7 @@ public final class CombatStateSupport {
                 ? game.views()
                 .filter(v -> actorMinionId.equals(v.id()))
                 .findFirst()
-                .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                .flatMap(v -> v.optionalControllerId())
                 .filter(ctrlId -> game.views().anyMatch(v -> ctrlId.equals(v.id()) && v instanceof PlayerView))
                 .orElse(combat.actingPlayerId())
                 : combat.actingPlayerId();
@@ -1087,7 +1085,7 @@ public final class CombatStateSupport {
             target.attachedViews().stream()
                     .filter(att -> att.isInPlay()
                             && !att.isAnyContested()
-                            && "100589".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                            && att.hasCardId("100589"))
                     .toList()
                     .forEach(att -> StandardGameActions.burnPermanentToAshHeap(game, att));
         }
@@ -1101,10 +1099,8 @@ public final class CombatStateSupport {
             return null;
         }
         if (target != null
-                && target.isInPlay()
-                && !target.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, target)
-                && "100335".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && target.isActiveInPlay()
+                && target.hasCardId("100335")
                 && target.attachedToId().map(packet.sourceEntityId()::equals).orElse(false)) {
             return null;
         }
@@ -1140,7 +1136,7 @@ public final class CombatStateSupport {
         if (target != null
                 && !target.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, target)
-                && "101272".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && target.hasCardId("101272")
                 && effectivePacket.sourceKind() == DamageSourceKind.MINION
                 && effectivePacket.initialAmount() > 0) {
             int reduced = effectivePacket.initialAmount() - 1;
@@ -1165,7 +1161,7 @@ public final class CombatStateSupport {
         if (target != null
                 && !target.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, target)
-                && "101600".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && target.hasCardId("101600")
                 && effectivePacket.initialAmount() > 2) {
             effectivePacket = effectivePacket.withInitialAmount(2);
         }
@@ -1192,10 +1188,8 @@ public final class CombatStateSupport {
                     }
                     if (!upgradeToAggravated
                             && CardRequirements.isInfernal().test(game, target)
-                            && sourceMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                            && !att.isAnyContested()
-                            && !CombatModifier.isPermanentSuppressed(game, att)
-                            && "102040".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                            && sourceMinion.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                            && att.hasCardId("102040"))) {
                         // True Faith (102040): damage inflicted by host on infernal minions is aggravated.
                         upgradeToAggravated = true;
                     }
@@ -1230,10 +1224,8 @@ public final class CombatStateSupport {
         }
         if (effectivePacket.damageType() == DamageType.AGGRAVATED
                 && target != null
-                && target.isInPlay()
-                && !target.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, target)
-                && "100014".equals(target.optionalString(Attributes.CARD_ID).orElse(null))
+                && target.isActiveInPlay()
+                && target.hasCardId("100014")
                 && effectivePacket.initialAmount() > 0) {
             boolean rangedSource = combat.range() == CombatRange.LONG
                     || (effectivePacket.sourceEntityId() != null
@@ -1261,7 +1253,7 @@ public final class CombatStateSupport {
         View striker = combat.findViewById(effectivePacket.sourceEntityId()).orElse(null);
         if (striker != null
                 && !striker.isAnyContested()
-                && "201785".equals(striker.optionalString(Attributes.CARD_ID).orElse(null))
+                && striker.hasCardId("201785")
                 && effectivePacket.initialAmount() > 0
                 && !striker.id().equals(effectivePacket.targetMinionId())
                 && !effectivePacket.sourceKind().isEnvironmental()
@@ -1411,11 +1403,11 @@ public final class CombatStateSupport {
             return false;
         }
         View defender = game.getView(defenderId);
-        if (defender.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+        if (!defender.isInReadyRegion()) {
             return false;
         }
         UUID yawpSourceId = game.views()
-                .filter(v -> v.isInPlay() && "102199".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.isInPlay() && v.hasCardId("102199"))
                 .map(View::id)
                 .findFirst()
                 .orElse(combat.id());
@@ -1448,10 +1440,8 @@ public final class CombatStateSupport {
             }
             View host = game.getView(combatantId);
             List<View> killers = host.attachedViews().stream()
-                    .filter(att -> att.isInPlay()
-                            && !att.isAnyContested()
-                            && !CombatModifier.isPermanentSuppressed(game, att)
-                            && "101213".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(att -> att.isActiveInPlay()
+                            && att.hasCardId("101213"))
                     .toList();
             for (View killer : killers) {
                 boolean superior = Attributes.EFFECT_LEVEL_SUPERIOR.equals(
@@ -1484,7 +1474,7 @@ public final class CombatStateSupport {
                     && act.actingMinionId().equals(combat.actingMinionId())
                     && game.hasView(combat.actingMinionId())
                     && "100276".equals(game.getView(combat.actingMinionId())
-                    .optionalString(Attributes.CARD_ID).orElse(null))
+                    .optionalCardId().orElse(null))
                     && game.hasView(combat.defendingMinionId())) {
                 View blocker = game.getView(combat.defendingMinionId());
                 if (blocker.isInPlay() && CardRequirements.isVampire().test(game, blocker)) {
@@ -1500,8 +1490,8 @@ public final class CombatStateSupport {
                 continue;
             }
             View valerie = game.getView(valerieId);
-            if (!"102245".equals(valerie.optionalString(Attributes.CARD_ID).orElse(null))
-                    || valerie.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+            if (!valerie.hasCardId("102245")
+                    || !valerie.isInReadyRegion()
                     || valerie.isAnyContested()
                     || CombatModifier.isPermanentSuppressed(game, valerie)
                     || !valerie.optionalBoolean(Attributes.LOCKED, false)
@@ -1515,7 +1505,7 @@ public final class CombatStateSupport {
             }
             View opp = game.getView(oppId);
             boolean oppWasVampire = CardRequirements.isVampire().test(game, opp);
-            boolean oppNotReady = opp.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+            boolean oppNotReady = !opp.isInReadyRegion()
                     || combat.pendingRegionChanges().containsKey(oppId);
             if (oppWasVampire && oppNotReady && game.view().currentGameAction().isEmpty()
                     && game.gameActionDefinitions().findById("102245:post_combat_unlock").isPresent()) {
@@ -1662,7 +1652,7 @@ public final class CombatStateSupport {
                 View combatant = game.getView(combatantId);
                 for (View attached : List.copyOf(combatant.attachedViews())) {
                     if (attached.isInPlay()
-                            && "101235".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+                            && attached.hasCardId("101235")) {
                         StandardGameActions.burnPermanentToAshHeap(game, attached);
                     }
                 }
@@ -1750,7 +1740,7 @@ public final class CombatStateSupport {
                                 .orElse(true);
                         boolean alreadyHas = target.attachedViews().stream().anyMatch(att -> att.isInPlay()
                                 && !att.isContested()
-                                && "102072".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                                && att.hasCardId("102072"));
                         if (targetStaying && !alreadyHas) {
                             card.set(Attributes.UNHOLY_PENANCE_OWNER, strikerId);
                             card.set(Attributes.REGION, Region.IN_PLAY);
@@ -2068,7 +2058,7 @@ public final class CombatStateSupport {
                     lifeLost.merge(targetId, stolen, Integer::sum);
                     View victimView = game.getView(targetId);
                     View stealerView = game.getView(strikerId);
-                    if ("102047".equals(victimView.optionalString(Attributes.CARD_ID).orElse(null))
+                    if (victimView.hasCardId("102047")
                             && !victimView.isAnyContested()
                             && !CombatModifier.isPermanentSuppressed(game, victimView)
                             && CardRequirements.isVampire().test(game, stealerView)) {
@@ -2430,8 +2420,7 @@ public final class CombatStateSupport {
         View striker = game.getView(minionId);
         if (!combat.isWeaponForbidden(minionId)) {
             for (View attached : striker.attachedViews()) {
-                if (attached.isInPlay() && !attached.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, attached)
+                if (attached.isActiveInPlay()
                         && !attached.optionalBoolean(Attributes.COAGULANT_PENALTY, false)) {
                     attached.optionalCard().flatMap(Card::weaponDefinition).ifPresent(weapon -> {
                         if (!weapon.isUsableBy(game, striker)) {
@@ -2450,7 +2439,7 @@ public final class CombatStateSupport {
                         if (combat.isEquipmentLockedUntilNextRound(attached)) {
                             return;
                         }
-                        if ("101235".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
+                        if (attached.hasCardId("101235")
                                 && attached.optionalInteger(Attributes.MOLOTOV_EQUIPPED_ROUND, 0) == combat.round()) {
                             return;
                         }
@@ -2541,10 +2530,8 @@ public final class CombatStateSupport {
         // Watchtower: The Wolves Feed (102158): Black Hand vampires may strike for 2R damage.
         if (CardRequirements.isVampire().and(CardRequirements.isBlackHand()).test(game, striker)) {
             View wolvesWt = game.views()
-                    .filter(v -> v.isInPlay()
-                            && !v.isAnyContested()
-                            && !CombatModifier.isPermanentSuppressed(game, v)
-                            && "102158".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(v -> v.isActiveInPlay()
+                            && v.hasCardId("102158"))
                     .findFirst()
                     .orElse(null);
             if (wolvesWt != null) {
@@ -2575,9 +2562,7 @@ public final class CombatStateSupport {
                     && !committedSourceId.equals(c.sourceCardId()));
         }
         UUID oppIdForCost = combat.opposingMinionId(minionId);
-        View oppViewForCost = oppIdForCost != null && game.hasView(oppIdForCost)
-                ? game.getView(oppIdForCost)
-                : null;
+        View oppViewForCost = game.optionalView(oppIdForCost).orElse(null);
         if (oppViewForCost != null) {
             candidates.removeIf(c -> !combat.canAffordStrikeDeclarationSurcharge(striker, oppViewForCost, c));
         }
@@ -2626,11 +2611,9 @@ public final class CombatStateSupport {
             UUID oppId = minionId.equals(combat.actingMinionId())
                     ? combat.defendingMinionId()
                     : combat.actingMinionId();
-            View opp = game.hasView(oppId) ? game.getView(oppId) : null;
-            boolean oppHasTrueFaith = opp != null && opp.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                    && !att.isAnyContested()
-                    && !CombatModifier.isPermanentSuppressed(game, att)
-                    && "102040".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            View opp = game.optionalView(oppId).orElse(null);
+            boolean oppHasTrueFaith = opp != null && opp.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                    && att.hasCardId("102040"));
             context.require(() -> !oppHasTrueFaith,
                     "Infernal minions cannot strike a minion with True Faith");
         }
@@ -2705,8 +2688,7 @@ public final class CombatStateSupport {
                         "WeaponCardId is required for WEAPON_STRIKE");
                 View weaponView = striker.attachedViews().stream()
                         .filter(v -> weaponCardId.equals(v.id()))
-                        .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, v)
+                        .filter(v -> v.isActiveInPlay()
                                 && !v.optionalBoolean(Attributes.COAGULANT_PENALTY, false))
                         .findFirst()
                         .orElseThrow(() -> context.invalidArgument("Equipped weapon not found on striker").build());
@@ -2719,7 +2701,7 @@ public final class CombatStateSupport {
                     context.require(() -> !CombatModifier.isMeleeWeaponForbidden(game, combat, striker),
                             "Minion cannot use melee weapons");
                 }
-                if ("101235".equals(weaponView.optionalString(Attributes.CARD_ID).orElse(null))) {
+                if (weaponView.hasCardId("101235")) {
                     context.require(
                             () -> weaponView.optionalInteger(Attributes.MOLOTOV_EQUIPPED_ROUND, 0) != combat.round(),
                             "Molotov Cocktail cannot be used the round it is put in play");
@@ -2767,10 +2749,8 @@ public final class CombatStateSupport {
                     boolean blackHandVamp = CardRequirements.isVampire()
                             .and(CardRequirements.isBlackHand())
                             .test(game, striker);
-                    boolean wolvesActive = game.views().anyMatch(v -> v.isInPlay()
-                            && !v.isAnyContested()
-                            && !CombatModifier.isPermanentSuppressed(game, v)
-                            && "102158".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                    boolean wolvesActive = game.views().anyMatch(v -> v.isActiveInPlay()
+                            && v.hasCardId("102158"));
                     context.require(() -> blackHandVamp && wolvesActive,
                             "Watchtower: The Wolves Feed 2R strike requires a Black Hand vampire and active Watchtower");
                 }
@@ -2808,8 +2788,7 @@ public final class CombatStateSupport {
                             "Weapons cannot be used in this combat");
                     View weaponView = striker.attachedViews().stream()
                             .filter(v -> weaponCardId.equals(v.id()))
-                            .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                    && !CombatModifier.isPermanentSuppressed(game, v)
+                            .filter(v -> v.isActiveInPlay()
                                     && !v.optionalBoolean(Attributes.COAGULANT_PENALTY, false))
                             .findFirst()
                             .orElseThrow(() -> context.invalidArgument("Equipped weapon not found on striker").build());
@@ -2905,9 +2884,7 @@ public final class CombatStateSupport {
             case NONE -> {
                 View strikerView = game.getView(minionId);
                 UUID oppIdForNone = combat.opposingMinionId(minionId);
-                View oppViewForNone = oppIdForNone != null && game.hasView(oppIdForNone)
-                        ? game.getView(oppIdForNone)
-                        : null;
+                View oppViewForNone = game.optionalView(oppIdForNone).orElse(null);
                 boolean optionalNoStrike = (oppViewForNone != null
                         && CombatModifier.allowsOptionalNoStrike(game, combat, strikerView, oppViewForNone))
                         || effectAllowsOptionalNoStrike(combat, minionId);
@@ -2930,7 +2907,7 @@ public final class CombatStateSupport {
                 throw context.invalidArgument(forbiddenReason.get()).build();
             }
             if (combat.strikePass() == 0
-                    && ("201421".equals(strikerView.optionalString(Attributes.CARD_ID).orElse(null))
+                    && (strikerView.hasCardId("201421")
                     || "201421".equals(strikerView.optionalString(Attributes.MERGED_CARD_ID).orElse(null)))
                     && !strikerView.isAnyContested()
                     && !CombatModifier.isPermanentSuppressed(game, strikerView)
@@ -2938,9 +2915,7 @@ public final class CombatStateSupport {
                 combat.set(Attributes.VALERIUS_THA_STRUCK, true);
             }
             UUID oppIdForSurcharge = combat.opposingMinionId(minionId);
-            View oppViewForSurcharge = oppIdForSurcharge != null && game.hasView(oppIdForSurcharge)
-                    ? game.getView(oppIdForSurcharge)
-                    : null;
+            View oppViewForSurcharge = game.optionalView(oppIdForSurcharge).orElse(null);
             if (oppViewForSurcharge != null) {
                 int extraCost = CombatModifier.strikeDeclarationExtraCost(
                         game, combat, strikerView, oppViewForSurcharge, candidate)
@@ -2966,10 +2941,8 @@ public final class CombatStateSupport {
                     }
                 }
             }
-            boolean hasPutrefactionSup = strikerView.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                    && !att.isAnyContested()
-                    && !CombatModifier.isPermanentSuppressed(game, att)
-                    && "101525".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+            boolean hasPutrefactionSup = strikerView.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                    && att.hasCardId("101525")
                     && att.optionalBoolean(Attributes.PUTREFACTION_SUPERIOR_ACTIVE, false));
             if (hasPutrefactionSup) {
                 combat.addPendingDamagePacket(DamagePacket.builder()
@@ -3256,7 +3229,7 @@ public final class CombatStateSupport {
                     .orElse(false);
             if (hostTakesLoss && targetView.attachedTo().isPresent()) {
                 View host = targetView.attachedTo().get();
-                if (host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                if (host.isInReadyRegion()
                         && !host.isAnyContested()
                         && combat.pendingRegionChange(host.id()).isEmpty()) {
                     applyIlombaRedirectedLoss(game, host, effectiveRetainerDamage);
@@ -3319,7 +3292,7 @@ public final class CombatStateSupport {
             return;
         }
         View targetView = game.getView(targetId);
-        if (targetView.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+        if (!targetView.isInReadyRegion()) {
             return;
         }
         if (!targetView.isAnyContested()
@@ -3344,13 +3317,11 @@ public final class CombatStateSupport {
             // inflicted after combat (e.g. Catatonic Fear) is also reduced by 1.
             if (!targetView.isAnyContested()
                     && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, targetView)
-                    && "101272".equals(targetView.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && targetView.hasCardId("101272")) {
                 effectiveAmount = Math.max(0, effectiveAmount - 1);
             }
         }
-        View oppStrikerView = oppStrikerId != null && game.hasView(oppStrikerId)
-                ? game.getView(oppStrikerId)
-                : null;
+        View oppStrikerView = game.optionalView(oppStrikerId).orElse(null);
         int postCombatDelta = CombatModifier.totalIncomingPostCombatDamageDelta(
                 game, combat, oppStrikerView, targetView);
         if (postCombatDelta != 0) {
@@ -3359,7 +3330,7 @@ public final class CombatStateSupport {
         // Remnant of the Endless Storm (101600): cap each damaging effect at 2.
         if (!targetView.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, targetView)
-                && "101600".equals(targetView.optionalString(Attributes.CARD_ID).orElse(null))
+                && targetView.hasCardId("101600")
                 && effectiveAmount > 2) {
             effectiveAmount = 2;
         }
@@ -3460,10 +3431,8 @@ public final class CombatStateSupport {
                 // Regenerative Blood (101586): Samedi host burns 1 blood to mend 2 non-aggravated damage.
                 boolean hasRegenerativeBlood = costPerPoint == 1
                         && vampireView.attachedViews().stream()
-                        .anyMatch(att -> att.isInPlay()
-                                && !att.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(combat.game(), att)
-                                && "101586".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                        .anyMatch(att -> att.isActiveInPlay()
+                                && att.hasCardId("101586"));
                 int mendable;
                 int spent;
                 if (hasRegenerativeBlood) {
@@ -3536,10 +3505,8 @@ public final class CombatStateSupport {
                 UUID oppId = combat.opposingMinionId(vampireId);
                 if (oppId != null && combat.game().hasView(oppId)) {
                     View opp = combat.game().getView(oppId);
-                    if (opp.isInPlay()
-                            && !opp.isAnyContested()
-                            && !CombatModifier.isPermanentSuppressed(combat.game(), opp)
-                            && "101333".equals(opp.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    if (opp.isActiveInPlay()
+                            && opp.hasCardId("101333")) {
                         combat.set(Attributes.OSSIAN_BLOOD_SPENT_ROUND,
                                 combat.optionalInteger(Attributes.OSSIAN_BLOOD_SPENT_ROUND, 0) + bloodBurned);
                     }
@@ -3560,10 +3527,8 @@ public final class CombatStateSupport {
         if (game == null || minion == null || !minion.isInPlay() || minion.isAnyContested()) {
             return false;
         }
-        return minion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                && !att.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, att)
-                && "101425".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+        return minion.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                && att.hasCardId("101425"));
     }
 
     /**
@@ -3597,10 +3562,8 @@ public final class CombatStateSupport {
         }
         View opp = combat.game().getView(oppId);
         View potio = gargoyle.attachedViews().stream()
-                .filter(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(combat.game(), att)
-                        && "101425".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(att -> att.isActiveInPlay()
+                        && att.hasCardId("101425"))
                 .findFirst()
                 .orElse(gargoyle);
         combat.addPendingDamagePacket(DamagePacket.builder()
@@ -3727,10 +3690,8 @@ public final class CombatStateSupport {
         }
         Game game = combat.game();
         return minion.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && "100399".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                .anyMatch(att -> att.isActiveInPlay()
+                        && att.hasCardId("100399")
                         && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                         att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)));
     }
@@ -3741,10 +3702,8 @@ public final class CombatStateSupport {
         }
         Game game = combat.game();
         return (int) minion.attachedViews().stream()
-                .filter(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && "100512".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                .filter(att -> att.isActiveInPlay()
+                        && att.hasCardId("100512")
                         && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                         att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
                 .count();
@@ -3785,7 +3744,7 @@ public final class CombatStateSupport {
         UUID cDef = combat.defendingMinionId();
         game.views()
                 .filter(v -> v.isInPlay()
-                        && "100415".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.hasCardId("100415")
                         && v.optionalId(Attributes.ACTING_MINION)
                         .map(id -> id.equals(cAct) || id.equals(cDef))
                         .orElse(false))
@@ -3796,10 +3755,8 @@ public final class CombatStateSupport {
         if (fromBlock && cDef != null && cAct != null && game.hasView(cDef)) {
             View blocker = game.getView(cDef);
             boolean hasSupDivineSign = blocker.attachedViews().stream()
-                    .anyMatch(att -> att.isInPlay()
-                            && !att.isAnyContested()
-                            && !CombatModifier.isPermanentSuppressed(game, att)
-                            && "100566".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                    .anyMatch(att -> att.isActiveInPlay()
+                            && att.hasCardId("100566")
                             && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                             att.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                             && Optional.of(cAct).equals(att.optionalId(Attributes.TARGET_MINION)));

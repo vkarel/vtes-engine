@@ -1164,7 +1164,7 @@ public final class ActionShard5StubHelpersM {
                         .assignable(allOf(isVampire(), isBlackHand()))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
-                                ActionCardHelpers.existsActorScopedView_Wave16(targetFilter)))
+                                ActionCardHelpers.existsActorScopedAnyView(targetFilter)))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 

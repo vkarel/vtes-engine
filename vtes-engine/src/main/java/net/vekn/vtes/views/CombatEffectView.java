@@ -239,19 +239,10 @@ public class CombatEffectView extends View {
     }
 
     private CombatEffectDefinition resolveDefinition() {
-        String defId = mandatoryString(Attributes.COMBAT_EFFECT_DEFINITION_ID);
-        TraceContext context = TraceContext.of(this, "resolveDefinition")
-                .argument("combatEffectDefinitionId", defId);
-        if (defId.isBlank()) {
-            throw context.noSuchElement("CombatEffectDefinitionId attribute is blank").build();
-        }
-        try {
-            return game().combatEffectDefinitions().byId(defId);
-        } catch (NoSuchElementException e) {
-            throw context.noSuchElement("CombatEffectDefinition '${combatEffectDefinitionId}' not found")
-                    .cause(e)
-                    .build();
-        }
+        return resolveMandatoryDefinition(
+                Attributes.COMBAT_EFFECT_DEFINITION_ID,
+                "CombatEffectDefinition",
+                game().combatEffectDefinitions()::byId);
     }
 
     /**

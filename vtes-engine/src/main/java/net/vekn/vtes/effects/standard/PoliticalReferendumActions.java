@@ -344,7 +344,7 @@ public final class PoliticalReferendumActions {
                     .or(actionView::subject)
                     .orElse(null);
             if (actingMinion == null
-                    || !Optional.of(actorPlayerId).equals(actingMinion.optionalId(Attributes.CONTROLLER))) {
+                    || !Optional.of(actorPlayerId).equals(actingMinion.optionalControllerId())) {
                 return false;
             }
             int maxPoolGain = isTitled().test(game, actingMinion) ? 2 : 1;
@@ -353,7 +353,7 @@ public final class PoliticalReferendumActions {
                     .filter(v -> isVampire().test(game, v)
                             && isReady().test(game, v)
                             && hasClan(Clan.LASOMBRA).test(game, v)
-                            && Optional.of(actorPlayerId).equals(v.optionalId(Attributes.CONTROLLER)))
+                            && Optional.of(actorPlayerId).equals(v.optionalControllerId()))
                     .map(View::id)
                     .collect(java.util.stream.Collectors.toSet());
 
@@ -637,7 +637,7 @@ public final class PoliticalReferendumActions {
                 .or(actionView::subject)
                 .orElse(null);
         if (actingMinion == null
-                || !Optional.of(actorPlayerId).equals(actingMinion.optionalId(Attributes.CONTROLLER))) {
+                || !Optional.of(actorPlayerId).equals(actingMinion.optionalControllerId())) {
             return null;
         }
         int maxPoolGain = isTitled().test(game, actingMinion) ? 2 : 1;
@@ -647,7 +647,7 @@ public final class PoliticalReferendumActions {
                 .filter(v -> isVampire().test(game, v)
                         && isReady().test(game, v)
                         && hasClan(Clan.LASOMBRA).test(game, v)
-                        && Optional.of(actorPlayerId).equals(v.optionalId(Attributes.CONTROLLER)))
+                        && Optional.of(actorPlayerId).equals(v.optionalControllerId()))
                 .map(View::id)
                 .forEach(id -> caps.put(id, 1));
         return caps;
@@ -707,7 +707,7 @@ public final class PoliticalReferendumActions {
         Objects.requireNonNull(referendum, "Referendum is null");
         View targetMinion = referendum.targetMinion().orElse(null);
         if (targetMinion == null
-                || targetMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !targetMinion.isInReadyRegion()
                 || !isVampire().test(game, targetMinion)) {
             return;
         }
@@ -751,7 +751,7 @@ public final class PoliticalReferendumActions {
         PlayerView ownerPlayer = game.view().player(ownerId);
         PlayerView previousController = game.view().player(previousControllerId);
 
-        if (targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+        if (targetMinion.isInReadyRegion()
                 && !targetMinion.isAnyContested()) {
             net.vekn.vtes.events.GameEventHandler.dispatchTriggersNow(
                     game,
@@ -791,7 +791,7 @@ public final class PoliticalReferendumActions {
             minion.set(Attributes.TEMPORARY_CONTROL_RETURN_TO, (UUID) null);
             minion.set(Attributes.TEMPORARY_CONTROL_STEALER, (UUID) null);
             // [ANK 20210313]: If the stealer lost control before end of turn, do not return it.
-            if (stealerId != null && !stealerId.equals(minion.optionalId(Attributes.CONTROLLER).orElse(null))) {
+            if (stealerId != null && !stealerId.equals(minion.optionalControllerId().orElse(null))) {
                 continue;
             }
             PlayerView returnPlayer = returnToId != null ? game.view().player(returnToId) : null;
@@ -832,7 +832,7 @@ public final class PoliticalReferendumActions {
                 .filter(v -> v.optionalInteger(CryptCardsAmToAz.AYELEA_RETURN_TURNS, 0) > 0)
                 .filter(v -> {
                     UUID thiefId = v.optionalId(AYELEA_STEALING_CONTROLLER)
-                            .or(() -> v.optionalId(Attributes.CONTROLLER))
+                            .or(() -> v.optionalControllerId())
                             .orElse(null);
                     return activePlayerId.equals(thiefId);
                 })
@@ -841,7 +841,7 @@ public final class PoliticalReferendumActions {
                     int rem = stolen.optionalInteger(CryptCardsAmToAz.AYELEA_RETURN_TURNS, 0) - 1;
                     if (rem <= 0) {
                         UUID origId = stolen.optionalId(CryptCardsAmToAz.AYELEA_ORIGINAL_CONTROLLER).orElse(null);
-                        UUID currentCtrlId = stolen.optionalId(Attributes.CONTROLLER).orElse(null);
+                        UUID currentCtrlId = stolen.optionalControllerId().orElse(null);
                         stolen.set(CryptCardsAmToAz.AYELEA_ORIGINAL_CONTROLLER, (UUID) null);
                         stolen.set(AYELEA_STEALING_CONTROLLER, (UUID) null);
                         stolen.set(CryptCardsAmToAz.AYELEA_RETURN_TURNS, (String) null);
@@ -884,7 +884,7 @@ public final class PoliticalReferendumActions {
         for (PlayerView player : activePlayers) {
             long minionCount = game.views()
                     .filter(v -> isMinion().test(game, v)
-                            && Optional.of(player.id()).equals(v.optionalId(Attributes.CONTROLLER)))
+                            && Optional.of(player.id()).equals(v.optionalControllerId()))
                     .filter(v -> {
                         Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
                         return r == Region.READY || r == Region.TORPOR;
@@ -1078,7 +1078,7 @@ public final class PoliticalReferendumActions {
                         .filter(v -> targetId.equals(v.id())
                                 && isVampire().test(game, v)
                                 && isReady().test(game, v)
-                                && Optional.of(actorPlayerId).equals(v.optionalId(Attributes.CONTROLLER)))
+                                && Optional.of(actorPlayerId).equals(v.optionalControllerId()))
                         .findFirst()
                         .ifPresent(vampire -> gainBloodCapped(vampire, amount));
             }
@@ -1099,8 +1099,8 @@ public final class PoliticalReferendumActions {
                 .candidates(actionView -> {
                     UUID ctrlId = actionView.controllerId();
                     return actionView.game().views()
-                            .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                            .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
+                                    && v.isInRegion(Region.UNCONTROLLED)
                                     && isVampire().test(actionView.game(), v)
                                     && hasSect(Sect.SABBAT).test(actionView.game(), v))
                             .map(View::id)
@@ -1132,16 +1132,16 @@ public final class PoliticalReferendumActions {
         if (!superior) {
             effect.optionalId(Attributes.TARGET_MINION)
                     .map(game::getView)
-                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                    .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
+                            && v.isInRegion(Region.UNCONTROLLED)
                             && isVampire().test(game, v)
                             && hasSect(Sect.SABBAT).test(game, v))
                     .ifPresent(v -> gainBlood(v, 2));
             return;
         }
         game.views()
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
+                        && v.isInRegion(Region.UNCONTROLLED)
                         && isVampire().test(game, v)
                         && hasSect(Sect.SABBAT).test(game, v))
                 .toList()
@@ -1161,14 +1161,14 @@ public final class PoliticalReferendumActions {
         Objects.requireNonNull(referendum, "referendum is null");
         Set<UUID> anarchControllers = new LinkedHashSet<>();
         game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isAnyContested()
                         && isVampire().test(game, v)
                         && hasSect(Sect.ANARCH).test(game, v))
                 .toList()
                 .forEach(anarch -> {
                     gainBloodCapped(anarch, 1);
-                    anarch.optionalId(Attributes.CONTROLLER).ifPresent(anarchControllers::add);
+                    anarch.optionalControllerId().ifPresent(anarchControllers::add);
                 });
         for (UUID ctrlId : anarchControllers) {
             PlayerView ctrl = game.view().player(ctrlId);
@@ -1189,7 +1189,7 @@ public final class PoliticalReferendumActions {
                 .description("Choose a ready Sabbat vampire (capacity 7 or more)")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.game().views()
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && isVampire().test(actionView.game(), v)
                                 && hasSect(Sect.SABBAT).test(actionView.game(), v)
@@ -1270,7 +1270,7 @@ public final class PoliticalReferendumActions {
                 .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
         BiPredicate<Game, View> eligibleCandidate = (game, v) -> v != null
                 && !v.isAnyContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && v.isInReadyRegion()
                 && isVampire().test(game, v)
                 && hasSect(Sect.CAMARILLA).test(game, v)
                 && hasClan(parsedClan).test(game, v);
@@ -1355,10 +1355,10 @@ public final class PoliticalReferendumActions {
         Objects.requireNonNull(referendum, "referendum is null");
         for (PlayerView player : activePlayers(game)) {
             int lockedCount = (int) game.views()
-                    .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    .filter(v -> player.id().equals(v.optionalControllerId().orElse(null))
                             && !v.isAnyContested()
-                            && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                            || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                            && (v.isInReadyRegion()
+                            || v.isInTorpor())
                             && v.optionalBoolean(Attributes.LOCKED, false)
                             && isMinion().test(game, v))
                     .count();
@@ -1379,9 +1379,9 @@ public final class PoliticalReferendumActions {
         java.util.function.Function<GameActionView, List<UUID>> anarchCandidates = actionView -> {
             UUID ctrlId = actionView.controllerId();
             return actionView.game().views()
-                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
                             && !v.isAnyContested()
-                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && v.isInReadyRegion()
                             && !v.optionalBoolean(Attributes.LOCKED, false)
                             && isVampire().test(actionView.game(), v)
                             && hasSect(Sect.ANARCH).test(actionView.game(), v))
@@ -1622,9 +1622,9 @@ public final class PoliticalReferendumActions {
                 continue;
             }
             boolean hasCap8Plus = game.views()
-                    .anyMatch(v -> pid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    .anyMatch(v -> pid.equals(v.optionalControllerId().orElse(null))
                             && !v.isAnyContested()
-                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            && v.isInReadyRegion()
                             && isVampire().test(game, v)
                             && v.integerValue(Attributes.CAPACITY, 0).value() >= 8);
             payPool(game, player, hasCap8Plus ? 4 : 1);

@@ -15,6 +15,7 @@ import { LobbyPanel } from './components/LobbyPanel';
 import { PixiTableCanvas } from './components/PixiTableCanvas';
 import { SecretChoiceModal } from './components/SecretChoiceModal';
 import { ScenarioBuilderPanel } from './components/ScenarioBuilderPanel';
+import { KRCG_DATA_URL } from './config';
 import i18n from './i18n';
 import { useAppDispatch, useAppSelector } from './store';
 import { loadKrcgCards } from './store/cardsSlice';
@@ -26,7 +27,7 @@ import {
   setSidebarWidthPx,
 } from './store/settingsSlice';
 
-const KRCG_URL = import.meta.env.VITE_KRCG_DATA_URL;
+const KRCG_URL = KRCG_DATA_URL;
 const MIN_CANVAS_WIDTH_PX = 360;
 const RESIZER_WIDTH_PX = 6;
 const KEYBOARD_RESIZE_STEP_PX = 20;

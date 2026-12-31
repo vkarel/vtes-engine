@@ -351,28 +351,129 @@ public interface CombatModifier {
     }
 
     // =========================================================================
+    // Functional Static Factories
+    // =========================================================================
+
+    /**
+     * Functional interface for combat strength deltas.
+     */
+    @FunctionalInterface
+    interface StrengthDeltaFn {
+        /**
+         * Computes a signed combat strength delta for {@code minion}.
+         *
+         * @param game     current game instance
+         * @param combat   active combat view
+         * @param source   active modifier source view
+         * @param minion   combatant view
+         * @param opponent opposing combatant view, may be null
+         * @return signed strength delta
+         */
+        int apply(Game game, CombatView combat, View source, View minion, View opponent);
+    }
+
+    /**
+     * Functional interface for weapon strike damage deltas.
+     */
+    @FunctionalInterface
+    interface WeaponDamageDeltaFn {
+        /**
+         * Computes a signed weapon strike damage delta for {@code striker}.
+         *
+         * @param game       current game instance
+         * @param combat     active combat view, may be null
+         * @param source     active modifier source view
+         * @param striker    striking minion view
+         * @param weaponView equipped weapon card view, may be null
+         * @param weapon     resolved weapon definition
+         * @return signed weapon damage delta
+         */
+        int apply(Game game, CombatView combat, View source, View striker, View weaponView, WeaponDefinition weapon);
+    }
+
+    /**
+     * Functional interface for strike declaration prohibition checks.
+     */
+    @FunctionalInterface
+    interface StrikeProhibitionFn {
+        /**
+         * Returns a prohibition reason if {@code striker} cannot declare {@code candidate}.
+         *
+         * @param game      current game instance
+         * @param combat    active combat view
+         * @param source    active modifier source view
+         * @param striker   striking minion view
+         * @param candidate strike candidate
+         * @return non-empty prohibition reason, or empty if permitted
+         */
+        Optional<String> apply(
+                Game game,
+                CombatView combat,
+                View source,
+                View striker,
+                net.vekn.vtes.effects.combat.StrikeCandidate candidate);
+    }
+
+    /**
+     * Creates a {@link CombatModifier} contributing {@link #strengthDelta}.
+     *
+     * @param fn strength delta function, must not be null
+     * @return combat modifier
+     */
+    static CombatModifier strength(StrengthDeltaFn fn) {
+        Objects.requireNonNull(fn, "fn is null");
+        return new CombatModifier() {
+            @Override
+            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
+                return fn.apply(game, combat, source, minion, opponent);
+            }
+        };
+    }
+
+    /**
+     * Creates a {@link CombatModifier} contributing {@link #weaponStrikeDamageDelta}.
+     *
+     * @param fn weapon damage delta function, must not be null
+     * @return combat modifier
+     */
+    static CombatModifier weaponDamage(WeaponDamageDeltaFn fn) {
+        Objects.requireNonNull(fn, "fn is null");
+        return new CombatModifier() {
+            @Override
+            public int weaponStrikeDamageDelta(
+                    Game game, CombatView combat, View source, View striker, View weaponView, WeaponDefinition weapon) {
+                return fn.apply(game, combat, source, striker, weaponView, weapon);
+            }
+        };
+    }
+
+    /**
+     * Creates a {@link CombatModifier} contributing {@link #strikeDeclarationProhibitionReason}.
+     *
+     * @param fn strike prohibition function, must not be null
+     * @return combat modifier
+     */
+    static CombatModifier forbidStrike(StrikeProhibitionFn fn) {
+        Objects.requireNonNull(fn, "fn is null");
+        return new CombatModifier() {
+            @Override
+            public Optional<String> strikeDeclarationProhibitionReason(
+                    Game game,
+                    CombatView combat,
+                    View source,
+                    View striker,
+                    net.vekn.vtes.effects.combat.StrikeCandidate candidate) {
+                return fn.apply(game, combat, source, striker, candidate);
+            }
+        };
+    }
+
+    // =========================================================================
     // Static Aggregation Helpers
     // =========================================================================
 
-    private static boolean isActiveModifierSource(Game game, View source) {
-        return source.isInPlay()
-                && !source.isAnyContested()
-                && !isPermanentSuppressed(game, source);
-    }
-
     private static List<CombatModifier> modifiersOf(View source) {
-        List<CombatModifier> base = source.optionalCard().map(Card::combatModifiers).orElse(List.of());
-        List<CombatModifier> merged = source.optionalMergedCard().map(Card::combatModifiers).orElse(List.of());
-        if (merged.isEmpty()) {
-            return base;
-        }
-        if (base.isEmpty()) {
-            return merged;
-        }
-        List<CombatModifier> combined = new java.util.ArrayList<>(base.size() + merged.size());
-        combined.addAll(base);
-        combined.addAll(merged);
-        return combined;
+        return ActiveModifiers.of(source, Card::combatModifiers);
     }
 
     /**
@@ -392,17 +493,8 @@ public interface CombatModifier {
         if (striker.isContested()) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.hasFirstStrike(game, combat, source, striker, opposing)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.hasFirstStrike(game, combat, source, striker, opposing));
     }
 
     /**
@@ -421,16 +513,8 @@ public interface CombatModifier {
         if (striker.isContested()) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                total += mod.handStrikeDamageDelta(game, combat, source, striker);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::combatModifiers,
+                (source, mod) -> mod.handStrikeDamageDelta(game, combat, source, striker));
     }
 
     /**
@@ -466,16 +550,8 @@ public interface CombatModifier {
         if (striker.isContested()) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                total += mod.weaponStrikeDamageDelta(game, combat, source, striker, weaponView, weapon);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::combatModifiers,
+                (source, mod) -> mod.weaponStrikeDamageDelta(game, combat, source, striker, weaponView, weapon));
     }
 
     /**
@@ -496,17 +572,8 @@ public interface CombatModifier {
         if (striker.isContested()) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.isWeaponStrikeUndodgeable(game, combat, source, striker, weapon)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.isWeaponStrikeUndodgeable(game, combat, source, striker, weapon));
     }
 
     /**
@@ -526,16 +593,8 @@ public interface CombatModifier {
         if (striker.isContested()) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                total += mod.effectStrikeDamageDelta(game, combat, source, striker, strikeDef);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::combatModifiers,
+                (source, mod) -> mod.effectStrikeDamageDelta(game, combat, source, striker, strikeDef));
     }
 
     /**
@@ -554,16 +613,8 @@ public interface CombatModifier {
         if (striker.isContested()) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                total += mod.stealBloodStrikeBonus(game, source, striker, strikeSource, strikeId);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::combatModifiers,
+                (source, mod) -> mod.stealBloodStrikeBonus(game, source, striker, strikeSource, strikeId));
     }
 
     /**
@@ -583,17 +634,8 @@ public interface CombatModifier {
         if (striker.isContested()) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.isHandStrikeAggravated(game, combat, source, striker)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.isHandStrikeAggravated(game, combat, source, striker));
     }
 
     /**
@@ -614,12 +656,9 @@ public interface CombatModifier {
             return 0;
         }
         int converted = 0;
-        for (View source : game.views().toList()) {
+        for (View source : game.activeInPlayViews().toList()) {
             if (converted >= aggTotal) {
                 break;
-            }
-            if (!isActiveModifierSource(game, source)) {
-                continue;
             }
             for (CombatModifier mod : modifiersOf(source)) {
                 int remaining = aggTotal - converted;
@@ -652,17 +691,8 @@ public interface CombatModifier {
         if (target.isContested()) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.isImmuneToDamage(game, combat, source, packet, target)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.isImmuneToDamage(game, combat, source, packet, target));
     }
 
     /**
@@ -681,17 +711,8 @@ public interface CombatModifier {
         if (target.isContested()) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.isImmuneToSourceDamage(game, source, target, damageSource)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.isImmuneToSourceDamage(game, source, target, damageSource));
     }
 
     /**
@@ -712,17 +733,8 @@ public interface CombatModifier {
         if (target.isContested()) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.shouldUpgradeDamageToAggravated(game, combat, source, packet, target)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.shouldUpgradeDamageToAggravated(game, combat, source, packet, target));
     }
 
     /**
@@ -829,19 +841,8 @@ public interface CombatModifier {
         Objects.requireNonNull(combat, "combat is null");
         Objects.requireNonNull(striker, "striker is null");
         Objects.requireNonNull(candidate, "candidate is null");
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                Optional<String> reason = mod.strikeDeclarationProhibitionReason(
-                        game, combat, source, striker, candidate);
-                if (reason != null && reason.isPresent()) {
-                    return reason;
-                }
-            }
-        }
-        return Optional.empty();
+        return ActiveModifiers.firstPresent(game, Card::combatModifiers,
+                (source, mod) -> mod.strikeDeclarationProhibitionReason(game, combat, source, striker, candidate));
     }
 
     /**
@@ -863,15 +864,12 @@ public interface CombatModifier {
         if (permanent.isAnyContested()) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.suppressesPermanent(game, source, permanent)) {
-                    return true;
-                }
-            }
+        if (ActiveModifiers.anyMatch(
+                game,
+                source -> source.isInPlay() && !source.isAnyContested(),
+                Card::combatModifiers,
+                (source, mod) -> mod.suppressesPermanent(game, source, permanent))) {
+            return true;
         }
         CombatView activeCombat = game.hasView(game.id())
                 ? game.view().currentCombat().orElse(null)
@@ -916,17 +914,8 @@ public interface CombatModifier {
                 .forbidsPowderOfRigidityDiscipline(game, combat, subject, disciplineKey)) {
             return true;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.isDisciplineUsageForbidden(game, combat, source, subject, disciplineKey)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.isDisciplineUsageForbidden(game, combat, source, subject, disciplineKey));
     }
 
     /**
@@ -943,16 +932,8 @@ public interface CombatModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(combat, "combat is null");
         Objects.requireNonNull(minion, "minion is null");
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                total += mod.strengthDelta(game, combat, source, minion, opponent);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::combatModifiers,
+                (source, mod) -> mod.strengthDelta(game, combat, source, minion, opponent));
     }
 
     /**
@@ -970,17 +951,8 @@ public interface CombatModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(combat, "combat is null");
         Objects.requireNonNull(minion, "minion is null");
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.isManeuverToCloseForbidden(game, combat, source, minion, opponent)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.isManeuverToCloseForbidden(game, combat, source, minion, opponent));
     }
 
     /**
@@ -999,17 +971,8 @@ public interface CombatModifier {
         Objects.requireNonNull(combat, "combat is null");
         Objects.requireNonNull(strikingMinion, "strikingMinion is null");
         Objects.requireNonNull(opposingMinion, "opposingMinion is null");
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.negatesOpposingCombatEnds(game, combat, source, strikingMinion, opposingMinion)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.negatesOpposingCombatEnds(game, combat, source, strikingMinion, opposingMinion));
     }
 
     /**
@@ -1036,16 +999,8 @@ public interface CombatModifier {
                 || candidate.kind() == net.vekn.vtes.enums.StrikeKind.NONE) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                total += Math.max(0, mod.strikeDeclarationExtraCost(game, combat, source, striker, opponent, candidate));
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::combatModifiers,
+                (source, mod) -> Math.max(0, mod.strikeDeclarationExtraCost(game, combat, source, striker, opponent, candidate)));
     }
 
     /**
@@ -1062,25 +1017,20 @@ public interface CombatModifier {
         if (victim == null) {
             return;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
+        ActiveModifiers.forEach(game, Card::combatModifiers, (source, mod) -> {
+            int dmg = Math.max(0, mod.normalStrikeEnvironmentalDamage(game, combat, source, victim));
+            if (dmg > 0) {
+                combat.addPendingDamagePacket(DamagePacket.builder()
+                        .packetId(combat.nextDamageSequence())
+                        .targetMinionId(victim.id())
+                        .sourceKind(net.vekn.vtes.enums.DamageSourceKind.CARD)
+                        .sourceEntityId(source.id())
+                        .sourceCardId(source.optionalCardId().orElse(null))
+                        .damageType(net.vekn.vtes.enums.DamageType.NORMAL)
+                        .initialAmount(dmg)
+                        .build());
             }
-            for (CombatModifier mod : modifiersOf(source)) {
-                int dmg = Math.max(0, mod.normalStrikeEnvironmentalDamage(game, combat, source, victim));
-                if (dmg > 0) {
-                    combat.addPendingDamagePacket(DamagePacket.builder()
-                            .packetId(combat.nextDamageSequence())
-                            .targetMinionId(victim.id())
-                            .sourceKind(net.vekn.vtes.enums.DamageSourceKind.CARD)
-                            .sourceEntityId(source.id())
-                            .sourceCardId(source.optionalString(net.vekn.vtes.views.Attributes.CARD_ID).orElse(null))
-                            .damageType(net.vekn.vtes.enums.DamageType.NORMAL)
-                            .initialAmount(dmg)
-                            .build());
-                }
-            }
-        }
+        });
     }
 
     /**
@@ -1101,25 +1051,13 @@ public interface CombatModifier {
         if (opponent == null) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.allowsOptionalNoStrike(game, combat, source, striker, opponent)) {
-                    return true;
-                }
-            }
-        }
-        if (combat.committedStrikeSource(striker.id()).isEmpty()
-                && striker.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                && !att.isAnyContested()
-                && !isPermanentSuppressed(game, att)
-                && "101525".equals(att.optionalString(net.vekn.vtes.views.Attributes.CARD_ID).orElse(null))
-                && att.optionalBoolean(net.vekn.vtes.views.Attributes.PUTREFACTION_SUPERIOR_ACTIVE, false))) {
+        if (ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.allowsOptionalNoStrike(game, combat, source, striker, opponent))) {
             return true;
         }
-        return false;
+        return combat.committedStrikeSource(striker.id()).isEmpty()
+                && striker.activeAttachedViews().stream().anyMatch(att -> att.hasCardId("101525")
+                && att.optionalBoolean(net.vekn.vtes.views.Attributes.PUTREFACTION_SUPERIOR_ACTIVE, false));
     }
 
     /**
@@ -1138,17 +1076,8 @@ public interface CombatModifier {
         if (pressingMinion == null) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.forbidsOpposingPressToContinue(game, combat, source, pressingMinion)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.forbidsOpposingPressToContinue(game, combat, source, pressingMinion));
     }
 
     /**
@@ -1167,16 +1096,8 @@ public interface CombatModifier {
         if (packet == null || target == null) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                total += mod.incomingDamageDelta(game, combat, source, packet, target);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::combatModifiers,
+                (source, mod) -> mod.incomingDamageDelta(game, combat, source, packet, target));
     }
 
     /**
@@ -1195,16 +1116,8 @@ public interface CombatModifier {
         if (target == null) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                total += mod.incomingPostCombatDamageDelta(game, combat, source, attacker, target);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::combatModifiers,
+                (source, mod) -> mod.incomingPostCombatDamageDelta(game, combat, source, attacker, target));
     }
 
     /**
@@ -1222,19 +1135,15 @@ public interface CombatModifier {
         if (minion == null) {
             return Optional.empty();
         }
-        Optional<Integer> reset = Optional.empty();
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
+        @SuppressWarnings("unchecked")
+        Optional<Integer>[] reset = new Optional[]{Optional.empty()};
+        ActiveModifiers.forEach(game, Card::combatModifiers, (source, mod) -> {
+            Optional<Integer> val = mod.baseStrengthReset(game, combat, source, minion);
+            if (val.isPresent()) {
+                reset[0] = val;
             }
-            for (CombatModifier mod : modifiersOf(source)) {
-                Optional<Integer> val = mod.baseStrengthReset(game, combat, source, minion);
-                if (val.isPresent()) {
-                    reset = val;
-                }
-            }
-        }
-        return reset;
+        });
+        return reset[0];
     }
 
     /**
@@ -1251,16 +1160,7 @@ public interface CombatModifier {
         if (minion == null) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!isActiveModifierSource(game, source)) {
-                continue;
-            }
-            for (CombatModifier mod : modifiersOf(source)) {
-                if (mod.isMeleeWeaponForbidden(game, combat, source, minion)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::combatModifiers,
+                (source, mod) -> mod.isMeleeWeaponForbidden(game, combat, source, minion));
     }
 }

@@ -7,6 +7,10 @@ import type {
   ClientReferendum,
   KrcgCard,
 } from '../types/protocol';
+import {
+  resolveEntityName as resolveEntityLabel,
+  resolvePlayerName as resolvePlayerDisplayName,
+} from './entityLookupUtils';
 
 export interface ReferendumVoterLine {
   key: string;
@@ -43,33 +47,6 @@ export function computeReferendumOutcomeStatus(
     return { status: 'FAILING', margin: Math.abs(diff) };
   }
   return { status: 'DRAW', margin: 0 };
-}
-
-function resolvePlayerDisplayName(
-  playerId: string | null | undefined,
-  playersById: Record<string, ClientPlayer>,
-): string | null {
-  if (!playerId) {
-    return null;
-  }
-  const player = playersById[playerId];
-  return player?.attributes?.name ?? playerId.slice(0, 8);
-}
-
-function resolveEntityLabel(
-  entityId: string | null | undefined,
-  entitiesById: Record<string, ClientEntity>,
-  cardsById: Record<string, KrcgCard>,
-): string | null {
-  if (!entityId) {
-    return null;
-  }
-  const entity = entitiesById[entityId];
-  if (!entity) {
-    return null;
-  }
-  const card = entity.cardId ? cardsById[entity.cardId] : undefined;
-  return card?.name ?? entity.cardId ?? entity.type;
 }
 
 /**

@@ -2,7 +2,6 @@ package net.vekn.vtes.protocol;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -22,13 +21,7 @@ public record ErrorResponse(
      * Validates non-blank {@code code} and {@code message}.
      */
     public ErrorResponse {
-        Objects.requireNonNull(code, "code is null");
-        if (code.isBlank()) {
-            throw new IllegalArgumentException("code is blank");
-        }
-        Objects.requireNonNull(message, "message is null");
-        if (message.isBlank()) {
-            throw new IllegalArgumentException("message is blank");
-        }
+        ProtocolPreconditions.requireNonBlank(code, "code");
+        ProtocolPreconditions.requireNonBlank(message, "message");
     }
 }

@@ -230,5 +230,16 @@ class CombatModelRecordsTest {
         assertTrue(mandatoryContinue.appliesTo(false));
         assertFalse(mandatoryContinue.appliesTo(true));
         assertTrue(mandatoryContinue.isUsable(null, null, null, null));
+
+        PressGrant paidPress = PressGrant.builder("paid-press")
+                .bloodCost(2)
+                .build();
+        assertFalse(paidPress.isUsable(null, null, null, null));
+        net.vekn.vtes.views.View poorMinion = org.mockito.Mockito.mock(net.vekn.vtes.views.View.class);
+        org.mockito.Mockito.when(poorMinion.optionalInteger(net.vekn.vtes.views.Attributes.BLOOD, 0)).thenReturn(1);
+        assertFalse(paidPress.isUsable(null, null, poorMinion, null));
+        net.vekn.vtes.views.View fundedMinion = org.mockito.Mockito.mock(net.vekn.vtes.views.View.class);
+        org.mockito.Mockito.when(fundedMinion.optionalInteger(net.vekn.vtes.views.Attributes.BLOOD, 0)).thenReturn(2);
+        assertTrue(paidPress.isUsable(null, null, fundedMinion, null));
     }
 }

@@ -15,12 +15,14 @@ WORKDIR /build
 COPY pom.xml .
 COPY vtes-engine/pom.xml vtes-engine/pom.xml
 COPY vtes-protocol/pom.xml vtes-protocol/pom.xml
+COPY vtes-service-common/pom.xml vtes-service-common/pom.xml
 COPY vtes-registry/pom.xml vtes-registry/pom.xml
 COPY vtes-backend/pom.xml vtes-backend/pom.xml
 COPY vtes-frontend/pom.xml vtes-frontend/pom.xml
 
 COPY vtes-engine/src vtes-engine/src
 COPY vtes-protocol/src vtes-protocol/src
+COPY vtes-service-common/src vtes-service-common/src
 COPY vtes-registry/src vtes-registry/src
 COPY vtes-backend/src vtes-backend/src
 COPY vtes-frontend/src vtes-frontend/src

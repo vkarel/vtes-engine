@@ -175,23 +175,10 @@ public final class CardCostCalculator {
                             || CardRequirements.isMinionSpecialAbilitiesSuppressed(game, view)) {
                         continue;
                     }
-                    Optional<Card> cardOpt = view.optionalCard();
-                    if (cardOpt.isPresent()) {
-                        for (CostModifier modifier : cardOpt.get().costModifiers()) {
-                            int mult = modifier.bloodMultiplier(view, context);
-                            if (mult > 1) {
-                                blood *= mult;
-                            }
-                        }
-                    }
-                    Optional<Card> mergedOpt = view.optionalMergedCard();
-                    if (mergedOpt.isPresent()
-                            && (cardOpt.isEmpty() || !mergedOpt.get().id().equals(cardOpt.get().id()))) {
-                        for (CostModifier modifier : mergedOpt.get().costModifiers()) {
-                            int mult = modifier.bloodMultiplier(view, context);
-                            if (mult > 1) {
-                                blood *= mult;
-                            }
+                    for (CostModifier modifier : ActiveModifiers.of(view, Card::costModifiers)) {
+                        int mult = modifier.bloodMultiplier(view, context);
+                        if (mult > 1) {
+                            blood *= mult;
                         }
                     }
                 }
@@ -203,29 +190,15 @@ public final class CardCostCalculator {
                         || CardRequirements.isMinionSpecialAbilitiesSuppressed(game, view)) {
                     continue;
                 }
-                Optional<Card> cardOpt = view.optionalCard();
-                if (cardOpt.isEmpty()) {
-                    continue;
-                }
-                if ("101100".equals(view.optionalString(Attributes.CARD_ID).orElse(null))
+                if (view.hasCardId("101100")
                         && isLibertasSurchargeApplicable(game, view, context)) {
                     blood += 1;
                 }
-                for (CostModifier modifier : cardOpt.get().costModifiers()) {
+                for (CostModifier modifier : ActiveModifiers.of(view, Card::costModifiers)) {
                     CostDelta delta = modifier.delta(view, context);
                     if (delta != null) {
                         blood += delta.bloodDelta();
                         pool += delta.poolDelta();
-                    }
-                }
-                Optional<Card> mergedOpt = view.optionalMergedCard();
-                if (mergedOpt.isPresent() && !mergedOpt.get().id().equals(cardOpt.get().id())) {
-                    for (CostModifier modifier : mergedOpt.get().costModifiers()) {
-                        CostDelta delta = modifier.delta(view, context);
-                        if (delta != null) {
-                            blood += delta.bloodDelta();
-                            pool += delta.poolDelta();
-                        }
                     }
                 }
             }
@@ -314,25 +287,11 @@ public final class CardCostCalculator {
                 if (!isInPlayRegion(view)) {
                     continue;
                 }
-                Optional<Card> cardOpt = view.optionalCard();
-                if (cardOpt.isEmpty()) {
-                    continue;
-                }
-                for (CostModifier modifier : cardOpt.get().costModifiers()) {
+                for (CostModifier modifier : ActiveModifiers.of(view, Card::costModifiers)) {
                     CostDelta delta = modifier.postReductionDelta(view, context, blood, pool);
                     if (delta != null) {
                         postBlood += delta.bloodDelta();
                         postPool += delta.poolDelta();
-                    }
-                }
-                Optional<Card> mergedOpt = view.optionalMergedCard();
-                if (mergedOpt.isPresent() && !mergedOpt.get().id().equals(cardOpt.get().id())) {
-                    for (CostModifier modifier : mergedOpt.get().costModifiers()) {
-                        CostDelta delta = modifier.postReductionDelta(view, context, blood, pool);
-                        if (delta != null) {
-                            postBlood += delta.bloodDelta();
-                            postPool += delta.poolDelta();
-                        }
                     }
                 }
             }
@@ -415,28 +374,13 @@ public final class CardCostCalculator {
                         || CardRequirements.isMinionSpecialAbilitiesSuppressed(game, view)) {
                     continue;
                 }
-                Optional<Card> cardOpt = view.optionalCard();
-                if (cardOpt.isPresent()) {
-                    for (AlternateCostSource source : cardOpt.get().alternateCostSources()) {
-                        int shared = source.sharedBloodAndPoolContribution(context);
-                        if (shared >= 0) {
-                            sharedBloodAndPool += shared;
-                        } else {
-                            availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
-                            availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
-                        }
-                    }
-                }
-                Optional<Card> mergedOpt = view.optionalMergedCard();
-                if (mergedOpt.isPresent()) {
-                    for (AlternateCostSource source : mergedOpt.get().alternateCostSources()) {
-                        int shared = source.sharedBloodAndPoolContribution(context);
-                        if (shared >= 0) {
-                            sharedBloodAndPool += shared;
-                        } else {
-                            availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
-                            availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
-                        }
+                for (AlternateCostSource source : ActiveModifiers.of(view, Card::alternateCostSources)) {
+                    int shared = source.sharedBloodAndPoolContribution(context);
+                    if (shared >= 0) {
+                        sharedBloodAndPool += shared;
+                    } else {
+                        availableBlood += Math.max(0, source.availableBloodContribution(context, effective.poolCost()));
+                        availablePool += Math.max(0, source.availablePoolContribution(context, effective.bloodCost()));
                     }
                 }
             }

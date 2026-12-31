@@ -1,11 +1,9 @@
 package net.vekn.vtes.messages;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -13,16 +11,13 @@ import java.util.UUID;
  * blocking minion from the current block attempt.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class CeaseBlock implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class CeaseBlock extends AbstractInboundGameMessage {
 
     @JsonCreator
     private CeaseBlock(
             @JsonProperty("gameId") UUID gameId,
             @JsonProperty("playerId") UUID playerId) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
     }
 
     /**
@@ -32,18 +27,6 @@ public class CeaseBlock implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     @Override

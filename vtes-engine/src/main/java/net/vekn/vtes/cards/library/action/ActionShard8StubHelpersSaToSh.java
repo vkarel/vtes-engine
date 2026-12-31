@@ -101,12 +101,12 @@ public final class ActionShard8StubHelpersSaToSh {
      */
     public static CardBuilder sacrificialLamb(String id) {
         BiPredicate<View, View> ownTorporVamp = (actor, v) -> actor != null && v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                && v.isInTorpor()
                 && !v.isAnyContested()
                 && isVampire().test(actor.game(), v)
                 && Objects.equals(actor.controllerId(), v.controllerId());
         BiPredicate<View, View> otherTorporVamp = (actor, v) -> actor != null && v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                && v.isInTorpor()
                 && !v.isAnyContested()
                 && isVampire().test(actor.game(), v)
                 && !Objects.equals(actor.controllerId(), v.controllerId());
@@ -431,8 +431,8 @@ public final class ActionShard8StubHelpersSaToSh {
                                             .map(game::getView)
                                             .filter(CardView.class::isInstance)
                                             .map(CardView.class::cast)
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
-                                                    && ctrl.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            .filter(v -> v.isInRegion(Region.ASH_HEAP)
+                                                    && ctrl.id().equals(v.optionalControllerId().orElse(null))
                                                     && isMinionLibraryCard(v))
                                             .ifPresent(card -> {
                                                 ActionCardHelpers.moveCardToTopOfLibrary(ctrl, card);
@@ -485,8 +485,8 @@ public final class ActionShard8StubHelpersSaToSh {
                                     .map(id2 -> game.getView(id2))
                                     .filter(CardView.class::isInstance)
                                     .map(CardView.class::cast)
-                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
-                                            && ctrl.id().equals(c.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    .filter(c -> c.isInRegion(Region.LIBRARY)
+                                            && ctrl.id().equals(c.optionalControllerId().orElse(null))
                                             && isMinionLibraryCard(c))
                                     .orElse(null);
                             ctrl.shuffle(ctrl.library());
@@ -576,9 +576,7 @@ public final class ActionShard8StubHelpersSaToSh {
                         .matchSubject(false)
                         .optional(true)
                         .condition((game, trigger) -> trigger.source(game)
-                                .map(src -> src.isInPlay()
-                                        && !src.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, src)
+                                .map(src -> src.isActiveInPlay()
                                         && !src.optionalBoolean(Attributes.LOCKED, false))
                                 .orElse(false))
                         .effect((game, trigger, context) -> {
@@ -586,8 +584,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                 return;
                             }
                             trigger.source(game).ifPresent(src -> {
-                                if (!src.isInPlay() || src.isAnyContested()
-                                        || CombatModifier.isPermanentSuppressed(game, src)
+                                if (!src.isActiveInPlay()
                                         || src.optionalBoolean(Attributes.LOCKED, false)) {
                                     return;
                                 }
@@ -615,8 +612,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                 return;
                             }
                             View src = av.subject().orElse(null);
-                            if (src == null || !src.isInPlay() || src.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, src)
+                            if (src == null || !src.isActiveInPlay()
                                     || src.optionalBoolean(Attributes.LOCKED, false)) {
                                 return;
                             }
@@ -693,7 +689,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                 }
                                 View cv = game.getView(cid);
                                 cv.set(Attributes.PRIVATE_PEEK_VIEWER, (UUID) null);
-                                if (cv.optionalEnum(Attributes.REGION, Region.class, null) != Region.LIBRARY) {
+                                if (!cv.isInRegion(Region.LIBRARY)) {
                                     continue;
                                 }
                                 if (keep.contains(cid) && kept < 2) {
@@ -734,7 +730,7 @@ public final class ActionShard8StubHelpersSaToSh {
             Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
             return (r == Region.READY || r == Region.TORPOR)
                     && !v.isAnyContested()
-                    && prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    && prey.id().equals(v.optionalControllerId().orElse(null))
                     && isVampire().test(actor.game(), v);
         };
         return CardBuilder.create(id)
@@ -753,8 +749,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> action.sourceCard().ifPresent(src -> {
-                                    if (!src.isInPlay() || src.isAnyContested()
-                                            || CombatModifier.isPermanentSuppressed(game, src)) {
+                                    if (!src.isActiveInPlay()) {
                                         return;
                                     }
                                     int next = src.optionalInteger(Attributes.COUNTERS, 0) + 1;
@@ -767,9 +762,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                 })))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && isReadyAndUnlocked().test(game, subject)));
     }
 
@@ -843,17 +836,11 @@ public final class ActionShard8StubHelpersSaToSh {
                 .combatEffect(CombatEffectDefinition.builder(id + ":press")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(-1)
-                        .pressGrant(PressGrant.builder("press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(-1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .enterCombat()
@@ -914,7 +901,7 @@ public final class ActionShard8StubHelpersSaToSh {
         BiPredicate<Game, View> torporVamp = (g, v) -> v != null
                 && !v.isAnyContested()
                 && isVampire().test(g, v)
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR;
+                && v.isInTorpor();
         return CardBuilder.create(id)
                 .name("Sense Vitality")
                 .type(CardTypes.ACTION)
@@ -956,8 +943,8 @@ public final class ActionShard8StubHelpersSaToSh {
                 || CardTypes.RETAINER.equalsIgnoreCase(v.get(Card.TYPE)));
         BiPredicate<Game, View> inPlayVamp = (g, v) -> v != null && !v.isAnyContested()
                 && isVampire().test(g, v)
-                && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR);
+                && (v.isInReadyRegion()
+                || v.isInTorpor());
         return CardBuilder.create(id)
                 .name("Sensory Deprivation")
                 .type(CardTypes.ACTION)
@@ -1058,8 +1045,7 @@ public final class ActionShard8StubHelpersSaToSh {
                         .subjectScope(TriggerSubjectScope.SELF)
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(src -> {
-                            if (src.isInPlay() && !src.isAnyContested()
-                                    && !CombatModifier.isPermanentSuppressed(game, src)
+                            if (src.isActiveInPlay()
                                     && !Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                                             src.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                                     && src.attachedTo().map(h -> Objects.equals(
@@ -1072,8 +1058,7 @@ public final class ActionShard8StubHelpersSaToSh {
                         .subjectScope(TriggerSubjectScope.SELF)
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(src -> {
-                            if (src.isInPlay() && !src.isAnyContested()
-                                    && !CombatModifier.isPermanentSuppressed(game, src)
+                            if (src.isActiveInPlay()
                                     && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                                             src.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                                     && Objects.equals(src.controllerId(), game.view().activePlayerId())) {
@@ -1123,8 +1108,8 @@ public final class ActionShard8StubHelpersSaToSh {
                 || CardTypes.RETAINER.equalsIgnoreCase(v.get(Card.TYPE)));
         BiPredicate<Game, View> smallVamp = (g, v) -> v != null && !v.isAnyContested()
                 && isVampire().test(g, v)
-                && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                && (v.isInReadyRegion()
+                || v.isInTorpor())
                 && v.integerValue(Attributes.CAPACITY, 0).value() <= 2;
         return CardBuilder.create(id)
                 .name("Set's Curse")
@@ -1239,7 +1224,7 @@ public final class ActionShard8StubHelpersSaToSh {
                             if (oldHost != null) {
                                 oldHost.detachView(card);
                             }
-                            String cid = card.optionalString(Attributes.CARD_ID).orElse("");
+                            String cid = card.optionalCardId().orElse("");
                             boolean keepsController = Set.of("101954", "101746", "101763", "101722").contains(cid);
                             if (!keepsController) {
                                 card.set(Attributes.CONTROLLER, dest.controllerId());
@@ -1289,7 +1274,7 @@ public final class ActionShard8StubHelpersSaToSh {
                 .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
-                        .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                        .flatMap(v -> v.optionalControllerId())
                         .ifPresent(destCtrl -> av.set(Attributes.TARGET_PLAYER, destCtrl)));
     }
 
@@ -1352,18 +1337,12 @@ public final class ActionShard8StubHelpersSaToSh {
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(-1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .combatEffect(CombatEffectDefinition.builder(id + ":press")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(-1)
                         .requiredEffectLevel(Attributes.EFFECT_LEVEL_SUPERIOR)
-                        .pressGrant(PressGrant.builder("press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(shadowOfTheBeastMode(id, false, vampireWith("pro")))
                 .gameAction(shadowOfTheBeastMode(id, true, vampireWithSuperior("pro")));
     }
@@ -1416,8 +1395,7 @@ public final class ActionShard8StubHelpersSaToSh {
                         .subjectScope(TriggerSubjectScope.SELF)
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(src -> {
-                            if (src.isInPlay() && !src.isAnyContested()
-                                    && !CombatModifier.isPermanentSuppressed(game, src)
+                            if (src.isActiveInPlay()
                                     && Objects.equals(src.controllerId(), game.view().activePlayerId())) {
                                 StandardGameActions.burnPermanentToAshHeap(game, src);
                             }
@@ -1504,8 +1482,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> action.sourceCard().ifPresent(src -> {
-                                    if (!src.isInPlay() || src.isAnyContested()
-                                            || CombatModifier.isPermanentSuppressed(game, src)) {
+                                    if (!src.isActiveInPlay()) {
                                         return;
                                     }
                                     boolean sup = Attributes.EFFECT_LEVEL_SUPERIOR.equals(
@@ -1538,8 +1515,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                 })))
                         .assignable(isMinion())
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || !isReadyAndUnlocked().test(game, subject)) {
                                 return false;
                             }
@@ -1665,7 +1641,7 @@ public final class ActionShard8StubHelpersSaToSh {
             return false;
         }
         PlayerView ctrl = game.view().player(actor.controllerId());
-        UUID vc = v.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID vc = v.optionalControllerId().orElse(null);
         if (vc == null || vc.equals(ctrl.id())) {
             return false;
         }
@@ -1713,7 +1689,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                     List<View> copies = actor.attachedViews().stream()
                                             .filter(att -> att.isInPlay()
                                                     && !att.isAnyContested()
-                                                    && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                                                    && id.equals(att.optionalCardId().orElse(null)))
                                             .toList();
                                     if (copies.size() >= 3) {
                                         for (int i = 0; i < 3; i++) {
@@ -1740,8 +1716,7 @@ public final class ActionShard8StubHelpersSaToSh {
                         .action(ActionDefinition.builder(id + ":burn")
                                 .directed(true)
                                 .resolveAction((game, action) -> action.sourceCard().ifPresent(src -> {
-                                    if (!src.isInPlay() || src.isAnyContested()
-                                            || CombatModifier.isPermanentSuppressed(game, src)) {
+                                    if (!src.isActiveInPlay()) {
                                         return;
                                     }
                                     if (!game.view().edgeHolderId().map(action.actingPlayerId()::equals).orElse(false)) {
@@ -1753,9 +1728,7 @@ public final class ActionShard8StubHelpersSaToSh {
                                 })))
                         .assignable(allOf(isVampire(), hasMinCapacity(6)))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && isReadyAndUnlocked().test(game, subject)
                                 && game.view().edgeHolderId().map(subject.controllerId()::equals).orElse(false)));
     }
@@ -1939,7 +1912,7 @@ public final class ActionShard8StubHelpersSaToSh {
                         .resolveAction((game, action) -> {
                             PlayerView ctrl = action.actingPlayer();
                             CardView secondCopy = ctrl.hand().stream()
-                                    .filter(c -> id.equals(c.optionalString(Attributes.CARD_ID).orElse(null))
+                                    .filter(c -> id.equals(c.optionalCardId().orElse(null))
                                             && !action.sourceCardId().map(c.id()::equals).orElse(false))
                                     .findFirst()
                                     .orElse(null);
@@ -1992,13 +1965,13 @@ public final class ActionShard8StubHelpersSaToSh {
                 .usable(StandardGameActions.handProviderUsable())
                 .usable((game, provider, subject) -> provider != null && subject != null
                         && game.view().player(subject.controllerId()).hand().stream()
-                        .anyMatch(c -> id.equals(c.optionalString(Attributes.CARD_ID).orElse(null))
+                        .anyMatch(c -> id.equals(c.optionalCardId().orElse(null))
                                 && !c.id().equals(provider.id())))
                 .evaluate((game, av) -> {
                     List<UUID> ids = ActionCardHelpers.parseUuidCsv(
                             av.optionalString(Attributes.TARGET_MINIONS).orElse(null));
                     if (!ids.isEmpty() && game.hasView(ids.getFirst())) {
-                        game.getView(ids.getFirst()).optionalId(Attributes.CONTROLLER)
+                        game.getView(ids.getFirst()).optionalControllerId()
                                 .ifPresent(c -> av.set(Attributes.TARGET_PLAYER, c));
                     }
                 });

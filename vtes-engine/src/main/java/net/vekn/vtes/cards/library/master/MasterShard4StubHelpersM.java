@@ -1312,15 +1312,11 @@ public final class MasterShard4StubHelpersM {
                 .type(CardTypes.MASTER)
                 .poolCost(1)
                 .banned()
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public boolean isBlockingForbidden(
-                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                        return source != null && candidateBlocker != null && actor != null
-                                && source.attachedToId().map(candidateBlocker.id()::equals).orElse(false)
-                                && isAlly().test(game, actor);
-                    }
-                })
+                .actionModifier(ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+                    return source != null && candidateBlocker != null && actor != null
+                            && source.attachedToId().map(candidateBlocker.id()::equals).orElse(false)
+                            && isAlly().test(game, actor);
+                                }))
                 .combatModifier(new CombatModifier() {
                     @Override
                     public boolean isImmuneToDamage(
@@ -1873,29 +1869,22 @@ public final class MasterShard4StubHelpersM {
                 .subtype(CardSubtypes.MITHRAIC_MYSTERIES)
                 .attributeEffect(MasterCardHelpers.booleanTrueEffect(
                         Attributes.MITHRAIC_MYSTERIES, "Mithraic Mysteries member (Mithraic Cultist)"))
-                .referendumModifier(new ReferendumModifier() {
-                    @Override
-                    public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                        if (source != null && minion != null
-                                && source.attachedToId().map(minion.id()::equals).orElse(false)
-                                && controlsMithras(game, minion.controllerId())) {
-                            return 1;
-                        }
-                        return 0;
+                .referendumModifier(ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+                    if (source != null && minion != null
+                            && source.attachedToId().map(minion.id()::equals).orElse(false)
+                            && controlsMithras(game, minion.controllerId())) {
+                        return 1;
                     }
-                })
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int blockerInterceptDelta(
-                            Game game, ActionView action, View source, View actor, View blocker) {
-                        if (source != null && blocker != null && action != null
-                                && source.attachedToId().map(blocker.id()::equals).orElse(false)
-                                && isActionDirectedAtMithrasOrMithraicMysteries(game, action)) {
-                            return 1;
-                        }
-                        return 0;
+                    return 0;
+                                }))
+                .actionModifier(ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+                    if (source != null && blocker != null && action != null
+                            && source.attachedToId().map(blocker.id()::equals).orElse(false)
+                            && isActionDirectedAtMithrasOrMithraicMysteries(game, action)) {
+                        return 1;
                     }
-                })
+                    return 0;
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .master()
                         .assignable(isPlayer())
@@ -2294,25 +2283,17 @@ public final class MasterShard4StubHelpersM {
         return CardBuilder.create(id)
                 .name("Mundane")
                 .type(CardTypes.MASTER)
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (context == null || context.game() == null || context.payingMinion() == null
+                            || context.card() == null || !isActiveInPlayPermanent(context.game(), source)) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (context == null || context.game() == null || context.payingMinion() == null
-                                || context.card() == null || !isActiveInPlayPermanent(context.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        if (source.attachedToId().map(context.payingMinion().id()::equals).orElse(false)
-                                && cardRequiresVampireDiscipline(context.card())) {
-                            return CostDelta.blood(1);
-                        }
-                        return CostDelta.ZERO;
+                    if (source.attachedToId().map(context.payingMinion().id()::equals).orElse(false)
+                            && cardRequiresVampireDiscipline(context.card())) {
+                        return CostModifier.CostDelta.blood(1);
                     }
-                })
+                    return CostModifier.CostDelta.ZERO;
+                                }))
                 .trigger(TriggerDefinitionBuilder.create(id + ":burn_on_orun")
                         .name("Mundane: Burn if Host Has an Orun")
                         .onStateCheck()
@@ -2382,9 +2363,7 @@ public final class MasterShard4StubHelpersM {
     private static boolean isActiveInPlayPermanent(Game game, View permanent) {
         return game != null
                 && permanent != null
-                && permanent.isInPlay()
-                && !permanent.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, permanent);
+                && permanent.isActiveInPlay();
     }
 
     private static boolean isActivePermanentControlledBy(Game game, View provider, View subject) {
@@ -2888,7 +2867,7 @@ public final class MasterShard4StubHelpersM {
 
     private static boolean canAffordMinionTapTarget(Game game, PlayerView player, Card card, View target) {
         boolean hasSecureHaven = target.attachedViews().stream().anyMatch(att -> isActiveInPlayPermanent(game, att)
-                && WellKnownCards.SECURE_HAVEN.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                && att.hasCardId(WellKnownCards.SECURE_HAVEN));
         int villeins = CardCostCalculator.countControlledActiveVilleins(game, player.id());
         int surcharge = (hasSecureHaven ? 1 : 0) + villeins;
         CostModifier.CostContext ctx = new CostModifier.CostContext(
@@ -3114,7 +3093,7 @@ public final class MasterShard4StubHelpersM {
         return host != null && host.attachedViews().stream()
                 .anyMatch(att -> att.isInPlay()
                         && !att.isAnyContested()
-                        && cardId.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                        && cardId.equals(att.optionalCardId().orElse(null)));
     }
 
     private static List<UUID> eligibleMundaneHosts(Game game) {

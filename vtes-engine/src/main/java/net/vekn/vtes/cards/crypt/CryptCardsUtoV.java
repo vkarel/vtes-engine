@@ -242,14 +242,14 @@ public final class CryptCardsUtoV {
                 .disciplines("dom for CEL POT PRE")
                 .path("Power and the Inner Voice")
                 .attributeEffect(intDeltaEffect(Attributes.VOTES, 1, "\u00dcress\u00e9g",
-                        host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        host -> host.isInReadyRegion()
                                 && !host.isAnyContested()
                                 && (host.game() == null
                                 || !CombatModifier.isPermanentSuppressed(host.game(), host))
                                 && host.controller() instanceof PlayerView p
                                 && p.prey() != null && !p.prey().isOusted() && p.prey().pool() <= 10))
                 .attributeEffect(intDeltaEffect(Attributes.BLEED_AMOUNT, 1, "\u00dcress\u00e9g",
-                        host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        host -> host.isInReadyRegion()
                                 && !host.isAnyContested()
                                 && (host.game() == null
                                 || !CombatModifier.isPermanentSuppressed(host.game(), host))
@@ -361,7 +361,7 @@ public final class CryptCardsUtoV {
                                     return av.game().views()
                                             .filter(target -> !target.id().equals(actor.id())
                                                     && !actorCtrlId.equals(target.controllerId())
-                                                    && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    && target.isInReadyRegion()
                                                     && !target.isAnyContested()
                                                     && isVampire().test(av.game(), target)
                                                     && hasNotSect(Sect.CAMARILLA).test(av.game(), target)
@@ -853,18 +853,18 @@ public final class CryptCardsUtoV {
                 .disciplines("san vic")
                 .sterile()
                 .attributeEffect(intDeltaEffect(Attributes.STRENGTH, 1, "Viri (Zizi)",
-                        host -> host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        host -> host.isInReadyRegion()
                                 && !host.isAnyContested()
                                 && (host.game() == null
                                 || !CombatModifier.isPermanentSuppressed(host.game(), host))
                                 && host.game() != null
                                 && host.game().views().anyMatch(v ->
-                                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                v.isInReadyRegion()
                                         && !v.isAnyContested()
                                         && host.controllerId().equals(
-                                        v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        v.optionalControllerId().orElse(null))
                                         && "201508".equals(
-                                        v.optionalString(Attributes.CARD_ID).orElse(null))))));
+                                        v.optionalCardId().orElse(null))))));
 
         add(cards, CardBuilder.create("201454")
                 .name("Virstania, The Great Mother (G3)")
@@ -985,7 +985,7 @@ public final class CryptCardsUtoV {
                                         return List.of();
                                     }
                                     long actorLocs = av.game().views()
-                                            .filter(v -> actorCtrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            .filter(v -> actorCtrlId.equals(v.optionalControllerId().orElse(null))
                                                     && !v.isAnyContested()
                                                     && isLocationPermanent().test(av.game(), v))
                                             .count();
@@ -999,7 +999,7 @@ public final class CryptCardsUtoV {
                                                 }
                                                 long targetLocs = av.game().views()
                                                         .filter(v -> targetCtrlId.equals(
-                                                                v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                                v.optionalControllerId().orElse(null))
                                                                 && !v.isAnyContested()
                                                                 && isLocationPermanent().test(av.game(), v))
                                                         .count();
@@ -1016,19 +1016,19 @@ public final class CryptCardsUtoV {
                                 (game, subject) -> {
                                     UUID ctrlId = subject.controllerId();
                                     long ownLocs = game.views()
-                                            .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
                                                     && !v.isAnyContested()
                                                     && isLocationPermanent().test(game, v))
                                             .count();
                                     return game.views()
                                             .filter(v -> !v.isAnyContested()
                                                     && isLocationPermanent().test(game, v)
-                                                    && !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                                    && !ctrlId.equals(v.optionalControllerId().orElse(null)))
                                             .map(View::controllerId)
                                             .distinct()
                                             .anyMatch(oppId -> game.views()
                                                     .filter(v -> oppId.equals(
-                                                            v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                            v.optionalControllerId().orElse(null))
                                                             && !v.isAnyContested()
                                                             && isLocationPermanent().test(game, v))
                                                     .count() > ownLocs);
@@ -1200,16 +1200,12 @@ public final class CryptCardsUtoV {
     }
 
     private static ActionModifier cannotBlockTitle(Title title) {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return source.id().equals(candidateBlocker.id())
-                        && actor != null
-                        && CardRequirements.isVampire().test(game, actor)
-                        && CardRequirements.hasActualTitle(title).test(game, actor);
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return source.id().equals(candidateBlocker.id())
+                    && actor != null
+                    && CardRequirements.isVampire().test(game, actor)
+                    && CardRequirements.hasActualTitle(title).test(game, actor);
+                });
     }
 
     private static List<UUID> findAttachedRetainersWithLife(View host) {
@@ -1263,7 +1259,7 @@ public final class CryptCardsUtoV {
     private static List<UUID> findYoungerReadyVampires(Game game, View victoria) {
         int myCap = victoria.integerValue(Attributes.CAPACITY, 0).value();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> !v.id().equals(victoria.id()))
@@ -1294,13 +1290,13 @@ public final class CryptCardsUtoV {
         }
         List<UUID> result = new ArrayList<>();
         ctrl.library().stream()
-                .filter(c -> WellKnownCards.AYE.equals(c.optionalString(Attributes.CARD_ID).orElse(null))
-                        || WellKnownCards.ORUN.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(c -> c.hasCardId(WellKnownCards.AYE)
+                        || c.hasCardId(WellKnownCards.ORUN))
                 .map(View::id)
                 .forEach(result::add);
         ctrl.ashHeap().stream()
-                .filter(c -> WellKnownCards.AYE.equals(c.optionalString(Attributes.CARD_ID).orElse(null))
-                        || WellKnownCards.ORUN.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(c -> c.hasCardId(WellKnownCards.AYE)
+                        || c.hasCardId(WellKnownCards.ORUN))
                 .map(View::id)
                 .forEach(result::add);
         return result;
@@ -1308,7 +1304,7 @@ public final class CryptCardsUtoV {
 
     private static List<UUID> findReadyLaibonVampires(Game game) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> isVampire().test(game, v))
                 .filter(v -> v.enumValue(Attributes.SECT, Sect.class, null).value() == Sect.LAIBON)
@@ -1318,7 +1314,7 @@ public final class CryptCardsUtoV {
 
     private static List<UUID> findReadyUncontestedPrinces(Game game, UUID excludeId) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.id().equals(excludeId))
                 .filter(v -> isVampire().test(game, v))
@@ -1627,7 +1623,7 @@ public final class CryptCardsUtoV {
                     }
                     Region srcRegion = card.optionalEnum(Attributes.REGION, Region.class, null);
                     if ((srcRegion != Region.LIBRARY && srcRegion != Region.ASH_HEAP)
-                            || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !target.isInReadyRegion()
                             || target.isAnyContested()) {
                         return;
                     }
@@ -1764,7 +1760,7 @@ public final class CryptCardsUtoV {
                 .name("The unnamed: Arm Optional +2 Pool Gain After Successfully Bleeding")
                 .onBleedResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(unnamed -> {
@@ -1817,14 +1813,11 @@ public final class CryptCardsUtoV {
     }
 
     private static ActionModifier unreTrapCounterIntercept() {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                return source.id().equals(blocker.id())
-                        ? blocker.optionalInteger(UNRE_TRAP_COUNTERS, 0)
-                        : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return source.id().equals(blocker.id())
+                    ? blocker.optionalInteger(UNRE_TRAP_COUNTERS, 0)
+                    : 0;
+                });
     }
 
     /**
@@ -1845,7 +1838,7 @@ public final class CryptCardsUtoV {
                         .regions(Region.LIBRARY)
                         .candidates(av -> av.provider()
                                 .map(u -> CryptCardHelpers.findLibraryCardsMatching(av.game(), u.controllerId(),
-                                        c -> CARD_TAJDID.equals(c.optionalString(Attributes.CARD_ID).orElse(null))))
+                                        c -> c.hasCardId(CARD_TAJDID)))
                                 .orElse(List.of()))
                         .build())
                 .assignable(isPlayer())
@@ -1860,7 +1853,7 @@ public final class CryptCardsUtoV {
                         providerNotUsedThisTurn(actionId)))
                 .usable((game, provider, subject) -> !CryptCardHelpers.findLibraryCardsMatching(
                         game, provider.controllerId(),
-                        c -> CARD_TAJDID.equals(c.optionalString(Attributes.CARD_ID).orElse(null))).isEmpty())
+                        c -> c.hasCardId(CARD_TAJDID)).isEmpty())
                 .evaluate((game, av) -> av.provider().ifPresent(ur -> av.optionalId(CryptCardHelpers.SEARCH_LIBRARY_CARD)
                         .filter(game::hasView)
                         .map(game::getView)
@@ -1907,20 +1900,16 @@ public final class CryptCardsUtoV {
     }
 
     private static ActionModifier urracaEdgeBleedBonus() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!source.id().equals(actingMinion.id())
-                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                        || source.isAnyContested()
-                        || CombatModifier.isPermanentSuppressed(game, source)) {
-                    return 0;
-                }
-                UUID edgeHolder = game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null);
-                return source.controllerId().equals(edgeHolder) ? 1 : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!source.id().equals(actingMinion.id())
+                    || !source.isInReadyRegion()
+                    || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
+                return 0;
             }
-        };
+            UUID edgeHolder = game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null);
+            return source.controllerId().equals(edgeHolder) ? 1 : 0;
+                });
     }
 
     /**
@@ -1939,10 +1928,10 @@ public final class CryptCardsUtoV {
                             View valerius = action.actingMinion();
                             View target = action.targetMinion().orElse(null);
                             if (valerius == null || target == null
-                                    || valerius.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !valerius.isInReadyRegion()
                                     || valerius.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA
                                     || CardRequirements.hasActualTitle(Title.PRINCE).test(game, valerius)
-                                    || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !target.isInReadyRegion()
                                     || target.isAnyContested()
                                     || !CardRequirements.hasActualTitle(Title.PRINCE).test(game, target)) {
                                 return;
@@ -2014,7 +2003,7 @@ public final class CryptCardsUtoV {
                 .name("Valerius Maior (ADV): Forbid [chi]/[obf] Cards When Attempting to Block")
                 .onBlockAttempted()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(valerius -> {
@@ -2029,26 +2018,23 @@ public final class CryptCardsUtoV {
     }
 
     private static CombatModifier vardarMinistryStrengthPenalty() {
-        return new CombatModifier() {
-            @Override
-            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
-                if (combat == null || source == null || minion == null
-                        || !source.isInPlay()
-                        || source.isAnyContested()
-                        || CombatModifier.isPermanentSuppressed(game, source)
-                        || !combat.isCombatant(source.id())) {
-                    return 0;
-                }
-                UUID oppId = combat.opposingMinionId(source.id());
-                if (!minion.id().equals(oppId)) {
-                    return 0;
-                }
-                return CardRequirements.isVampire().test(game, minion)
-                        && CardRequirements.hasClan(Clan.MINISTRY).test(game, minion)
-                        ? -1
-                        : 0;
+        return CombatModifier.strength((game, combat, source, minion, opponent) -> {
+            if (combat == null || source == null || minion == null
+                    || !source.isInPlay()
+                    || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)
+                    || !combat.isCombatant(source.id())) {
+                return 0;
             }
-        };
+            UUID oppId = combat.opposingMinionId(source.id());
+            if (!minion.id().equals(oppId)) {
+                return 0;
+            }
+            return CardRequirements.isVampire().test(game, minion)
+                    && CardRequirements.hasClan(Clan.MINISTRY).test(game, minion)
+                    ? -1
+                    : 0;
+                });
     }
 
     private static ActionModifier valkyrieDirectedRequiresBrunhilde() {
@@ -2060,10 +2046,10 @@ public final class CryptCardsUtoV {
                     return Optional.empty();
                 }
                 boolean brunhildeReady = game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        v.isInReadyRegion()
                                 && !v.isAnyContested()
-                                && ("200223".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                                || "200224".equals(v.optionalString(Attributes.CARD_ID).orElse(null))));
+                                && (v.hasCardId("200223")
+                                || v.hasCardId("200224")));
                 return brunhildeReady
                         ? Optional.empty()
                         : Optional.of("Valkyrie cannot perform directed actions unless Brunhilde is ready");
@@ -2072,39 +2058,32 @@ public final class CryptCardsUtoV {
     }
 
     private static ActionModifier vasantasenaBleedNoTitledStealth() {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                if (!source.id().equals(actingMinion.id()) || action.actionKind() != ActionKind.BLEED) {
-                    return 0;
-                }
-                UUID targetPid = ActionModifier.resolveDirectedTargetPlayerId(action);
-                if (targetPid == null) {
-                    return 0;
-                }
-                boolean hasTitled = game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isAnyContested()
-                                && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v)
-                                && CardRequirements.hasAnyActualTitle().test(game, v));
-                return hasTitled ? 0 : 1;
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            if (!source.id().equals(actingMinion.id()) || action.actionKind() != ActionKind.BLEED) {
+                return 0;
             }
-        };
+            UUID targetPid = ActionModifier.resolveDirectedTargetPlayerId(action);
+            if (targetPid == null) {
+                return 0;
+            }
+            boolean hasTitled = game.views().anyMatch(v ->
+                    v.isInReadyRegion()
+                            && !v.isAnyContested()
+                            && targetPid.equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasAnyActualTitle().test(game, v));
+            return hasTitled ? 0 : 1;
+                });
     }
 
     private static ActionModifier vasilisGiovanniBleedAura() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && CardRequirements.hasClan(Clan.GIOVANNI).test(game, actingMinion)
-                        && ActionModifier.controlsReadyClanVampire(game, targetPlayer.id(), "Brujah")
-                        ? 1
-                        : 0;
-            }
-        };
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            return source.isInReadyRegion()
+                    && CardRequirements.hasClan(Clan.GIOVANNI).test(game, actingMinion)
+                    && ActionModifier.controlsReadyClanVampire(game, targetPlayer.id(), "Brujah")
+                    ? 1
+                    : 0;
+                });
     }
 
     private static TriggerDefinitionBuilder vasiliyBleedPreyUnlockTrigger() {
@@ -2112,7 +2091,7 @@ public final class CryptCardsUtoV {
                 .name("Vasiliy Vasilevich: Arm Optional Unlock After Bleeding Prey")
                 .onBleedResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(vasiliy -> {
@@ -2356,19 +2335,16 @@ public final class CryptCardsUtoV {
     }
 
     private static ActionModifier verrixBleedStealth() {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                if (!source.id().equals(actingMinion.id())
-                        || action.actionKind() != ActionKind.BLEED
-                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                        || source.isAnyContested()
-                        || CombatModifier.isPermanentSuppressed(game, source)) {
-                    return 0;
-                }
-                return 1;
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            if (!source.id().equals(actingMinion.id())
+                    || action.actionKind() != ActionKind.BLEED
+                    || !source.isInReadyRegion()
+                    || source.isAnyContested()
+                    || CombatModifier.isPermanentSuppressed(game, source)) {
+                return 0;
             }
-        };
+            return 1;
+                });
     }
 
     /**
@@ -2587,7 +2563,7 @@ public final class CryptCardsUtoV {
                         .directed(true)
                         .baseStealth(1)
                         .resolveAction((game, action) -> action.targetMinion()
-                                .filter(t -> t.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                .filter(t -> t.isInReadyRegion())
                                 .ifPresent(t -> t.set(Attributes.LOCKED, true))))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .description("Choose a younger ready unlocked vampire to lock")
@@ -2741,7 +2717,7 @@ public final class CryptCardsUtoV {
                     }
                     UUID actingPlayerId = context.actingPlayerId().orElse(null);
                     if (actingPlayerId == null
-                            || !actingPlayerId.equals(vidal.optionalId(Attributes.CONTROLLER).orElse(null))
+                            || !actingPlayerId.equals(vidal.optionalControllerId().orElse(null))
                             || vidal.optionalString(CryptCardHelpers.VIDAL_ACTIVE_REQUIREMENT).isEmpty()) {
                         return;
                     }

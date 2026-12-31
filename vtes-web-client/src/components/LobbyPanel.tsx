@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DEFAULT_WS_URL } from '../config';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
   clearLobbyError,
@@ -17,9 +18,9 @@ import {
   startLobby,
 } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
-import type { DeckValidatorType, GameMode, PreconstructedDeckSummary } from '../types/protocol';
-
-const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
+import type { DeckValidatorType, GameMode } from '../types/protocol';
+import { DismissibleAlert } from './DismissibleAlert';
+import { groupPreconsBySet, PreconDeckSelect } from './PreconDeckSelect';
 
 function formatGameMode(mode: GameMode, t: TFunction): string {
   return mode === 'TWO_PLAYER' ? t('lobby.gameModeTwoPlayer') : t('lobby.gameModeNormal');
@@ -35,24 +36,6 @@ function formatDeckValidator(validator: DeckValidatorType, t: TFunction): string
     default:
       return t('lobby.validatorStandardBadge');
   }
-}
-
-function groupPreconsBySet(
-  precons: PreconstructedDeckSummary[] | undefined,
-): Array<[string, PreconstructedDeckSummary[]]> {
-  if (!precons || precons.length === 0) {
-    return [];
-  }
-  const grouped = new Map<string, PreconstructedDeckSummary[]>();
-  for (const precon of precons) {
-    const list = grouped.get(precon.setName);
-    if (list) {
-      list.push(precon);
-    } else {
-      grouped.set(precon.setName, [precon]);
-    }
-  }
-  return Array.from(grouped.entries());
 }
 
 export function LobbyPanel() {
@@ -265,12 +248,11 @@ export function LobbyPanel() {
       </div>
 
       {error && (
-        <div className="error-banner" role="alert">
-          <span>{error}</span>
-          <button type="button" className="secondary-btn" onClick={() => dispatch(clearLobbyError())}>
-            {t('lobby.dismiss')}
-          </button>
-        </div>
+        <DismissibleAlert
+          message={error}
+          actionLabel={t('lobby.dismiss')}
+          onAction={() => dispatch(clearLobbyError())}
+        />
       )}
 
       {!activeLobby ? (
@@ -305,35 +287,25 @@ export function LobbyPanel() {
             )}
             <div className="field-group">
               <label htmlFor="create-precon-select">{t('lobby.preconOptional')}</label>
-              <select
+              <PreconDeckSelect
                 id="create-precon-select"
                 value={
                   preconsByValidator[createValidator]?.some((p) => p.vdbUrl === createDeckUrl)
                     ? createDeckUrl
                     : ''
                 }
-                disabled={loadingPrecons && createPreconGroups.length === 0}
-                onChange={(e) => {
-                  if (e.target.value) {
-                    setCreateDeckUrl(e.target.value);
+                groups={createPreconGroups}
+                loading={loadingPrecons}
+                loadingLabel={t('lobby.loadingPrecons')}
+                placeholderLabel={t('lobby.selectPreconPlaceholder')}
+                valueField="vdbUrl"
+                disabledWhenLoading
+                onChange={(val) => {
+                  if (val) {
+                    setCreateDeckUrl(val);
                   }
                 }}
-              >
-                <option value="">
-                  {loadingPrecons && createPreconGroups.length === 0
-                    ? t('lobby.loadingPrecons')
-                    : t('lobby.selectPreconPlaceholder')}
-                </option>
-                {createPreconGroups.map(([setName, precons]) => (
-                  <optgroup key={setName} label={setName}>
-                    {precons.map((p) => (
-                      <option key={p.id} value={p.vdbUrl}>
-                        {p.name} ({p.cryptCount}C / {p.libraryCount}L)
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
+              />
             </div>
             <div className="field-group">
               <label htmlFor="create-deck-url">{t('lobby.initialDeckUrl')}</label>
@@ -492,7 +464,7 @@ export function LobbyPanel() {
             <form className="deck-form" onSubmit={handleSelectDeck}>
               <div className="field-group">
                 <label htmlFor="lobby-precon-select">{t('lobby.preconLabel')}</label>
-                <select
+                <PreconDeckSelect
                   id="lobby-precon-select"
                   value={
                     activeValidator &&
@@ -500,28 +472,18 @@ export function LobbyPanel() {
                       ? selectedDeckUrl
                       : ''
                   }
-                  disabled={loadingPrecons && activePreconGroups.length === 0}
-                  onChange={(e) => {
-                    if (e.target.value) {
-                      setSelectedDeckUrl(e.target.value);
+                  groups={activePreconGroups}
+                  loading={loadingPrecons}
+                  loadingLabel={t('lobby.loadingPrecons')}
+                  placeholderLabel={t('lobby.selectPreconPlaceholder')}
+                  valueField="vdbUrl"
+                  disabledWhenLoading
+                  onChange={(val) => {
+                    if (val) {
+                      setSelectedDeckUrl(val);
                     }
                   }}
-                >
-                  <option value="">
-                    {loadingPrecons && activePreconGroups.length === 0
-                      ? t('lobby.loadingPrecons')
-                      : t('lobby.selectPreconPlaceholder')}
-                  </option>
-                  {activePreconGroups.map(([setName, precons]) => (
-                    <optgroup key={setName} label={setName}>
-                      {precons.map((p) => (
-                        <option key={p.id} value={p.vdbUrl}>
-                          {p.name} ({p.cryptCount}C / {p.libraryCount}L)
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                />
               </div>
               <div className="field-row">
                 <div className="field-group field-grow">

@@ -17,12 +17,11 @@ import {
   packDuplicateHandCardActions,
 } from './cardInteractionUtils';
 import {
-  buildChooseStrikeCommand,
-  computePreventionAmount,
-  formatStrikeOptionLabel,
+  buildCombatPromptActionItems,
   getCombatantStrength,
   resolveCombatSourceName,
 } from './combatPromptUtils';
+import { buildChooseGameActionCommand, resolveEffectLabel } from './entityLookupUtils';
 import { readEntityAttr } from './tableLayout';
 
 export interface CombatantVitals {
@@ -73,10 +72,7 @@ function resolveEffectName(
   entitiesById: Record<string, ClientEntity>,
   cardsById: Record<string, KrcgCard>,
 ): string {
-  const sourceEntity = effect.sourceCardId ? entitiesById[effect.sourceCardId] : undefined;
-  const cardId = effect.cardId ?? sourceEntity?.cardId ?? null;
-  const card = cardId ? cardsById[cardId] : undefined;
-  return card?.name ?? cardId ?? effect.definitionId;
+  return resolveEffectLabel(effect, entitiesById, cardsById).label;
 }
 
 /**
@@ -112,93 +108,22 @@ export function buildCombatantActions(params: {
   const strength = getCombatantStrength(combat, minionId);
 
   if (isPromptForMinion && combatPrompt && gameId && viewerPlayerId) {
-    combatPrompt.maneuverOptions.forEach((opt, idx) => {
-      const sourceName =
-        resolveCombatSourceName(opt.sourceId, combat, entitiesById, cardsById) ?? 'Maneuver';
+    buildCombatPromptActionItems({
+      gameId,
+      playerId: viewerPlayerId,
+      combat,
+      combatPrompt,
+      strength,
+      entitiesById,
+      cardsById,
+      t,
+    }).forEach((item) => {
       items.push({
-        key: `maneuver-${opt.sourceId}-${opt.grantId}-${opt.targetRange}-${idx}`,
-        label: `${sourceName} → ${opt.targetRange}${opt.mandatory ? t('actionPanel.combat.mandatory') : ''}`,
-        detail: opt.usage,
+        key: item.key,
+        label: item.label,
+        detail: item.detail,
         usable: true,
-        command: {
-          type: 'DECLARE_MANEUVER',
-          gameId,
-          playerId: viewerPlayerId,
-          sourceId: opt.sourceId,
-          grantId: opt.grantId,
-          targetRange: opt.targetRange,
-        },
-      });
-    });
-
-    combatPrompt.strikeOptions.forEach((opt, idx) => {
-      items.push({
-        key: `strike-${opt.kind}-${opt.weaponCardId ?? ''}-${opt.sourceCardId ?? ''}-${opt.strikeDefinitionId ?? ''}-${idx}`,
-        label: formatStrikeOptionLabel(
-          opt,
-          strength,
-          (id) => resolveCombatSourceName(id, combat, entitiesById, cardsById),
-          t,
-        ),
-        detail: opt.allowedRanges.join(', '),
-        usable: true,
-        command: buildChooseStrikeCommand(gameId, viewerPlayerId, opt),
-      });
-    });
-
-    combatPrompt.preventionOptions.forEach((opt, idx) => {
-      const sourceName =
-        resolveCombatSourceName(opt.sourceId, combat, entitiesById, cardsById) ?? 'Prevent';
-      opt.targetPacketIds.forEach((packetId) => {
-        const amount = computePreventionAmount(opt, packetId, combat);
-        items.push({
-          key: `prevent-${opt.sourceId}-${opt.grantId}-${packetId}-${idx}`,
-          label: t('actionPanel.combat.prevent', { source: sourceName, amount, packetId }),
-          detail: opt.usage,
-          usable: true,
-          command: {
-            type: 'PREVENT_DAMAGE',
-            gameId,
-            playerId: viewerPlayerId,
-            sourceId: opt.sourceId,
-            grantId: opt.grantId,
-            packetId,
-            amount,
-          },
-        });
-      });
-    });
-
-    combatPrompt.pressOptions.forEach((opt, idx) => {
-      const sourceName =
-        resolveCombatSourceName(opt.sourceId, combat, entitiesById, cardsById) ?? 'Press';
-      const directions: Array<'CONTINUE' | 'END'> =
-        opt.direction === 'EITHER'
-          ? ['CONTINUE', 'END']
-          : [opt.direction === 'END' ? 'END' : 'CONTINUE'];
-      directions.forEach((direction) => {
-        items.push({
-          key: `press-${opt.sourceId}-${opt.grantId}-${direction}-${idx}`,
-          label: t(
-            direction === 'CONTINUE'
-              ? 'actionPanel.combat.pressContinue'
-              : 'actionPanel.combat.pressEnd',
-            {
-              source: sourceName,
-              mandatory: opt.mandatory ? t('actionPanel.combat.mandatory') : '',
-            },
-          ),
-          detail: opt.usage,
-          usable: true,
-          command: {
-            type: 'DECLARE_PRESS',
-            gameId,
-            playerId: viewerPlayerId,
-            sourceId: opt.sourceId,
-            grantId: opt.grantId,
-            direction,
-          },
-        });
+        command: item.command,
       });
     });
   }
@@ -227,14 +152,7 @@ export function buildCombatantActions(params: {
         fallbackCardDisciplines: display.fallbackCardDisciplines,
         copyCount: count,
         hoverEntityId: choice.providerId ?? choice.subjectId ?? null,
-        command: {
-          type: 'CHOOSE_GAME_ACTION',
-          gameId,
-          playerId: viewerPlayerId,
-          actionId: choice.actionId,
-          ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
-          ...(choice.providerId ? { providerId: choice.providerId } : {}),
-        },
+        command: buildChooseGameActionCommand(gameId, viewerPlayerId, choice),
       });
     });
   }

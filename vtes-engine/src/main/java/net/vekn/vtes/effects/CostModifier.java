@@ -35,6 +35,43 @@ public interface CostModifier {
     }
 
     /**
+     * Creates a source-aware {@link CostModifier} delegating {@link #delta(View, CostContext)} to
+     * {@code fn} (removing the need for a dummy single-arg {@link #delta(CostContext)} override).
+     *
+     * @param fn source-aware cost delta function, must not be null
+     * @return cost modifier instance
+     */
+    static CostModifier of(java.util.function.BiFunction<View, CostContext, CostDelta> fn) {
+        java.util.Objects.requireNonNull(fn, "fn is null");
+        return new CostModifier() {
+            @Override
+            public CostDelta delta(CostContext context) {
+                return CostDelta.ZERO;
+            }
+
+            @Override
+            public CostDelta delta(View source, CostContext context) {
+                CostDelta result = fn.apply(source, context);
+                return result != null ? result : CostDelta.ZERO;
+            }
+        };
+    }
+
+    /**
+     * Creates a source-aware {@link CostModifier} that applies {@code fn} only while {@code source}
+     * is an active in-play entity ({@link View#isActiveInPlay()}).
+     *
+     * @param fn source-aware cost delta function, must not be null
+     * @return cost modifier instance guarded by {@link View#isActiveInPlay()}
+     */
+    static CostModifier activePermanent(java.util.function.BiFunction<View, CostContext, CostDelta> fn) {
+        java.util.Objects.requireNonNull(fn, "fn is null");
+        return of((source, context) -> source != null && source.isActiveInPlay()
+                ? fn.apply(source, context)
+                : CostDelta.ZERO);
+    }
+
+    /**
      * Optional pre-addition blood cost multiplier evaluated before additive/subtractive
      * {@link #delta(View, CostContext)} modifiers (e.g., {@code Thin-Blooded Seer} {@code 101971}
      * per {@code [PIB 20150917]} / {@code [RTR 20070707]}). Values {@code <= 1} have no effect.

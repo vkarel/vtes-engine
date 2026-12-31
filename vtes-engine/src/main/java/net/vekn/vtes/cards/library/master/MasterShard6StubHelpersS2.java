@@ -457,13 +457,11 @@ public final class MasterShard6StubHelpersS2 {
                         .assignable(isPlayer())
                         .usable(allOf(isPlayer(), inPhase(Phase.MASTER), isActivePlayer(),
                                 hasMasterAction(), canPayPool(1), noActiveGameAction()))
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
-                                && !provider.isAnyContested() && !CombatModifier.isPermanentSuppressed(game, provider)
+                        .usable((game, provider, subject) -> provider != null && provider.isActiveInPlay()
                                 && subject instanceof PlayerView p && !p.isOusted())
                         .evaluate((game, av) -> av.provider().ifPresent(card -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
-                            if (!card.isInPlay() || card.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, card)
+                            if (!card.isActiveInPlay()
                                     || ctrl == null || ctrl.isOusted() || ctrl.pool() < 1) {
                                 return;
                             }
@@ -849,8 +847,7 @@ public final class MasterShard6StubHelpersS2 {
                         .name("Swiss Cut: +1 Blood When Investment Played")
                         .onCardPlayed()
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, v))
+                                .filter(v -> v.isActiveInPlay())
                                 .ifPresent(swissCut -> {
                                     UUID playedEntityId = context.subjectId();
                                     String actionId = context.actionId().orElse(null);
@@ -994,16 +991,14 @@ public final class MasterShard6StubHelpersS2 {
                         .name("Talons of the Dead: Burn (Master Action)")
                         .master()
                         .assignable(isPlayer())
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
-                                && !provider.isAnyContested() && !CombatModifier.isPermanentSuppressed(game, provider)
+                        .usable((game, provider, subject) -> provider != null && provider.isActiveInPlay()
                                 && subject instanceof PlayerView player
                                 && provider.attachedTo()
                                 .filter(host -> host.isInPlay() && player.id().equals(host.controllerId()))
                                 .isPresent())
                         .evaluate((game, av) -> av.provider().ifPresent(card -> {
                             PlayerView ctrl = game.view().player(av.controllerId());
-                            if (!card.isInPlay() || card.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, card)
+                            if (!card.isActiveInPlay()
                                     || card.attachedTo()
                                     .filter(host -> host.isInPlay() && ctrl.id().equals(host.controllerId()))
                                     .isEmpty()) {
@@ -1145,7 +1140,7 @@ public final class MasterShard6StubHelpersS2 {
                                 int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
                                 av.optionalId(Attributes.TARGET_CARD)
                                         .flatMap(cid -> MasterCardHelpers.findView(game, cid))
-                                        .filter(unc -> unc.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                        .filter(unc -> unc.isInRegion(Region.UNCONTROLLED)
                                                 && ctrlId.equals(unc.controllerId())
                                                 && isVampire().test(game, unc) && isInfernal().test(game, unc)
                                                 && unc.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
@@ -1179,8 +1174,7 @@ public final class MasterShard6StubHelpersS2 {
                         .matchSubject(false)
                         .optional(false)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay() && !src.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, src))
+                                .filter(src -> src.isActiveInPlay())
                                 .ifPresent(src -> {
                                     Region toRegion = context.toRegion().orElse(null);
                                     if (toRegion != Region.TORPOR && toRegion != Region.ASH_HEAP) {
@@ -1207,7 +1201,7 @@ public final class MasterShard6StubHelpersS2 {
         BiPredicate<Game, View> validTarget = (game, v) -> v != null && v.isInPlay() && !v.isAnyContested()
                 && isReady().test(game, v) && isVampire().test(game, v) && hasPath(EngineConstants.PATH_CATHARI).test(game, v)
                 && v.attachedViews().stream().noneMatch(att -> att.isInPlay() && !att.isAnyContested()
-                && CARD_TERRIFYING_VISAGE.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                && att.hasCardId(CARD_TERRIFYING_VISAGE));
         return CardBuilder.create(id)
                 .name("Terrifying Visage")
                 .type(CardTypes.MASTER)
@@ -1531,8 +1525,7 @@ public final class MasterShard6StubHelpersS2 {
                                         .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card)))
                                 .build())
                         .assignable(isMinion())
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
-                                && !provider.isAnyContested() && !CombatModifier.isPermanentSuppressed(game, provider)
+                        .usable((game, provider, subject) -> provider != null && provider.isActiveInPlay()
                                 && subject != null && isReadyAndUnlocked().test(game, subject)
                                 && inPhase(Phase.MINION).test(game, subject)));
     }
@@ -1661,18 +1654,17 @@ public final class MasterShard6StubHelpersS2 {
     }
 
     private static boolean isActivePermanentControlledBy(Game game, View provider, View subject) {
-        return provider != null && provider.isInPlay() && !provider.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, provider)
+        return provider != null && provider.isActiveInPlay()
                 && subject instanceof PlayerView player && player.id().equals(provider.controllerId());
     }
 
     private static boolean isAyeCard(View card) {
-        return card != null && (WellKnownCards.AYE.equals(card.optionalString(Attributes.CARD_ID).orElse(null))
+        return card != null && (card.hasCardId(WellKnownCards.AYE)
                 || card.optionalCard().map(c -> "Aye".equalsIgnoreCase(c.name())).orElse(false));
     }
 
     private static boolean isOrunCard(View card) {
-        return card != null && (WellKnownCards.ORUN.equals(card.optionalString(Attributes.CARD_ID).orElse(null))
+        return card != null && (card.hasCardId(WellKnownCards.ORUN)
                 || card.optionalCard().map(c -> "Orun".equalsIgnoreCase(c.name())).orElse(false));
     }
 
@@ -1814,7 +1806,7 @@ public final class MasterShard6StubHelpersS2 {
         View diablerist = game.getView(diableristId);
         View victim = game.getView(victimId);
         if (!diablerist.isInPlay()
-                || victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP
+                || !victim.isInRegion(Region.ASH_HEAP)
                 || victim.integerValue(Attributes.CAPACITY, 0).value()
                 <= 2 * diablerist.integerValue(Attributes.CAPACITY, 0).value()) {
             return Optional.empty();
@@ -1874,7 +1866,7 @@ public final class MasterShard6StubHelpersS2 {
         game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested() && !v.id().equals(excludeCardId)
                         && (v.type() == EntityType.CARD || v.type() == EntityType.MINION)
-                        && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        && playerId.equals(v.optionalControllerId().orElse(null)))
                 .map(View::id).forEach(ids::add);
         return ids;
     }
@@ -1905,9 +1897,9 @@ public final class MasterShard6StubHelpersS2 {
                 game, partnerId, MasterCardHelpers.parseUuidList(av.optionalString(Attributes.TARGET_CARD).orElse("")));
 
         long pHandGiven = proposerCards.stream()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND).count();
+                .filter(v -> v.isInRegion(Region.HAND)).count();
         long qHandGiven = partnerCards.stream()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND).count();
+                .filter(v -> v.isInRegion(Region.HAND)).count();
         if (proposer.hand().size() - pHandGiven + qHandGiven < proposer.effectiveHandSize()
                 || partner.hand().size() - qHandGiven + pHandGiven < partner.effectiveHandSize()) {
             return;
@@ -1937,8 +1929,8 @@ public final class MasterShard6StubHelpersS2 {
                 continue;
             }
             View v = game.getView(id);
-            boolean validRegion = v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND || v.isInPlay();
-            if (validRegion && !v.isAnyContested() && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))) {
+            boolean validRegion = v.isInRegion(Region.HAND) || v.isInPlay();
+            if (validRegion && !v.isAnyContested() && playerId.equals(v.optionalControllerId().orElse(null))) {
                 resolved.add(v);
             }
         }
@@ -1947,7 +1939,7 @@ public final class MasterShard6StubHelpersS2 {
 
     private static void transferTradedCards(Game game, List<View> cards, PlayerView recipient) {
         for (View v : cards) {
-            if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND) {
+            if (v.isInRegion(Region.HAND)) {
                 v.set(Attributes.CONTROLLER, recipient.id());
                 v.set(Attributes.INDEX, recipient.hand().size());
             } else if (v.isInPlay()) {
@@ -1993,11 +1985,10 @@ public final class MasterShard6StubHelpersS2 {
                     return 0;
                 }
                 UUID playerId = context.payingPlayer().id();
-                boolean hasUnlocked = context.game().views().anyMatch(v -> v.isInPlay() && !v.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(context.game(), v)
+                boolean hasUnlocked = context.game().views().anyMatch(v -> v.isActiveInPlay()
                         && !v.optionalBoolean(Attributes.LOCKED, false)
                         && playerId.equals(v.controllerId())
-                        && CARD_SUNSET_STRIP.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                        && v.hasCardId(CARD_SUNSET_STRIP));
                 return hasUnlocked ? 1 : 0;
             }
         };
@@ -2018,12 +2009,10 @@ public final class MasterShard6StubHelpersS2 {
                 }
                 View minion = ctx.payingMinion();
                 boolean hasTalons = source != null
-                        ? (source.isInPlay() && !source.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(ctx.game(), source)
+                        ? (source.isActiveInPlay()
                         && minion.id().equals(source.attachedToId().orElse(null)))
-                        : minion.attachedViews().stream().anyMatch(att -> att.isInPlay() && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(ctx.game(), att)
-                        && talonsCardId.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                        : minion.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                        && talonsCardId.equals(att.optionalCardId().orElse(null)));
                 if (!hasTalons) {
                     return CostDelta.ZERO;
                 }
@@ -2157,7 +2146,7 @@ public final class MasterShard6StubHelpersS2 {
     }
 
     private static boolean isEligibleUncontrolledSameCircleBb(Game game, UUID ctrlId, View readyBb, View unc) {
-        return unc != null && unc.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+        return unc != null && unc.isInRegion(Region.UNCONTROLLED)
                 && ctrlId.equals(unc.controllerId()) && isVampire().test(game, unc)
                 && hasClan(Clan.BLOOD_BROTHER).test(game, unc)
                 && unc.optionalCard().map(Card::isUnique).orElse(false)
@@ -2166,7 +2155,7 @@ public final class MasterShard6StubHelpersS2 {
     }
 
     private static boolean wouldContestInPlay(Game game, View unc) {
-        String cardId = unc.optionalString(Attributes.CARD_ID).orElse(null);
+        String cardId = unc.optionalCardId().orElse(null);
         String baseName = normalizeCardName(unc.optionalCard().map(Card::name).orElse(null));
         if (cardId == null && baseName == null) {
             return false;
@@ -2174,7 +2163,7 @@ public final class MasterShard6StubHelpersS2 {
         return game.views()
                 .filter(v -> !v.id().equals(unc.id()) && !v.optionalBoolean(Attributes.NON_CONTESTING, false)
                         && (v.isInPlay() || v.isAnyContested()))
-                .anyMatch(v -> (cardId != null && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .anyMatch(v -> (cardId != null && cardId.equals(v.optionalCardId().orElse(null)))
                         || (baseName != null && baseName.equals(normalizeCardName(v.optionalCard().map(Card::name).orElse(null)))));
     }
 
@@ -2201,7 +2190,7 @@ public final class MasterShard6StubHelpersS2 {
     }
 
     private static boolean isControlledUncontrolledVampire(Game game, UUID ctrlId, View v) {
-        return v != null && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+        return v != null && v.isInRegion(Region.UNCONTROLLED)
                 && ctrlId.equals(v.controllerId()) && isVampire().test(game, v);
     }
 
@@ -2257,8 +2246,7 @@ public final class MasterShard6StubHelpersS2 {
 
             @Override
             public boolean test(View provider, View host) {
-                return provider != null && host != null && provider.isInPlay() && !provider.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(host.game(), provider)
+                return provider != null && host != null && provider.isActiveInPlay()
                         && host.id().equals(provider.optionalId(Attributes.GRAND_BALL_LOCKED_VAMPIRE).orElse(null))
                         && CardRequirements.evaluateWithoutPlayAsAliases(
                         () -> hasClan(Clan.TOREADOR).test(host.game(), host));
@@ -2278,7 +2266,7 @@ public final class MasterShard6StubHelpersS2 {
                 || v.optionalBoolean(Attributes.EVER_CONTESTED, false)) {
             return false;
         }
-        if (CARD_TOY_CHEST_IMMUNE_VAMPIRE.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+        if (v.hasCardId(CARD_TOY_CHEST_IMMUNE_VAMPIRE)
                 && !CombatModifier.isPermanentSuppressed(game, v)) {
             return false;
         }

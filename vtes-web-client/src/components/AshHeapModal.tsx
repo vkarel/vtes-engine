@@ -1,8 +1,9 @@
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ClientEntity, KrcgCard } from '../types/protocol';
 import { condenseAshHeapCards } from './ashHeapUtils';
+import { Modal } from './Modal';
 
 export interface AshHeapModalProps {
   playerName: string;
@@ -25,44 +26,21 @@ export function AshHeapModal({
 }: AshHeapModalProps) {
   const { t } = useTranslation();
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [onClose]);
-
   const entries = useMemo(() => condenseAshHeapCards(ashHeap, cardsById), [ashHeap, cardsById]);
+  const modalTitle = t('ashHeapModal.title', { playerName, count: ashHeap.length });
 
   return (
-    <div
-      className="ash-heap-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('ashHeapModal.title', { playerName, count: ashHeap.length })}
-      onClick={onClose}
+    <Modal
+      title={modalTitle}
+      closeAriaLabel={t('ashHeapModal.closeAria')}
+      onClose={onClose}
+      backdropClassName="ash-heap-modal-backdrop"
+      dialogClassName="ash-heap-modal"
+      headerClassName="ash-heap-modal-header"
+      titleClassName="ash-heap-modal-title"
+      closeButtonClassName="ash-heap-modal-close"
     >
-      <div className="ash-heap-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="ash-heap-modal-header">
-          <h3 className="ash-heap-modal-title">
-            {t('ashHeapModal.title', { playerName, count: ashHeap.length })}
-          </h3>
-          <button
-            type="button"
-            className="ash-heap-modal-close"
-            onClick={onClose}
-            aria-label={t('ashHeapModal.closeAria')}
-          >
-            ×
-          </button>
-        </div>
-
-        {entries.length === 0 ? (
+      {entries.length === 0 ? (
           <div className="ash-heap-modal-empty">{t('ashHeapModal.empty')}</div>
         ) : (
           <div className="ash-heap-modal-grid">
@@ -90,9 +68,8 @@ export function AshHeapModal({
                 <span className="ash-heap-card-name">{entry.name}</span>
               </button>
             ))}
-          </div>
-        )}
-      </div>
-    </div>
+        </div>
+      )}
+    </Modal>
   );
 }

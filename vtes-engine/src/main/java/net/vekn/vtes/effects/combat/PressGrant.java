@@ -91,6 +91,10 @@ public record PressGrant(
      * @return {@code true} if usable in the current context
      */
     public boolean isUsable(Game game, View combat, View minion, View source) {
+        if (bloodCost > 0 && (minion == null
+                || minion.optionalInteger(net.vekn.vtes.views.Attributes.BLOOD, 0) < bloodCost)) {
+            return false;
+        }
         return usableWhen.test(game, combat, minion, source);
     }
 
@@ -102,6 +106,39 @@ public record PressGrant(
      */
     public static Builder builder(String grantId) {
         return new Builder(grantId);
+    }
+
+    /**
+     * Creates an optional {@link PressGrant} with the given direction and usage limit.
+     *
+     * @param grantId   press grant identifier, must not be blank
+     * @param direction allowed press direction, must not be null
+     * @param usage     usage limit, must not be null
+     * @return constructed press grant
+     */
+    public static PressGrant of(
+            String grantId, PressDirection direction, CombatGrantUsage usage) {
+        return builder(grantId).direction(direction).usage(usage).build();
+    }
+
+    /**
+     * Creates an optional single-use press in either direction.
+     *
+     * @param grantId press grant identifier, must not be blank
+     * @return constructed press grant
+     */
+    public static PressGrant singleUse(String grantId) {
+        return of(grantId, PressDirection.EITHER, CombatGrantUsage.SINGLE_USE);
+    }
+
+    /**
+     * Creates an optional once-per-combat press in either direction.
+     *
+     * @param grantId press grant identifier, must not be blank
+     * @return constructed press grant
+     */
+    public static PressGrant oncePerCombat(String grantId) {
+        return of(grantId, PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT);
     }
 
     /**

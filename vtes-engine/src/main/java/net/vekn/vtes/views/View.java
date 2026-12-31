@@ -16,6 +16,7 @@ import net.vekn.vtes.model.*;
 import net.vekn.vtes.triggers.Trigger;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
 import net.vekn.vtes.utils.Conversions;
+import net.vekn.vtes.utils.UuidCsv;
 
 import java.util.*;
 import java.util.function.Function;
@@ -1621,23 +1622,50 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     /**
+     * Extension hook allowing subclasses to supply dynamically computed game actions
+     * (beyond statically assigned actions in {@link #gameActionAssigner}).
+     *
+     * @return list of dynamic game action definitions, empty by default
+     */
+    protected List<GameActionDefinition> dynamicGameActions() {
+        return List.of();
+    }
+
+    /**
      * Returns an unmodifiable list of game action definitions currently assigned to
-     * this view.
+     * this view (including any subclass-provided {@link #dynamicGameActions()}).
      *
      * @return list of assigned game action definitions
      */
     public List<GameActionDefinition> gameActions() {
-        return gameActionAssigner.gameActions();
+        List<GameActionDefinition> base = gameActionAssigner.gameActions();
+        List<GameActionDefinition> extras = dynamicGameActions();
+        if (extras.isEmpty()) {
+            return base;
+        }
+        List<GameActionDefinition> extended = new ArrayList<>(base);
+        extended.addAll(extras);
+        return Collections.unmodifiableList(extended);
     }
 
     /**
      * Returns an unmodifiable list of assigned game action entries preserving their
-     * originating provider entity UUID alongside each definition.
+     * originating provider entity UUID alongside each definition (including any
+     * subclass-provided {@link #dynamicGameActions()}).
      *
      * @return list of provider-action entries assigned to this view
      */
     public List<GameActionMap.GameActionEntry> gameActionEntries() {
-        return gameActionAssigner.gameActionEntries();
+        List<GameActionMap.GameActionEntry> base = gameActionAssigner.gameActionEntries();
+        List<GameActionDefinition> extras = dynamicGameActions();
+        if (extras.isEmpty()) {
+            return base;
+        }
+        List<GameActionMap.GameActionEntry> extended = new ArrayList<>(base);
+        for (GameActionDefinition def : extras) {
+            extended.add(new GameActionMap.GameActionEntry(id(), def));
+        }
+        return Collections.unmodifiableList(extended);
     }
 
     /**
@@ -2388,6 +2416,299 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         boolean valid = key != null && !key.isBlank() && key.indexOf(',') < 0 && key.indexOf('|') < 0;
         TraceContext.of(this, "validateUsageKey").require(() -> valid, "Invalid usage key: " + key);
         return key;
+    }
+
+    /**
+     * Returns {@code true} if this view is in play, not contested (nor attached to a contested
+     * host), and not permanently suppressed.
+     *
+     * @return {@code true} when this view is an active in-play entity
+     */
+    public boolean isActiveInPlay() {
+        return isInPlay()
+                && !isAnyContested()
+                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, this);
+    }
+
+    /**
+     * Returns {@code true} if this view is active in play and currently unlocked.
+     *
+     * @return {@code true} when active in play and unlocked
+     */
+    public boolean isActiveUnlocked() {
+        return isActiveInPlay() && !optionalBoolean(Attributes.LOCKED, false);
+    }
+
+    /**
+     * Returns {@code true} if this view is active in play and controlled by {@code playerId}.
+     *
+     * @param playerId controller UUID, may be {@code null}
+     * @return {@code true} when active in play and controlled by {@code playerId}
+     */
+    public boolean isActiveControlledBy(UUID playerId) {
+        return playerId != null && isActiveInPlay() && isControlledBy(playerId);
+    }
+
+    /**
+     * Returns {@code true} if this view is active in play, unlocked, and controlled by
+     * {@code playerId}.
+     *
+     * @param playerId controller UUID, may be {@code null}
+     * @return {@code true} when active in play, unlocked, and controlled by {@code playerId}
+     */
+    public boolean isActiveUnlockedControlledBy(UUID playerId) {
+        return playerId != null && isActiveUnlocked() && isControlledBy(playerId);
+    }
+
+    /**
+     * Returns an unmodifiable list of attached views that are currently active in play.
+     *
+     * @return active attached views
+     */
+    public List<View> activeAttachedViews() {
+        return attachedViews.stream().filter(View::isActiveInPlay).toList();
+    }
+
+    /**
+     * Returns {@code true} if this view has an active attached card with {@code cardId}.
+     *
+     * @param cardId KRCG card ID to match, may be {@code null}
+     * @return {@code true} when a matching active attached card is present
+     */
+    public boolean hasActiveAttachedCard(String cardId) {
+        return cardId != null && attachedViews.stream().anyMatch(v -> v.isActiveInPlay() && v.hasCardId(cardId));
+    }
+
+    /**
+     * Returns the static {@link Card} definitions active on this view: its primary card plus its
+     * distinct merged base card (if merged), in that order.
+     *
+     * @return immutable list of 0, 1, or 2 effective card definitions
+     */
+    public List<Card> effectiveCards() {
+        Card primary = optionalCard().orElse(null);
+        Card merged = optionalMergedCard().orElse(null);
+        if (primary == null) {
+            return merged != null ? List.of(merged) : List.of();
+        }
+        if (merged == null || merged.id().equals(primary.id())) {
+            return List.of(primary);
+        }
+        return List.of(primary, merged);
+    }
+
+    /**
+     * Returns the optional {@link Region} of this entity.
+     *
+     * @return optional region
+     */
+    public Optional<Region> optionalRegion() {
+        return Optional.ofNullable(optionalEnum(Attributes.REGION, Region.class, null));
+    }
+
+    /**
+     * Returns {@code true} if this entity's {@link Attributes#REGION} equals {@code region}.
+     *
+     * @param region target region, may be {@code null}
+     * @return {@code true} if in {@code region}
+     */
+    public boolean isInRegion(Region region) {
+        return region != null && optionalEnum(Attributes.REGION, Region.class, null) == region;
+    }
+
+    /**
+     * Returns {@code true} if this entity is in {@link Region#READY}.
+     *
+     * @return {@code true} if in the ready region
+     */
+    public boolean isInReadyRegion() {
+        return isInRegion(Region.READY);
+    }
+
+    /**
+     * Returns {@code true} if this entity is in {@link Region#TORPOR}.
+     *
+     * @return {@code true} if in torpor
+     */
+    public boolean isInTorpor() {
+        return isInRegion(Region.TORPOR);
+    }
+
+    /**
+     * Returns the optional {@link Attributes#CARD_ID} string on this entity.
+     *
+     * @return optional card ID
+     */
+    public Optional<String> optionalCardId() {
+        return optionalString(Attributes.CARD_ID);
+    }
+
+    /**
+     * Returns {@code true} if this entity's {@link Attributes#CARD_ID} equals {@code cardId}.
+     *
+     * @param cardId expected KRCG card ID, may be {@code null}
+     * @return {@code true} when matching
+     */
+    public boolean hasCardId(String cardId) {
+        return cardId != null && cardId.equals(optionalString(Attributes.CARD_ID).orElse(null));
+    }
+
+    /**
+     * Returns the optional {@link Attributes#CONTROLLER} UUID on this entity.
+     *
+     * @return optional controller UUID
+     */
+    public Optional<UUID> optionalControllerId() {
+        return optionalId(Attributes.CONTROLLER);
+    }
+
+    /**
+     * Returns {@code true} if this entity is controlled by {@code playerId}.
+     *
+     * @param playerId player UUID, may be {@code null}
+     * @return {@code true} when controlled by {@code playerId}
+     */
+    public boolean isControlledBy(UUID playerId) {
+        return playerId != null && playerId.equals(optionalId(Attributes.CONTROLLER).orElse(null));
+    }
+
+    /**
+     * Returns the evaluated {@link Attributes#CAPACITY} of this entity, defaulting to {@code 0}.
+     *
+     * @return evaluated capacity
+     */
+    public int capacity() {
+        return integerValue(Attributes.CAPACITY, 0).value();
+    }
+
+    /**
+     * Marks this entity as locked ({@link Attributes#LOCKED} = {@code true}).
+     */
+    public void lock() {
+        set(Attributes.LOCKED, true);
+    }
+
+    /**
+     * Marks this entity as unlocked ({@link Attributes#LOCKED} = {@code false}).
+     */
+    public void unlock() {
+        set(Attributes.LOCKED, false);
+    }
+
+    /**
+     * Parses a comma-separated UUID list stored in {@code attribute}.
+     *
+     * @param attribute attribute name
+     * @return immutable list of UUIDs
+     */
+    public List<UUID> uuidList(String attribute) {
+        return UuidCsv.parseList(optionalString(attribute).orElse(null));
+    }
+
+    /**
+     * Stores a comma-separated UUID list in {@code attribute} (clears the attribute when empty).
+     *
+     * @param attribute attribute name
+     * @param ids       UUID collection to store
+     */
+    public void setUuidList(String attribute, Collection<UUID> ids) {
+        set(attribute, UuidCsv.encodeOrNull(ids));
+    }
+
+    /**
+     * Appends {@code id} to the comma-separated UUID list stored in {@code attribute} if not
+     * already present.
+     *
+     * @param attribute attribute name
+     * @param id        UUID to add, ignored if {@code null}
+     */
+    public void addUuidToList(String attribute, UUID id) {
+        if (id != null) {
+            set(attribute, UuidCsv.appendUnique(optionalString(attribute).orElse(null), id));
+        }
+    }
+
+    /**
+     * Parses a {@code key=int} CSV map stored in {@code attribute}.
+     *
+     * @param attribute attribute name
+     * @return mutable ordered map of parsed entries
+     */
+    public Map<String, Integer> intMap(String attribute) {
+        return UuidCsv.parseIntMap(optionalString(attribute).orElse(null));
+    }
+
+    /**
+     * Stores a {@code key=int} CSV map in {@code attribute} (clears the attribute when empty).
+     *
+     * @param attribute attribute name
+     * @param map       map to serialize
+     */
+    public void setIntMap(String attribute, Map<String, Integer> map) {
+        set(attribute, UuidCsv.encodeIntMap(map));
+    }
+
+    /**
+     * Adjusts {@code key} inside the {@code key=int} CSV map stored in {@code attribute} by
+     * {@code delta}, removing the key when the resulting value is {@code 0}.
+     *
+     * @param attribute attribute name
+     * @param key       entry key
+     * @param delta     signed delta
+     * @return updated value for {@code key}
+     */
+    public int incrementIntMap(String attribute, String key, int delta) {
+        Map<String, Integer> map = intMap(attribute);
+        int updated = map.getOrDefault(key, 0) + delta;
+        if (updated == 0) {
+            map.remove(key);
+        } else {
+            map.put(key, updated);
+        }
+        setIntMap(attribute, map);
+        return updated;
+    }
+
+    /**
+     * Returns {@code true} if this card is stored out-of-play with a "play as if from hand" marker
+     * (Hukros, Fleshforge, Erciyes Fragments, or Gift of Proteus).
+     *
+     * @return {@code true} when marked as a stored play-from-hand card
+     */
+    public boolean isStoredPlayFromHandCard() {
+        return optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)
+                || optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false)
+                || optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
+                || optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false);
+    }
+
+    /**
+     * Resolves a mandatory static definition referenced by string ID in {@code attribute},
+     * failing fast with {@link EngineNoSuchElementException} if blank or missing from the
+     * repository.
+     *
+     * @param <T>       definition type
+     * @param attribute entity attribute holding the definition ID
+     * @param typeName  human-readable definition type label for error reporting
+     * @param lookup    repository lookup function (expected to throw {@link NoSuchElementException}
+     *                  when absent)
+     * @return resolved static definition
+     */
+    protected <T> T resolveMandatoryDefinition(
+            String attribute, String typeName, Function<String, T> lookup) {
+        String defId = mandatoryString(attribute);
+        TraceContext context = TraceContext.of(this, "resolveDefinition")
+                .argument("definitionId", defId);
+        if (defId.isBlank()) {
+            throw context.noSuchElement(typeName + " ID attribute is blank").build();
+        }
+        try {
+            return lookup.apply(defId);
+        } catch (NoSuchElementException e) {
+            throw context.noSuchElement(typeName + " '${definitionId}' not found")
+                    .cause(e)
+                    .build();
+        }
     }
 
     /**

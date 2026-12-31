@@ -119,7 +119,7 @@ public final class ActionModifierReactionHelpers {
             action.blockingMinion().ifPresent(blocker -> {
                 if (action.doesCostSpecApplyTo(blocker, costSpec)) {
                     UUID controllerId = action.currentBlockingPlayerId()
-                            .or(() -> blocker.optionalId(Attributes.CONTROLLER))
+                            .or(() -> blocker.optionalControllerId())
                             .orElse(action.actingPlayerId());
                     openFollowUpPrompt(game, BLOCK_COST_DECISION, controllerId, controllerId, action.id(),
                             Map.of(Attributes.TARGET_MINION, blocker.id().toString(),
@@ -339,7 +339,7 @@ public final class ActionModifierReactionHelpers {
                 .evaluate((game, av) -> {
                     if ("UNLOCK".equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
                         av.subject()
-                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                .filter(v -> v.isInReadyRegion()
                                         && !v.isContested()
                                         && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                 .ifPresent(v -> {
@@ -398,7 +398,7 @@ public final class ActionModifierReactionHelpers {
                         .regions(Region.READY, Region.TORPOR)
                         .candidates(av -> av.game().views()
                                 .filter(v -> v.isInPlay()
-                                        && av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && av.controllerId().equals(v.optionalControllerId().orElse(null))
                                         && v.optionalInteger(Attributes.CLOT_COUNTERS, 0) > 0
                                         && !v.isUsedThisTurn(BLADE_CLOT_RESOLVE))
                                 .map(View::id)
@@ -426,7 +426,7 @@ public final class ActionModifierReactionHelpers {
                         isActivePlayer(),
                         noActiveGameAction(),
                         (game, subject) -> game.views().anyMatch(v -> v.isInPlay()
-                                && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && subject.id().equals(v.optionalControllerId().orElse(null))
                                 && v.optionalInteger(Attributes.CLOT_COUNTERS, 0) > 0
                                 && !v.isUsedThisTurn(BLADE_CLOT_RESOLVE))))
                 .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
@@ -438,7 +438,7 @@ public final class ActionModifierReactionHelpers {
                             String choice = av.optionalString(Attributes.OPTION).orElse("TORPOR");
                             if (!isVampire().test(game, target) || "BURN".equalsIgnoreCase(choice)) {
                                 target.burn(Region.ASH_HEAP);
-                            } else if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                            } else if (target.isInReadyRegion()) {
                                 target.moveTo(Region.TORPOR);
                             }
                             game.reconcile();
@@ -468,7 +468,7 @@ public final class ActionModifierReactionHelpers {
                     .filter(blocker -> isVampire().test(game, blocker))
                     .ifPresent(blocker -> {
                         UUID controllerId = action.currentBlockingPlayerId()
-                                .or(() -> blocker.optionalId(Attributes.CONTROLLER))
+                                .or(() -> blocker.optionalControllerId())
                                 .orElse(action.actingPlayerId());
                         openFollowUpPrompt(game, DAWN_OPERATION_DECISION, controllerId, controllerId, action.id());
                     });
@@ -539,12 +539,12 @@ public final class ActionModifierReactionHelpers {
         boolean alreadyHasFeverPitch = actor.attachedViews().stream()
                 .anyMatch(att -> att.isInPlay()
                         && !att.isContested()
-                        && "102321".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                        && att.hasCardId("102321"));
         if (alreadyHasFeverPitch) {
             return false;
         }
         ActionEffectView fpEffect = effects.stream()
-                .filter(e -> "102321".equals(e.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(e -> e.hasCardId("102321"))
                 .filter(e -> Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                         e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                         || "102321_2".equals(e.actionEffectDefinitionId()))
@@ -629,7 +629,7 @@ public final class ActionModifierReactionHelpers {
     public static void burnAllInPlayLoups(Game game) {
         Objects.requireNonNull(game, "game is null");
         game.views()
-                .filter(v -> v.isInPlay() && "102273".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.isInPlay() && v.hasCardId("102273"))
                 .toList()
                 .forEach(loup -> burnPermanentToAshHeap(game, loup));
     }
@@ -716,10 +716,10 @@ public final class ActionModifierReactionHelpers {
         Objects.requireNonNull(playerId, "playerId is null");
         game.views()
                 .filter(v -> v.isInPlay()
-                        && "102281".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.hasCardId("102281")
                         && playerId.equals(v.attachedTo()
                         .map(View::controllerId)
-                        .orElseGet(() -> v.optionalId(Attributes.CONTROLLER).orElse(null))))
+                        .orElseGet(() -> v.optionalControllerId().orElse(null))))
                 .toList()
                 .forEach(cloak -> burnPermanentToAshHeap(game, cloak));
     }
@@ -772,24 +772,10 @@ public final class ActionModifierReactionHelpers {
         if (game.view().currentCombatId().isPresent()) {
             return;
         }
-        UUID actingId = game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).orElse(null);
-        UUID defendingId = game.view().optionalId(Attributes.QUEUED_COMBAT_DEFENDING).orElse(null);
-        game.view().set(Attributes.QUEUED_COMBAT_ACTING, (UUID) null);
-        game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, (UUID) null);
-        game.view().set(Attributes.QUEUED_COMBAT_PARENT_ACTION, (UUID) null);
-        if (actingId == null || defendingId == null) {
-            return;
-        }
-        boolean actingReady = game.views().anyMatch(v -> actingId.equals(v.id())
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !v.isContested());
-        boolean defendingReady = game.views().anyMatch(v -> defendingId.equals(v.id())
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !v.isContested());
-        if (actingReady && defendingReady) {
-            CombatView combat = CombatView.createStandalone(game, actingId, defendingId);
+        CombatContinuationActions.consumeValidatedQueuedCombatants(game).ifPresent(combatants -> {
+            CombatView combat = CombatView.createStandalone(game, combatants.actingId(), combatants.defendingId());
             attachQueuedCombatEffects(game, combat);
-        }
+        });
     }
 
     /**
@@ -847,7 +833,7 @@ public final class ActionModifierReactionHelpers {
         if (action == null) {
             return false;
         }
-        UUID controllerId = candidate.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID controllerId = candidate.optionalControllerId().orElse(null);
         if (controllerId == null
                 || !Optional.of(controllerId).equals(action.impulsePlayerId())
                 || controllerId.equals(action.actingPlayerId())) {
@@ -919,7 +905,7 @@ public final class ActionModifierReactionHelpers {
                 .description("Choose a locked ready vampire")
                 .entityTypes(EntityType.CARD)
                 .candidates(actionView -> actionView.game().views()
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested()
                                 && v.optionalBoolean(Attributes.LOCKED, false)
                                 && isVampire().test(actionView.game(), v))
@@ -942,7 +928,7 @@ public final class ActionModifierReactionHelpers {
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.READY)
                 .candidates(actionView -> actionView.game().views()
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && isVampire().test(actionView.game(), v))
                         .map(View::id)
@@ -967,7 +953,7 @@ public final class ActionModifierReactionHelpers {
             return;
         }
         List<ActionEffectView> facelessEffects = effects.stream()
-                .filter(e -> "100687".equals(e.optionalString(Attributes.CARD_ID).orElse(null))
+                .filter(e -> e.hasCardId("100687")
                         && (Attributes.EFFECT_LEVEL_SUPERIOR.equals(e.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                         || "100687_2".equals(e.actionEffectDefinitionId())))
                 .toList();
@@ -987,7 +973,7 @@ public final class ActionModifierReactionHelpers {
                 game.views()
                         .filter(v -> failedId.equals(v.id()) && v.isInPlay() && !v.isContested()
                                 // [LSJ 20100210]: Unleash Hell's Fury is not locked if Faceless Night was played.
-                                && !"102076".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                && !v.hasCardId("102076"))
                         .findFirst()
                         .ifPresent(v -> v.set(Attributes.LOCKED, true));
             }
@@ -998,7 +984,7 @@ public final class ActionModifierReactionHelpers {
         if (game == null || view == null || !view.isInPlay() || view.isContested()) {
             return false;
         }
-        return view.optionalString(Attributes.CARD_ID)
+        return view.optionalCardId()
                 .map(game.cards()::byId)
                 .map(card -> "Equipment".equals(card.get(Card.TYPE)) && !card.isLocation())
                 .orElse(false);
@@ -1023,7 +1009,7 @@ public final class ActionModifierReactionHelpers {
                 .orElse(false)
                 && permanent.attachedTo().isPresent()) {
             View host = permanent.attachedTo().get();
-            if (host.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+            if (host.isInReadyRegion()
                     && !host.isAnyContested()
                     && !host.optionalBoolean("ilombaHostCurrentlyBurning", false)) {
                 boolean hostIsVamp = isVampire().test(game, host);
@@ -1056,17 +1042,17 @@ public final class ActionModifierReactionHelpers {
                 && permanent.optionalCard().map(Card::isLocation).orElse(false)
                 && !permanent.optionalBoolean(Attributes.GUARDIAN_GHOUL_DECLINED, false)
                 && game.gameActionDefinitions().findById("100867:prevent_location_burn").isPresent()) {
-            UUID locCtrlId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+            UUID locCtrlId = permanent.optionalControllerId().orElse(null);
             PlayerView locCtrl = locCtrlId != null && game.hasView(locCtrlId)
                     ? game.view().player(locCtrlId)
                     : null;
             if (locCtrl != null && !locCtrl.isOusted()) {
                 View guardian = game.views()
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                                && locCtrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && "100867".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                && locCtrlId.equals(v.optionalControllerId().orElse(null))
+                                && v.hasCardId("100867"))
                         .findFirst()
                         .orElse(null);
                 if (guardian != null) {
@@ -1084,11 +1070,11 @@ public final class ActionModifierReactionHelpers {
         if (wasInPlay) {
             recordBurnedFromPlayForSpiritTracking(game, permanent);
         }
-        boolean wasReadyMinion = permanent.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+        boolean wasReadyMinion = permanent.isInReadyRegion()
                 && !permanent.isAnyContested()
                 && isMinion().test(game, permanent);
         UUID ownerId = permanent.optionalId(Attributes.OWNER).orElse(null);
-        UUID ctrlId = permanent.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID ctrlId = permanent.optionalControllerId().orElse(null);
         boolean wasMinion = isMinion().test(game, permanent);
         boolean wasVampire = isVampire().test(game, permanent);
         net.vekn.vtes.triggers.TriggerContext burnContext = wasInPlay
@@ -1161,7 +1147,7 @@ public final class ActionModifierReactionHelpers {
         boolean wasUncontestedHighMuseum = wasInPlay
                 && !permanent.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, permanent)
-                && "100926".equals(permanent.optionalString(Attributes.CARD_ID).orElse(null));
+                && permanent.hasCardId("100926");
         permanent.moveTo(burnDest);
         if (burnContext != null) {
             net.vekn.vtes.events.GameEventHandler.dispatchCardBurnedTriggers(
@@ -1224,7 +1210,7 @@ public final class ActionModifierReactionHelpers {
                 && (entity.get(Card.TYPE) == null || entity.get(Card.TYPE).contains("Retainer"));
         if (genuineVampire || genuineAlly || genuineRetainer) {
             entity.set(Attributes.BURNED_FROM_PLAY, true);
-            UUID prevCtrlId = entity.optionalId(Attributes.CONTROLLER)
+            UUID prevCtrlId = entity.optionalControllerId()
                     .or(() -> entity.optionalId(Attributes.OWNER))
                     .orElse(null);
             GameView.recordRecentBurnedFromPlay(game, entity.id(), prevCtrlId);
@@ -1307,13 +1293,13 @@ public final class ActionModifierReactionHelpers {
                 continue;
             }
             boolean hasCardInHand = pv.hand().stream()
-                    .anyMatch(c -> "100417".equals(c.optionalString(Attributes.CARD_ID).orElse(null)));
+                    .anyMatch(c -> c.hasCardId("100417"));
             if (!hasCardInHand) {
                 continue;
             }
-            boolean hasReadyNagaraja = game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+            boolean hasReadyNagaraja = game.views().anyMatch(v -> v.isInReadyRegion()
                     && !v.isAnyContested()
-                    && pv.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    && pv.id().equals(v.optionalControllerId().orElse(null))
                     && isVampire().test(game, v)
                     && hasClan(Clan.NAGARAJA).test(game, v));
             if (hasReadyNagaraja) {
@@ -1446,7 +1432,7 @@ public final class ActionModifierReactionHelpers {
         }
         View card = game.getView(sourceId);
         // [ANK 20220805]: Melange must still be in the ash heap to move into play.
-        if (card.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP) {
+        if (!card.isInRegion(Region.ASH_HEAP)) {
             return;
         }
         card.moveTo(Region.IN_PLAY);
@@ -1488,7 +1474,7 @@ public final class ActionModifierReactionHelpers {
         }
         boolean alreadyAttached = subject.attachedViews().stream()
                 .anyMatch(v -> v.isInPlay()
-                        && "102353".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                        && v.hasCardId("102353"));
         if (alreadyAttached) {
             return;
         }
@@ -1515,7 +1501,7 @@ public final class ActionModifierReactionHelpers {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(playerId, "playerId is null");
         game.views()
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> playerId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> v.optionalBoolean(Attributes.SHADOW_SENTINEL_PLAYED, false))
                 .forEach(v -> v.set(Attributes.SHADOW_SENTINEL_PLAYED, (String) null));
     }
@@ -1535,10 +1521,10 @@ public final class ActionModifierReactionHelpers {
         if (game == null || view == null || controllerId == null) {
             return false;
         }
-        if (view.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+        if (!view.isInReadyRegion()
                 || view.isContested()
                 || !view.optionalBoolean(Attributes.LOCKED, false)
-                || !controllerId.equals(view.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !controllerId.equals(view.optionalControllerId().orElse(null))
                 || !isAlly().test(game, view)) {
             return false;
         }
@@ -1647,7 +1633,7 @@ public final class ActionModifierReactionHelpers {
                     PlayerView ctrl = game.view().player(av.controllerId());
                     if (cardId != null && game.hasView(cardId) && ctrl != null) {
                         CardView card = game.getView(cardId, CardView.class);
-                        if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                        if (card.isInRegion(Region.ASH_HEAP)
                                 && ctrl.id().equals(card.optionalId(Attributes.OWNER).orElse(null))) {
                             card.moveTo(Region.HAND);
                             card.set(Attributes.INDEX, ctrl.hand().size());
@@ -1879,10 +1865,10 @@ public final class ActionModifierReactionHelpers {
     }
 
     private static boolean isEligibleEmissaryCanceller(Game game, View v, UUID controllerId, int anarchCap) {
-        return v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+        return v.isInReadyRegion()
                 && !v.isContested()
                 && !v.optionalBoolean(Attributes.LOCKED, false)
-                && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && controllerId.equals(v.optionalControllerId().orElse(null))
                 && isVampire().test(game, v)
                 && hasSect(Sect.CAMARILLA).test(game, v)
                 && v.integerValue(Attributes.CAPACITY, 0).value() > anarchCap;
@@ -1916,7 +1902,7 @@ public final class ActionModifierReactionHelpers {
                             }
                             View actor = action.actingMinion();
                             return actor != null
-                                    && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && actor.isInReadyRegion()
                                     && !actor.isContested()
                                     && actor.optionalInteger(Attributes.BLOOD, 0) >= 1;
                         }))
@@ -1954,8 +1940,8 @@ public final class ActionModifierReactionHelpers {
                 && game.view().optionalId(Attributes.QUEUED_COMBAT_DEFENDING).isPresent()) {
             return false;
         }
-        View first = game.hasView(actingMinionId) ? game.getView(actingMinionId) : null;
-        View second = game.hasView(defendingMinionId) ? game.getView(defendingMinionId) : null;
+        View first = game.optionalView(actingMinionId).orElse(null);
+        View second = game.optionalView(defendingMinionId).orElse(null);
         if (first == null || second == null) {
             return false;
         }
@@ -1970,11 +1956,11 @@ public final class ActionModifierReactionHelpers {
         if (!hasClan(Clan.GANGREL_ANTITRIBU).test(game, gangrelCombatant)) {
             return false;
         }
-        if (opposing.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+        if (!opposing.isInReadyRegion()
                 || opposing.isContested()) {
             return false;
         }
-        UUID ctrlId = gangrelCombatant.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID ctrlId = gangrelCombatant.optionalControllerId().orElse(null);
         if (ctrlId == null) {
             return false;
         }
@@ -1983,7 +1969,7 @@ public final class ActionModifierReactionHelpers {
             return false;
         }
         CardView cardInHand = ctrl.hand().stream()
-                .filter(c -> "100756".equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(c -> c.hasCardId("100756"))
                 .findFirst()
                 .orElse(null);
         if (cardInHand == null) {
@@ -2006,10 +1992,10 @@ public final class ActionModifierReactionHelpers {
     private static boolean isEligibleFollowTheAlphaMinion(
             Game game, View v, UUID controllerId, UUID originalGangrelId) {
         return !v.id().equals(originalGangrelId)
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && v.isInReadyRegion()
                 && !v.isContested()
                 && !v.optionalBoolean(Attributes.LOCKED, false)
-                && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && controllerId.equals(v.optionalControllerId().orElse(null))
                 && hasClan(Clan.GANGREL_ANTITRIBU).test(game, v);
     }
 
@@ -2061,7 +2047,7 @@ public final class ActionModifierReactionHelpers {
                         PlayerView ctrl = game.view().player(av.controllerId());
                         if (cardId != null && game.hasView(cardId)) {
                             CardView card = game.getView(cardId, CardView.class);
-                            if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND) {
+                            if (card.isInRegion(Region.HAND)) {
                                 card.moveTo(Region.ASH_HEAP);
                                 if (ctrl != null) {
                                     card.set(Attributes.INDEX, ctrl.ashHeap().size());

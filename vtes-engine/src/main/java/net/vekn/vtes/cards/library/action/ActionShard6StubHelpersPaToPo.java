@@ -1197,7 +1197,7 @@ public final class ActionShard6StubHelpersPaToPo {
                         .assignable(allOf(isVampire(), hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
-                                ActionCardHelpers.existsActorScopedView_Wave16(matchingSlaveGargoyle)))
+                                ActionCardHelpers.existsActorScopedAnyView(matchingSlaveGargoyle)))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 

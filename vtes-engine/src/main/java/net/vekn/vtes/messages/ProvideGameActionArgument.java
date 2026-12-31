@@ -13,9 +13,7 @@ import java.util.UUID;
  * an active or pending game action.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class ProvideGameActionArgument implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class ProvideGameActionArgument extends AbstractInboundGameMessage {
     private final UUID gameActionId;
     private final String argumentName;
     private final String value;
@@ -29,8 +27,7 @@ public class ProvideGameActionArgument implements InboundGameMessage {
             @JsonProperty("argumentName") String argumentName,
             @JsonProperty("value") String value,
             @JsonProperty("argumentValue") ArgumentValue argumentValue) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.gameActionId = gameActionId;
         this.argumentName = Objects.requireNonNull(argumentName, "ArgumentName is null");
         this.argumentValue = argumentValue;
@@ -45,18 +42,6 @@ public class ProvideGameActionArgument implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

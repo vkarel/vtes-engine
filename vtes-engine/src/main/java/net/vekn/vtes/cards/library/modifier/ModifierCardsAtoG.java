@@ -135,10 +135,7 @@ public final class ModifierCardsAtoG {
                 .bloodCost(2)
                 .combatEffect(CombatEffectDefinition.builder("100036:maneuver")
                         .duration(CombatEffectDuration.ROUND)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Alacrity"))
@@ -188,7 +185,7 @@ public final class ModifierCardsAtoG {
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        .filter(v -> v.isInReadyRegion()
                                                 && !v.isContested()
                                                 && (isAlly().test(av.game(), v)
                                                 || (isVampire().test(av.game(), v)
@@ -255,12 +252,12 @@ public final class ModifierCardsAtoG {
                                         return;
                                     }
                                     View card = game.getView(sourceId);
-                                    if (card.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP) {
+                                    if (!card.isInRegion(Region.ASH_HEAP)) {
                                         return;
                                     }
                                     boolean alreadyHas = actor.attachedViews().stream()
                                             .anyMatch(att -> att.isInPlay()
-                                                    && "100112".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                                                    && att.hasCardId("100112"));
                                     if (alreadyHas) {
                                         return;
                                     }
@@ -279,7 +276,7 @@ public final class ModifierCardsAtoG {
                                 hasActivePoliticalReferendum(),
                                 (game, subject) -> game != null && subject != null
                                         && subject.attachedViews().stream().noneMatch(att -> att.isInPlay()
-                                        && "100112".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        && att.hasCardId("100112"))
                                         && game.view().currentReferendum()
                                         .filter(ref -> !ref.optionalBoolean(Attributes.AUTO_PASSED, false))
                                         .filter(ref -> ref.state() == ReferendumState.PRE_POLLING
@@ -975,10 +972,7 @@ public final class ModifierCardsAtoG {
                         .combat(CombatEffectDefinition.builder("100524:inf")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.PRESS)
-                                .pressGrant(PressGrant.builder("press")
-                                        .direction(PressDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build()))
+                                .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                         .assignable(vampireWith("dem")))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -1298,20 +1292,20 @@ public final class ModifierCardsAtoG {
                                                 && ref.castVotes().isEmpty()
                                                 && ref.castBallots().isEmpty()))
                                         .isPresent()
-                                        && game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && game.views().anyMatch(v -> v.isInReadyRegion()
                                         && !v.isContested()
                                         && !v.optionalBoolean(Attributes.LOCKED, false)
-                                        && subject.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && subject.controllerId().equals(v.optionalControllerId().orElse(null))
                                         && hasSect(Sect.ANARCH).test(game, v))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready unlocked Anarch you control to lock for +3 votes")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        .filter(v -> v.isInReadyRegion()
                                                 && !v.isContested()
                                                 && !v.optionalBoolean(Attributes.LOCKED, false)
-                                                && av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                && av.controllerId().equals(v.optionalControllerId().orElse(null))
                                                 && hasSect(Sect.ANARCH).test(av.game(), v))
                                         .map(View::id)
                                         .toList())
@@ -1594,7 +1588,7 @@ public final class ModifierCardsAtoG {
                                 .onSuccess((game, action, effect) -> {
                                     View actor = action.actingMinion();
                                     if (actor != null
-                                            && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && actor.isInReadyRegion()
                                             && !actor.isContested()
                                             && actor.optionalInteger(Attributes.BLOOD, 0) >= 1
                                             && actor.optionalBoolean(Attributes.LOCKED, false)) {
@@ -1731,10 +1725,7 @@ public final class ModifierCardsAtoG {
                 .disciplines("pro")
                 .combatEffect(CombatEffectDefinition.builder("102223:combat")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .equipmentForbidden(true))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -1805,10 +1796,7 @@ public final class ModifierCardsAtoG {
                         .combat(CombatEffectDefinition.builder("100773:sup")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.DETERMINE_RANGE)
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build()))
+                                .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                         .assignable(vampireWithSuperior("ser"))
                         .usable(canPayBlood(1))));
 
@@ -1878,7 +1866,7 @@ public final class ModifierCardsAtoG {
                                             : null;
                                     if (ally == null || ghouledCard == null
                                             || (allyRegion != Region.READY && allyRegion != Region.UNCONTROLLED)
-                                            || ghouledCard.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP) {
+                                            || !ghouledCard.isInRegion(Region.ASH_HEAP)) {
                                         return;
                                     }
                                     ghouledCard.set(Attributes.CONTROLLER, ally.controllerId());
@@ -2001,12 +1989,12 @@ public final class ModifierCardsAtoG {
                                 .resolutionEffect(new net.vekn.vtes.effects.definitions.ActionResolutionEffect(
                                         net.vekn.vtes.enums.ActionResolutionTiming.ALWAYS,
                                         (game, action, effect) -> effect.subject()
-                                                .filter(vamp -> vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                .filter(vamp -> vamp.isInReadyRegion()
                                                         && !vamp.isContested()
                                                         && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                                 .ifPresent(vamp -> {
                                                     View ally = action.actingMinion();
-                                                    if (ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                                    if (ally.isInReadyRegion()
                                                             && !ally.isContested()
                                                             && ally.optionalBoolean(Attributes.LOCKED, false)) {
                                                         StandardGameActions.openFollowUpPrompt(
@@ -2758,7 +2746,7 @@ public final class ModifierCardsAtoG {
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
                                 .onAttach((game, action, eff) -> eff.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> LibraryCardSupport.findView_ReactionWave18(game, tid))
+                                        .flatMap(tid -> LibraryCardSupport.findView(game, tid))
                                         .ifPresent(m -> m.set(Attributes.LOCKED, false))))
                         .assignable(allOf(vampireWith("qui"), hasSect(Sect.ANARCH)))
                         .usable(StandardGameActions.handProviderUsable())
@@ -2780,7 +2768,7 @@ public final class ModifierCardsAtoG {
                         .modifier(ActionEffectDefinition.modifier()
                                 .usablePostAction()
                                 .onAttach((game, action, eff) -> eff.optionalId(Attributes.SOURCE_CARD)
-                                        .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                        .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                         .ifPresent(card -> {
                                             PlayerView ctrl = game.view().player(action.actingPlayerId());
                                             card.moveTo(Region.IN_PLAY);
@@ -2818,7 +2806,7 @@ public final class ModifierCardsAtoG {
                                         .toList())
                                 .build())
                         .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
-                                .flatMap(tid -> LibraryCardSupport.findView_ReactionWave18(game, tid))
+                                .flatMap(tid -> LibraryCardSupport.findView(game, tid))
                                 .ifPresent(vamp -> {
                                     StandardGameActions.payPool(game, game.view().player(av.controllerId()), 1);
                                     vamp.set(Attributes.LOCKED, false);
@@ -2842,7 +2830,7 @@ public final class ModifierCardsAtoG {
                         return;
                     }
                     View m = action.actingMinion();
-                    if (m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                    if (m.isInReadyRegion()) {
                         game.queue().push(Events.changeMinionRegion(
                                 m.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));
                     }
@@ -2858,7 +2846,7 @@ public final class ModifierCardsAtoG {
                         return;
                     }
                     View m = action.actingMinion();
-                    if (m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                    if (m.isInReadyRegion()) {
                         game.queue().push(Events.changeMinionRegion(
                                 m.id(), Region.TORPOR, RegionChangeCause.CARD_EFFECT));
                     }
@@ -2965,7 +2953,7 @@ public final class ModifierCardsAtoG {
                                         .map(blocker.id()::equals)
                                         .orElse(false))
                                 .onAttach((game, action, eff) -> eff.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> LibraryCardSupport.findView_ReactionWave18(game, tid))
+                                        .flatMap(tid -> LibraryCardSupport.findView(game, tid))
                                         .ifPresent(v -> TimedMinionRestrictions.apply(
                                                 v, MinionRestriction.CANNOT_PLAY_REACTION_CARDS,
                                                 EffectDuration.END_OF_ACTION, action.actingPlayerId(), id))))
@@ -3311,8 +3299,8 @@ public final class ModifierCardsAtoG {
                                     UUID ctrlId = actor.controllerId();
                                     List<View> readyDaughters = game.views()
                                             .filter(v -> v.isInPlay() && !v.isAnyContested())
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                                            .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                            .filter(v -> v.isInReadyRegion())
+                                            .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                                             .filter(v -> isVampire().test(game, v)
                                                     && hasClan(Clan.DAUGHTER_OF_CACOPHONY).test(game, v))
                                             .toList();
@@ -3452,10 +3440,7 @@ public final class ModifierCardsAtoG {
                         .combat(CombatEffectDefinition.builder(id + ":obt_man")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.DETERMINE_RANGE)
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
+                                .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                                 .build())
                         .assignable(vampireWith("obt"))
                         .usable(isReady()))
@@ -3463,10 +3448,7 @@ public final class ModifierCardsAtoG {
                         .combat(CombatEffectDefinition.builder(id + ":myt_man")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.DETERMINE_RANGE)
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
+                                .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                                 .build())
                         .assignable(vampireWith("myt"))
                         .usable(isReady()))
@@ -3723,7 +3705,7 @@ public final class ModifierCardsAtoG {
                         .modifier(ActionEffectDefinition.modifier()
                                 .onSuccess((game, action, eff) -> {
                                     View actor = action.actingMinion();
-                                    if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                    if (actor.isInReadyRegion()) {
                                         actor.set(Attributes.LOCKED, false);
                                     }
                                 }))

@@ -129,9 +129,7 @@ final class ActionShard9StubHelpers {
                         .subjectScope(TriggerSubjectScope.ATTACHED_HOST_CONTROLLER)
                         .matchSubject(true)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay()
-                                        && !src.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, src))
+                                .filter(src -> src.isActiveInPlay())
                                 .ifPresent(src -> {
                                     View host = src.attachedTo().orElse(null);
                                     if (host == null || !host.isInPlay()) {
@@ -339,9 +337,7 @@ final class ActionShard9StubHelpers {
                                 }))
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && provider.controllerId().equals(subject.controllerId())
                                 && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1)
                         .evaluate((game, av) -> av.provider().ifPresent(card -> av.subject()
@@ -417,8 +413,8 @@ final class ActionShard9StubHelpers {
                                     }
                                     View chosen = game.getView(chosenId);
                                     View src = game.getView(srcId);
-                                    if (chosen.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED
-                                            || src.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED
+                                    if (!chosen.isInRegion(Region.UNCONTROLLED)
+                                            || !src.isInRegion(Region.UNCONTROLLED)
                                             || !action.actingPlayerId().equals(chosen.controllerId())) {
                                         return;
                                     }
@@ -439,8 +435,7 @@ final class ActionShard9StubHelpers {
                                 .candidates(av -> {
                                     UUID chosenId = av.optionalId(Attributes.TARGET_CARD).orElse(null);
                                     return av.game().views()
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.UNCONTROLLED
+                                            .filter(v -> v.isInRegion(Region.UNCONTROLLED)
                                                     && v.optionalCard().map(Card::isCrypt).orElse(false)
                                                     && v.optionalInteger(Attributes.BLOOD, 0) >= 1
                                                     && (chosenId == null || !chosenId.equals(v.id())))
@@ -463,8 +458,7 @@ final class ActionShard9StubHelpers {
                                     action.optionalId(Attributes.TARGET_CARD)
                                             .filter(game::hasView)
                                             .map(game::getView)
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.UNCONTROLLED
+                                            .filter(v -> v.isInRegion(Region.UNCONTROLLED)
                                                     && action.actingPlayerId().equals(v.controllerId()))
                                             .ifPresent(chosen -> {
                                                 chosen.set(Attributes.BLOOD,
@@ -490,8 +484,7 @@ final class ActionShard9StubHelpers {
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
                                         .filter(game::hasView)
                                         .map(game::getView)
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                == Region.UNCONTROLLED
+                                        .filter(v -> v.isInRegion(Region.UNCONTROLLED)
                                                 && action.actingPlayerId().equals(v.controllerId()))
                                         .ifPresent(chosen -> {
                                             int newBlood = chosen.optionalInteger(Attributes.BLOOD, 0) + 1;
@@ -531,7 +524,7 @@ final class ActionShard9StubHelpers {
             return List.of();
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                .filter(v -> v.isInRegion(Region.UNCONTROLLED)
                         && controllerId.equals(v.controllerId())
                         && v.optionalCard().map(Card::isVampire).orElse(false))
                 .toList();
@@ -546,7 +539,7 @@ final class ActionShard9StubHelpers {
             return false;
         }
         return own.stream().anyMatch(chosen -> game.views().anyMatch(src ->
-                src.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                src.isInRegion(Region.UNCONTROLLED)
                         && src.optionalCard().map(Card::isCrypt).orElse(false)
                         && src.optionalInteger(Attributes.BLOOD, 0) >= 1
                         && !src.id().equals(chosen.id())));
@@ -597,9 +590,7 @@ final class ActionShard9StubHelpers {
                             if (game == null || provider == null || !(subject instanceof PlayerView player)) {
                                 return false;
                             }
-                            if (!provider.isInPlay()
-                                    || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (!provider.isActiveInPlay()
                                     || !player.id().equals(provider.controllerId())) {
                                 return false;
                             }
@@ -818,7 +809,7 @@ final class ActionShard9StubHelpers {
 
     private static List<View> uncontrolledBloodBrothers(Game game, UUID controllerId) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                .filter(v -> v.isInRegion(Region.UNCONTROLLED)
                         && controllerId.equals(v.controllerId())
                         && v.optionalCard().map(Card::isVampire).orElse(false)
                         && v.optionalCard()
@@ -972,7 +963,7 @@ final class ActionShard9StubHelpers {
                             av.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
-                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                                    .filter(c -> c.isInRegion(Region.HAND))
                                     .ifPresent(card -> {
                                         PlayerView owner = game.view().player(card.controllerId());
                                         String cardName = card.optionalCard().map(Card::name).orElse("card");
@@ -1139,9 +1130,7 @@ final class ActionShard9StubHelpers {
                             if (game == null || provider == null || !(subject instanceof PlayerView player)) {
                                 return false;
                             }
-                            if (!provider.isInPlay()
-                                    || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (!provider.isActiveInPlay()
                                     || provider.optionalBoolean(Attributes.LOCKED, false)
                                     || !player.id().equals(provider.controllerId())) {
                                 return false;
@@ -1187,7 +1176,7 @@ final class ActionShard9StubHelpers {
                                     continue;
                                 }
                                 View target = game.getView(cid);
-                                if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                if (target.isInRegion(Region.ASH_HEAP)
                                         && prey.id().equals(target.controllerId())
                                         && target.optionalCard()
                                         .map(c -> chosenName.equalsIgnoreCase(c.name()))
@@ -1341,7 +1330,7 @@ final class ActionShard9StubHelpers {
     }
 
     private static boolean isAshHeapMinionOrRetainer(View v) {
-        if (v == null || v.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP) {
+        if (v == null || !v.isInRegion(Region.ASH_HEAP)) {
             return false;
         }
         return v.optionalCard()
@@ -1376,12 +1365,12 @@ final class ActionShard9StubHelpers {
                 && !isInfernal().test(actor.game(), v)
                 && ActionCardHelpers.capacityOf(v) < ActionCardHelpers.capacityOf(actor);
         BiPredicate<Game, View> torporNonInfernalVampire = (game, v) -> v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                && v.isInTorpor()
                 && !v.isAnyContested()
                 && isVampire().test(game, v)
                 && !isInfernal().test(game, v);
         BiPredicate<Game, View> torporAnyVampire = (game, v) -> v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                && v.isInTorpor()
                 && !v.isAnyContested()
                 && isVampire().test(game, v);
 
@@ -1534,7 +1523,7 @@ final class ActionShard9StubHelpers {
                             if (game == null || provider == null || !(subject instanceof PlayerView player)) {
                                 return false;
                             }
-                            if (provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED
+                            if (!provider.isInRegion(Region.UNCONTROLLED)
                                     || !player.id().equals(provider.controllerId())
                                     || provider.optionalInteger(Attributes.COUNTERS, 0) <= 0
                                     || provider.isUsedThisTurn()) {
@@ -1614,10 +1603,7 @@ final class ActionShard9StubHelpers {
                 .attributeEffect(Attributes.CANNOT_HAVE_RETAINERS, "true")
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1719,9 +1705,7 @@ final class ActionShard9StubHelpers {
                         .subjectScope(TriggerSubjectScope.ATTACHED_HOST)
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(src -> src.isInPlay()
-                                        && !src.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, src))
+                                .filter(src -> src.isActiveInPlay())
                                 .ifPresent(src -> {
                                     View host = src.attachedTo().orElse(null);
                                     if (host == null || !isReady().test(game, host)

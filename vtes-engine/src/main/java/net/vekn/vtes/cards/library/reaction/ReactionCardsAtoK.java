@@ -189,7 +189,7 @@ public final class ReactionCardsAtoK {
                                         .ifPresent(ref -> {
                                             ref.set("delayingTacticsCancel", true);
                                             ref.cancel(effect.subject()
-                                                    .flatMap(s -> s.optionalId(Attributes.CONTROLLER))
+                                                    .flatMap(s -> s.optionalControllerId())
                                                     .orElse(null));
                                         })))
                         .assignable(isVampire())
@@ -520,10 +520,7 @@ public final class ReactionCardsAtoK {
                 .combatEffect(CombatEffectDefinition.builder("100863:maneuver")
                         .duration(CombatEffectDuration.UNTIL_USED)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, effect) -> effect.subject()
@@ -558,10 +555,7 @@ public final class ReactionCardsAtoK {
                 .combatEffect(CombatEffectDefinition.builder("100995:maneuver")
                         .duration(CombatEffectDuration.UNTIL_USED)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Instinctive Reaction"))
@@ -659,9 +653,9 @@ public final class ReactionCardsAtoK {
 
     private static List<View> ashHeapActionModifiers(Game game, UUID playerId) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                .filter(v -> v.isInRegion(Region.ASH_HEAP))
                 .filter(v -> playerId.equals(v.optionalId(Attributes.OWNER)
-                        .or(() -> v.optionalId(Attributes.CONTROLLER)).orElse(null)))
+                        .or(() -> v.optionalControllerId()).orElse(null)))
                 .filter(v -> v.optionalCard()
                         .map(c -> c.get(Card.TYPE))
                         .map(t -> t != null && t.contains("Action Modifier"))
@@ -757,7 +751,7 @@ public final class ReactionCardsAtoK {
                                 .onAttach((game, action, eff) -> {
                                     View actor = action.actingMinion();
                                     eff.optionalId(Attributes.SOURCE_CARD)
-                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                             .ifPresent(card -> {
                                                 card.moveTo(Region.IN_PLAY);
                                                 card.set(Attributes.CONTROLLER, eff.effectPlayerId().orElse(eff.controllerId()));
@@ -894,7 +888,7 @@ public final class ReactionCardsAtoK {
                         .reaction(ActionEffectDefinition.reaction()
                                 .onlyWhenBlocked()
                                 .onAttach((game, action, eff) -> {
-                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
+                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView(game, sid))
                                             .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     View actor = action.actingMinion();
                                     LibraryCardSupport.applyUnpreventableDamage(game, actor, 1);
@@ -924,24 +918,7 @@ public final class ReactionCardsAtoK {
                         .directed(true)
                         .resolveAction((game, action) -> action.optionalId(Attributes.SOURCE_CARD)
                                 .or(() -> action.optionalId(Attributes.PROVIDER))
-                                .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
-                                .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
-                .assignable(actorFilter)
-                .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
-                .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay() && !provider.isContested() && subject != null);
-    }
-
-    private static GameActionDefinitionBuilder burnPermanentDirectedAction_Wave24(
-            String actionId, String actionName, BiPredicate<Game, View> actorFilter, int baseStealth) {
-        return GameActionDefinitionBuilder.create(actionId)
-                .name(actionName)
-                .action(ActionDefinition.builder()
-                        .baseStealth(baseStealth)
-                        .directed(true)
-                        .resolveAction((game, action) -> action.optionalId(Attributes.PROVIDER)
-                                .or(() -> action.optionalId(Attributes.SOURCE_CARD))
-                                .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                 .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
                 .assignable(actorFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
@@ -1046,7 +1023,7 @@ public final class ReactionCardsAtoK {
                         .reaction(ActionEffectDefinition.reaction()
                                 .asActionIsAnnounced()
                                 .onAttach((game, action, eff) -> {
-                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
+                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView(game, sid))
                                             .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     View actor = action.actingMinion();
                                     List<View> vehicles = actor == null ? List.of() : actor.attachedViews().stream()
@@ -1133,7 +1110,7 @@ public final class ReactionCardsAtoK {
                                     if (action.targetMinionId().isEmpty()) {
                                         View card = action.optionalId(Attributes.PROVIDER)
                                                 .or(() -> action.optionalId(Attributes.SOURCE_CARD))
-                                                .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                                .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                                 .orElse(null);
                                         UUID hostId = card != null ? card.optionalId(Attributes.ATTACHED_TO).orElse(null) : null;
                                         if (hostId != null) {
@@ -1152,11 +1129,11 @@ public final class ReactionCardsAtoK {
                                 && !provider.isContested()
                                 && subject != null
                                 && provider.optionalId(Attributes.ATTACHED_TO)
-                                .flatMap(hid -> LibraryCardSupport.findView_ReactionWave18(game, hid))
+                                .flatMap(hid -> LibraryCardSupport.findView(game, hid))
                                 .map(host -> isReady().test(game, host)
                                         && !host.controllerId().equals(subject.controllerId()))
                                 .orElse(false)))
-                .providedGameAction(burnPermanentDirectedAction_Wave24(
+                .providedGameAction(burnPermanentDirectedAction(
                         id + ":burn", "Burn Cardinal Sin: Failure of Mission", vampireOfSect(Sect.SABBAT), 0));
     }
 
@@ -1183,7 +1160,7 @@ public final class ReactionCardsAtoK {
                                         .filter(c -> c.step() == CombatStep.END_OF_COMBAT
                                                 && c.isCombatant(subject.id())
                                                 && c.isCombatantReadyAndStaying(subject.id()))
-                                        .flatMap(c -> LibraryCardSupport.findView_ReactionWave18(game, c.opposingMinionId(subject.id()))
+                                        .flatMap(c -> LibraryCardSupport.findView(game, c.opposingMinionId(subject.id()))
                                                 .filter(opp -> c.isCombatantReadyAndStaying(opp.id())))
                                         .map(opp -> isReady().test(game, opp)
                                                 && vampireOfSect(Sect.SABBAT).test(game, opp)
@@ -1191,7 +1168,7 @@ public final class ReactionCardsAtoK {
                                         .orElse(false)))
                         .evaluate((game, av) -> av.subject().ifPresent(subj ->
                                 game.view().currentCombat()
-                                        .flatMap(c -> LibraryCardSupport.findView_ReactionWave18(game, c.opposingMinionId(subj.id())))
+                                        .flatMap(c -> LibraryCardSupport.findView(game, c.opposingMinionId(subj.id())))
                                         .ifPresent(opp -> ReactionCardHelpers.sendToTorpor(game, opp)))));
     }
 
@@ -1389,7 +1366,7 @@ public final class ReactionCardsAtoK {
                                 .onBlockedBeforeCombat((game, action, eff) -> {
                                     if (eff.subjectId().equals(action.blockingMinionId())) {
                                         eff.optionalId(Attributes.SOURCE_CARD)
-                                                .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                                .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                                 .filter(card -> card.region() == Region.ASH_HEAP)
                                                 .ifPresent(card -> {
                                                     card.moveTo(Region.IN_PLAY);
@@ -1509,7 +1486,7 @@ public final class ReactionCardsAtoK {
                             GameActionView parent = av.parent();
                             if (parent != null) {
                                 String cardId = parent.provider()
-                                        .flatMap(v -> v.optionalString(Attributes.CARD_ID))
+                                        .flatMap(v -> v.optionalCardId())
                                         .or(() -> parent.definition().cardId())
                                         .orElse(null);
                                 parent.subject().ifPresent(actor -> {
@@ -1622,7 +1599,7 @@ public final class ReactionCardsAtoK {
         BiPredicate<Game, View> notTargetingJohann = (game, subject) -> game.view().currentAction()
                 .map(ActionView::actingMinion)
                 .map(actor -> actor.isContested()
-                        || !"200712".equals(actor.optionalString(Attributes.CARD_ID).orElse(null)))
+                        || !actor.hasCardId("200712"))
                 .orElse(true);
         return ReactionCardHelpers.reactionCard(id, "Ecstasy", "ser", 0)
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1689,7 +1666,7 @@ public final class ReactionCardsAtoK {
                             || !isVampire().test(ctx.game(), ctx.payingMinion())) {
                         return CostModifier.CostDelta.ZERO;
                     }
-                    UUID controllerId = ctx.payingMinion().optionalId(Attributes.CONTROLLER).orElse(null);
+                    UUID controllerId = ctx.payingMinion().optionalControllerId().orElse(null);
                     if (controllerId == null) {
                         return CostModifier.CostDelta.ZERO;
                     }
@@ -1699,8 +1676,8 @@ public final class ReactionCardsAtoK {
                     }
                     boolean matches = ctx.game().views()
                             .filter(v -> v.isInPlay() && !v.isContested())
-                            .filter(v -> id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                            .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            .filter(v -> id.equals(v.optionalCardId().orElse(null)))
+                            .filter(v -> controllerId.equals(v.optionalControllerId().orElse(null)))
                             .anyMatch(hold -> hold.attachedViews().stream()
                                     .anyMatch(att -> att.optionalCard()
                                             .map(Card::name)
@@ -1794,9 +1771,9 @@ public final class ReactionCardsAtoK {
         }
         game.views()
                 .filter(v -> !v.id().equals(reacting.id()))
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> net.vekn.vtes.effects.ActionModifier.sameBloodBrotherCircleForSanguinus(reacting, v))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
@@ -1869,7 +1846,7 @@ public final class ReactionCardsAtoK {
                                     View actor = action.actingMinion();
                                     LibraryCardSupport.attachEffectCardTo(game, eff, actor, actor.controllerId());
                                     eff.optionalId(Attributes.SOURCE_CARD)
-                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                             .ifPresent(c -> c.set(Attributes.OPTION, "INF"));
                                 }))
                         .usableByLockedMinion()
@@ -1881,7 +1858,7 @@ public final class ReactionCardsAtoK {
                                 .onAttach((game, action, eff) -> {
                                     UUID targetCtrl = action.actingPlayerId();
                                     eff.optionalId(Attributes.SOURCE_CARD)
-                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                             .ifPresent(card -> {
                                                 card.moveTo(Region.IN_PLAY);
                                                 card.set(Attributes.CONTROLLER, targetCtrl);
@@ -1910,7 +1887,7 @@ public final class ReactionCardsAtoK {
                                 return subject.id().equals(provider.controllerId());
                             }
                             return provider.optionalId(Attributes.ATTACHED_TO)
-                                    .flatMap(hid -> LibraryCardSupport.findView_ReactionWave18(game, hid))
+                                    .flatMap(hid -> LibraryCardSupport.findView(game, hid))
                                     .map(host -> host.isInPlay()
                                             && subject.id().equals(host.controllerId())
                                             && host.optionalBoolean(Attributes.UNLOCKED_NORMALLY_THIS_TURN, false))
@@ -1923,7 +1900,7 @@ public final class ReactionCardsAtoK {
                                 ReactionCardHelpers.burnPool(game, game.view().player(provider.controllerId()), 1);
                             } else {
                                 provider.optionalId(Attributes.ATTACHED_TO)
-                                        .flatMap(hid -> LibraryCardSupport.findView_ReactionWave18(game, hid))
+                                        .flatMap(hid -> LibraryCardSupport.findView(game, hid))
                                         .ifPresent(host -> {
                                             if (isVampire().test(game, host)
                                                     && host.optionalInteger(Attributes.BLOOD, 0) >= 1) {
@@ -1949,7 +1926,7 @@ public final class ReactionCardsAtoK {
                             game.view().set(Attributes.EDGE_HOLDER, (UUID) null);
                             List<View> toBurn = game.views()
                                     .filter(v -> v.isInPlay()
-                                            && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                            && id.equals(v.optionalCardId().orElse(null))
                                             && ctrlId.equals(effectiveExtortionController(game, v)))
                                     .toList();
                             for (View ext : toBurn) {
@@ -1963,7 +1940,7 @@ public final class ReactionCardsAtoK {
             return provider.controllerId();
         }
         return provider.optionalId(Attributes.ATTACHED_TO)
-                .flatMap(hid -> LibraryCardSupport.findView_ReactionWave18(game, hid))
+                .flatMap(hid -> LibraryCardSupport.findView(game, hid))
                 .map(View::controllerId)
                 .orElse(provider.controllerId());
     }
@@ -1986,10 +1963,7 @@ public final class ReactionCardsAtoK {
                 .combatEffect(CombatEffectDefinition.builder(manId)
                         .duration(CombatEffectDuration.ROUND)
                         .usableSteps(CombatStep.BEFORE_RANGE)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .trigger(TriggerDefinitionBuilder.create()
                         .id(id + ":discard_burn")
                         .name("Eyes of the Beast: Burn in Discard Phase")
@@ -2055,14 +2029,8 @@ public final class ReactionCardsAtoK {
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver_or_press")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())
-                        .pressGrant(PressGrant.builder("press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))
+                        .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Eyes of the Night"))
@@ -2100,7 +2068,7 @@ public final class ReactionCardsAtoK {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
-                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
+                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView(game, sid))
                                             .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     action.failFromEffect();
                                 }))
@@ -2111,7 +2079,7 @@ public final class ReactionCardsAtoK {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
-                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
+                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView(game, sid))
                                             .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     action.actingMinion().set(Attributes.SKIP_NEXT_UNLOCK, true);
                                     action.failFromEffect();
@@ -2174,10 +2142,7 @@ public final class ReactionCardsAtoK {
                 .combatEffect(CombatEffectDefinition.builder(id + ":press")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(1)
-                        .pressGrant(PressGrant.builder("press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction())
@@ -2211,7 +2176,7 @@ public final class ReactionCardsAtoK {
                         .reaction(ActionEffectDefinition.reaction()
                                 .wakesSubject()
                                 .onAttach((game, action, eff) -> eff.subjectId()
-                                        .flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
+                                        .flatMap(sid -> LibraryCardSupport.findView(game, sid))
                                         .ifPresent(s -> s.markUsedThisTurn("fillip:" + id))))
                         .assignable(isVampire())
                         .usable(allOf(isReady(),
@@ -2269,10 +2234,10 @@ public final class ReactionCardsAtoK {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
-                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
+                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView(game, sid))
                                             .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     View sourceCard = eff.optionalId(Attributes.SOURCE_CARD)
-                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                             .orElse(null);
                                     ReactionShard1StubHelpers.applyPreventableEnvironmentalDamage(
                                             game, sourceCard, action.actingMinion(), 1);
@@ -2333,14 +2298,8 @@ public final class ReactionCardsAtoK {
                 .combatEffect(CombatEffectDefinition.builder(id + ":man_or_press")
                         .duration(CombatEffectDuration.UNTIL_USED)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
-                        .pressGrant(PressGrant.builder("press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
+                        .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2655,10 +2614,7 @@ public final class ReactionCardsAtoK {
                 .disciplines("aus cel for")
                 .combatEffect(CombatEffectDefinition.builder(manId)
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2790,7 +2746,7 @@ public final class ReactionCardsAtoK {
                                             eff.effectPlayerId().orElse(eff.controllerId()),
                                             action.effectiveTargetPlayerId().orElse(null));
                                     if (!targetedAtUs) {
-                                        eff.subjectId().flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
+                                        eff.subjectId().flatMap(sid -> LibraryCardSupport.findView(game, sid))
                                                 .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     }
                                 }))
@@ -2905,7 +2861,7 @@ public final class ReactionCardsAtoK {
                         .strikeDefinition(StrikeDefinition.builder(id + ":sce_s", StrikeKind.COMBAT_ENDS)
                                 .allowedRanges(LibraryCardSupport.BOTH_RANGES)
                                 .resolver((game, combat, striker, source, declared, opposing) -> {
-                                    View opponent = LibraryCardSupport.findView_ReactionWave18(
+                                    View opponent = LibraryCardSupport.findView(
                                             game, combat.opposingMinionId(striker.id())).orElse(null);
                                     if (opponent != null && (isAlly().test(game, opponent)
                                             || LibraryCardSupport.isYoungerVampire(game, opponent, striker))) {
@@ -3004,7 +2960,7 @@ public final class ReactionCardsAtoK {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, eff) -> {
-                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView_ReactionWave18(game, sid))
+                                    eff.subjectId().flatMap(sid -> LibraryCardSupport.findView(game, sid))
                                             .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     UUID aid = action.actingMinionId();
                                     if (aid != null) {
@@ -3031,7 +2987,7 @@ public final class ReactionCardsAtoK {
         // Must be an Action card played from hand (in Region.AS_IS_PLAYED), not cardless/in-play actions.
         boolean isActionCardFromHand = parent.provider()
                 .filter(p -> p.type() == EntityType.CARD
-                        && p.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED)
+                        && p.isInRegion(Region.AS_IS_PLAYED))
                 .flatMap(View::optionalCard)
                 .map(c -> {
                     String type = c.get(Card.TYPE);
@@ -3054,7 +3010,7 @@ public final class ReactionCardsAtoK {
             return false;
         }
         PlayerView ctrl = game.view().player(imbued.controllerId());
-        UUID actorCtrl = actor.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID actorCtrl = actor.optionalControllerId().orElse(null);
         if (actorCtrl == null) {
             return false;
         }
@@ -3244,7 +3200,7 @@ public final class ReactionCardsAtoK {
         }
         int myCap = reacting.integerValue(Attributes.CAPACITY, 0).value();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
                 .filter(v -> isVampire().test(game, v))
                 .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() <= myCap)
@@ -3378,8 +3334,8 @@ public final class ReactionCardsAtoK {
         }
         UUID ctrlId = hold.controllerId();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> v.isInRegion(Region.HAND))
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> v.optionalCard()
                         .map(Card::name)
                         .map(targetName::equalsIgnoreCase)
@@ -3408,8 +3364,8 @@ public final class ReactionCardsAtoK {
     private static boolean playerHasInPlayCard(Game game, UUID playerId, String cardId) {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isContested())
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .anyMatch(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                .filter(v -> playerId.equals(v.optionalControllerId().orElse(null)))
+                .anyMatch(v -> cardId.equals(v.optionalCardId().orElse(null)));
     }
 
     /**

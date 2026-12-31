@@ -4,45 +4,18 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 import net.vekn.vtes.client.*;
 import net.vekn.vtes.messages.*;
 import net.vekn.vtes.model.Entity;
-import net.vekn.vtes.protocol.*;
 
 /**
- * Registers Jackson-bound {@code vtes-protocol}, {@code vtes-backend}, and {@code vtes-engine}
- * model, message, and client-projection types for GraalVM native-image reflection.
+ * Registers Jackson-bound {@code vtes-backend} and {@code vtes-engine} model, message, and
+ * client-projection types for GraalVM native-image reflection. Shared {@code vtes-protocol}
+ * records are registered centrally by {@link net.vekn.vtes.service.ProtocolReflectionConfig}.
  */
 @RegisterForReflection(targets = {
-        BackendInstanceRegistration.class,
-        FrontendInstanceRegistration.class,
-        PlayerRegistrationRequest.class,
-        PlayerRoute.class,
-        PlayerRegistrationResponse.class,
-        ClaimGameRequest.class,
-        GameRoute.class,
-        LeaseRenewalRequest.class,
-        InboundMessageEnvelope.class,
-        OutboundMessageEnvelope.class,
-        SubscribeGameRequest.class,
-        CreateGameRequest.class,
-        CreateGameRequest.PlayerSeat.class,
-        CreateGameResponse.class,
-        CreateScenarioRequest.class,
-        CreateScenarioRequest.ScenarioPlayer.class,
-        CreateScenarioRequest.ScenarioCard.class,
-        GameLobby.LobbyStatus.class,
-        GameLobby.GameMode.class,
-        GameLobby.DeckValidatorType.class,
-        GameLobby.PreconstructedDeckSummary.class,
-        GameLobby.CreateLobbyRequest.class,
-        GameLobby.JoinLobbyRequest.class,
-        GameLobby.SelectDeckRequest.class,
-        GameLobby.StartLobbyRequest.class,
-        GameLobby.SeatState.class,
-        GameLobby.LobbyState.class,
-        ErrorResponse.class,
         GameStore.StoredGameSnapshot.class,
         Entity.class,
         GameMessage.class,
         InboundGameMessage.class,
+        AbstractInboundGameMessage.class,
         OutboundGameMessage.class,
         ChooseGameAction.class,
         ProvideGameActionArgument.class,

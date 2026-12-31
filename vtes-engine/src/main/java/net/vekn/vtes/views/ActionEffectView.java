@@ -304,19 +304,10 @@ public class ActionEffectView extends View {
     }
 
     private ActionEffectDefinition resolveDefinition() {
-        String effectDefId = mandatoryString(Attributes.ACTION_EFFECT_DEFINITION_ID);
-        TraceContext context = TraceContext.of(this, "resolveDefinition")
-                .argument("actionEffectDefinitionId", effectDefId);
-        if (effectDefId.isBlank()) {
-            throw context.noSuchElement("ActionEffectDefinitionId attribute is blank").build();
-        }
-        try {
-            return game().actionEffectDefinitions().byId(effectDefId);
-        } catch (NoSuchElementException e) {
-            throw context.noSuchElement("ActionEffectDefinition '${actionEffectDefinitionId}' not found")
-                    .cause(e)
-                    .build();
-        }
+        return resolveMandatoryDefinition(
+                Attributes.ACTION_EFFECT_DEFINITION_ID,
+                "ActionEffectDefinition",
+                game().actionEffectDefinitions()::byId);
     }
 
     /**

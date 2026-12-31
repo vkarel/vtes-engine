@@ -15,9 +15,7 @@ import java.util.UUID;
  * voting minion, from player-level votes, or by burning The Edge for 1 vote.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class CastVotes implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class CastVotes extends AbstractInboundGameMessage {
     private final UUID sourceId;
     private final VoteSide side;
     private final int amount;
@@ -31,8 +29,7 @@ public class CastVotes implements InboundGameMessage {
             @JsonProperty("side") VoteSide side,
             @JsonProperty("amount") int amount,
             @JsonProperty("burnEdge") boolean burnEdge) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.side = Objects.requireNonNull(side, "VoteSide is null");
         if (amount < 1) {
             throw new IllegalArgumentException("Vote amount must be at least 1");
@@ -56,18 +53,6 @@ public class CastVotes implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

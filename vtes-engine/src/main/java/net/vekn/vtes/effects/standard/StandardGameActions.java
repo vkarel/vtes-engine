@@ -1649,14 +1649,14 @@ public final class StandardGameActions {
                         return;
                     }
                     View cardView = game.getView(cardId);
-                    if (cardView.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND
+                    if (!cardView.isInRegion(Region.HAND)
                             || !player.id().equals(cardView.controllerId())
                             || !cardView.optionalCard()
                             .map(c -> "Political Action".equalsIgnoreCase(c.get(Card.TYPE)))
                             .orElse(false)) {
                         return;
                     }
-                    String cardDefId = cardView.optionalString(Attributes.CARD_ID).orElse(null);
+                    String cardDefId = cardView.optionalCardId().orElse(null);
                     discardCardFromHandWithoutDraw(game, player.id(), cardView.id());
                     player.enqueueDrawContext(net.vekn.vtes.effects.DrawContext.cardPlayReplacement(
                             cardView.id(), cardDefId, null));
@@ -1809,38 +1809,36 @@ public final class StandardGameActions {
         if (game == null || perm == null || perm.controllerId() == null) {
             return false;
         }
-        return game.views().anyMatch(v -> v.isInPlay()
-                && !v.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                && "101964".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                && perm.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+        return game.views().anyMatch(v -> v.isActiveInPlay()
+                && v.hasCardId("101964")
+                && perm.controllerId().equals(v.optionalControllerId().orElse(null))
                 && perm.id().equals(v.optionalId(Attributes.THANKS_FOR_DONATION_TARGET).orElse(null)));
     }
 
     private static int extraPermanentContestPoolCost(Game game, View contestedView) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(contestedView, "contestedView is null");
-        String cardId = contestedView.optionalString(Attributes.CARD_ID).orElse(null);
-        UUID payerId = contestedView.optionalId(Attributes.CONTROLLER).orElse(null);
+        String cardId = contestedView.optionalCardId().orElse(null);
+        UUID payerId = contestedView.optionalControllerId().orElse(null);
         if (cardId == null || payerId == null) {
             return 0;
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
                 .filter(v -> contestTaxOf(v) > 0)
                 .filter(v -> {
-                    UUID taxCtrlId = v.optionalId(Attributes.CONTROLLER).orElse(null);
+                    UUID taxCtrlId = v.optionalControllerId().orElse(null);
                     if (taxCtrlId == null || taxCtrlId.equals(payerId)) {
                         return false;
                     }
                     return game.views()
                             .filter(other -> !other.id().equals(contestedView.id()))
-                            .filter(other -> taxCtrlId.equals(other.optionalId(Attributes.CONTROLLER).orElse(null)))
-                            .filter(other -> cardId.equals(other.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .filter(other -> taxCtrlId.equals(other.optionalControllerId().orElse(null)))
+                            .filter(other -> cardId.equals(other.optionalCardId().orElse(null)))
                             .anyMatch(other -> other.isInPlay()
                                     || other.isAnyContested()
-                                    || (other.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                    || (other.isInRegion(Region.UNCONTROLLED)
                                     && other.optionalCard().map(Card::isAlly).orElse(false)));
                 })
                 .mapToInt(StandardGameActions::contestTaxOf)
@@ -1881,7 +1879,7 @@ public final class StandardGameActions {
                     // controller yields, burn Political Seizure and transfer control of the location.
                     View polSeizure = game.views()
                             .filter(v -> v.isAnyContested() || v.isInPlay())
-                            .filter(v -> "101416".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            .filter(v -> v.hasCardId("101416")
                                     && perm.id().equals(v.optionalId(Attributes.PROXY_CONTEST_TARGET).orElse(null)))
                             .findFirst()
                             .orElse(null);
@@ -2018,7 +2016,7 @@ public final class StandardGameActions {
                     if (referendum.state() != ReferendumState.POLLING) {
                         return false;
                     }
-                    UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    UUID controllerId = subject.optionalControllerId().orElse(null);
                     if (controllerId == null || !Optional.of(controllerId).equals(referendum.impulsePlayerId())) {
                         return false;
                     }
@@ -2088,7 +2086,7 @@ public final class StandardGameActions {
                     if (referendum.state() != ReferendumState.POLLING) {
                         return false;
                     }
-                    UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                    UUID controllerId = subject.optionalControllerId().orElse(null);
                     if (controllerId == null || !Optional.of(controllerId).equals(referendum.impulsePlayerId())) {
                         return false;
                     }
@@ -2209,9 +2207,9 @@ public final class StandardGameActions {
         Objects.requireNonNull(actor, "actor is null");
         UUID ctrlId = actor.controllerId();
         return game.views().anyMatch(v ->
-                v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                v.isInReadyRegion()
                         && !v.isContested()
-                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && ctrlId.equals(v.optionalControllerId().orElse(null))
                         && (v.optionalCard()
                         .map(c -> Boolean.parseBoolean(c.get(Attributes.FREE_GO_ANARCH)))
                         .orElse(false)
@@ -3260,10 +3258,8 @@ public final class StandardGameActions {
             return;
         }
         View actor = action.actingMinion();
-        if (!actor.isInPlay()
-                || actor.isAnyContested()
-                || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, actor)
-                || !"201776".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (!actor.isActiveInPlay()
+                || !actor.hasCardId("201776")) {
             return;
         }
         PlayerView actingPlayer = action.actingPlayer();
@@ -4036,9 +4032,9 @@ public final class StandardGameActions {
         }
         View targetMinion = game.getView(targetMinionId);
         if (!isMinion().test(game, targetMinion)
-                || targetMinion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !targetMinion.isInReadyRegion()
                 || targetMinion.isAnyContested()
-                || Objects.equals(action.actingPlayerId(), targetMinion.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                || Objects.equals(action.actingPlayerId(), targetMinion.optionalControllerId().orElse(null))) {
             context.leave();
             return;
         }
@@ -4058,9 +4054,7 @@ public final class StandardGameActions {
         String myClan = vampire.value(Attributes.CLAN, "").value();
         return game.views()
                 .filter(other -> !other.id().equals(vampire.id()))
-                .filter(other -> other.isInPlay()
-                        && !other.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, other))
+                .filter(other -> other.isActiveInPlay())
                 .filter(other -> Boolean.parseBoolean(other.value(Attributes.TITLE_CONTEST_FORCE_YIELD, "false").value()))
                 .filter(other -> myTitle.equalsIgnoreCase(other.value(Attributes.TITLE, "").value()))
                 .anyMatch(other -> {

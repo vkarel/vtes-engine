@@ -134,7 +134,7 @@ final class ModifierShard2StubHelpers {
             }
             View blocker = action.blockingMinion().orElse(null);
             return blocker != null
-                    && blocker.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && blocker.isInReadyRegion()
                     && !blocker.isAnyContested()
                     && blocker.optionalString(Attributes.TORPOR_INTERRUPTED_STEP).isEmpty();
         };
@@ -149,10 +149,7 @@ final class ModifierShard2StubHelpers {
                         .build())
                 .combatEffect(CombatEffectDefinition.builder(pressId)
                         .duration(CombatEffectDuration.COMBAT)
-                        .pressGrant(PressGrant.builder(pressId)
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .pressGrant(PressGrant.of(pressId, PressDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
@@ -218,7 +215,7 @@ final class ModifierShard2StubHelpers {
                             continue;
                         }
                         CardView card = game.getView(cardId, CardView.class);
-                        if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                        if (card.isInRegion(Region.HAND)
                                 && ctrl.id().equals(card.ownerId())) {
                             card.set(Attributes.INDEX, ctrl.ashHeap().size());
                             card.moveTo(Region.ASH_HEAP);
@@ -352,9 +349,9 @@ final class ModifierShard2StubHelpers {
                         if (bidder != null && !bidder.isOusted()) {
                             bidder.set(Attributes.POOL, bidder.pool() + poolOffer);
                             game.views()
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> v.isInReadyRegion())
                                     .filter(v -> !v.isAnyContested())
-                                    .filter(v -> bidderId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> bidderId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> isVampire().test(game, v))
                                     .forEach(v -> ref.setForcedVoteSideAndRewriteExisting(v.id(), VoteSide.FOR));
                         }
@@ -963,7 +960,7 @@ final class ModifierShard2StubHelpers {
                                 .usablePostAction()
                                 .onAttach((game, action, eff) -> {
                                     action.sourceCard().ifPresent(card -> {
-                                        if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
+                                        if (card.isInRegion(Region.ASH_HEAP)) {
                                             card.moveTo(Region.AS_IS_PLAYED);
                                             card.optionalId(Attributes.OWNER)
                                                     .map(game.view()::player)
@@ -1172,7 +1169,7 @@ final class ModifierShard2StubHelpers {
                 return false;
             }
             View card = game.getView(lastChiId);
-            return card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+            return card.isInRegion(Region.ASH_HEAP)
                     && action.actingPlayerId().equals(card.ownerId());
         };
 
@@ -1193,7 +1190,7 @@ final class ModifierShard2StubHelpers {
                                         return;
                                     }
                                     View card = game.getView(lastChiId);
-                                    if (card.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP) {
+                                    if (!card.isInRegion(Region.ASH_HEAP)) {
                                         return;
                                     }
                                     PlayerView owner = card.optionalId(Attributes.OWNER)
@@ -1272,8 +1269,7 @@ final class ModifierShard2StubHelpers {
                                 .onSuccess((game, action, eff) -> eff.optionalId("phantomSpeakerBlocker")
                                         .filter(game::hasView)
                                         .map(game::getView)
-                                        .filter(b -> b.optionalEnum(Attributes.REGION, Region.class, null)
-                                                == Region.READY)
+                                        .filter(b -> b.isInReadyRegion())
                                         .ifPresent(b -> b.set(Attributes.LOCKED, true))))
                         .assignable(vampireWithSuperior("mel"))
                         .usable(allOf(isReady(), hasBlockingMinion(), blockerNotOlder)));
@@ -1364,7 +1360,7 @@ final class ModifierShard2StubHelpers {
             action.set(Attributes.NO_BLOOD_HUNT, true);
             if (action.state() == ActionState.POST_ACTION) {
                 View actor = action.actingMinion();
-                if (actor != null && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                if (actor != null && actor.isInReadyRegion()) {
                     actor.set(Attributes.LOCKED, false);
                 }
             }
@@ -1372,7 +1368,7 @@ final class ModifierShard2StubHelpers {
 
         ActionEffectConsumer unlockOnSuccess = (game, action, eff) -> {
             View actor = action.actingMinion();
-            if (actor != null && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+            if (actor != null && actor.isInReadyRegion()) {
                 actor.set(Attributes.LOCKED, false);
             }
         };
@@ -1593,9 +1589,9 @@ final class ModifierShard2StubHelpers {
         }
         UUID ctrlId = acting.controllerId();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> hasClan(Clan.BLOOD_BROTHER).test(game, v))
                 .filter(v -> ActionModifier.sameBloodBrotherCircleForSanguinus(acting, v))
                 .map(View::id)
@@ -1636,7 +1632,7 @@ final class ModifierShard2StubHelpers {
         return (int) subject.attachedViews().stream()
                 .filter(v -> v.isInPlay()
                         && !v.isAnyContested()
-                        && WellKnownCards.AYE.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && v.hasCardId(WellKnownCards.AYE))
                 .count();
     }
 
@@ -1710,9 +1706,9 @@ final class ModifierShard2StubHelpers {
 
     private static boolean hasReadyTitledVampire(Game game, UUID playerId) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> playerId.equals(v.optionalControllerId().orElse(null)))
                 .anyMatch(v -> isVampire().test(game, v) && isTitled().test(game, v));
     }
 
@@ -1747,7 +1743,7 @@ final class ModifierShard2StubHelpers {
         }
         int subjectCap = subject.integerValue(Attributes.CAPACITY, 0).value();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.id().equals(subject.id()))
                 .filter(v -> isVampire().test(game, v))
@@ -1802,18 +1798,18 @@ final class ModifierShard2StubHelpers {
             }
         }
         String sourceCardDefId = sourceCard != null
-                ? sourceCard.optionalString(Attributes.CARD_ID).orElse(null)
-                : action.optionalString(Attributes.CARD_ID).orElse(null);
+                ? sourceCard.optionalCardId().orElse(null)
+                : action.optionalCardId().orElse(null);
         UUID actingPlayerId = action.actingPlayerId();
         return game.views()
                 .filter(v -> {
                     Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
                     return r == Region.READY || r == Region.UNCONTROLLED;
                 })
-                .filter(v -> actingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> actingPlayerId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isAlly().test(game, v))
                 .filter(v -> sourceCardDefId == null
-                        || sourceCardDefId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        || sourceCardDefId.equals(v.optionalCardId().orElse(null)))
                 .reduce((first, second) -> second)
                 .orElse(null);
     }
@@ -1824,10 +1820,10 @@ final class ModifierShard2StubHelpers {
             return List.of();
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
-                .filter(v -> blockerCtrl.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> blockerCtrl.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> blockerId == null || !v.id().equals(blockerId))
                 .filter(v -> isVampire().test(game, v))
                 .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
@@ -1840,9 +1836,9 @@ final class ModifierShard2StubHelpers {
             return List.of();
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
-                .filter(v -> blockerCtrl.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> blockerCtrl.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> blockerId == null || !v.id().equals(blockerId))
                 .filter(v -> isVampire().test(game, v))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) > 0)
@@ -1949,7 +1945,7 @@ final class ModifierShard2StubHelpers {
             return false;
         }
         // [LSJ 20020927]: Cannot mask an action requiring a locked minion (e.g. Force of Will).
-        if (FORCE_OF_WILL_CARD_ID.equals(action.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (action.hasCardId(FORCE_OF_WILL_CARD_ID)) {
             return false;
         }
         if (!minionCanPerformAction(game, action, subject)) {
@@ -2001,10 +1997,10 @@ final class ModifierShard2StubHelpers {
         UUID ctrlId = action.actingPlayerId();
         UUID oldActorId = action.actingMinionId();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> !v.id().equals(oldActorId))
                 .filter(v -> hasClan(Clan.OSEBO).test(game, v))
                 .filter(v -> minionCanPerformAction(game, action, v))
@@ -2031,7 +2027,7 @@ final class ModifierShard2StubHelpers {
                 continue;
             }
             View playedCard = game.getView(playedId);
-            if (playedCard.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+            if (playedCard.isInRegion(Region.ASH_HEAP)
                     && actingPlayerId.equals(playedCard.ownerId())) {
                 playedCard.set(Attributes.CONTROLLER, actingPlayerId);
                 playedCard.set(Attributes.MASSASSI_STOWED_CARD, true);
@@ -2040,7 +2036,7 @@ final class ModifierShard2StubHelpers {
             }
         }
 
-        String actionKey = action.optionalString(Attributes.CARD_ID)
+        String actionKey = action.optionalCardId()
                 .orElseGet(() -> action.definition().id());
         game.view().set(Attributes.MASSASSI_HONOR_ACTOR, chosenId);
         game.view().set(Attributes.MASSASSI_HONOR_CARD, honorCard.id());
@@ -2160,9 +2156,9 @@ final class ModifierShard2StubHelpers {
             return List.of();
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
-                .filter(v -> v.optionalId(Attributes.CONTROLLER).map(allowedControllers::contains).orElse(false))
+                .filter(v -> v.optionalControllerId().map(allowedControllers::contains).orElse(false))
                 .filter(v -> isVampire().test(game, v)
                         && isTitled().test(game, v)
                         && !hasSect(Sect.ANARCH).test(game, v))
@@ -2211,12 +2207,12 @@ final class ModifierShard2StubHelpers {
                 }
             }
         });
-        String actionKey = action.optionalString(Attributes.CARD_ID)
+        String actionKey = action.optionalCardId()
                 .orElseGet(() -> action.definition().id());
         UUID actingPlayerId = action.actingPlayerId();
         game.views()
                 .filter(View::isInPlay)
-                .filter(v -> actingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> actingPlayerId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isVampire().test(game, v))
                 .forEach(v -> addProhibitedActionKey(v, actionKey));
         if (superior) {
@@ -2258,7 +2254,7 @@ final class ModifierShard2StubHelpers {
                     return r == Region.READY || r == Region.TORPOR;
                 })
                 .filter(v -> !v.isAnyContested())
-                .filter(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> targetPlayerId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isMinion().test(game, v))
                 .filter(v -> MinionActionResolvers.corruptionCounters(v, actingPlayerId) >= 1)
                 .map(View::id)

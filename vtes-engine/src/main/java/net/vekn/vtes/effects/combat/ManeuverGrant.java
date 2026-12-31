@@ -104,6 +104,39 @@ public record ManeuverGrant(
     }
 
     /**
+     * Creates an optional {@link ManeuverGrant} with the given direction and usage limit.
+     *
+     * @param grantId   maneuver grant identifier, must not be blank
+     * @param direction allowed maneuver direction, must not be null
+     * @param usage     usage limit, must not be null
+     * @return constructed maneuver grant
+     */
+    public static ManeuverGrant of(
+            String grantId, CombatRangeDirection direction, CombatGrantUsage usage) {
+        return builder(grantId).direction(direction).usage(usage).build();
+    }
+
+    /**
+     * Creates an optional single-use maneuver in either direction.
+     *
+     * @param grantId maneuver grant identifier, must not be blank
+     * @return constructed maneuver grant
+     */
+    public static ManeuverGrant singleUse(String grantId) {
+        return of(grantId, CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE);
+    }
+
+    /**
+     * Creates an optional once-per-combat maneuver in either direction.
+     *
+     * @param grantId maneuver grant identifier, must not be blank
+     * @return constructed maneuver grant
+     */
+    public static ManeuverGrant oncePerCombat(String grantId) {
+        return of(grantId, CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT);
+    }
+
+    /**
      * Fluent builder for {@link ManeuverGrant}.
      */
     public static final class Builder {

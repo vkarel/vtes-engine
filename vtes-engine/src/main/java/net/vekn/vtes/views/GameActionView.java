@@ -88,16 +88,8 @@ public class GameActionView extends View {
      *                                      game
      */
     private GameActionDefinition resolveDefinition() {
-        String gameActionId = mandatoryString(Attributes.GAME_ACTION_ID);
-        TraceContext context = TraceContext.of(this, "resolveDefinition")
-                .argument("gameActionId", gameActionId);
-        try {
-            return game().gameActionDefinitions().byId(gameActionId);
-        } catch (NoSuchElementException e) {
-            throw context.noSuchElement("GameActionDefinition '${gameActionId}' not found")
-                    .cause(e)
-                    .build();
-        }
+        return resolveMandatoryDefinition(
+                Attributes.GAME_ACTION_ID, "GameActionDefinition", game().gameActionDefinitions()::byId);
     }
 
     /**

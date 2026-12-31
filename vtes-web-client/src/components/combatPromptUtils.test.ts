@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ClientCombat, ClientPreventionOption, ClientStrikeOption } from '../types/protocol';
+import type {
+  ClientCombat,
+  ClientEntity,
+  ClientPreventionOption,
+  ClientStrikeOption,
+  KrcgCard,
+} from '../types/protocol';
 import {
   buildChooseStrikeCommand,
+  buildCombatPromptActionItems,
   computePreventionAmount,
   formatStrikeOptionLabel,
   getCombatantStrength,
@@ -205,5 +212,91 @@ describe('combatPromptUtils', () => {
         resolveName,
       ),
     ).toBe('Dust Up — Dodge');
+  });
+
+  it('builds grouped maneuver, strike, prevention, and EITHER press action items', () => {
+    const entities: Record<string, ClientEntity> = {
+      magnum: { id: 'magnum', type: 'CARD', region: 'IN_PLAY', cardId: '100001' },
+    };
+    const cards: Record<string, KrcgCard> = {
+      '100001': { id: '100001', name: '.44 Magnum', types: ['Equipment'], url: '' },
+    };
+    const combat: ClientCombat = {
+      ...sampleCombat,
+      id: 'c1',
+      actingMinionId: 'm1',
+      defendingMinionId: 'm2',
+      actingPlayerId: 'p1',
+      defendingPlayerId: 'p2',
+      step: 'PRESS',
+      actingStrength: 2,
+      defendingStrength: 1,
+      effects: [],
+      pendingDamagePackets: [
+        {
+          packetId: 0,
+          targetMinionId: 'm1',
+          sourceKind: 'MINION',
+          sourceEntityId: 'm2',
+          damageType: 'NORMAL',
+          initialAmount: 2,
+          preventedAmount: 0,
+          remaining: 2,
+        },
+      ],
+    };
+
+    const items = buildCombatPromptActionItems({
+      gameId: 'g1',
+      playerId: 'p1',
+      combat,
+      combatPrompt: {
+        combatId: 'c1',
+        step: 'PRESS',
+        minionId: 'm1',
+        canPassImpulse: true,
+        mandatoryManeuverRequired: false,
+        mandatoryPressRequired: false,
+        maneuverOptions: [
+          {
+            sourceId: 'magnum',
+            grantId: 'maneuver',
+            targetRange: 'LONG',
+            mandatory: false,
+            usage: 'ONCE_PER_COMBAT',
+          },
+        ],
+        strikeOptions: [{ kind: 'HAND_STRIKE', firstStrike: false, allowedRanges: ['CLOSE'] }],
+        preventionOptions: [
+          {
+            sourceId: 'magnum',
+            grantId: 'prev',
+            maxAmount: 3,
+            usage: 'SINGLE_USE',
+            allowedTypes: ['NORMAL'],
+            allowedSources: ['MINION'],
+            targetPacketIds: [0],
+          },
+        ],
+        pressOptions: [
+          {
+            sourceId: 'magnum',
+            grantId: 'press',
+            direction: 'EITHER',
+            mandatory: false,
+            usage: 'ONCE_PER_COMBAT',
+          },
+        ],
+      },
+      strength: 2,
+      entitiesById: entities,
+      cardsById: cards,
+    });
+
+    expect(items.map((i) => i.group)).toEqual(['maneuver', 'strike', 'prevent', 'press', 'press']);
+    expect(items[0].command).toMatchObject({ type: 'DECLARE_MANEUVER', targetRange: 'LONG' });
+    expect(items[2].command).toMatchObject({ type: 'PREVENT_DAMAGE', packetId: 0, amount: 2 });
+    expect(items[3].command).toMatchObject({ type: 'DECLARE_PRESS', direction: 'CONTINUE' });
+    expect(items[4].command).toMatchObject({ type: 'DECLARE_PRESS', direction: 'END' });
   });
 });

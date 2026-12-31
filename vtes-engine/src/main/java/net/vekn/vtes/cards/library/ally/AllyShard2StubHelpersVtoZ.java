@@ -150,7 +150,7 @@ public final class AllyShard2StubHelpersVtoZ {
         if (game == null || controllerId == null || candidate == null) {
             return false;
         }
-        return candidate.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+        return candidate.isInReadyRegion()
                 && !candidate.isAnyContested()
                 && controllerId.equals(candidate.controllerId())
                 && isAlly().test(game, candidate)
@@ -364,7 +364,7 @@ public final class AllyShard2StubHelpersVtoZ {
             return false;
         }
         if (isAlly().test(game, candidate)) {
-            return candidate.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+            return candidate.isInReadyRegion()
                     && actingCtrlId != null
                     && !actingCtrlId.equals(candidate.controllerId());
         }
@@ -388,22 +388,19 @@ public final class AllyShard2StubHelpersVtoZ {
                         true, null, 0, 1, vampireOfSect(Sect.ANARCH), readyWithPool(1))
                 .sect(Sect.ANARCH)
                 .playDisciplineCardsAsVampire("cel,for", 0, Sect.ANARCH)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                        if (game == null || action == null || actingMinion == null
-                                || !isActiveReadyUncontestedAlly(game, source)) {
-                            return 0;
-                        }
-                        boolean isPolitical = action.actionKind() == ActionKind.POLITICAL
-                                || action.definition().referendumDefinitionId().isPresent();
-                        if (!isPolitical || !isVampire().test(game, actingMinion)) {
-                            return 0;
-                        }
-                        UUID ctrlId = source.controllerId();
-                        return ctrlId != null && ctrlId.equals(actingMinion.controllerId()) ? -1 : 0;
+                .actionModifier(ActionModifier.stealth((game, action, source, actingMinion) -> {
+                    if (game == null || action == null || actingMinion == null
+                            || !isActiveReadyUncontestedAlly(game, source)) {
+                        return 0;
                     }
-                })
+                    boolean isPolitical = action.actionKind() == ActionKind.POLITICAL
+                            || action.definition().referendumDefinitionId().isPresent();
+                    if (!isPolitical || !isVampire().test(game, actingMinion)) {
+                        return 0;
+                    }
+                    UUID ctrlId = source.controllerId();
+                    return ctrlId != null && ctrlId.equals(actingMinion.controllerId()) ? -1 : 0;
+                                }))
                 .providedGameAction(GameActionDefinitionBuilder.create(giveActionId)
                         .name("Vivienne G\u00e9roux: Give Control to Another Methuselah (D)")
                         .action(ActionDefinition.builder(giveActionId)
@@ -921,41 +918,29 @@ public final class AllyShard2StubHelpersVtoZ {
     private static CardBuilder walksWithMight(String id) {
         return AllyCardHelpers.allyBase(id, "Walks-With-Might", CardSubtypes.WEREWOLF, 4, 3, 0,
                         true, null, 0, 2, isMinion(), readyWithPool(2))
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int blockerInterceptDelta(
-                            Game game, ActionView action, View source, View actor, View blocker) {
-                        if (game == null || actor == null || blocker == null
-                                || !isActiveReadyUncontestedAlly(game, source)
-                                || !source.id().equals(blocker.id())) {
-                            return 0;
-                        }
-                        return hasClan(Clan.MINISTRY).test(game, actor) ? 1 : 0;
+                .actionModifier(ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+                    if (game == null || actor == null || blocker == null
+                            || !isActiveReadyUncontestedAlly(game, source)
+                            || !source.id().equals(blocker.id())) {
+                        return 0;
                     }
-                })
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                    return hasClan(Clan.MINISTRY).test(game, actor) ? 1 : 0;
+                                }))
+                .costModifier(CostModifier.of((source, ctx) -> {
+                    if (source == null || ctx == null || ctx.game() == null || ctx.payingPlayer() == null
+                            || !isActiveReadyUncontestedAlly(ctx.game(), source)) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext ctx) {
-                        if (source == null || ctx == null || ctx.game() == null || ctx.payingPlayer() == null
-                                || !isActiveReadyUncontestedAlly(ctx.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        if (!ctx.payingPlayer().id().equals(source.controllerId())) {
-                            return CostDelta.ZERO;
-                        }
-                        if (ctx.sourceCardView() != null && ctx.sourceCardView().isInPlay()) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean isMaster = ctx.actionType() == GameActionType.MASTER
-                                || (ctx.card() != null && LibraryCardSupport.hasCardType(ctx.card(), "Master"));
-                        return isMaster ? CostDelta.pool(1) : CostDelta.ZERO;
+                    if (!ctx.payingPlayer().id().equals(source.controllerId())) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                })
+                    if (ctx.sourceCardView() != null && ctx.sourceCardView().isInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    boolean isMaster = ctx.actionType() == GameActionType.MASTER
+                            || (ctx.card() != null && LibraryCardSupport.hasCardType(ctx.card(), "Master"));
+                    return isMaster ? CostModifier.CostDelta.pool(1) : CostModifier.CostDelta.ZERO;
+                                }))
                 .combatModifier(new CombatModifier() {
                     @Override
                     public int incomingDamageDelta(
@@ -1399,7 +1384,7 @@ public final class AllyShard2StubHelpersVtoZ {
     private static boolean isActiveReadyUncontestedAlly(Game game, View view) {
         return game != null
                 && view != null
-                && view.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && view.isInReadyRegion()
                 && !view.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, view);
     }

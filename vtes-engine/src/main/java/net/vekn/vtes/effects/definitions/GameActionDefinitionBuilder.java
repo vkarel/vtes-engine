@@ -504,6 +504,27 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Restricts usability to {@link Phase#UNLOCK} and {@link GameWindow#UNLOCK_PHASE}.
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder inUnlockPhase() {
+        return usable(net.vekn.vtes.cards.CardRequirements.allOf(
+                net.vekn.vtes.cards.CardRequirements.inPhase(Phase.UNLOCK),
+                net.vekn.vtes.cards.CardRequirements.inWindow(GameWindow.UNLOCK_PHASE)));
+    }
+
+    /**
+     * Restricts usability to providers that have not yet been marked used this turn
+     * ({@link net.vekn.vtes.views.View#isUsedThisTurn()}).
+     *
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder usableOncePerTurnProvider() {
+        return usable(net.vekn.vtes.cards.CardRequirements.providerMatches((g, v) -> !v.isUsedThisTurn()));
+    }
+
+    /**
      * Marks a {@link GameActionType#REACTION} definition as playable by a locked minion without
      * requiring a wake effect (so discipline-restricted wakes like {@code Helena}'s {@code [aus]}
      * wake do not block it).

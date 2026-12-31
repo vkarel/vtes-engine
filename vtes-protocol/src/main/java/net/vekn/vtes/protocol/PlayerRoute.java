@@ -30,23 +30,10 @@ public record PlayerRoute(
      */
     public PlayerRoute {
         Objects.requireNonNull(playerExternalId, "playerExternalId is null");
-        Objects.requireNonNull(frontendInstanceId, "frontendInstanceId is null");
-        if (frontendInstanceId.isBlank()) {
-            throw new IllegalArgumentException("frontendInstanceId is blank");
-        }
-        Objects.requireNonNull(frontendBaseUrl, "frontendBaseUrl is null");
-        if (frontendBaseUrl.isBlank()) {
-            throw new IllegalArgumentException("frontendBaseUrl is blank");
-        }
-        if (connectionEpoch < 1L) {
-            throw new IllegalArgumentException("connectionEpoch must be >= 1, got: " + connectionEpoch);
-        }
-        if (expiresAtEpochMs < 0L) {
-            throw new IllegalArgumentException("expiresAtEpochMs must be >= 0, got: " + expiresAtEpochMs);
-        }
-        Objects.requireNonNull(deliveryKey, "deliveryKey is null");
-        if (deliveryKey.isBlank()) {
-            throw new IllegalArgumentException("deliveryKey is blank");
-        }
+        ProtocolPreconditions.requireNonBlank(frontendInstanceId, "frontendInstanceId");
+        ProtocolPreconditions.requireNonBlank(frontendBaseUrl, "frontendBaseUrl");
+        ProtocolPreconditions.requireAtLeast(connectionEpoch, 1L, "connectionEpoch");
+        ProtocolPreconditions.requireAtLeast(expiresAtEpochMs, 0L, "expiresAtEpochMs");
+        ProtocolPreconditions.requireNonBlank(deliveryKey, "deliveryKey");
     }
 }

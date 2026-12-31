@@ -132,7 +132,7 @@ public final class StandardMinionLifecycleActions {
                 return player.transfers() >= minTransfers;
             }
             return subject != null
-                    && subject.optionalId(Attributes.CONTROLLER).isPresent()
+                    && subject.optionalControllerId().isPresent()
                     && subject.controller().as(PlayerView.class).transfers() >= minTransfers;
         };
     }
@@ -267,7 +267,7 @@ public final class StandardMinionLifecycleActions {
                 UUID cardId = UUID.fromString(valueStr.trim());
                 View target = actionView.game().getView(cardId);
                 return target.type() == EntityType.CARD
-                        && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                        && target.isInRegion(Region.HAND)
                         && actionView.controllerId().equals(target.controllerId());
             } catch (IllegalArgumentException | EngineNoSuchElementException e) {
                 return false;
@@ -317,7 +317,7 @@ public final class StandardMinionLifecycleActions {
                     }
                     UUID cardId = actionView.mandatoryId(Attributes.TARGET_CARD);
                     View discardedView = game.getView(cardId);
-                    String discardedDefId = discardedView.optionalString(Attributes.CARD_ID).orElse(null);
+                    String discardedDefId = discardedView.optionalCardId().orElse(null);
                     int pblaUses = player.optionalInteger(Attributes.POWERBASE_LA_DISCARD_USES, 0);
                     if (pblaUses > 0) {
                         boolean anarchCard = isAnarchCard(discardedView);
@@ -380,7 +380,7 @@ public final class StandardMinionLifecycleActions {
                     UUID controllerId = actionView.controllerId();
                     return actionView.game().views()
                             .filter(v -> v.type() == EntityType.CARD
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                    && v.isInRegion(Region.HAND)
                                     && controllerId.equals(v.controllerId()))
                             .map(View::id)
                             .toList();
@@ -399,20 +399,16 @@ public final class StandardMinionLifecycleActions {
             return false;
         }
         return uncontrolledVampire.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                        && "100245".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(att -> att.isActiveInPlay()
+                        && att.hasCardId("100245"));
     }
 
     private static boolean hasActiveKingsRising(Game game) {
         if (game == null) {
             return false;
         }
-        return game.views().anyMatch(v -> v.isInPlay()
-                && !v.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                && "101059".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        return game.views().anyMatch(v -> v.isActiveInPlay()
+                && v.hasCardId("101059"));
     }
 
     public static GameActionDefinition influenceTo() {
@@ -447,11 +443,9 @@ public final class StandardMinionLifecycleActions {
                     card.set(Attributes.BLOOD, card.optionalInteger(Attributes.BLOOD, 0) + amount);
                     // Tomb of Rameses III (101987): mirror blood transferred onto tracked uncontrolled vampire.
                     game.views()
-                            .filter(v -> v.isInPlay()
-                                    && !v.isAnyContested()
-                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                                    && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                    && "101987".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                            .filter(v -> v.isActiveInPlay()
+                                    && player.id().equals(v.optionalControllerId().orElse(null))
+                                    && v.hasCardId("101987")
                                     && card.id().equals(v.optionalId(Attributes.TOMB_RAMESES_TARGET).orElse(null)))
                             .forEach(tomb -> tomb.set(
                                     Attributes.COUNTERS, tomb.optionalInteger(Attributes.COUNTERS, 0) + amount));
@@ -526,7 +520,7 @@ public final class StandardMinionLifecycleActions {
         if (clan == null || clan.isBlank()) {
             return 0;
         }
-        UUID controllerId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID controllerId = subject.optionalControllerId().orElse(null);
         if (controllerId == null) {
             return 0;
         }
@@ -535,11 +529,9 @@ public final class StandardMinionLifecycleActions {
             return 0;
         }
         long otherSameClanInPlay = game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                .filter(v -> v.isActiveInPlay()
                         && !v.id().equals(subject.id())
-                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && controllerId.equals(v.optionalControllerId().orElse(null))
                         && isVampire().test(game, v)
                         && hasClan(parsedClan).test(game, v))
                 .count();
@@ -551,10 +543,8 @@ public final class StandardMinionLifecycleActions {
             return 0;
         }
         return (int) game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                        && "100285".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.isActiveInPlay()
+                        && v.hasCardId("100285"))
                 .count();
     }
 
@@ -563,10 +553,8 @@ public final class StandardMinionLifecycleActions {
             return 0;
         }
         return (int) game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                        && "101184".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.isActiveInPlay()
+                        && v.hasCardId("101184"))
                 .count();
     }
 
@@ -632,7 +620,7 @@ public final class StandardMinionLifecycleActions {
                     game.views()
                             .filter(v -> v.isInPlay()
                                     && !v.isAnyContested()
-                                    && "101987".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                    && v.hasCardId("101987")
                                     && card.id().equals(v.optionalId(Attributes.TOMB_RAMESES_TARGET).orElse(null)))
                             .toList()
                             .forEach(tomb -> StandardGameActions.burnPermanentToAshHeap(game, tomb));
@@ -737,16 +725,16 @@ public final class StandardMinionLifecycleActions {
         if (card == null || !card.isBurnOption()) {
             return false;
         }
-        UUID controllerId = cardView.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID controllerId = cardView.optionalControllerId().orElse(null);
         if (controllerId == null) {
             return false;
         }
         // Transcendent Laibon (102009) [LSJ 20110611-2]: target-based Burn Option checks ALL ready minions table-wide.
         boolean tableWideBurnOption = "102009".equals(card.id());
         List<View> minions = game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isAnyContested()
-                        && (tableWideBurnOption || controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        && (tableWideBurnOption || controllerId.equals(v.optionalControllerId().orElse(null)))
                         && isMinion().test(game, v))
                 .toList();
         boolean sawMinionAction = false;
@@ -777,7 +765,7 @@ public final class StandardMinionLifecycleActions {
         boolean requiresRedList = Boolean.parseBoolean(card.get(Card.RED_LIST));
         String requiredAttachments = card.get(Attributes.BURN_OPTION_REQUIRED_ATTACHMENTS);
         for (View minion : minions) {
-            if (minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+            if (!minion.isInReadyRegion()) {
                 continue;
             }
             boolean matches = true;
@@ -828,7 +816,7 @@ public final class StandardMinionLifecycleActions {
                         int minCount = Integer.parseInt(parts[1].trim());
                         long actual = minion.attachedViews().stream()
                                 .filter(a -> a.isInPlay()
-                                        && reqCardId.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        && reqCardId.equals(a.optionalCardId().orElse(null)))
                                 .count();
                         if (actual < minCount) {
                             matches = false;
@@ -866,7 +854,7 @@ public final class StandardMinionLifecycleActions {
                             if (game == null || subject == null || game.view().currentGameAction().isPresent()) {
                                 return false;
                             }
-                            UUID ctrlId = subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID ctrlId = subject.optionalControllerId().orElse(null);
                             if (ctrlId == null) {
                                 return false;
                             }
@@ -912,7 +900,7 @@ public final class StandardMinionLifecycleActions {
                 .usable((game, provider, subject) -> game != null
                         && provider != null
                         && subject instanceof PlayerView player
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && provider.isInReadyRegion()
                         && !provider.isContested()
                         && CardRequirements.isRedList().test(game, provider)
                         && game.view().phase() == Phase.MASTER
@@ -950,7 +938,7 @@ public final class StandardMinionLifecycleActions {
                     View actor = action.actingMinion();
                     View target = action.sourceCardId()
                             .map(game::getView)
-                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                            .filter(v -> v.isInReadyRegion())
                             .orElse(null);
                     if (target == null) {
                         return;
@@ -985,7 +973,7 @@ public final class StandardMinionLifecycleActions {
                         && provider != null
                         && subject != null
                         && !provider.id().equals(subject.id())
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && provider.isInReadyRegion()
                         && !provider.isContested()
                         && CardRequirements.isRedList().test(game, provider)
                         && Optional.of(subject.controllerId())
@@ -1126,7 +1114,7 @@ public final class StandardMinionLifecycleActions {
         String normalized = discipline.length() == 3 ? DisciplineHelper.toDiscipline(discipline) : discipline;
         DisciplineLevel current = vampire.enumValue(normalized, DisciplineLevel.class).value();
         boolean isIanForestal = !vampire.isContested()
-                && "200616".equals(vampire.optionalString(Attributes.CARD_ID).orElse(null));
+                && vampire.hasCardId("200616");
         DisciplineLevel next = (current == DisciplineLevel.INFERIOR || isIanForestal)
                 ? DisciplineLevel.SUPERIOR
                 : DisciplineLevel.INFERIOR;
@@ -1134,7 +1122,7 @@ public final class StandardMinionLifecycleActions {
         masterCard.moveTo(Region.IN_PLAY);
         vampire.attachView(masterCard);
         vampire.reconcile();
-        masterCard.optionalId(Attributes.CONTROLLER)
+        masterCard.optionalControllerId()
                 .map(game.view()::player)
                 .ifPresent(PlayerView::reconcile);
         return true;
@@ -1214,11 +1202,11 @@ public final class StandardMinionLifecycleActions {
         }
         // Per-vampire Trophy limits: Trophy: Library (102033) max 2, Trophy: Revered (102037) max 1.
         if (killer != null) {
-            String trophyCardId = v.optionalString(Attributes.CARD_ID).orElse(null);
+            String trophyCardId = v.optionalCardId().orElse(null);
             if ("102033".equals(trophyCardId)) {
                 long existing = killer.attachedViews().stream()
                         .filter(att -> att.isInPlay()
-                                && "102033".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                                && att.hasCardId("102033"))
                         .count();
                 if (existing >= 2) {
                     return false;
@@ -1226,7 +1214,7 @@ public final class StandardMinionLifecycleActions {
             } else if ("102037".equals(trophyCardId)) {
                 boolean hasOne = killer.attachedViews().stream()
                         .anyMatch(att -> att.isInPlay()
-                                && "102037".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                                && att.hasCardId("102037"));
                 if (hasOne) {
                     return false;
                 }
@@ -1267,7 +1255,7 @@ public final class StandardMinionLifecycleActions {
                 .evaluate((game, actionView) -> {
                     UUID deferredBloodHuntVictimId = actionView.optionalId("deferredBloodHuntVictimId").orElse(null);
                     UUID killerId = actionView.optionalId(Attributes.RED_LIST_TROPHY_TARGET).orElse(null);
-                    View killer = killerId != null && game.hasView(killerId) ? game.getView(killerId) : null;
+                    View killer = game.optionalView(killerId).orElse(null);
                     String raw = actionView.optionalString(Attributes.TARGET_CARD).orElse("").trim();
                     if (!raw.isEmpty() && !"none".equalsIgnoreCase(raw) && !"skip".equalsIgnoreCase(raw)) {
                         UUID cardId = UUID.fromString(raw);
@@ -1275,7 +1263,7 @@ public final class StandardMinionLifecycleActions {
                             View trophy = game.getView(cardId);
                             PlayerView player = actionView.controller().as(PlayerView.class);
                             Region sourceRegion = trophy.optionalEnum(Attributes.REGION, Region.class, null);
-                            UUID prevCtrlId = trophy.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID prevCtrlId = trophy.optionalControllerId().orElse(null);
                             trophy.attachedTo().ifPresent(prevHost -> prevHost.detachView(trophy));
                             trophy.set(Attributes.CONTROLLER, player.id());
                             boolean handledByReplacement = applyTrophyMovedToVampireHooks(
@@ -1314,7 +1302,7 @@ public final class StandardMinionLifecycleActions {
                         killer.attachedViews().stream()
                                 .filter(att -> att.isInPlay()
                                         && !att.isAnyContested()
-                                        && "102029".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        && att.hasCardId("102029"))
                                 .toList()
                                 .forEach(att -> StandardGameActions.burnPermanentToAshHeap(game, att));
                     }
@@ -1329,7 +1317,7 @@ public final class StandardMinionLifecycleActions {
      */
     private static boolean applyTrophyMovedToVampireHooks(
             Game game, View trophy, View killer, PlayerView player, Region sourceRegion) {
-        String cardId = trophy.optionalString(Attributes.CARD_ID).orElse(null);
+        String cardId = trophy.optionalCardId().orElse(null);
         if ("102034".equals(cardId)) {
             // Trophy: No Questions: enters/moves to vampire with 2 counters.
             trophy.set(Attributes.COUNTERS, 2);
@@ -1399,14 +1387,14 @@ public final class StandardMinionLifecycleActions {
 
     private static boolean canAnarchConvertEnterForImmediateRemoval(Game game, View subject) {
         if (game == null || subject == null
-                || !"200076".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                || !subject.hasCardId("200076")) {
             return false;
         }
         UUID controllerId = subject.controllerId();
         return controllerId != null && game.views().anyMatch(v -> v.isInPlay()
                 && !v.isContested()
                 && !v.id().equals(subject.id())
-                && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && controllerId.equals(v.optionalControllerId().orElse(null))
                 && isVampire().test(game, v)
                 && !CardRequirements.hasAnyActualTitle().test(game, v));
     }
@@ -1432,9 +1420,9 @@ public final class StandardMinionLifecycleActions {
                 || inPlay.optionalBoolean(Attributes.MERGED, false)) {
             return false;
         }
-        UUID ctrlId = inPlay.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID ctrlId = inPlay.optionalControllerId().orElse(null);
         UUID incomingOwner = incoming.optionalId(Attributes.OWNER)
-                .or(() -> incoming.optionalId(Attributes.CONTROLLER))
+                .or(() -> incoming.optionalControllerId())
                 .orElse(null);
         if (ctrlId == null || !ctrlId.equals(incomingOwner)) {
             return false;
@@ -1577,7 +1565,7 @@ public final class StandardMinionLifecycleActions {
         incoming.moveTo(Region.REMOVED);
         game.checkTitleContest(inPlay);
         inPlay.reconcile();
-        inPlay.optionalId(Attributes.CONTROLLER)
+        inPlay.optionalControllerId()
                 .map(game.view()::player)
                 .ifPresent(PlayerView::reconcile);
     }
@@ -1674,7 +1662,7 @@ public final class StandardMinionLifecycleActions {
                                 Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
                                 return (r == Region.READY || r == Region.TORPOR)
                                         && !v.isAnyContested()
-                                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && ctrlId.equals(v.optionalControllerId().orElse(null))
                                         && isVampire().test(game, v)
                                         && !v.optionalBoolean(Attributes.LOCKED, false)
                                         && !v.optionalBoolean(Attributes.MERGED, false);
@@ -1706,7 +1694,7 @@ public final class StandardMinionLifecycleActions {
         Region region = target.optionalEnum(Attributes.REGION, Region.class, null);
         if ((region != Region.READY && region != Region.TORPOR)
                 || target.isAnyContested()
-                || !player.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !player.id().equals(target.optionalControllerId().orElse(null))
                 || !isVampire().test(game, target)
                 || target.optionalBoolean(Attributes.LOCKED, false)
                 || target.optionalBoolean(Attributes.MERGED, false)) {
@@ -1879,7 +1867,7 @@ public final class StandardMinionLifecycleActions {
         return game.views()
                 .filter(v -> targetId.get().equals(v.id()))
                 .findFirst()
-                .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                .flatMap(v -> v.optionalControllerId())
                 .map(targetController -> !targetController.equals(actorController))
                 .orElse(false);
     }
@@ -1902,10 +1890,8 @@ public final class StandardMinionLifecycleActions {
         View actor = action.actingMinion();
         if (actor != null && actor.isInPlay() && !actor.isAnyContested()
                 && CardRequirements.hasClan(Clan.VENTRUE).test(game, actor)) {
-            boolean hasTrioles = actor.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                    && !att.isAnyContested()
-                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                    && "102025".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+            boolean hasTrioles = actor.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                    && att.hasCardId("102025"));
             int cap = actor.integerValue(Attributes.CAPACITY, 0).value();
             if (hasTrioles && cap > 0 && actor.optionalInteger(Attributes.BLOOD, 0) >= cap) {
                 game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
@@ -1983,9 +1969,7 @@ public final class StandardMinionLifecycleActions {
         }
         if (game != null) {
             for (View source : game.views().toList()) {
-                if (!source.isInPlay()
-                        || source.isAnyContested()
-                        || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, source)) {
+                if (!source.isActiveInPlay()) {
                     continue;
                 }
                 List<CostModifier.RescueCostModifier> modifiers = source.optionalCard()
@@ -2023,7 +2007,7 @@ public final class StandardMinionLifecycleActions {
                         && !v.isAnyContested()
                         && (minion.game() == null
                         || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(minion.game(), v))
-                        && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                        && cardId.equals(v.optionalCardId().orElse(null)));
     }
 
     /**
@@ -2034,7 +2018,7 @@ public final class StandardMinionLifecycleActions {
      */
     public static void moveRescuedVampireToReady(Game game, View target) {
         target.moveTo(Region.READY);
-        target.optionalId(Attributes.CONTROLLER).ifPresent(ctrlId -> game.views()
+        target.optionalControllerId().ifPresent(ctrlId -> game.views()
                 .filter(v -> ctrlId.equals(v.id()))
                 .filter(PlayerView.class::isInstance)
                 .findFirst()
@@ -2075,7 +2059,7 @@ public final class StandardMinionLifecycleActions {
             return;
         }
         View target = targetOpt.get();
-        if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+        if (!target.isInTorpor()) {
             return;
         }
         int cost = effectiveRescueCost(game, actor, target);
@@ -2149,7 +2133,7 @@ public final class StandardMinionLifecycleActions {
 
     private static void resolveRescueSelfAction(Game game, ActionView action) {
         View actor = action.actingMinion();
-        if (actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+        if (!actor.isInTorpor()) {
             return;
         }
         int cost = effectiveRescueCost(game, actor, actor);
@@ -2187,7 +2171,7 @@ public final class StandardMinionLifecycleActions {
         }
         View victim = game.getView(action.actingMinionId());
         if (!isVampire().test(game, victim)
-                || victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+                || !victim.isInTorpor()) {
             return false;
         }
         UUID blockerControllerId = blocker.controllerId();
@@ -2279,7 +2263,7 @@ public final class StandardMinionLifecycleActions {
                     .filter(def -> def.type() == TriggerType.BLOOD_HUNT_START)
                     .forEach(def -> {
                         Trigger synthetic = Trigger.create(
-                                victim.id(), victim.id(), victim.optionalId(Attributes.CONTROLLER).orElse(null), def);
+                                victim.id(), victim.id(), victim.optionalControllerId().orElse(null), def);
                         if (def.condition().test(game, synthetic)) {
                             def.effect().execute(game, synthetic, bhContext);
                         }
@@ -2335,17 +2319,17 @@ public final class StandardMinionLifecycleActions {
                 && target.optionalInteger(Attributes.BLOOD, 0) >= 1
                 && !ctrl.isOusted()
                 && ctrl.hand().stream().anyMatch(
-                c -> "101075".equals(c.optionalString(Attributes.CARD_ID).orElse(null)));
+                c -> c.hasCardId("101075"));
         boolean deferForAbsolution = game.view().players().stream()
                 .filter(p -> !p.isOusted())
                 .filter(p -> p.masterActions() > 0 || !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
                 .anyMatch(p -> p.hand().stream().anyMatch(
-                        c -> "100012".equals(c.optionalString(Attributes.CARD_ID).orElse(null))));
+                        c -> c.hasCardId("100012")));
         boolean deferForRedline = game.view().players().stream()
                 .filter(p -> !p.isOusted() && !p.id().equals(ctrl.id()))
                 .filter(p -> p.masterActions() > 0 && !p.optionalBoolean(Attributes.OUT_OF_TURN_MASTER_USED, false))
                 .anyMatch(p -> p.hand().stream().anyMatch(
-                        c -> "101580".equals(c.optionalString(Attributes.CARD_ID).orElse(null))));
+                        c -> c.hasCardId("101580")));
         if (target.booleanValue(Attributes.BLOOD_HUNT_TORPOR_INSTEAD_OF_BURN, false).value()) {
             game.queue().push(net.vekn.vtes.events.Events.changeMinionRegion(
                     target.id(), Region.TORPOR,
@@ -2484,7 +2468,7 @@ public final class StandardMinionLifecycleActions {
         if (action.optionalBoolean(Attributes.DIABLERIE_CANCELED, false)) {
             return;
         }
-        if (victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
+        if (!victim.isInTorpor()
                 || hasHostageCounters(victim)) {
             return;
         }
@@ -2529,9 +2513,9 @@ public final class StandardMinionLifecycleActions {
                     if (distributes) {
                         UUID beneficiaryPlayerId = eff.effectPlayerId().orElse(activeAction.actingPlayerId());
                         game.views()
-                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                .filter(v -> v.isInReadyRegion()
                                         && !v.isContested()
-                                        && beneficiaryPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && beneficiaryPlayerId.equals(v.optionalControllerId().orElse(null))
                                         && isVampire().test(game, v))
                                 .forEach(v -> StandardGameActions.gainBloodCapped(v, victimBlood));
                     }
@@ -2543,7 +2527,7 @@ public final class StandardMinionLifecycleActions {
         UUID diableristCtrlId = diablerist.controllerId();
         boolean diableristForbidsEquip = diablerist.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 || diablerist.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                || "102326".equals(diablerist.optionalString(Attributes.CARD_ID).orElse(null));
+                || diablerist.hasCardId("102326");
         for (View attached : List.copyOf(victim.attachedViews())) {
             boolean isEquipment = attached.optionalCard()
                     .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)) && !c.isLocation())
@@ -2631,11 +2615,7 @@ public final class StandardMinionLifecycleActions {
     }
 
     private static void dispatchImmediateTriggers(Game game, TriggerContext context) {
-        for (Trigger trigger : game.view().matchingTriggers(context)) {
-            game.view().trigger(trigger.id())
-                    .filter(t -> t.definition().condition().test(game, t))
-                    .ifPresent(t -> t.definition().effect().execute(game, t, context));
-        }
+        game.view().fireTriggersNow(context);
     }
 
     /**
@@ -2649,7 +2629,7 @@ public final class StandardMinionLifecycleActions {
         Objects.requireNonNull(action, "action is null");
         View actor = game.getView(action.actingMinionId());
         View target = game.getView(action.mandatoryId(Attributes.TARGET_MINION));
-        if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+        if (!target.isInTorpor()) {
             return;
         }
         int victimCapacity = target.integerValue(Attributes.CAPACITY, 0).value();
@@ -2848,11 +2828,9 @@ public final class StandardMinionLifecycleActions {
         }
         // Protected Resources (101500) [LSJ 20030211] [TOM 19960413]: passively caps maximum pool
         // burned from the bleed target to 2 without mutating action.bleedAmount().
-        boolean hasProtectedResources = game.views().anyMatch(v -> v.isInPlay()
-                && !v.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                && target.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                && "101500".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+        boolean hasProtectedResources = game.views().anyMatch(v -> v.isActiveInPlay()
+                && target.id().equals(v.optionalControllerId().orElse(null))
+                && v.hasCardId("101500"));
         int poolToBurn = hasProtectedResources ? Math.min(2, amount) : amount;
         // Night Moves (101283): cap maximum pool burned by this bleed after all bleed bonuses
         // (including Spying Mission [OBF]) without mutating action.bleedAmount().
@@ -2917,11 +2895,9 @@ public final class StandardMinionLifecycleActions {
                 && target.predator() != null
                 && actor.id().equals(target.predator().id());
         if (targetPredatorIsActor
-                && game.views().anyMatch(v -> v.isInPlay()
-                && !v.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                && target.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                && "100614".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                && game.views().anyMatch(v -> v.isActiveInPlay()
+                && target.id().equals(v.optionalControllerId().orElse(null))
+                && v.hasCardId("100614"))) {
             game.view().setEdgeHolder(target.id());
             return;
         }

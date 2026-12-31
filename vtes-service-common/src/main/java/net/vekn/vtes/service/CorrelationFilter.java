@@ -1,4 +1,4 @@
-package net.vekn.vtes.backend;
+package net.vekn.vtes.service;
 
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanContext;
@@ -11,19 +11,19 @@ import net.vekn.vtes.protocol.TraceHeaders;
 import org.slf4j.MDC;
 
 /**
- * JAX-RS request/response filter binding {@link TraceHeaders#X_CORRELATION_ID}, game/player
- * identifiers, and active OpenTelemetry span attributes into SLF4J {@link MDC} for every
- * {@code vtes-backend} HTTP request.
+ * Shared JAX-RS request/response filter binding {@link TraceHeaders#X_CORRELATION_ID}, game/player
+ * identifiers (path parameters with query-parameter fallback), and OpenTelemetry span attributes
+ * into SLF4J {@link MDC} across all VTES Quarkus microservices.
  */
 @Provider
-public class BackendCorrelationFilter implements ContainerRequestFilter, ContainerResponseFilter {
+public class CorrelationFilter implements ContainerRequestFilter, ContainerResponseFilter {
 
-    private static final String CORRELATION_PROPERTY = BackendCorrelationFilter.class.getName() + ".correlationId";
+    private static final String CORRELATION_PROPERTY = CorrelationFilter.class.getName() + ".correlationId";
 
     /**
      * Constructs the JAX-RS correlation filter.
      */
-    public BackendCorrelationFilter() {
+    public CorrelationFilter() {
     }
 
     @Override
@@ -42,12 +42,12 @@ public class BackendCorrelationFilter implements ContainerRequestFilter, Contain
             span.setAttribute("vtes.correlation_id", correlationId);
         }
 
-        String gameId = requestContext.getUriInfo().getPathParameters().getFirst("gameId");
-        if (gameId != null && !gameId.isBlank()) {
+        String gameId = firstNonBlankParam(requestContext, "gameId");
+        if (gameId != null) {
             MDC.put(TraceHeaders.MDC_GAME_ID, gameId);
         }
-        String playerId = requestContext.getUriInfo().getQueryParameters().getFirst("playerExternalId");
-        if (playerId != null && !playerId.isBlank()) {
+        String playerId = firstNonBlankParam(requestContext, "playerExternalId");
+        if (playerId != null) {
             MDC.put(TraceHeaders.MDC_PLAYER_ID, playerId);
         }
     }
@@ -61,5 +61,20 @@ public class BackendCorrelationFilter implements ContainerRequestFilter, Contain
         MDC.remove(TraceHeaders.MDC_CORRELATION_ID);
         MDC.remove(TraceHeaders.MDC_GAME_ID);
         MDC.remove(TraceHeaders.MDC_PLAYER_ID);
+    }
+
+    private static String firstNonBlankParam(ContainerRequestContext requestContext, String name) {
+        var uriInfo = requestContext.getUriInfo();
+        if (uriInfo == null) {
+            return null;
+        }
+        var pathParams = uriInfo.getPathParameters();
+        String fromPath = pathParams != null ? pathParams.getFirst(name) : null;
+        if (fromPath != null && !fromPath.isBlank()) {
+            return fromPath;
+        }
+        var queryParams = uriInfo.getQueryParameters();
+        String fromQuery = queryParams != null ? queryParams.getFirst(name) : null;
+        return (fromQuery != null && !fromQuery.isBlank()) ? fromQuery : null;
     }
 }

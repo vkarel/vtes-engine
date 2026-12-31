@@ -9,18 +9,18 @@ import {
 } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
-import { selectEntity } from '../store/gameSlice';
+import { useFailedUrls } from '../hooks/useFailedUrls';
+import { selectEntity, selectGameId, selectViewerPlayer } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type {
   ClientActionEffect,
   ClientChooseAction,
-  ClientCombatEffect,
   ClientEntity,
   ClientGameAction,
-  ClientPlayer,
   ClientReferendum,
   KrcgCard,
 } from '../types/protocol';
+import { ActionWindowImpulseControls } from './ActionWindowImpulseControls';
 import {
   buildActionMenuChoiceDisplay,
   packDuplicateHandCardActions,
@@ -29,7 +29,15 @@ import {
 } from './cardInteractionUtils';
 import { CardTextDisplay } from './CardTextDisplay';
 import { CombatOverlay } from './CombatOverlay';
+import { OverlayWaitingFooter } from './OverlayWaitingFooter';
+import {
+  buildChooseGameActionCommand,
+  resolveEffectLabel,
+  resolveEntityCard,
+  resolvePlayerName,
+} from './entityLookupUtils';
 import { PlayModeBadge } from './PlayModeBadge';
+import { UsableActionButton } from './UsableActionButton';
 import {
   buildReferendumTally,
   computeReferendumOutcomeStatus,
@@ -40,45 +48,6 @@ import { resolveActionLogCardTypeIcons } from './vtesIcons';
 export interface ContextOverlayProps {
   asIsPlayed: ClientEntity[];
   onHoverEntity: (entityId: string | null) => void;
-}
-
-function resolvePlayerName(
-  playerId: string | null | undefined,
-  playersById: Record<string, ClientPlayer>,
-): string | null {
-  if (!playerId) {
-    return null;
-  }
-  const player = playersById[playerId];
-  return player?.attributes?.name ?? playerId.slice(0, 8);
-}
-
-function resolveEntityCard(
-  entityId: string | null | undefined,
-  entitiesById: Record<string, ClientEntity>,
-  cardsById: Record<string, KrcgCard>,
-): { entity: ClientEntity | null; card: KrcgCard | null; label: string | null } {
-  if (!entityId) {
-    return { entity: null, card: null, label: null };
-  }
-  const entity = entitiesById[entityId] ?? null;
-  const card = entity?.cardId ? (cardsById[entity.cardId] ?? null) : null;
-  const label = card?.name ?? entity?.cardId ?? entity?.type ?? null;
-  return { entity, card, label };
-}
-
-function resolveEffectLabel(
-  effect: ClientActionEffect | ClientCombatEffect,
-  entitiesById: Record<string, ClientEntity>,
-  cardsById: Record<string, KrcgCard>,
-): { card: KrcgCard | null; entity: ClientEntity | null; label: string } {
-  const sourceEntity = effect.sourceCardId ? (entitiesById[effect.sourceCardId] ?? null) : null;
-  const cardId = effect.cardId ?? sourceEntity?.cardId ?? null;
-  const card = cardId ? (cardsById[cardId] ?? null) : null;
-  const fallbackId =
-    'actionEffectDefinitionId' in effect ? effect.actionEffectDefinitionId : effect.definitionId;
-  const label = card?.name ?? cardId ?? fallbackId;
-  return { card, entity: sourceEntity, label };
 }
 
 function resolveStackItemCard(
@@ -171,31 +140,19 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
 
-  const gameId = game?.id ?? null;
-  const viewer = viewerPlayerId ? (playersById[viewerPlayerId] ?? null) : null;
+  const gameId = useAppSelector(selectGameId);
+  const viewer = useAppSelector(selectViewerPlayer);
 
   const dispatchChooseAction = (choice: ClientChooseAction) => {
     if (!gameId || !viewerPlayerId) {
       return;
     }
     dispatch(selectEntity(null));
-    dispatch(
-      sendGameMessage({
-        type: 'CHOOSE_GAME_ACTION',
-        gameId,
-        playerId: viewerPlayerId,
-        actionId: choice.actionId,
-        ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
-        ...(choice.providerId ? { providerId: choice.providerId } : {}),
-      }),
-    );
+    dispatch(sendGameMessage(buildChooseGameActionCommand(gameId, viewerPlayerId, choice)));
   };
 
   const [collapsed, setCollapsed] = useState(false);
-  const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
-  const markIconFailed = (url: string) => {
-    setFailedIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
-  };
+  const { failedUrls: failedIconUrls, markFailed: markIconFailed } = useFailedUrls();
 
   const activeContextKey = `${gameAction?.id ?? ''}|${action?.id ?? ''}|${referendum?.id ?? ''}|${combat?.id ?? ''}`;
   useEffect(() => {
@@ -406,13 +363,9 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
       ? resolvePlayerName(combatWaitingPlayerId, playersById)
       : null;
 
-  const renderWaitingFooter = (waitingName: string | null) =>
-    waitingName ? (
-      <div className="overlay-waiting-footer" role="status" aria-live="polite">
-        <span className="overlay-waiting-spinner" aria-hidden="true" />
-        <span>{t('contextOverlay.waitingForPlayer', { name: waitingName })}</span>
-      </div>
-    ) : null;
+  const renderWaitingFooter = (waitingName: string | null) => (
+    <OverlayWaitingFooter waitingForPlayerName={waitingName} />
+  );
 
   const renderCardTypeIcons = (
     cardTypes?: readonly string[] | null,
@@ -733,31 +686,21 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
             : display.title;
           const hoverId = choice.providerId ?? choice.subjectId ?? null;
           return (
-            <button
+            <UsableActionButton
               key={`${prefixKey}-${choice.actionId}-${choice.subjectId ?? ''}-${choice.providerId ?? ''}-${idx}`}
-              type="button"
-              className="combat-action-btn is-usable"
+              title={title}
+              detail={display.summary}
+              copyCount={count}
+              effectLevel={display.effectLevel}
+              disciplines={display.disciplines}
+              fallbackCardDisciplines={display.fallbackCardDisciplines}
+              failedIconUrls={failedIconUrls}
+              onIconError={markIconFailed}
               onClick={() => dispatchChooseAction(choice)}
-              onMouseEnter={() => {
-                if (hoverId && entitiesById[hoverId]) {
-                  onHoverEntity(hoverId);
-                }
-              }}
-              onMouseLeave={() => onHoverEntity(null)}
-            >
-              <span className="combat-action-header">
-                <PlayModeBadge
-                  effectLevel={display.effectLevel}
-                  disciplines={display.disciplines}
-                  fallbackCardDisciplines={display.fallbackCardDisciplines}
-                  failedIconUrls={failedIconUrls}
-                  onIconError={markIconFailed}
-                />
-                <span className="combat-action-title">{title}</span>
-                {count > 1 && <span className="combat-action-count">×{count}</span>}
-              </span>
-              {display.summary && <span className="combat-action-detail">{display.summary}</span>}
-            </button>
+              hoverEntityId={hoverId}
+              hasHoverEntity={Boolean(hoverId && entitiesById[hoverId])}
+              onHoverEntity={onHoverEntity}
+            />
           );
         };
 
@@ -858,74 +801,13 @@ export function ContextOverlay({ asIsPlayed, onHoverEntity }: ContextOverlayProp
                 )}
                 {actionPrompt && gameId && viewerPlayerId && (
                   <div className="overlay-action-controls">
-                    {actionPrompt.canPassImpulse && (
-                      <button
-                        type="button"
-                        className="combat-pass-btn"
-                        onClick={() =>
-                          dispatch(
-                            sendGameMessage({
-                              type: 'PASS_ACTION_IMPULSE',
-                              gameId,
-                              playerId: viewerPlayerId,
-                            }),
-                          )
-                        }
-                      >
-                        {t('actionPanel.actionWindow.passImpulse')}
-                      </button>
-                    )}
-                    {actionPrompt.canDeclineBlocks && (
-                      <button
-                        type="button"
-                        className="combat-pass-btn"
-                        onClick={() =>
-                          dispatch(
-                            sendGameMessage({
-                              type: 'DECLINE_BLOCKS',
-                              gameId,
-                              playerId: viewerPlayerId,
-                            }),
-                          )
-                        }
-                      >
-                        {t('actionPanel.actionWindow.declineBlocks')}
-                      </button>
-                    )}
-                    {actionPrompt.canCeaseBlock && (
-                      <button
-                        type="button"
-                        className="combat-pass-btn"
-                        onClick={() =>
-                          dispatch(
-                            sendGameMessage({
-                              type: 'CEASE_BLOCK',
-                              gameId,
-                              playerId: viewerPlayerId,
-                            }),
-                          )
-                        }
-                      >
-                        {t('actionPanel.actionWindow.ceaseBlock')}
-                      </button>
-                    )}
-                    {actionPrompt.canDeclareBlocked && (
-                      <button
-                        type="button"
-                        className="combat-pass-btn is-accent"
-                        onClick={() =>
-                          dispatch(
-                            sendGameMessage({
-                              type: 'DECLARE_BLOCKED',
-                              gameId,
-                              playerId: viewerPlayerId,
-                            }),
-                          )
-                        }
-                      >
-                        {t('actionPanel.actionWindow.declareBlocked')}
-                      </button>
-                    )}
+                    <ActionWindowImpulseControls
+                      actionPrompt={actionPrompt}
+                      gameId={gameId}
+                      playerId={viewerPlayerId}
+                      buttonClassName="combat-pass-btn"
+                      declareBlockedClassName="combat-pass-btn is-accent"
+                    />
                   </div>
                 )}
               </div>

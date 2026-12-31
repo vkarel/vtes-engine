@@ -229,7 +229,7 @@ public final class AllyShard1StubHelpersAtoC {
                 Region reg = card.optionalEnum(Attributes.REGION, Region.class, null);
                 boolean fromCtrlHandOrAsh = (reg == Region.HAND || reg == Region.ASH_HEAP)
                         && ctrl.id().equals(card.optionalId(Attributes.OWNER)
-                        .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null));
+                        .or(() -> card.optionalControllerId()).orElse(null));
                 if (fromCtrlHandOrAsh && isEquipmentView(card)) {
                     card.moveTo(Region.REMOVED);
                     card.set(Attributes.CONTROLLER, ctrl.id());
@@ -267,7 +267,7 @@ public final class AllyShard1StubHelpersAtoC {
                                     .filter(eq -> eq.optionalBoolean(Attributes.AARON_STORED_EQUIPMENT, false)
                                             && eq.attachedToId().filter(game::hasView).map(game::getView)
                                             .filter(a -> isActiveInPlayAlly(game, a)
-                                                    && CARD_AARON_FLETCHER.equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                                    && a.hasCardId(CARD_AARON_FLETCHER)
                                                     && actor.controllerId().equals(a.controllerId()))
                                             .isPresent())
                                     .ifPresent(eq -> {
@@ -317,7 +317,7 @@ public final class AllyShard1StubHelpersAtoC {
         List<UUID> eligible = new ArrayList<>();
         for (View att : aaron.attachedViews()) {
             if (!att.optionalBoolean(Attributes.AARON_STORED_EQUIPMENT, false)
-                    || att.optionalEnum(Attributes.REGION, Region.class, null) != Region.REMOVED) {
+                    || !att.isInRegion(Region.REMOVED)) {
                 continue;
             }
             Card staticCard = att.optionalCard().orElse(null);
@@ -569,9 +569,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static int countGehennaEventsInPlay(Game game) {
         return (int) game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, v)
+                .filter(v -> v.isActiveInPlay()
                         && v.optionalCard().map(Card::isGehenna).orElse(false))
                 .count();
     }
@@ -699,7 +697,7 @@ public final class AllyShard1StubHelpersAtoC {
                             boolean changed = false;
                             for (View v : game.views().toList()) {
                                 if (!v.isInPlay()
-                                        || !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                        || !ctrlId.equals(v.optionalControllerId().orElse(null))) {
                                     continue;
                                 }
                                 int pathos = v.optionalInteger(Attributes.AMBROSIUS_PATHOS_COUNTERS, 0);
@@ -729,9 +727,9 @@ public final class AllyShard1StubHelpersAtoC {
         View retainer = action.optionalId(Attributes.TARGET_CARD)
                 .filter(game::hasView)
                 .map(game::getView)
-                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                .filter(c -> c.isInRegion(Region.ASH_HEAP)
                         && ctrl.id().equals(c.optionalId(Attributes.OWNER)
-                        .or(() -> c.optionalId(Attributes.CONTROLLER)).orElse(null))
+                        .or(() -> c.optionalControllerId()).orElse(null))
                         && isRetainerView(c))
                 .orElse(null);
         View host = action.targetMinion()
@@ -811,10 +809,7 @@ public final class AllyShard1StubHelpersAtoC {
                 .attributeEffect(Attributes.PLAY_AS_VAMPIRE_ONCE_PER_TURN, "true")
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.RECRUIT)
@@ -843,10 +838,7 @@ public final class AllyShard1StubHelpersAtoC {
                                 .duration(CombatEffectDuration.ROUND)
                                 .initialUses(1)
                                 .usableSteps(CombatStep.PRESS)
-                                .pressGrant(PressGrant.builder("press")
-                                        .direction(PressDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
+                                .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                                 .build())
                         .argument(OptionChoiceArgument.builder(
                                         Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
@@ -1012,7 +1004,7 @@ public final class AllyShard1StubHelpersAtoC {
                 && entering.isInPlay()
                 && isEquipmentView(entering)
                 && ctrlId != null
-                && ctrlId.equals(entering.optionalId(Attributes.CONTROLLER).orElse(null))
+                && ctrlId.equals(entering.optionalControllerId().orElse(null))
                 && hasAnotherUniqueEquipmentCopy(game, ctrlId, entering);
     }
 
@@ -1024,8 +1016,8 @@ public final class AllyShard1StubHelpersAtoC {
         String cardId = staticCard.id();
         return game.views().anyMatch(v -> !v.id().equals(equip.id())
                 && v.isInPlay()
-                && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                && ctrlId.equals(v.optionalControllerId().orElse(null))
+                && cardId.equals(v.optionalCardId().orElse(null)));
     }
 
     // -------------------------------------------------------------------------
@@ -1107,7 +1099,7 @@ public final class AllyShard1StubHelpersAtoC {
                         av.optionalId(Attributes.TARGET_CARD)
                                 .filter(game::hasView)
                                 .map(game::getView)
-                                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                .filter(c -> c.isInRegion(Region.HAND)
                                         && ctrl.id().equals(c.ownerId()))
                                 .ifPresent(c -> {
                                     c.moveTo(Region.ASH_HEAP);
@@ -1138,7 +1130,7 @@ public final class AllyShard1StubHelpersAtoC {
                         av.optionalId(Attributes.TARGET_CARD)
                                 .filter(game::hasView)
                                 .map(game::getView)
-                                .filter(w -> w.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
+                                .filter(w -> w.isInRegion(Region.LIBRARY)
                                         && ctrl.id().equals(w.ownerId())
                                         && isWeaponView(w))
                                 .ifPresent(w -> {
@@ -1347,7 +1339,7 @@ public final class AllyShard1StubHelpersAtoC {
             View discCard = av.optionalId(Attributes.TARGET_CARD)
                     .filter(game::hasView)
                     .map(game::getView)
-                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                    .filter(c -> c.isInRegion(Region.HAND)
                             && ctrl != null && ctrl.id().equals(c.ownerId())
                             && StandardGameActions.isDisciplineCard(c))
                     .orElse(null);
@@ -1491,7 +1483,7 @@ public final class AllyShard1StubHelpersAtoC {
                 && !other.isAnyContested()
                 && !other.optionalBoolean(Attributes.LOCKED, false)
                 && provider.controllerId().equals(other.controllerId())
-                && CARD_BONE_SHAMBLER.equals(other.optionalString(Attributes.CARD_ID).orElse(null));
+                && other.hasCardId(CARD_BONE_SHAMBLER);
     }
 
     private static List<UUID> otherUnlockedBoneShamblers(Game game, View provider) {
@@ -1866,7 +1858,7 @@ public final class AllyShard1StubHelpersAtoC {
                 Region reg = card.optionalEnum(Attributes.REGION, Region.class, null);
                 boolean owned = (reg == Region.ASH_HEAP || reg == Region.HAND)
                         && ctrl.id().equals(card.optionalId(Attributes.OWNER)
-                        .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null));
+                        .or(() -> card.optionalControllerId()).orElse(null));
                 if (owned && isAllyRetainerOrVampireCard(card)) {
                     card.moveTo(Region.REMOVED);
                     removed++;
@@ -1936,7 +1928,7 @@ public final class AllyShard1StubHelpersAtoC {
                             && courier != null
                             && !courier.optionalBoolean(Attributes.LOCKED, false)
                             && topCard != null
-                            && topCard.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY) {
+                            && topCard.isInRegion(Region.LIBRARY)) {
                         courier.set(Attributes.LOCKED, true);
                         UUID victimId = topCard.ownerId();
                         topCard.moveTo(Region.ASH_HEAP);
@@ -2077,7 +2069,7 @@ public final class AllyShard1StubHelpersAtoC {
                         && isReady().test(game, v)
                         && !v.isAnyContested()
                         && isMinion().test(game, v)
-                        && !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        && !ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .map(View::id)
                 .toList();
     }
@@ -2088,9 +2080,7 @@ public final class AllyShard1StubHelpersAtoC {
 
     private static boolean isActiveInPlayAlly(Game game, View view) {
         return view != null
-                && view.isInPlay()
-                && !view.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, view);
+                && view.isActiveInPlay();
     }
 
     private static boolean isActiveAllyControlledBy(Game game, View provider, View subject) {
@@ -2100,18 +2090,15 @@ public final class AllyShard1StubHelpersAtoC {
     }
 
     private static ActionModifier interceptVsVampiresModifier(int delta) {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                return source != null && blocker != null
-                        && source.id().equals(blocker.id())
-                        && isActiveInPlayAlly(game, source)
-                        && actor != null
-                        && isVampire().test(game, actor)
-                        ? delta
-                        : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return source != null && blocker != null
+                    && source.id().equals(blocker.id())
+                    && isActiveInPlayAlly(game, source)
+                    && actor != null
+                    && isVampire().test(game, actor)
+                    ? delta
+                    : 0;
+                });
     }
 
     private static TriggerDefinitionBuilder mummyShuffleOnBurnTrigger(String id, String cardName) {

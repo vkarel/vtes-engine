@@ -135,7 +135,7 @@ public final class CryptCardsSaToSe {
                                     action.optionalId(Attributes.TARGET_CARD)
                                             .filter(game::hasView)
                                             .map(game::getView)
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY)
+                                            .filter(v -> v.isInRegion(Region.LIBRARY))
                                             .filter(v -> actorPlayer.id().equals(v.ownerId()))
                                             .filter(v -> v.optionalCard()
                                                     .map(CryptCardHelpers::isEquipmentCard)
@@ -165,7 +165,7 @@ public final class CryptCardsSaToSe {
                                 .candidates(actionView -> {
                                     UUID ctrlId = actionView.controllerId();
                                     return actionView.game().views()
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
+                                            .filter(v -> v.isInRegion(Region.LIBRARY)
                                                     && ctrlId.equals(v.ownerId())
                                                     && v.optionalCard()
                                                     .map(CryptCardHelpers::isEquipmentCard)
@@ -187,10 +187,7 @@ public final class CryptCardsSaToSe {
                 .disciplines("for pro CEL POT PRE")
                 .combatEffect(CombatEffectDefinition.builder("201658:combat")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("201658:maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())));
+                        .maneuverGrant(ManeuverGrant.of("201658:maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))));
 
         add(cards, CardBuilder.create("201771")
                 .name("Sakura, The Merciless (G6)")
@@ -227,7 +224,7 @@ public final class CryptCardsSaToSe {
                                 providerMatches(hasBlood(1)),
                                 providerMatches(isActingMinion())))
                         .evaluate((game, actionView) -> actionView.provider()
-                                .filter(sakura -> sakura.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                .filter(sakura -> sakura.isInReadyRegion()
                                         && !sakura.isAnyContested()
                                         && !CombatModifier.isPermanentSuppressed(game, sakura)
                                         && sakura.optionalBoolean(Attributes.LOCKED, false)
@@ -808,10 +805,7 @@ public final class CryptCardsSaToSe {
                 .path("Caine")
                 .combatEffect(CombatEffectDefinition.builder("201772:combat")
                         .duration(CombatEffectDuration.COMBAT)
-                        .pressGrant(PressGrant.builder("201772:press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())));
+                        .pressGrant(PressGrant.of("201772:press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))));
 
         add(cards, CardBuilder.create("201268")
                 .name("Servius Marius Pustula (G4)")
@@ -881,25 +875,22 @@ public final class CryptCardsSaToSe {
     }
 
     private static ActionModifier directedTargetTitleStealth(int delta, Title... titles) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                if (!source.id().equals(actingMinion.id()) || !action.isDirected()) {
-                    return 0;
-                }
-                UUID targetPid = ActionModifier.resolveDirectedTargetPlayerId(action);
-                if (targetPid == null) {
-                    return 0;
-                }
-                boolean hasTitle = game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isAnyContested()
-                                && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v)
-                                && CardRequirements.hasActualTitle(titles).test(game, v));
-                return hasTitle ? delta : 0;
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            if (!source.id().equals(actingMinion.id()) || !action.isDirected()) {
+                return 0;
             }
-        };
+            UUID targetPid = ActionModifier.resolveDirectedTargetPlayerId(action);
+            if (targetPid == null) {
+                return 0;
+            }
+            boolean hasTitle = game.views().anyMatch(v ->
+                    v.isInReadyRegion()
+                            && !v.isAnyContested()
+                            && targetPid.equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasActualTitle(titles).test(game, v));
+            return hasTitle ? delta : 0;
+                });
     }
 
     private static List<UUID> findEligibleDisciplineCards(Game game, View seter) {
@@ -931,7 +922,7 @@ public final class CryptCardsSaToSe {
         return game.views()
                 .filter(View::isInPlay)
                 .filter(v -> !v.isAnyContested())
-                .filter(v -> !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> !ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> v.optionalCard()
                         .map(c -> c.isAlly() || "Retainer".equalsIgnoreCase(c.get(Card.TYPE)))
                         .orElse(false))
@@ -949,7 +940,7 @@ public final class CryptCardsSaToSe {
         return game.views()
                 .filter(View::isInPlay)
                 .filter(v -> !v.isAnyContested())
-                .filter(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> preyId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> CardRequirements.isMinion().test(game, v))
                 .map(View::id)
                 .toList();
@@ -976,7 +967,7 @@ public final class CryptCardsSaToSe {
                 && v.isInPlay()
                 && !v.isAnyContested()
                 && !v.id().equals(saul.id())
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && v.isInReadyRegion()
                 && v.optionalBoolean(Attributes.LOCKED, false)
                 && isVampire().test(game, v)
                 && CardRequirements.isBlackHand().test(game, v);
@@ -1000,7 +991,7 @@ public final class CryptCardsSaToSe {
                             if (actor == null || equip == null
                                     || !equip.isInPlay()
                                     || equip.isAnyContested()
-                                    || actor.controllerId().equals(equip.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    || actor.controllerId().equals(equip.optionalControllerId().orElse(null))
                                     || Boolean.parseBoolean(actor.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))
                                     || !equip.optionalCard().map(CryptCardHelpers::isEquipmentCard).orElse(false)) {
                                 return;
@@ -1016,7 +1007,7 @@ public final class CryptCardsSaToSe {
                                 .filter(v -> v.optionalCard()
                                         .map(CryptCardHelpers::isEquipmentCard)
                                         .orElse(false))
-                                .filter(v -> !actor.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> !actor.controllerId().equals(v.optionalControllerId().orElse(null)))
                                 .map(View::id)
                                 .toList()).orElse(List.of()))
                         .build())
@@ -1035,7 +1026,7 @@ public final class CryptCardsSaToSe {
                                         .map(CryptCardHelpers::isEquipmentCard)
                                         .orElse(false)
                                         && !subject.controllerId().equals(
-                                        v.optionalId(Attributes.CONTROLLER).orElse(null)))));
+                                        v.optionalControllerId().orElse(null)))));
     }
 
     /**
@@ -1055,7 +1046,7 @@ public final class CryptCardsSaToSe {
                         .candidates(av -> av.provider().map(sabine -> av.game().views()
                                 .filter(v -> v.isInPlay() && !v.isAnyContested())
                                 .filter(v -> !v.id().equals(sabine.id()))
-                                .filter(v -> sabine.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> sabine.controllerId().equals(v.optionalControllerId().orElse(null)))
                                 .filter(v -> isVampire().test(av.game(), v))
                                 .filter(v -> hasClan(Clan.TREMERE).test(av.game(), v))
                                 .map(View::id)
@@ -1076,13 +1067,11 @@ public final class CryptCardsSaToSe {
                 .usable((game, provider, subject) -> game.views().anyMatch(v -> v.isInPlay()
                         && !v.isAnyContested()
                         && !v.id().equals(provider.id())
-                        && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && subject.id().equals(v.optionalControllerId().orElse(null))
                         && isVampire().test(game, v)
                         && hasClan(Clan.TREMERE).test(game, v)))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sabine -> sabine.isInPlay()
-                                && !sabine.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, sabine)
+                        .filter(sabine -> sabine.isActiveInPlay()
                                 && !sabine.isUsedThisTurn(actionId)
                                 && sabine.optionalInteger(Attributes.BLOOD, 0) >= 1)
                         .ifPresent(sabine -> av.optionalId(Attributes.TARGET_MINION)
@@ -1091,7 +1080,7 @@ public final class CryptCardsSaToSe {
                                 .filter(target -> target.isInPlay()
                                         && !target.isAnyContested()
                                         && !target.id().equals(sabine.id())
-                                        && sabine.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && sabine.controllerId().equals(target.optionalControllerId().orElse(null))
                                         && isVampire().test(game, target)
                                         && hasClan(Clan.TREMERE).test(game, target))
                                 .ifPresent(target -> {
@@ -1133,7 +1122,7 @@ public final class CryptCardsSaToSe {
                             context.victimId()
                                     .filter(game::hasView)
                                     .map(game::getView)
-                                    .flatMap(victim -> victim.optionalId(Attributes.CONTROLLER)
+                                    .flatMap(victim -> victim.optionalControllerId()
                                             .or(() -> victim.optionalId(Attributes.OWNER)))
                                     .map(game.view()::player)
                                     .ifPresent(victimCtrl -> StandardGameActions.payPool(game, victimCtrl, 1));
@@ -1163,7 +1152,7 @@ public final class CryptCardsSaToSe {
                         providerNotAnyContested(),
                         providerMatches(hasBlood(3))))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sant -> sant.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(sant -> sant.isInReadyRegion()
                                 && !sant.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, sant)
                                 && sant.optionalInteger(Attributes.BLOOD, 0) >= 3)
@@ -1224,7 +1213,7 @@ public final class CryptCardsSaToSe {
                 .name("Saqqaf: Gain 1 Pool Once per Turn After Successful [ser] Action")
                 .onActionResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(saqqaf -> {
@@ -1236,7 +1225,7 @@ public final class CryptCardsSaToSe {
                                     game, action, Disciplines.SERPENTIS)) {
                                 return;
                             }
-                            PlayerView saqCtrl = saqqaf.optionalId(Attributes.CONTROLLER)
+                            PlayerView saqCtrl = saqqaf.optionalControllerId()
                                     .map(game.view()::player)
                                     .orElse(null);
                             if (saqCtrl != null && !saqCtrl.isOusted()) {
@@ -1293,9 +1282,7 @@ public final class CryptCardsSaToSe {
                 .name("Sargon: Controller Gains The Edge After Successful Action")
                 .onActionResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay()
-                                && !v.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, v))
+                        .filter(v -> v.isActiveInPlay())
                         .ifPresent(sargon -> {
                             ActionView action = CryptCardHelpers.resolveAction(game, context);
                             if (CryptCardHelpers.isSuccessful(context) && action != null
@@ -1342,7 +1329,7 @@ public final class CryptCardsSaToSe {
                         providerNotUsedThisTurn(actionId),
                         (game, provider, subject) -> !findPreyInPlayMinions(game, provider).isEmpty()))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sar -> sar.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(sar -> sar.isInReadyRegion()
                                 && !sar.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, sar)
                                 && sar.optionalBoolean(Attributes.MERGED, false)
@@ -1379,7 +1366,7 @@ public final class CryptCardsSaToSe {
                         providerReadyControlledBySubject(),
                         providerNotAnyContested()))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sarrasine -> sarrasine.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(sarrasine -> sarrasine.isInReadyRegion()
                                 && !sarrasine.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, sarrasine))
                         .ifPresent(sarrasine -> {
@@ -1416,7 +1403,7 @@ public final class CryptCardsSaToSe {
                         providerNotAnyContested(),
                         (game, provider, subject) -> provider.optionalInteger(SASCHA_ADV_DRAW_COUNT, 0) >= 1))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sascha -> sascha.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(sascha -> sascha.isInReadyRegion()
                                 && !sascha.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, sascha))
                         .ifPresent(sascha -> {
@@ -1443,7 +1430,7 @@ public final class CryptCardsSaToSe {
                 .name("Sascha Vykos (ADV): Draw 1 Card After Another Methuselah Plays Master")
                 .onCardPlayed()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, v))
                         .ifPresent(sascha -> {
@@ -1452,7 +1439,7 @@ public final class CryptCardsSaToSe {
                             if (playedCard == null || actingPlayerId == null
                                     || context.gameActionType().orElse(null) != GameActionType.MASTER
                                     || !"Master".equalsIgnoreCase(playedCard.get(Card.TYPE))
-                                    || actingPlayerId.equals(sascha.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                    || actingPlayerId.equals(sascha.optionalControllerId().orElse(null))) {
                                 return;
                             }
                             sascha.set(SASCHA_ADV_DRAW_COUNT,
@@ -1514,9 +1501,7 @@ public final class CryptCardsSaToSe {
                         (game, provider, subject) -> provider.optionalBoolean(SASCHA_HAND_SIZE_READY, false)
                                 && !provider.optionalBoolean(SASCHA_HAND_SIZE_USED, false)))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sascha -> sascha.isInPlay()
-                                && !sascha.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, sascha)
+                        .filter(sascha -> sascha.isActiveInPlay()
                                 && sascha.optionalBoolean(SASCHA_HAND_SIZE_READY, false)
                                 && !sascha.optionalBoolean(SASCHA_HAND_SIZE_USED, false))
                         .ifPresent(sascha -> {
@@ -1537,9 +1522,7 @@ public final class CryptCardsSaToSe {
                 .onMinionEnterTorpor()
                 .matchSubject(false)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay()
-                                && !v.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, v))
+                        .filter(v -> v.isActiveInPlay())
                         .ifPresent(sascha -> {
                             UUID enteringId = context.subjectId();
                             CombatView combat = game.view().currentCombat().orElse(null);
@@ -1588,7 +1571,7 @@ public final class CryptCardsSaToSe {
                         (game, provider, subject) -> game.views()
                                 .anyMatch(v -> isLockedOtherBlackHandVampire(game, provider, v))))
                 .evaluate((game, av) -> av.provider()
-                        .filter(saul -> saul.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(saul -> saul.isInReadyRegion()
                                 && !saul.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, saul)
                                 && saul.optionalInteger(Attributes.BLOOD, 0) >= 1)
@@ -1629,7 +1612,7 @@ public final class CryptCardsSaToSe {
                 }
                 if (source != null) {
                     if (source.isAnyContested()
-                            || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !source.isInReadyRegion()
                             || (ctx.game() != null && CombatModifier.isPermanentSuppressed(ctx.game(), source))
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
@@ -1637,7 +1620,7 @@ public final class CryptCardsSaToSe {
                 } else if (ctx.payingMinion().isAnyContested()
                         || ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                         || (ctx.game() != null && CombatModifier.isPermanentSuppressed(ctx.game(), ctx.payingMinion()))
-                        || !"201253".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        || !"201253".equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 return CostDelta.blood(1);
@@ -1668,10 +1651,10 @@ public final class CryptCardsSaToSe {
                             UUID preyId = prey.id();
                             int scoutCap = scout.integerValue(Attributes.CAPACITY, 0).value();
                             return av.game().views()
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> v.isInReadyRegion())
                                     .filter(v -> !v.isAnyContested())
                                     .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
-                                    .filter(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> preyId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> isAlly().test(av.game(), v)
                                             || (isVampire().test(av.game(), v)
                                             && v.integerValue(Attributes.CAPACITY, 0).value() < scoutCap))
@@ -1700,16 +1683,16 @@ public final class CryptCardsSaToSe {
                     UUID preyId = prey.id();
                     int scoutCap = provider.integerValue(Attributes.CAPACITY, 0).value();
                     return game.views().anyMatch(v ->
-                            v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            v.isInReadyRegion()
                                     && !v.isAnyContested()
                                     && !v.optionalBoolean(Attributes.LOCKED, false)
-                                    && preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && preyId.equals(v.optionalControllerId().orElse(null))
                                     && (isAlly().test(game, v)
                                     || (isVampire().test(game, v)
                                     && v.integerValue(Attributes.CAPACITY, 0).value() < scoutCap)));
                 })
                 .evaluate((game, av) -> av.provider()
-                        .filter(scout -> scout.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(scout -> scout.isInReadyRegion()
                                 && !scout.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, scout)
                                 && !scout.isUsedThisTurn(actionId)
@@ -1722,10 +1705,10 @@ public final class CryptCardsSaToSe {
                                     PlayerView prey = ctrl != null ? ctrl.prey() : null;
                                     int scoutCap = scout.integerValue(Attributes.CAPACITY, 0).value();
                                     return prey != null && !prey.isOusted()
-                                            && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && target.isInReadyRegion()
                                             && !target.isAnyContested()
                                             && !target.optionalBoolean(Attributes.LOCKED, false)
-                                            && prey.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && prey.id().equals(target.optionalControllerId().orElse(null))
                                             && (isAlly().test(game, target)
                                             || (isVampire().test(game, target)
                                             && target.integerValue(Attributes.CAPACITY, 0).value() < scoutCap));
@@ -1754,10 +1737,10 @@ public final class CryptCardsSaToSe {
                             View seb = action.actingMinion();
                             View target = action.targetCard().or(action::targetMinion).orElse(null);
                             if (target == null || !target.isInPlay() || target.isAnyContested()
-                                    || seb.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                    || seb.controllerId().equals(target.optionalControllerId().orElse(null))) {
                                 return;
                             }
-                            UUID prevCtrl = target.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID prevCtrl = target.optionalControllerId().orElse(null);
                             if (target.optionalCard().map(c -> "Retainer".equalsIgnoreCase(c.get(Card.TYPE))).orElse(false)) {
                                 if (Boolean.parseBoolean(seb.get(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS))) {
                                     return;
@@ -1771,7 +1754,7 @@ public final class CryptCardsSaToSe {
                                 for (View att : List.copyOf(target.attachedViews())) {
                                     if (att.isInPlay()
                                             && prevCtrl != null
-                                            && prevCtrl.equals(att.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                            && prevCtrl.equals(att.optionalControllerId().orElse(null))) {
                                         att.set(Attributes.CONTROLLER, seb.controllerId());
                                         att.syncProvidedGameActions();
                                         game.checkContest(att);
@@ -1821,13 +1804,13 @@ public final class CryptCardsSaToSe {
                 }
                 if (source != null) {
                     if (source.isAnyContested()
-                            || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !source.isInReadyRegion()
                             || (context.game() != null && CombatModifier.isPermanentSuppressed(context.game(), source))
                             || !source.id().equals(context.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else {
-                    String cid = context.payingMinion().optionalString(Attributes.CARD_ID).orElse(null);
+                    String cid = context.payingMinion().optionalCardId().orElse(null);
                     boolean isSeb = "201257".equals(cid)
                             || ("201258".equals(cid) && context.payingMinion().optionalBoolean(Attributes.MERGED, false));
                     if (!isSeb
@@ -1871,9 +1854,7 @@ public final class CryptCardsSaToSe {
                 .name("Sela: Prey's Ready Bishops Burn 1 Blood on Becoming Archbishop")
                 .onStateCheck()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay()
-                                && !v.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, v))
+                        .filter(v -> v.isActiveInPlay())
                         .ifPresent(sela -> {
                             boolean isArchbishop = CardRequirements.hasActualTitle(Title.ARCHBISHOP).test(game, sela);
                             if (!isArchbishop) {
@@ -1887,19 +1868,19 @@ public final class CryptCardsSaToSe {
                             }
                             sela.set(SELA_ARCHBISHOP_FIRED, true);
                             // If Sela (ADV, printed Archbishop) already held Archbishop before merging, do not fire on merge.
-                            if ("201260".equals(sela.optionalString(Attributes.CARD_ID).orElse(null))
+                            if (sela.hasCardId("201260")
                                     && sela.optionalBoolean(Attributes.MERGED, false)) {
                                 return;
                             }
-                            PlayerView ctrl = sela.optionalId(Attributes.CONTROLLER)
+                            PlayerView ctrl = sela.optionalControllerId()
                                     .map(game.view()::player)
                                     .orElse(null);
                             PlayerView prey = ctrl != null ? ctrl.prey() : null;
                             if (prey != null && !prey.isOusted()) {
                                 game.views()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                        .filter(v -> v.isInReadyRegion())
                                         .filter(v -> !v.isAnyContested())
-                                        .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                        .filter(v -> prey.id().equals(v.optionalControllerId().orElse(null)))
                                         .filter(v -> CardRequirements.isVampire().test(game, v))
                                         .filter(v -> CardRequirements.hasActualTitle(Title.BISHOP).test(game, v))
                                         .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
@@ -1937,7 +1918,7 @@ public final class CryptCardsSaToSe {
                         providerMatches(hasBlood(1)),
                         providerNotUsedThisTurn(actionId)))
                 .evaluate((game, av) -> av.provider()
-                        .filter(serenna -> serenna.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(serenna -> serenna.isInReadyRegion()
                                 && !serenna.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, serenna)
                                 && !serenna.isUsedThisTurn(actionId)
@@ -2006,7 +1987,7 @@ public final class CryptCardsSaToSe {
                                         .equals(provider.optionalString(SERGEI_USED_BLOCK).orElse(null)))
                                 .orElse(false)))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sergei -> sergei.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(sergei -> sergei.isInReadyRegion()
                                 && !sergei.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, sergei))
                         .ifPresent(sergei -> game.view().currentAction()
@@ -2019,7 +2000,7 @@ public final class CryptCardsSaToSe {
                                     }
                                     // Reveal hand BEFORE any replacement draw ([ANK 20211020] / [PIB 20121031]).
                                     String revealed = actingPlayer.hand().stream()
-                                            .map(c -> c.optionalString(Attributes.CARD_ID).orElse(""))
+                                            .map(c -> c.optionalCardId().orElse(""))
                                             .filter(s -> !s.isBlank())
                                             .collect(Collectors.joining(","));
                                     sergei.set(SERGEI_REVEALED_HAND, revealed);
@@ -2029,11 +2010,11 @@ public final class CryptCardsSaToSe {
                                             .filter(game::hasView)
                                             .filter(ignored -> sergei.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                             .map(game::getView)
-                                            .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                            .filter(c -> c.isInRegion(Region.HAND)
                                                     && actingPlayer.id().equals(c.ownerId())
                                                     && c.optionalCard().map(CryptCardsSaToSe::isActionCard).orElse(false))
                                             .ifPresent(targetCard -> {
-                                                String defId = targetCard.optionalString(Attributes.CARD_ID).orElse(null);
+                                                String defId = targetCard.optionalCardId().orElse(null);
                                                 StandardGameActions.payBlood(sergei, 1);
                                                 StandardGameActions.discardCardFromHandWithoutDraw(
                                                         game, actingPlayer.id(), targetCard.id());
@@ -2075,7 +2056,7 @@ public final class CryptCardsSaToSe {
                         notInInterruptWindow()))
                 .usable((game, provider, subject) -> provider != null
                         && (provider.isInPlay()
-                        || provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.CONTESTED)
+                        || provider.isInRegion(Region.CONTESTED))
                         && provider.optionalBoolean(SETERPENRE_ENTER_PENDING, false)
                         && subject.id().equals(provider.controllerId())
                         && !findEligibleDisciplineCards(game, provider).isEmpty())
@@ -2131,7 +2112,7 @@ public final class CryptCardsSaToSe {
                 .includeContested()
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> v.isInPlay()
-                                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.CONTESTED)
+                                || v.isInRegion(Region.CONTESTED))
                         .filter(v -> !v.optionalBoolean(SETERPENRE_ENTER_SEEN, false))
                         .ifPresent(seter -> {
                             seter.set(SETERPENRE_ENTER_SEEN, true);
@@ -2191,14 +2172,12 @@ public final class CryptCardsSaToSe {
                 .name("Sascha Vykos: Fallback Hand Size Arm if Opposing Vampire Ended Combat in Torpor")
                 .onCombatEnd()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.isInPlay()
-                                && !v.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, v))
+                        .filter(v -> v.isActiveInPlay())
                         .ifPresent(sascha -> {
                             View opp = CryptCardHelpers.opposingCombatant(game, sascha, context);
                             if (opp != null
                                     && !sascha.optionalBoolean(SASCHA_HAND_SIZE_USED, false)
-                                    && opp.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                                    && opp.isInTorpor()
                                     && CardRequirements.isVampire().test(game, opp)) {
                                 sascha.set(SASCHA_HAND_SIZE_READY, true);
                             }
@@ -2231,7 +2210,7 @@ public final class CryptCardsSaToSe {
                 }
                 if (source == null
                         || source.isAnyContested()
-                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || !source.isInReadyRegion()
                         || (ctx.game() != null && CombatModifier.isPermanentSuppressed(ctx.game(), source))) {
                     return CostDelta.ZERO;
                 }
@@ -2241,13 +2220,13 @@ public final class CryptCardsSaToSe {
                 if (!requiresAnarchOrBaron) {
                     return CostDelta.ZERO;
                 }
-                UUID salvCtrl = source.optionalId(Attributes.CONTROLLER).orElse(null);
+                UUID salvCtrl = source.optionalControllerId().orElse(null);
                 if (salvCtrl == null) {
                     return CostDelta.ZERO;
                 }
                 boolean eligiblePayer = false;
                 if (ctx.payingMinion() != null) {
-                    eligiblePayer = salvCtrl.equals(ctx.payingMinion().optionalId(Attributes.CONTROLLER).orElse(null))
+                    eligiblePayer = salvCtrl.equals(ctx.payingMinion().optionalControllerId().orElse(null))
                             && CardRequirements.hasSect(Sect.ANARCH).test(ctx.game(), ctx.payingMinion());
                 } else if (ctx.payingPlayer() != null) {
                     eligiblePayer = salvCtrl.equals(ctx.payingPlayer().id());
@@ -2340,7 +2319,7 @@ public final class CryptCardsSaToSe {
                         (game, provider, subject) -> game.views()
                                 .anyMatch(v -> isSaulotBloodTarget(game, provider, v))))
                 .evaluate((game, av) -> av.provider()
-                        .filter(saulot -> saulot.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(saulot -> saulot.isInReadyRegion()
                                 && !saulot.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, saulot)
                                 && !saulot.isUsedThisTurn(actionId)
@@ -2351,7 +2330,7 @@ public final class CryptCardsSaToSe {
                                 .filter(target -> isSaulotBloodTarget(game, saulot, target))
                                 .ifPresent(target -> {
                                     StandardGameActions.payBlood(saulot, 2);
-                                    if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED) {
+                                    if (target.isInRegion(Region.UNCONTROLLED)) {
                                         target.set(Attributes.BLOOD, target.optionalInteger(Attributes.BLOOD, 0) + 2);
                                     } else {
                                         StandardGameActions.gainBloodCapped(target, 2);
@@ -2369,7 +2348,7 @@ public final class CryptCardsSaToSe {
             return !v.isAnyContested();
         }
         return r == Region.UNCONTROLLED
-                && saulot.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null));
+                && saulot.controllerId().equals(v.optionalControllerId().orElse(null));
     }
 
     /**
@@ -2421,7 +2400,7 @@ public final class CryptCardsSaToSe {
                         (game, provider, subject) -> game.views()
                                 .anyMatch(v -> isOtherControlledReadyTitled(game, provider, v))))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sayshila -> sayshila.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(sayshila -> sayshila.isInReadyRegion()
                                 && !sayshila.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, sayshila)
                                 && !sayshila.optionalBoolean(Attributes.LOCKED, false))
@@ -2442,9 +2421,9 @@ public final class CryptCardsSaToSe {
     private static boolean isOtherControlledReadyTitled(Game game, View self, View v) {
         return v != null
                 && !v.id().equals(self.id())
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && v.isInReadyRegion()
                 && !v.isAnyContested()
-                && self.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && self.controllerId().equals(v.optionalControllerId().orElse(null))
                 && isVampire().test(game, v)
                 && CardRequirements.hasAnyActualTitle().test(game, v);
     }
@@ -2502,9 +2481,7 @@ public final class CryptCardsSaToSe {
                                     .orElse(false));
                 })
                 .evaluate((game, av) -> av.provider()
-                        .filter(schuyler -> schuyler.isInPlay()
-                                && !schuyler.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, schuyler))
+                        .filter(schuyler -> schuyler.isActiveInPlay())
                         .ifPresent(schuyler -> game.view().currentAction()
                                 .filter(action -> action.state() == ActionState.ACTION_BLOCKED
                                         && schuyler.id().equals(action.actingMinionId())
@@ -2518,7 +2495,7 @@ public final class CryptCardsSaToSe {
                                     av.optionalId(Attributes.TARGET_CARD)
                                             .filter(game::hasView)
                                             .map(game::getView)
-                                            .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                            .filter(c -> c.isInRegion(Region.ASH_HEAP)
                                                     && prey.id().equals(c.ownerId())
                                                     && c.optionalCard()
                                                     .map(card -> !card.isVampire() && !card.isImbued())
@@ -2578,7 +2555,7 @@ public final class CryptCardsSaToSe {
                                         .equals(provider.optionalString(usedRefAttr).orElse(null)))
                                 .orElse(false)))
                 .evaluate((game, av) -> av.provider()
-                        .filter(sean -> sean.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(sean -> sean.isInReadyRegion()
                                 && !sean.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, sean))
                         .ifPresent(sean -> game.view().currentReferendum()
@@ -2678,33 +2655,25 @@ public final class CryptCardsSaToSe {
      * @return configured {@link CombatModifier}
      */
     private static CombatModifier serenSukardiStrikeGate() {
-        return new CombatModifier() {
-            @Override
-            public Optional<String> strikeDeclarationProhibitionReason(
-                    Game game,
-                    CombatView combat,
-                    View source,
-                    View striker,
-                    net.vekn.vtes.effects.combat.StrikeCandidate candidate) {
-                if (!source.id().equals(striker.id())) {
-                    return Optional.empty();
-                }
-                String defId = candidate.strikeDefinitionId();
-                if (!"201265:combat".equals(defId) && !"201265:torpor_strike".equals(defId)) {
-                    return Optional.empty();
-                }
-                UUID oppId = combat.opposingMinionId(striker.id());
-                View opponent = oppId != null && game.hasView(oppId) ? game.getView(oppId) : null;
-                boolean eligible = combat.round() >= 2
-                        && combat.prevRoundRange().orElse(null) == CombatRange.LONG
-                        && combat.damageInflictedPrevRound(striker.id()) == 0
-                        && opponent != null
-                        && CardRequirements.isVampire().test(game, opponent);
-                return eligible
-                        ? Optional.empty()
-                        : Optional.of("Seren Sukardi's torpor strike requires long range and 0 damage taken in the previous round");
+        return CombatModifier.forbidStrike((game, combat, source, striker, candidate) -> {
+            if (!source.id().equals(striker.id())) {
+                return Optional.empty();
             }
-        };
+            String defId = candidate.strikeDefinitionId();
+            if (!"201265:combat".equals(defId) && !"201265:torpor_strike".equals(defId)) {
+                return Optional.empty();
+            }
+            UUID oppId = combat.opposingMinionId(striker.id());
+            View opponent = oppId != null && game.hasView(oppId) ? game.getView(oppId) : null;
+            boolean eligible = combat.round() >= 2
+                    && combat.prevRoundRange().orElse(null) == CombatRange.LONG
+                    && combat.damageInflictedPrevRound(striker.id()) == 0
+                    && opponent != null
+                    && CardRequirements.isVampire().test(game, opponent);
+            return eligible
+                    ? Optional.empty()
+                    : Optional.of("Seren Sukardi's torpor strike requires long range and 0 damage taken in the previous round");
+                });
     }
 
     private static CombatModifier werewolfDamageAggravated() {

@@ -208,7 +208,7 @@ public class PreconstructedDeckCatalog {
                 counts[1]));
     }
 
-    private static DeckValidator validatorFor(GameLobby.DeckValidatorType validatorType) {
+    static DeckValidator validatorFor(GameLobby.DeckValidatorType validatorType) {
         return switch (validatorType) {
             case STANDARD -> StandardDeckValidator.standard();
             case TEACHING -> StandardDeckValidator.teaching();

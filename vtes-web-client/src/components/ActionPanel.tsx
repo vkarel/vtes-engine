@@ -3,7 +3,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n, {
-  translateActionDescription,
   translateActionState,
   translateArgumentLabel,
   translateCombatRange,
@@ -20,7 +19,13 @@ import {
   resolveLocalizedCardText,
   selectCardById,
 } from '../store/cardsSlice';
-import { clearError, requestEntityMenu, selectEntity } from '../store/gameSlice';
+import {
+  clearError,
+  requestEntityMenu,
+  selectEntity,
+  selectGameId,
+  selectViewerPlayer,
+} from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type {
   ClientAction,
@@ -31,28 +36,33 @@ import type {
   KrcgCard,
 } from '../types/protocol';
 import { ActionLogTree } from './ActionLogTree';
+import { ActionWindowImpulseControls } from './ActionWindowImpulseControls';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
 import { resolveAutoPassCommand, resolveCommittedCombatCommand } from './autoPassUtils';
 import {
   collectActionWindowMinionActions,
   collectEntityInspectorActions,
+  formatActionChoiceLabel,
   formatPlayModeBadge,
   getActionableInfluencePhaseEntities,
   getActionableMinionPhaseEntities,
   getEndPhaseButtonClass,
   isUncontrolledTransferPrompt,
+  STANDARD_ACTION_IDS,
 } from './cardInteractionUtils';
 import {
-  buildChooseStrikeCommand,
-  computePreventionAmount,
-  formatStrikeOptionLabel,
+  buildCombatPromptActionItems,
   getCombatantStrength,
-  resolveCombatSourceName,
 } from './combatPromptUtils';
 import {
   buildEntityStats,
   parseEntityEffectDisciplines,
 } from './entityStatsUtils';
+import {
+  buildChooseGameActionCommand,
+  resolveEntityName,
+  resolvePlayerName,
+} from './entityLookupUtils';
 import { CardTextDisplay } from './CardTextDisplay';
 import { PlayModeBadge } from './PlayModeBadge';
 import { PlayersSummaryPanel } from './PlayersSummaryPanel';
@@ -62,60 +72,6 @@ import {
   resolveClanIconUrl,
   resolveDisciplineDisplayName,
 } from './vtesIcons';
-
-const STANDARD_ACTION_IDS = new Set([
-  'standard_bleed',
-  'standard_hunt',
-  'standard_rescue',
-  'standard_rescue_from_torpor',
-  'standard_diablerie',
-  'standard_influence_to',
-  'standard_influence_from',
-  'standard_influence_out',
-  'standard_influence_choose_path',
-  'standard_influence_draw_crypt',
-  'standard_draw_card',
-  'standard_discard',
-  'standard_discard_card',
-  'standard_unlock_edge',
-  'standard_leave_torpor',
-  'standard_pass_cancel_priority',
-  'standard_cast_votes',
-  'standard_cast_ballot',
-  'standard_pay_title_contest',
-  'standard_yield_title_contest',
-  'standard_pass_phase',
-  'payRemainingCost',
-]);
-
-function resolvePlayerName(
-  playerId: string | null | undefined,
-  playersById: Record<string, ClientPlayer>,
-): string | null {
-  if (!playerId) {
-    return null;
-  }
-  const player = playersById[playerId];
-  return player?.attributes?.name ?? playerId.slice(0, 8);
-}
-
-function resolveEntityName(
-  entityId: string | null | undefined,
-  entitiesById: Record<string, ClientEntity>,
-  cardsById: Record<string, KrcgCard>,
-): string | null {
-  if (!entityId) {
-    return null;
-  }
-  const entity = entitiesById[entityId];
-  if (!entity) {
-    return null;
-  }
-  if (entity.cardId && cardsById[entity.cardId]) {
-    return cardsById[entity.cardId].name;
-  }
-  return entity.cardId ?? entity.type;
-}
 
 function resolveReferenceLabel(
   rawValue: string,
@@ -173,63 +129,6 @@ function formatGameActionTitle(
     cardsById,
     t,
   );
-}
-
-function formatEndPhaseLabel(phase: string | undefined, t: TFunction = i18n.t): string {
-  switch (phase) {
-    case 'UNLOCK':
-      return t('endPhase.UNLOCK');
-    case 'MASTER':
-      return t('endPhase.MASTER');
-    case 'MINION':
-      return t('endPhase.MINION');
-    case 'INFLUENCE':
-      return t('endPhase.INFLUENCE');
-    case 'DISCARD':
-      return t('endPhase.DISCARD');
-    default:
-      return t('endPhase.default');
-  }
-}
-
-/**
- * Formats player and entity game action buttons using human-readable standard names and resolved
- * KRCG card names instead of raw definition or numeric card IDs.
- */
-export function formatActionChoiceLabel(
-  choice: ClientChooseAction,
-  phase: string | undefined,
-  entitiesById: Record<string, ClientEntity>,
-  cardsById: Record<string, KrcgCard>,
-  t: TFunction = i18n.t,
-): string {
-  if (choice.actionId === 'standard_end_phase') {
-    return formatEndPhaseLabel(phase, t);
-  }
-  if (STANDARD_ACTION_IDS.has(choice.actionId)) {
-    return translateGameAction(t, choice.actionId);
-  }
-  if (choice.label && choice.label.trim().length > 0) {
-    const desc = translateActionDescription(t, choice.descriptionI18n, choice.description);
-    return desc ? `${choice.label} — ${desc}` : choice.label;
-  }
-  const directCard = cardsById[choice.actionId];
-  if (directCard) {
-    return directCard.name;
-  }
-  const colonIdx = choice.actionId.indexOf(':');
-  if (colonIdx > 0) {
-    const prefixCard = cardsById[choice.actionId.slice(0, colonIdx)];
-    if (prefixCard) {
-      return `${prefixCard.name} (${choice.actionId.slice(colonIdx + 1)})`;
-    }
-  }
-  const providerEntity = choice.providerId ? entitiesById[choice.providerId] : undefined;
-  const providerCard = providerEntity?.cardId ? cardsById[providerEntity.cardId] : undefined;
-  if (providerCard) {
-    return `${providerCard.name} (${choice.actionId})`;
-  }
-  return choice.actionId;
 }
 
 function buildKrcgMetaLine(
@@ -317,8 +216,8 @@ export function ActionPanel() {
     setFailedIconUrls({});
   }, [previewImageUrl, selectedEntityId]);
 
-  const viewer = viewerPlayerId ? playersById[viewerPlayerId] ?? null : null;
-  const gameId = game?.id ?? null;
+  const viewer = useAppSelector(selectViewerPlayer);
+  const gameId = useAppSelector(selectGameId);
   const phase = game?.attributes?.phase;
   const parsedRound = game?.attributes?.round ? Number.parseInt(game.attributes.round, 10) : Number.NaN;
   const currentRound = Number.isNaN(parsedRound) ? null : parsedRound;
@@ -414,16 +313,7 @@ export function ActionPanel() {
       return;
     }
     dispatch(selectEntity(null));
-    dispatch(
-      sendGameMessage({
-        type: 'CHOOSE_GAME_ACTION',
-        gameId,
-        playerId: viewerPlayerId,
-        actionId: choice.actionId,
-        ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
-        ...(choice.providerId ? { providerId: choice.providerId } : {}),
-      }),
-    );
+    dispatch(sendGameMessage(buildChooseGameActionCommand(gameId, viewerPlayerId, choice)));
   };
 
   const selectedCardName = resolveLocalizedCardName(krcgCard, activeI18n.language);
@@ -877,70 +767,11 @@ export function ActionPanel() {
               })}
             </div>
             <div className="button-list">
-              {prompts.actionPrompt.canPassImpulse && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    dispatch(
-                      sendGameMessage({
-                        type: 'PASS_ACTION_IMPULSE',
-                        gameId,
-                        playerId: viewerPlayerId,
-                      }),
-                    )
-                  }
-                >
-                  {t('actionPanel.actionWindow.passImpulse')}
-                </button>
-              )}
-              {prompts.actionPrompt.canDeclineBlocks && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    dispatch(
-                      sendGameMessage({
-                        type: 'DECLINE_BLOCKS',
-                        gameId,
-                        playerId: viewerPlayerId,
-                      }),
-                    )
-                  }
-                >
-                  {t('actionPanel.actionWindow.declineBlocks')}
-                </button>
-              )}
-              {prompts.actionPrompt.canCeaseBlock && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    dispatch(
-                      sendGameMessage({
-                        type: 'CEASE_BLOCK',
-                        gameId,
-                        playerId: viewerPlayerId,
-                      }),
-                    )
-                  }
-                >
-                  {t('actionPanel.actionWindow.ceaseBlock')}
-                </button>
-              )}
-              {prompts.actionPrompt.canDeclareBlocked && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    dispatch(
-                      sendGameMessage({
-                        type: 'DECLARE_BLOCKED',
-                        gameId,
-                        playerId: viewerPlayerId,
-                      }),
-                    )
-                  }
-                >
-                  {t('actionPanel.actionWindow.declareBlocked')}
-                </button>
-              )}
+              <ActionWindowImpulseControls
+                actionPrompt={prompts.actionPrompt}
+                gameId={gameId}
+                playerId={viewerPlayerId}
+              />
               {prompts.actionPrompt.eligibleBlockerIds.map((minionId) => {
                 const blockerEntity = entitiesById[minionId];
                 const blockerCard = blockerEntity?.cardId ? cardsById[blockerEntity.cardId] : null;
@@ -1191,140 +1022,43 @@ export function ActionPanel() {
                 </div>
               )}
 
-              {combatPrompt.maneuverOptions.length > 0 && (
-                <div className="button-list">
-                  {combatPrompt.maneuverOptions.map((option, idx) => {
-                    const sourceName =
-                      resolveEntityName(option.sourceId, entitiesById, cardsById) ?? 'Maneuver';
-                    return (
-                      <button
-                        key={`${option.sourceId}-${option.grantId}-${option.targetRange}-${idx}`}
-                        type="button"
-                        onClick={() =>
-                          dispatch(
-                            sendGameMessage({
-                              type: 'DECLARE_MANEUVER',
-                              gameId,
-                              playerId: viewerPlayerId,
-                              sourceId: option.sourceId,
-                              grantId: option.grantId,
-                              targetRange: option.targetRange,
-                            }),
-                          )
-                        }
-                      >
-                        {sourceName} → {option.targetRange}
-                        {option.mandatory ? t('actionPanel.combat.mandatory') : ''}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {combatPrompt.strikeOptions.length > 0 && (
-                <div className="button-list">
-                  {combatPrompt.strikeOptions.map((option, idx) => (
-                    <button
-                      key={`${option.kind}-${option.weaponCardId ?? ''}-${option.sourceCardId ?? ''}-${option.strikeDefinitionId ?? ''}-${idx}`}
-                      type="button"
-                      onClick={() =>
-                        dispatch(
-                          sendGameMessage(
-                            buildChooseStrikeCommand(gameId, viewerPlayerId, option),
-                          ),
-                        )
-                      }
-                    >
-                      {formatStrikeOptionLabel(
-                        option,
-                        combatantStrength,
-                        (id) => resolveCombatSourceName(id, combat, entitiesById, cardsById),
-                        t,
-                      )}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {combatPrompt.preventionOptions.length > 0 && (
-                <div className="button-list">
-                  {combatPrompt.preventionOptions.flatMap((option, idx) => {
-                    const sourceName =
-                      resolveCombatSourceName(option.sourceId, combat, entitiesById, cardsById) ??
-                      resolveEntityName(option.sourceId, entitiesById, cardsById) ??
-                      'Prevent';
-                    return option.targetPacketIds.map((packetId) => {
-                      const amount = computePreventionAmount(option, packetId, combat);
-                      return (
+              {(() => {
+                const promptItems = buildCombatPromptActionItems({
+                  gameId,
+                  playerId: viewerPlayerId,
+                  combat,
+                  combatPrompt,
+                  strength: combatantStrength,
+                  entitiesById,
+                  cardsById,
+                  t,
+                });
+                const groups: Array<'maneuver' | 'strike' | 'prevent' | 'press'> = [
+                  'maneuver',
+                  'strike',
+                  'prevent',
+                  'press',
+                ];
+                return groups.map((group) => {
+                  const groupItems = promptItems.filter((item) => item.group === group);
+                  if (groupItems.length === 0) {
+                    return null;
+                  }
+                  return (
+                    <div key={group} className="button-list">
+                      {groupItems.map((item) => (
                         <button
-                          key={`${option.sourceId}-${option.grantId}-${packetId}-${idx}`}
+                          key={item.key}
                           type="button"
-                          onClick={() =>
-                            dispatch(
-                              sendGameMessage({
-                                type: 'PREVENT_DAMAGE',
-                                gameId,
-                                playerId: viewerPlayerId,
-                                sourceId: option.sourceId,
-                                grantId: option.grantId,
-                                packetId,
-                                amount,
-                              }),
-                            )
-                          }
+                          onClick={() => dispatch(sendGameMessage(item.command))}
                         >
-                          {t('actionPanel.combat.prevent', {
-                            source: sourceName,
-                            amount,
-                            packetId,
-                          })}
+                          {item.label}
                         </button>
-                      );
-                    });
-                  })}
-                </div>
-              )}
-
-              {combatPrompt.pressOptions.length > 0 && (
-                <div className="button-list">
-                  {combatPrompt.pressOptions.flatMap((option, idx) => {
-                    const sourceName =
-                      resolveEntityName(option.sourceId, entitiesById, cardsById) ?? 'Press';
-                    const directions: Array<'CONTINUE' | 'END'> =
-                      option.direction === 'EITHER'
-                        ? ['CONTINUE', 'END']
-                        : [option.direction === 'END' ? 'END' : 'CONTINUE'];
-                    return directions.map((direction) => (
-                      <button
-                        key={`${option.sourceId}-${option.grantId}-${direction}-${idx}`}
-                        type="button"
-                        onClick={() =>
-                          dispatch(
-                            sendGameMessage({
-                              type: 'DECLARE_PRESS',
-                              gameId,
-                              playerId: viewerPlayerId,
-                              sourceId: option.sourceId,
-                              grantId: option.grantId,
-                              direction,
-                            }),
-                          )
-                        }
-                      >
-                        {t(
-                          direction === 'CONTINUE'
-                            ? 'actionPanel.combat.pressContinue'
-                            : 'actionPanel.combat.pressEnd',
-                          {
-                            source: sourceName,
-                            mandatory: option.mandatory ? t('actionPanel.combat.mandatory') : '',
-                          },
-                        )}
-                      </button>
-                    ));
-                  })}
-                </div>
-              )}
+                      ))}
+                    </div>
+                  );
+                });
+              })()}
 
               {combatPrompt.canPassImpulse && (
                 <div className="button-list">

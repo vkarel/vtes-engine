@@ -24,7 +24,6 @@ import type {
   ClientEntity,
   KrcgCard,
 } from '../types/protocol';
-import { formatActionChoiceLabel } from './ActionPanel';
 import {
   formatPixiEffectLevelBadge,
   parseCorruptionCounters,
@@ -47,6 +46,7 @@ import {
   computeActionableHighlights,
   computeTableEntityRoles,
   findPairedActions,
+  formatActionChoiceLabel,
   getHandCardContextActions,
   getPermanentInPlayActions,
   getUncontrolledEntityActions,

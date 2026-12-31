@@ -208,10 +208,10 @@ public final class ActionCardsEtoG {
                                         .optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView)
                                         .map(game::getView)
-                                        .filter(ally -> ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        .filter(ally -> ally.isInReadyRegion()
                                                 && !ally.isAnyContested()
                                                 && isAlly().test(game, ally)
-                                                && !action.actingPlayerId().equals(ally.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                && !action.actingPlayerId().equals(ally.optionalControllerId().orElse(null))
                                                 && !game.wouldSelfContest(action.actingPlayerId(), ally))
                                         .ifPresent(ally -> StandardGameActions
                                                 .transferAllyControl(
@@ -299,10 +299,10 @@ public final class ActionCardsEtoG {
                                         .optionalId(Attributes.TARGET_MINION)
                                         .filter(game::hasView)
                                         .map(game::getView)
-                                        .filter(ally -> ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        .filter(ally -> ally.isInReadyRegion()
                                                 && !ally.isAnyContested()
                                                 && isAlly().test(game, ally)
-                                                && !action.actingPlayerId().equals(ally.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                && !action.actingPlayerId().equals(ally.optionalControllerId().orElse(null))
                                                 && !game.wouldSelfContest(action.actingPlayerId(), ally))
                                         .ifPresent(ally -> StandardGameActions
                                                 .transferAllyControl(
@@ -346,7 +346,7 @@ public final class ActionCardsEtoG {
                                         action.optionalId(Attributes.TARGET_CARD)
                                                 .filter(game::hasView)
                                                 .map(game::getView)
-                                                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
                                                         && !v.isAnyContested()
                                                         && isVampire().test(game, v)
                                                         && v.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
@@ -372,12 +372,12 @@ public final class ActionCardsEtoG {
                                     int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
                                     UUID ctrlId = av.controllerId();
                                     return av.game().views()
-                                            .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
                                                     && !v.isAnyContested()
                                                     && isVampire().test(av.game(), v)
-                                                    && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                    || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
-                                                    || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
+                                                    && (v.isInReadyRegion()
+                                                    || v.isInTorpor()
+                                                    || v.isInRegion(Region.UNCONTROLLED))
                                                     && v.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
                                             .map(View::id)
                                             .toList();
@@ -392,12 +392,12 @@ public final class ActionCardsEtoG {
                             }
                             int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
                             UUID ctrlId = actor.controllerId();
-                            return game.views().anyMatch(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            return game.views().anyMatch(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
                                     && !v.isAnyContested()
                                     && isVampire().test(game, v)
-                                    && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                    || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
-                                    || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
+                                    && (v.isInReadyRegion()
+                                    || v.isInTorpor()
+                                    || v.isInRegion(Region.UNCONTROLLED))
                                     && v.integerValue(Attributes.CAPACITY, 0).value() < actorCap);
                         }))));
 
@@ -496,10 +496,7 @@ public final class ActionCardsEtoG {
                 .combatEffect(CombatEffectDefinition.builder("100747:maneuver")
                         .duration(CombatEffectDuration.UNTIL_USED)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .bleed(0)
@@ -519,7 +516,7 @@ public final class ActionCardsEtoG {
                                     // [ANK 20210124]: fizzles if target unlocked or left ready before resolution.
                                     View target = action.targetMinion().orElse(null);
                                     if (target == null
-                                            || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                            || !target.isInReadyRegion()
                                             || target.isAnyContested()
                                             || !target.optionalBoolean(Attributes.LOCKED, false)) {
                                         return;
@@ -540,7 +537,7 @@ public final class ActionCardsEtoG {
                                                 && isReady().test(game, v)
                                                 && !v.isAnyContested()
                                                 && isLocked().test(game, v)
-                                                && !s.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))))));
+                                                && !s.controllerId().equals(v.optionalControllerId().orElse(null)))))));
 
         add(cards, flurryOfAction("100752"));
 
@@ -575,7 +572,7 @@ public final class ActionCardsEtoG {
                         .usable((game, provider, subject) -> game != null && subject != null
                                 && game.view().currentAction()
                                 .filter(a -> a.state() == ActionState.POST_ACTION
-                                        && "100759".equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                        && a.hasCardId("100759")
                                         && !a.optionalBoolean(Attributes.FORCE_OF_WILL_DAMAGE_APPLIED, false)
                                         && a.actingPlayerId().equals(subject.id())
                                         && a.impulsePlayerId().map(subject.id()::equals).orElse(false))
@@ -677,9 +674,7 @@ public final class ActionCardsEtoG {
                                 (game, subject) -> game != null && game.view()
                                         .currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn("unlock_counter")
                                 && subject instanceof PlayerView activePlayer
                                 && !activePlayer.isOusted()
@@ -706,9 +701,7 @@ public final class ActionCardsEtoG {
                                 (game, subject) -> game != null && game.view()
                                         .currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn("resolve_unlock")
                                 && subject instanceof PlayerView activePlayer
                                 && !activePlayer.isOusted()
@@ -807,9 +800,7 @@ public final class ActionCardsEtoG {
                                 .requiredClan(Clan.HECATA)
                                 .requiredMinCapacity(4)
                                 .resolveAction((game, action) -> action.sourceCard()
-                                        .filter(v -> v.isInPlay()
-                                                && !v.isAnyContested()
-                                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v))
+                                        .filter(v -> v.isActiveInPlay())
                                         .ifPresent(card -> card.set(
                                                 Attributes.COUNTERS,
                                                 card.optionalInteger(
@@ -818,9 +809,7 @@ public final class ActionCardsEtoG {
                                                         + 1))))
                         .assignable(allOf(vampireOfClan(Clan.HECATA), hasMinCapacity(4)))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && provider.controllerId()
                                 .equals(subject.controllerId())
@@ -835,9 +824,7 @@ public final class ActionCardsEtoG {
                                         .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && isReadyAndUnlocked().test(game, subject)
                                 && inPhase(Phase.MINION).test(game, subject))));
@@ -897,9 +884,9 @@ public final class ActionCardsEtoG {
                                     View target = action.targetMinion()
                                             .orElse(null);
                                     if (target == null
-                                            || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
+                                            || !target.isInTorpor()
                                             || target.isAnyContested()
-                                            || action.actingPlayerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            || action.actingPlayerId().equals(target.optionalControllerId().orElse(null))
                                             || game.wouldSelfContest(action.actingPlayerId(), target)) {
                                         game.view().appendCurrentActionLogDetail(
                                                 "target no longer in torpor (fizzled)");
@@ -924,7 +911,7 @@ public final class ActionCardsEtoG {
                                                 && !v.isAnyContested())
                                         .filter(v -> isVampire().test(av.game(), v))
                                         .filter(v -> !av.controllerId().equals(v
-                                                .optionalId(Attributes.CONTROLLER)
+                                                .optionalControllerId()
                                                 .orElse(null)))
                                         .filter(v -> !av.game().wouldSelfContest(av.controllerId(), v))
                                         .map(View::id)
@@ -941,7 +928,7 @@ public final class ActionCardsEtoG {
                                         && !v.isAnyContested()
                                         && isVampire().test(game, v)
                                         && !subject.controllerId()
-                                        .equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        .equals(v.optionalControllerId().orElse(null))
                                         && !game.wouldSelfContest(subject.controllerId(), v))))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -956,9 +943,9 @@ public final class ActionCardsEtoG {
                                     View target = action.targetMinion()
                                             .orElse(null);
                                     if (target == null
-                                            || target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
+                                            || !target.isInTorpor()
                                             || target.isAnyContested()
-                                            || action.actingPlayerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            || action.actingPlayerId().equals(target.optionalControllerId().orElse(null))
                                             || game.wouldSelfContest(action.actingPlayerId(), target)) {
                                         game.view().appendCurrentActionLogDetail(
                                                 "target no longer in torpor (fizzled)");
@@ -972,9 +959,9 @@ public final class ActionCardsEtoG {
                                             "stole " + vampName
                                                     + " from torpor");
                                     View actor = action.actingMinion();
-                                    if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    if (actor.isInReadyRegion()
                                             && actor.optionalInteger(Attributes.BLOOD, 0) >= 2
-                                            && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                                            && target.isInTorpor()
                                             && !target.isAnyContested()) {
                                         StandardGameActions.openFollowUpPrompt(
                                                 game,
@@ -997,7 +984,7 @@ public final class ActionCardsEtoG {
                                                 && !v.isAnyContested())
                                         .filter(v -> isVampire().test(av.game(), v))
                                         .filter(v -> !av.controllerId().equals(v
-                                                .optionalId(Attributes.CONTROLLER)
+                                                .optionalControllerId()
                                                 .orElse(null)))
                                         .filter(v -> !av.game().wouldSelfContest(av.controllerId(), v))
                                         .map(View::id)
@@ -1014,7 +1001,7 @@ public final class ActionCardsEtoG {
                                         && !v.isAnyContested()
                                         && isVampire().test(game, v)
                                         && !subject.controllerId()
-                                        .equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        .equals(v.optionalControllerId().orElse(null))
                                         && !game.wouldSelfContest(subject.controllerId(), v))))
                         .usable(StandardGameActions.handProviderUsable())));
 
@@ -1038,9 +1025,7 @@ public final class ActionCardsEtoG {
 
     private static int countGehennaInPlay(Game game) {
         return (int) game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                .filter(v -> v.isActiveInPlay()
                         && v.optionalCard().map(Card::isGehenna).orElse(false))
                 .count();
     }
@@ -1105,7 +1090,7 @@ public final class ActionCardsEtoG {
                                             target.set(Attributes.LOCKED, true);
                                             ActionCardHelpers.inflictDamage(game, target, 1);
                                         })))
-                        .argument(ActionCardHelpers.inPlayMinionArgument_Wave16(readyMinion))
+                        .argument(ActionCardHelpers.filteredMinionArgument(readyMinion))
                         .assignable(vampireWith("chi"))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(allOf(readyWithBlood(2), existsViewMatching(readyMinion))))
@@ -1373,8 +1358,7 @@ public final class ActionCardsEtoG {
                         .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || subject == null) {
                                 return false;
                             }
@@ -1383,11 +1367,11 @@ public final class ActionCardsEtoG {
                             if (hostLocId == null || boundVampId == null) {
                                 return false;
                             }
-                            View boundVamp = LibraryCardSupport.findView_ReactionWave18(game, boundVampId).orElse(null);
+                            View boundVamp = LibraryCardSupport.findView(game, boundVampId).orElse(null);
                             if (boundVamp == null
                                     || !isReady().test(game, boundVamp)
                                     || boundVamp.isAnyContested()
-                                    || !subject.id().equals(boundVamp.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                    || !subject.id().equals(boundVamp.optionalControllerId().orElse(null))) {
                                 return false;
                             }
                             return game.view().currentAction()
@@ -1506,7 +1490,7 @@ public final class ActionCardsEtoG {
                                             action.optionalString(Attributes.TARGET_MINIONS).orElse(""));
                                     int each = targets.size() == 1 ? 2 : 1;
                                     for (UUID tid : targets) {
-                                        LibraryCardSupport.findView_ActionWave14(game, tid)
+                                        LibraryCardSupport.findView(game, tid)
                                                 .filter(v -> unlockedSabbat.test(game, v))
                                                 .ifPresent(v -> StandardGameActions.gainBloodCapped(v, each));
                                     }
@@ -1559,7 +1543,7 @@ public final class ActionCardsEtoG {
                         .reaction(ActionEffectDefinition.reaction()
                                 .requiresBlock()
                                 .onAttach((game, action, eff) -> eff.subjectId()
-                                        .flatMap(sid -> ActionCardHelpers.findView_Wave20(game, sid))
+                                        .flatMap(sid -> ActionCardHelpers.findView(game, sid))
                                         .ifPresent(s -> {
                                             StandardGameActions.payBlood(s, 1);
                                             s.set(Attributes.LOCKED, false);
@@ -1570,9 +1554,7 @@ public final class ActionCardsEtoG {
                                 StandardGameActions::canMinionAttemptUnlockBlock,
                                 (game, s) -> s != null && s.optionalInteger(Attributes.BLOOD, 0) >= 1))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && Objects.equals(provider.attachedToId().orElse(null), subject.id())))
                 .trigger(TriggerDefinitionBuilder.create(id + ":burn_torpor")
@@ -1622,7 +1604,7 @@ public final class ActionCardsEtoG {
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
                                     action.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                            .flatMap(tid -> ActionCardHelpers.findView(game, tid))
                                             .filter(t -> exileInfTarget.test(actor, t))
                                             .ifPresent(t -> t.set(Attributes.LOCKED, true));
                                     if (actor != null && actor.isInPlay()) {
@@ -1653,9 +1635,9 @@ public final class ActionCardsEtoG {
                                     int chosenX = action.optionalInteger(Attributes.AMOUNT, 1);
                                     int locked = ActionCardHelpers.lockUnlockedOrun(actor, Math.max(1, chosenX));
                                     action.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                            .flatMap(tid -> ActionCardHelpers.findView(game, tid))
                                             .filter(t -> exileSupTarget.test(game, t)
-                                                    && ActionCardHelpers.capacityOf_Wave20(t) <= 2 * locked)
+                                                    && ActionCardHelpers.capacityOf(t) <= 2 * locked)
                                             .ifPresent(t -> StandardGameActions.moveVampireOrImbuedToUncontrolled(game, t));
                                 }))
                         .assignable(vampireWithSuperior("pre"))
@@ -1663,7 +1645,7 @@ public final class ActionCardsEtoG {
                         .usable(allOf(readyWithBlood(2), (game, s) -> {
                             int maxOrun = s != null ? ActionCardHelpers.countUnlockedOrun(s) : 0;
                             return maxOrun > 0 && game.views().anyMatch(v -> exileSupTarget.test(game, v)
-                                    && ActionCardHelpers.capacityOf_Wave20(v) <= 2 * maxOrun);
+                                    && ActionCardHelpers.capacityOf(v) <= 2 * maxOrun);
                         }))
                         .argument(NumberRangeArgument.builder(Attributes.AMOUNT)
                                 .description("Choose how many Orun to lock")
@@ -1682,7 +1664,7 @@ public final class ActionCardsEtoG {
                                             av.subject().map(ActionCardHelpers::countUnlockedOrun).orElse(0));
                                     return av.game().views()
                                             .filter(v -> exileSupTarget.test(av.game(), v)
-                                                    && ActionCardHelpers.capacityOf_Wave20(v) <= 2 * maxX)
+                                                    && ActionCardHelpers.capacityOf(v) <= 2 * maxX)
                                             .map(View::id)
                                             .toList();
                                 })
@@ -1767,7 +1749,7 @@ public final class ActionCardsEtoG {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                        .flatMap(tid -> ActionCardHelpers.findView(game, tid))
                                         .filter(t -> sabbatTarget.test(game, t))
                                         .ifPresent(t -> ActionCardHelpers.attachActionCardToView(game, action, t, card -> {
                                         }))))
@@ -1797,9 +1779,7 @@ public final class ActionCardsEtoG {
                                 .build())
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && Objects.equals(provider.attachedToId().orElse(null), subject.id())
                                 && game.view().currentCombat()
@@ -1829,11 +1809,11 @@ public final class ActionCardsEtoG {
                                 .directed(true)
                                 .resolveAction((game, action) -> {
                                     View victim = action.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                            .flatMap(tid -> ActionCardHelpers.findView(game, tid))
                                             .orElse(null);
                                     // [ANK 20210124]: fizzles if victim unlocked, left torpor, or contested.
                                     if (victim == null
-                                            || victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
+                                            || !victim.isInTorpor()
                                             || !victim.optionalBoolean(Attributes.LOCKED, false)
                                             || victim.isAnyContested()
                                             || victim.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) > 0) {
@@ -1900,7 +1880,7 @@ public final class ActionCardsEtoG {
                                     } else {
                                         try {
                                             UUID cardId = UUID.fromString(choice);
-                                            LibraryCardSupport.findView_ActionWave14(game, cardId)
+                                            LibraryCardSupport.findView(game, cardId)
                                                     .filter(c -> c.isInPlay()
                                                             && !c.isAnyContested()
                                                             && c.attachedToId().map(target.id()::equals).orElse(false)
@@ -1928,7 +1908,7 @@ public final class ActionCardsEtoG {
                                     List<ArgumentPromptSpec.OptionItem> items = new ArrayList<>();
                                     View actor = av.subject().orElse(null);
                                     View target = av.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(tid -> LibraryCardSupport.findView_ActionWave14(av.game(), tid))
+                                            .flatMap(tid -> LibraryCardSupport.findView(av.game(), tid))
                                             .orElse(null);
                                     if (actor == null || target == null) {
                                         return items;
@@ -1986,7 +1966,7 @@ public final class ActionCardsEtoG {
                                             Attributes.BLEED_BURNS_NO_POOL_STILL_SUCCESSFUL, false);
                                     View actor = action.actingMinion();
                                     if (successful
-                                            && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && actor.isInReadyRegion()
                                             && !actor.isAnyContested()) {
                                         actor.set(Attributes.LOCKED, false);
                                     }
@@ -2017,7 +1997,7 @@ public final class ActionCardsEtoG {
                                     PlayerView ctrl = action.actingPlayer();
                                     action.optionalId(Attributes.TARGET_CARD)
                                             .flatMap(cid -> ActionCardHelpers.findView(game, cid))
-                                            .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                            .filter(c -> c.isInRegion(Region.ASH_HEAP)
                                                     && ctrl.id().equals(c.optionalId(Attributes.OWNER).orElse(null))
                                                     && c.optionalCard().map(card -> !card.isCrypt()).orElse(false))
                                             .ifPresent(card -> {
@@ -2176,7 +2156,7 @@ public final class ActionCardsEtoG {
     private static List<View> lockedTorporVampires(Game game) {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested()
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                        && v.isInTorpor()
                         && isVampire().test(game, v)
                         && isLocked().test(game, v)
                         && v.optionalInteger(Attributes.HOSTAGE_COUNTERS, 0) <= 0)

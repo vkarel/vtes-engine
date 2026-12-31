@@ -128,7 +128,7 @@ export function ArgumentPromptForm({ gameId, playerId, prompt }: ArgumentPromptF
 
       {prompt.cancellable && (
         <div className="prompt-actions" style={{ marginTop: 8 }}>
-          <button type="button" className="btn-secondary" onClick={handleCancelAction}>
+          <button type="button" className="secondary-btn" onClick={handleCancelAction}>
             {t('argumentPrompt.cancelAction')}
           </button>
         </div>

@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAppDispatch, useAppSelector } from '../store';
+import { Modal } from './Modal';
 import {
   MAX_CARD_SCALE,
   MAX_LOCKED_ANGLE_DEG,
@@ -39,47 +39,20 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
   const autoPassOnlyOption = useAppSelector((state) => state.settings.autoPassOnlyOption);
   const showClientEventLog = useAppSelector((state) => state.settings.showClientEventLog);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [open, onClose]);
-
-  if (!open) {
-    return null;
-  }
-
   return (
-    <div
-      className="settings-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('settings.ariaLabel')}
-      onClick={onClose}
+    <Modal
+      open={open}
+      title={t('settings.title')}
+      ariaLabel={t('settings.ariaLabel')}
+      closeAriaLabel={t('settings.closeAria')}
+      onClose={onClose}
+      backdropClassName="settings-modal-backdrop"
+      dialogClassName="settings-modal"
+      headerClassName="settings-modal-header"
+      titleClassName="settings-modal-title"
+      closeButtonClassName="settings-modal-close"
     >
-      <div className="settings-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="settings-modal-header">
-          <h3 className="settings-modal-title">{t('settings.title')}</h3>
-          <button
-            type="button"
-            className="settings-modal-close"
-            onClick={onClose}
-            aria-label={t('settings.closeAria')}
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="settings-modal-body">
+      <div className="settings-modal-body">
           <label className="settings-row">
             <span className="settings-row-label">{t('settings.language')}</span>
             <select
@@ -168,7 +141,6 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             {t('settings.close')}
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 }

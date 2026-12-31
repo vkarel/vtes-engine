@@ -13,9 +13,7 @@ import java.util.UUID;
  * minions as blocking the active minion action.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class DeclareBlock implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class DeclareBlock extends AbstractInboundGameMessage {
     private final UUID minionId;
 
     @JsonCreator
@@ -23,8 +21,7 @@ public class DeclareBlock implements InboundGameMessage {
             @JsonProperty("gameId") UUID gameId,
             @JsonProperty("playerId") UUID playerId,
             @JsonProperty("minionId") UUID minionId) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.minionId = Objects.requireNonNull(minionId, "MinionId is null");
     }
 
@@ -35,18 +32,6 @@ public class DeclareBlock implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

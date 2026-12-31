@@ -20,26 +20,25 @@ void i18next.use(initReactI18next).init({
   },
 });
 
+function translateEnum(t: TFunction, namespace: string, value: string | null | undefined): string {
+  if (!value) {
+    return '-';
+  }
+  return t(`${namespace}.${value.toUpperCase()}`, { defaultValue: value });
+}
+
 /**
  * Translates a turn phase enum code (e.g., {@code MINION}) with raw-code fallback.
  */
 export function translatePhase(t: TFunction, phase: string | null | undefined): string {
-  if (!phase) {
-    return '-';
-  }
-  const normalized = phase.toUpperCase();
-  return t(`phases.${normalized}`, { defaultValue: phase });
+  return translateEnum(t, 'phases', phase);
 }
 
 /**
  * Translates an {@link ActionState} enum code (e.g., {@code SELECT_BLOCKERS}) with raw-code fallback.
  */
 export function translateActionState(t: TFunction, state: string | null | undefined): string {
-  if (!state) {
-    return '-';
-  }
-  const normalized = state.toUpperCase();
-  return t(`actionStates.${normalized}`, { defaultValue: state });
+  return translateEnum(t, 'actionStates', state);
 }
 
 /**
@@ -47,11 +46,7 @@ export function translateActionState(t: TFunction, state: string | null | undefi
  * with raw-code fallback.
  */
 export function translateGameActionState(t: TFunction, state: string | null | undefined): string {
-  if (!state) {
-    return '-';
-  }
-  const normalized = state.toUpperCase();
-  return t(`gameActionStates.${normalized}`, { defaultValue: state });
+  return translateEnum(t, 'gameActionStates', state);
 }
 
 /**
@@ -59,11 +54,7 @@ export function translateGameActionState(t: TFunction, state: string | null | un
  * {@code POST_POLLING} / {@code POST_REFERENDUM}) with raw-code fallback.
  */
 export function translateReferendumState(t: TFunction, state: string | null | undefined): string {
-  if (!state) {
-    return '-';
-  }
-  const normalized = state.toUpperCase();
-  return t(`referendumStates.${normalized}`, { defaultValue: state });
+  return translateEnum(t, 'referendumStates', state);
 }
 
 /**
@@ -71,22 +62,14 @@ export function translateReferendumState(t: TFunction, state: string | null | un
  * with raw-code fallback.
  */
 export function translateCombatStep(t: TFunction, step: string | null | undefined): string {
-  if (!step) {
-    return '-';
-  }
-  const normalized = step.toUpperCase();
-  return t(`combatSteps.${normalized}`, { defaultValue: step });
+  return translateEnum(t, 'combatSteps', step);
 }
 
 /**
  * Translates a {@link CombatRange} enum code ({@code CLOSE} / {@code LONG}) with raw-code fallback.
  */
 export function translateCombatRange(t: TFunction, range: string | null | undefined): string {
-  if (!range) {
-    return '-';
-  }
-  const normalized = range.toUpperCase();
-  return t(`combatRanges.${normalized}`, { defaultValue: range });
+  return translateEnum(t, 'combatRanges', range);
 }
 
 /**

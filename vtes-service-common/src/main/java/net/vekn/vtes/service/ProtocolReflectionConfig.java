@@ -1,11 +1,11 @@
-package net.vekn.vtes.frontend;
+package net.vekn.vtes.service;
 
 import io.quarkus.runtime.annotations.RegisterForReflection;
 import net.vekn.vtes.protocol.*;
 
 /**
- * Registers shared {@code vtes-protocol} wire records for Jackson reflection in GraalVM native
- * image builds of {@code vtes-frontend}.
+ * Shared GraalVM native-image reflection registration covering all {@code vtes-protocol} wire
+ * records and enums across {@code vtes-registry}, {@code vtes-frontend}, and {@code vtes-backend}.
  */
 @RegisterForReflection(targets = {
         BackendInstanceRegistration.class,
@@ -14,13 +14,17 @@ import net.vekn.vtes.protocol.*;
         PlayerRoute.class,
         PlayerRegistrationResponse.class,
         ClaimGameRequest.class,
-        CreateScenarioRequest.class,
-        CreateScenarioRequest.ScenarioPlayer.class,
-        CreateScenarioRequest.ScenarioCard.class,
         GameRoute.class,
+        LeaseRenewalRequest.class,
         InboundMessageEnvelope.class,
         OutboundMessageEnvelope.class,
         SubscribeGameRequest.class,
+        CreateGameRequest.class,
+        CreateGameRequest.PlayerSeat.class,
+        CreateGameResponse.class,
+        CreateScenarioRequest.class,
+        CreateScenarioRequest.ScenarioPlayer.class,
+        CreateScenarioRequest.ScenarioCard.class,
         GameLobby.LobbyStatus.class,
         GameLobby.GameMode.class,
         GameLobby.DeckValidatorType.class,
@@ -33,7 +37,7 @@ import net.vekn.vtes.protocol.*;
         GameLobby.LobbyState.class,
         ErrorResponse.class
 })
-public final class FrontendReflectionConfig {
-    private FrontendReflectionConfig() {
+public final class ProtocolReflectionConfig {
+    private ProtocolReflectionConfig() {
     }
 }

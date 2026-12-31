@@ -32,56 +32,44 @@ public final class LibraryActionModifiers {
     // =========================================================================
 
     public static ActionModifier attachedStealthOnActionKind(ActionKind kind, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return action.actionKind() == kind
-                        && isAttachedTo(source, actingMinion)
-                        ? delta
-                        : 0;
-            }
-        };
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            return action.actionKind() == kind
+                    && isAttachedTo(source, actingMinion)
+                    ? delta
+                    : 0;
+                });
     }
 
     public static ActionModifier attachedHuntOrRecruitOrEmployStealth(int delta) {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                boolean match = action.actionKind() == ActionKind.HUNT
-                        || ActionModifier.isRecruitOrEmployAction(game, action);
-                return match && isAttachedTo(source, actingMinion) ? delta : 0;
-            }
-        };
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            boolean match = action.actionKind() == ActionKind.HUNT
+                    || ActionModifier.isRecruitOrEmployAction(game, action);
+            return match && isAttachedTo(source, actingMinion) ? delta : 0;
+                });
     }
 
     public static ActionModifier globalClanStealth(String clan, int delta) {
         Clan requiredClan = Clan.fromName(clan)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                return CardRequirements.hasClan(requiredClan).test(game, actingMinion) ? delta : 0;
-            }
-        };
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            return CardRequirements.hasClan(requiredClan).test(game, actingMinion) ? delta : 0;
+                });
     }
 
     public static ActionModifier khabarCommunityStealth() {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                int delta = 0;
-                if (action.actionKind() == ActionKind.BLEED
-                        && CardRequirements.isVampire().test(game, actingMinion)
-                        && CardRequirements.hasClan(Clan.BANU_HAQIM).test(game, actingMinion)) {
-                    delta += 1;
-                }
-                if ("101042:burn".equals(action.definition().id())
-                        && CardRequirements.hasClan(Clan.TREMERE).test(game, actingMinion)) {
-                    delta += 1;
-                }
-                return delta;
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            int delta = 0;
+            if (action.actionKind() == ActionKind.BLEED
+                    && CardRequirements.isVampire().test(game, actingMinion)
+                    && CardRequirements.hasClan(Clan.BANU_HAQIM).test(game, actingMinion)) {
+                delta += 1;
             }
-        };
+            if ("101042:burn".equals(action.definition().id())
+                    && CardRequirements.hasClan(Clan.TREMERE).test(game, actingMinion)) {
+                delta += 1;
+            }
+            return delta;
+                });
     }
 
     // =========================================================================
@@ -89,67 +77,51 @@ public final class LibraryActionModifiers {
     // =========================================================================
 
     public static ActionModifier communalHavenTempleIntercept() {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(
-                    Game game, ActionView action, View source, View actor, View blocker) {
-                if (!CardRequirements.isVampire().test(game, blocker)
-                        || !CardRequirements.hasSect(Sect.SABBAT).test(game, blocker)) {
-                    return 0;
-                }
-                UUID ctrlId = blocker.controllerId();
-                if (!Objects.equals(ctrlId, source.controllerId())) {
-                    return 0;
-                }
-                if (!action.isDirected()) {
-                    return 0;
-                }
-                boolean directedAtOwnSabbat = action.targetMinion()
-                        .filter(t -> ctrlId.equals(t.controllerId()))
-                        .filter(t -> CardRequirements.isVampire().test(game, t))
-                        .filter(t -> CardRequirements.hasSect(Sect.SABBAT).test(game, t))
-                        .isPresent();
-                return directedAtOwnSabbat ? 1 : 0;
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            if (!CardRequirements.isVampire().test(game, blocker)
+                    || !CardRequirements.hasSect(Sect.SABBAT).test(game, blocker)) {
+                return 0;
             }
-        };
+            UUID ctrlId = blocker.controllerId();
+            if (!Objects.equals(ctrlId, source.controllerId())) {
+                return 0;
+            }
+            if (!action.isDirected()) {
+                return 0;
+            }
+            boolean directedAtOwnSabbat = action.targetMinion()
+                    .filter(t -> ctrlId.equals(t.controllerId()))
+                    .filter(t -> CardRequirements.isVampire().test(game, t))
+                    .filter(t -> CardRequirements.hasSect(Sect.SABBAT).test(game, t))
+                    .isPresent();
+            return directedAtOwnSabbat ? 1 : 0;
+                });
     }
 
     public static ActionModifier actionCardBlockerSectIntercept(Sect sect, int delta) {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(
-                    Game game, ActionView action, View source, View actor, View blocker) {
-                return CardRequirements.hasSect(sect).test(game, blocker) ? delta : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return CardRequirements.hasSect(sect).test(game, blocker) ? delta : 0;
+                });
     }
 
     public static ActionModifier abbotDirectedIntercept() {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(
-                    Game game, ActionView action, View source, View actor, View blocker) {
-                return action.isDirected()
-                        && isAttachedTo(source, blocker)
-                        && Optional.ofNullable(blocker.controllerId()).equals(action.effectiveTargetPlayerId())
-                        ? 1
-                        : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return action.isDirected()
+                    && isAttachedTo(source, blocker)
+                    && Optional.ofNullable(blocker.controllerId()).equals(action.effectiveTargetPlayerId())
+                    ? 1
+                    : 0;
+                });
     }
 
     public static ActionModifier guardianAngelBleedIntercept() {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(
-                    Game game, ActionView action, View source, View actor, View blocker) {
-                return action.actionKind() == ActionKind.BLEED
-                        && isAttachedTo(source, blocker)
-                        && Optional.ofNullable(blocker.controllerId()).equals(action.effectiveTargetPlayerId())
-                        ? 1
-                        : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return action.actionKind() == ActionKind.BLEED
+                    && isAttachedTo(source, blocker)
+                    && Optional.ofNullable(blocker.controllerId()).equals(action.effectiveTargetPlayerId())
+                    ? 1
+                    : 0;
+                });
     }
 
     public static ActionModifier stolenPoliceCruiserModifier() {
@@ -184,21 +156,17 @@ public final class LibraryActionModifiers {
     // =========================================================================
 
     public static ActionModifier attachedBleedBonus(int delta, boolean preyOnly) {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!isAttachedTo(source, actingMinion)) {
-                    return 0;
-                }
-                if (preyOnly) {
-                    PlayerView prey = action.actingPlayer().prey();
-                    boolean isPrey = targetPlayer != null && prey != null && targetPlayer.id().equals(prey.id());
-                    return isPrey ? delta : 0;
-                }
-                return delta;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!isAttachedTo(source, actingMinion)) {
+                return 0;
             }
-        };
+            if (preyOnly) {
+                PlayerView prey = action.actingPlayer().prey();
+                boolean isPrey = targetPlayer != null && prey != null && targetPlayer.id().equals(prey.id());
+                return isPrey ? delta : 0;
+            }
+            return delta;
+                });
     }
 
     public static ActionModifier codexBleedAndStealthModifier() {
@@ -206,41 +174,33 @@ public final class LibraryActionModifiers {
     }
 
     public static ActionModifier raisingThePortcullisBleed() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!CardRequirements.isVampire().test(game, actingMinion)) {
-                    return 0;
-                }
-                PlayerView ap = action.actingPlayer();
-                if (!ap.id().equals(source.controllerId())) {
-                    return 0;
-                }
-                PlayerView prey = ap.prey();
-                boolean preyHasTorporVamp = prey != null && !prey.isOusted() && game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
-                                && prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v));
-                return preyHasTorporVamp ? 1 : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!CardRequirements.isVampire().test(game, actingMinion)) {
+                return 0;
             }
-        };
+            PlayerView ap = action.actingPlayer();
+            if (!ap.id().equals(source.controllerId())) {
+                return 0;
+            }
+            PlayerView prey = ap.prey();
+            boolean preyHasTorporVamp = prey != null && !prey.isOusted() && game.views().anyMatch(v ->
+                    v.isInTorpor()
+                            && prey.id().equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v));
+            return preyHasTorporVamp ? 1 : 0;
+                });
     }
 
     public static ActionModifier aranthebesDefensiveBleedPenalty() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (source.optionalBoolean(Attributes.LOCKED, false)
-                        || !CardRequirements.isVampire().test(game, actingMinion)
-                        || actingMinion.integerValue(Attributes.CAPACITY, 0).value() > 4) {
-                    return 0;
-                }
-                UUID targetId = action.effectiveTargetPlayerId().orElse(null);
-                return targetId != null && targetId.equals(source.controllerId()) ? -1 : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (source.optionalBoolean(Attributes.LOCKED, false)
+                    || !CardRequirements.isVampire().test(game, actingMinion)
+                    || actingMinion.integerValue(Attributes.CAPACITY, 0).value() > 4) {
+                return 0;
             }
-        };
+            UUID targetId = action.effectiveTargetPlayerId().orElse(null);
+            return targetId != null && targetId.equals(source.controllerId()) ? -1 : 0;
+                });
     }
 
     /**
@@ -267,9 +227,7 @@ public final class LibraryActionModifiers {
                     return false;
                 }
                 Game game = provider.game();
-                return provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, provider)
+                return provider.isActiveInPlay()
                         && host.isInPlay()
                         && !host.isAnyContested()
                         && CardRequirements.isVampire().test(game, host)
@@ -306,59 +264,43 @@ public final class LibraryActionModifiers {
     // =========================================================================
 
     public static ActionModifier attachedHostCannotBlock() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return isAttachedTo(source, candidateBlocker);
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return isAttachedTo(source, candidateBlocker);
+                });
     }
 
     public static ActionModifier grandBallUnblockable() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                if (action == null || action.actionKind() == ActionKind.BLEED) {
-                    return false;
-                }
-                UUID actorId = action.actingMinionId();
-                return actorId != null
-                        && actorId.equals(source.optionalId(Attributes.GRAND_BALL_UNBLOCKABLE_VAMPIRE).orElse(null))
-                        && actor != null
-                        && CardRequirements.evaluateWithoutPlayAsAliases(
-                        () -> CardRequirements.hasClan(Clan.TOREADOR).test(game, actor));
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            if (action == null || action.actionKind() == ActionKind.BLEED) {
+                return false;
             }
-        };
+            UUID actorId = action.actingMinionId();
+            return actorId != null
+                    && actorId.equals(source.optionalId(Attributes.GRAND_BALL_UNBLOCKABLE_VAMPIRE).orElse(null))
+                    && actor != null
+                    && CardRequirements.evaluateWithoutPlayAsAliases(
+                    () -> CardRequirements.hasClan(Clan.TOREADOR).test(game, actor));
+                });
     }
 
     public static ActionModifier actionCardAlliesCannotBlockBleed() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return action != null
-                        && source != null
-                        && !source.isInPlay()
-                        && action.sourceCardId().map(source.id()::equals).orElse(false)
-                        && action.actionKind() == ActionKind.BLEED
-                        && CardRequirements.isAlly().test(game, candidateBlocker);
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return action != null
+                    && source != null
+                    && !source.isInPlay()
+                    && action.sourceCardId().map(source.id()::equals).orElse(false)
+                    && action.actionKind() == ActionKind.BLEED
+                    && CardRequirements.isAlly().test(game, candidateBlocker);
+                });
     }
 
     public static ActionModifier libertasAlliesCannotBlockAnarch() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return actor != null
-                        && isAttachedTo(source, actor)
-                        && CardRequirements.hasSect(Sect.ANARCH).test(game, actor)
-                        && CardRequirements.isAlly().test(game, candidateBlocker);
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return actor != null
+                    && isAttachedTo(source, actor)
+                    && CardRequirements.hasSect(Sect.ANARCH).test(game, actor)
+                    && CardRequirements.isAlly().test(game, candidateBlocker);
+                });
     }
 
     // =========================================================================
@@ -398,7 +340,7 @@ public final class LibraryActionModifiers {
                                 return;
                             }
                             if (isAttachedTo(beauty, action.actingMinion())) {
-                                UUID ctrlId = blocker.optionalId(Attributes.CONTROLLER).orElse(null);
+                                UUID ctrlId = blocker.optionalControllerId().orElse(null);
                                 if (ctrlId != null && game.hasView(ctrlId)) {
                                     PlayerView ctrl = game.getView(ctrlId, PlayerView.class);
                                     StandardGameActions.payPool(game, ctrl, 1);
@@ -488,7 +430,7 @@ public final class LibraryActionModifiers {
                     trigger.source(game)
                             .filter(v -> v.isInPlay()
                                     && !v.isContested()
-                                    && Objects.equals(actorCtrlId, v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    && Objects.equals(actorCtrlId, v.optionalControllerId().orElse(null)))
                             .ifPresent(alamut -> alamut.set(
                                     Attributes.COUNTERS,
                                     alamut.optionalInteger(Attributes.COUNTERS, 0) + poolLost));
@@ -538,43 +480,37 @@ public final class LibraryActionModifiers {
     // =========================================================================
 
     public static ReferendumModifier newCarthageVoteModifier() {
-        return new ReferendumModifier() {
-            @Override
-            public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                if (!CardRequirements.isVampire().test(game, minion)) {
-                    return 0;
-                }
-                int delta = 0;
-                if (CardRequirements.hasClan(Clan.BRUJAH).test(game, minion)
-                        && CardRequirements.isTitled().test(game, minion)) {
-                    delta += 1;
-                }
-                if (CardRequirements.hasClan(Clan.VENTRUE).test(game, minion)) {
-                    delta -= 1;
-                }
-                return delta;
+        return ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+            if (!CardRequirements.isVampire().test(game, minion)) {
+                return 0;
             }
-        };
+            int delta = 0;
+            if (CardRequirements.hasClan(Clan.BRUJAH).test(game, minion)
+                    && CardRequirements.isTitled().test(game, minion)) {
+                delta += 1;
+            }
+            if (CardRequirements.hasClan(Clan.VENTRUE).test(game, minion)) {
+                delta -= 1;
+            }
+            return delta;
+                });
     }
 
     public static ReferendumModifier feeStakeCallerVoteBonus(String... clans) {
         Clan[] requiredClans = java.util.Arrays.stream(clans)
                 .map(c -> Clan.fromName(c).orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + c)))
                 .toArray(Clan[]::new);
-        return new ReferendumModifier() {
-            @Override
-            public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                if (!referendum.callingMinionId().map(minion.id()::equals).orElse(false)
-                        || source.isAnyContested()
-                        || minion.isAnyContested()
-                        || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                        || !isAttachedTo(source, minion)
-                        || !CardRequirements.hasSect(Sect.ANARCH).test(game, minion)) {
-                    return 0;
-                }
-                return CardRequirements.hasAnyClan(requiredClans).test(game, minion) ? 1 : 0;
+        return ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+            if (!referendum.callingMinionId().map(minion.id()::equals).orElse(false)
+                    || source.isAnyContested()
+                    || minion.isAnyContested()
+                    || minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                    || !isAttachedTo(source, minion)
+                    || !CardRequirements.hasSect(Sect.ANARCH).test(game, minion)) {
+                return 0;
             }
-        };
+            return CardRequirements.hasAnyClan(requiredClans).test(game, minion) ? 1 : 0;
+                });
     }
 
     // =========================================================================
@@ -582,12 +518,9 @@ public final class LibraryActionModifiers {
     // =========================================================================
 
     public static CombatModifier ecstaticAgonyStrength() {
-        return new CombatModifier() {
-            @Override
-            public int strengthDelta(Game game, CombatView combat, View source, View minion, View opponent) {
-                return isAttachedTo(source, minion) ? combat.damageInflictedPrevRound(minion.id()) : 0;
-            }
-        };
+        return CombatModifier.strength((game, combat, source, minion, opponent) -> {
+            return isAttachedTo(source, minion) ? combat.damageInflictedPrevRound(minion.id()) : 0;
+                });
     }
 
     public static CombatModifier dogPackNegateCombatEnds() {
@@ -624,7 +557,7 @@ public final class LibraryActionModifiers {
             @Override
             public Value<String> alter(View provider, View host, Value<String> current) {
                 if (provider == null || !(host instanceof PlayerView target)
-                        || !target.id().equals(provider.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                        || !target.id().equals(provider.optionalControllerId().orElse(null))) {
                     return current;
                 }
                 int counters = provider.optionalInteger(Attributes.COUNTERS, 0);

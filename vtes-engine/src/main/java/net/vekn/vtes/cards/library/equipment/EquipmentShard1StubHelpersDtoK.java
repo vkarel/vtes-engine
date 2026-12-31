@@ -251,24 +251,19 @@ public final class EquipmentShard1StubHelpersDtoK {
      * @return {@link ActionModifier} forbidding the chosen minion from blocking the bearer
      */
     public static ActionModifier incriminatingVideotapeModifier() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                if (game == null || source == null || actor == null || candidateBlocker == null) {
-                    return false;
-                }
-                if (!source.isInPlay() || source.isAnyContested()
-                        || CombatModifier.isPermanentSuppressed(game, source)
-                        || !isAttachedTo(source, actor)
-                        || actor.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()) {
-                    return false;
-                }
-                return source.optionalId(INCRIMINATING_VIDEOTAPE_TARGET)
-                        .map(candidateBlocker.id()::equals)
-                        .orElse(false);
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            if (game == null || source == null || actor == null || candidateBlocker == null) {
+                return false;
             }
-        };
+            if (!source.isActiveInPlay()
+                    || !isAttachedTo(source, actor)
+                    || actor.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()) {
+                return false;
+            }
+            return source.optionalId(INCRIMINATING_VIDEOTAPE_TARGET)
+                    .map(candidateBlocker.id()::equals)
+                    .orElse(false);
+                });
     }
 
     /**
@@ -311,12 +306,10 @@ public final class EquipmentShard1StubHelpersDtoK {
      * @return {@code true} when moving or stealing {@code equipment} is forbidden
      */
     public static boolean isProtectedFromMoveOrSteal(Game game, View equipment) {
-        if (game == null || equipment == null || !equipment.isInPlay()
-                || equipment.isAnyContested()
-                || CombatModifier.isPermanentSuppressed(game, equipment)) {
+        if (game == null || equipment == null || !equipment.isActiveInPlay()) {
             return false;
         }
-        if (!WellKnownCards.EYE_OF_HAZIMEL.equals(equipment.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (!equipment.hasCardId(WellKnownCards.EYE_OF_HAZIMEL)) {
             return false;
         }
         return equipment.attachedTo()
@@ -388,8 +381,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 return;
                             }
                             resolveSourceCard(game, eff).ifPresent(weapon -> {
-                                if (weapon.isInPlay() && !weapon.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, weapon)
+                                if (weapon.isActiveInPlay()
                                         && weapon.optionalInteger(CRIMSON_SENTINEL_PACKET_ROUND, 0) == combat.round()
                                         && weapon.optionalInteger(CRIMSON_SENTINEL_PACKET_PASS, -1)
                                         == combat.strikePass()) {
@@ -398,8 +390,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                             });
                         })
                         .onRoundEnd((game, combat, eff) -> resolveSourceCard(game, eff).ifPresent(weapon -> {
-                            if (weapon.isInPlay() && !weapon.isAnyContested()
-                                    && !CombatModifier.isPermanentSuppressed(game, weapon)
+                            if (weapon.isActiveInPlay()
                                     && weapon.optionalInteger(CRIMSON_SENTINEL_INFLICTED_ROUND, 0) == combat.round()) {
                                 weapon.set(CRIMSON_SENTINEL_SOUL_COUNTERS,
                                         weapon.optionalInteger(CRIMSON_SENTINEL_SOUL_COUNTERS, 0) + 1);
@@ -510,8 +501,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 return Optional.empty();
                             }
                             View weapon = resolveSourceCard(game, eff).orElse(null);
-                            if (weapon == null || !weapon.isInPlay() || weapon.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, weapon)
+                            if (weapon == null || !weapon.isActiveInPlay()
                                     || !isAttachedTo(weapon, striker)
                                     || combat.isWeaponForbidden(striker.id())
                                     || isEquipmentLockedUntilNextRound(combat, weapon)) {
@@ -540,8 +530,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || subject == null || !subject.id().equals(provider.controllerId())
                                     || !provider.optionalBoolean(DAGGER_FETCH_PENDING, false)
                                     || game.view().currentGameAction().isPresent()) {
@@ -569,7 +558,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                             }
                             View second = game.getView(secondId);
                             Region srcRegion = second.optionalEnum(Attributes.REGION, Region.class, null);
-                            if (!CARD_DAGGER.equals(second.optionalString(Attributes.CARD_ID).orElse(null))
+                            if (!second.hasCardId(CARD_DAGGER)
                                     || (srcRegion != Region.HAND && srcRegion != Region.ASH_HEAP)) {
                                 return;
                             }
@@ -642,8 +631,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .use()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || subject == null || !subject.id().equals(provider.controllerId())
                                     || !subject.id().equals(game.view().activePlayerId())
                                     || game.view().currentWindow() != GameWindow.MASTER_PHASE
@@ -667,7 +655,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 return;
                             }
                             View card = game.getView(chosenId);
-                            if (card.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND
+                            if (!card.isInRegion(Region.HAND)
                                     || !isNonLocationEquipmentCard(card)) {
                                 return;
                             }
@@ -695,8 +683,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                         .orElse(0))
                                 .resolveAction((game, action) -> {
                                     View truck = resolveProviderFromAction(game, action, id).orElse(null);
-                                    if (truck == null || !truck.isInPlay() || truck.isAnyContested()
-                                            || CombatModifier.isPermanentSuppressed(game, truck)) {
+                                    if (truck == null || !truck.isActiveInPlay()) {
                                         return;
                                     }
                                     View stored = findStoredCard(game, truck, DELIVERY_TRUCK_STORED_CARD).orElse(null);
@@ -722,8 +709,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 }))
                         .assignable(isMinion())
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || subject == null || !isReadyAndUnlocked().test(game, subject)
                                     || !Objects.equals(provider.controllerId(), subject.controllerId())
                                     || cannotBearEquipment(subject)) {
@@ -843,32 +829,23 @@ public final class EquipmentShard1StubHelpersDtoK {
                         host -> host != null && isVampire().test(host.game(), host))
                 .attributeEffect(Disciplines.CHIMERSTRY, DisciplineLevel.SUPERIOR,
                         host -> host != null && isVampire().test(host.game(), host))
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (source == null || context == null || context.game() == null
+                            || context.card() == null || context.payingMinion() == null
+                            || !source.isActiveInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (source == null || context == null || context.game() == null
-                                || context.card() == null || context.payingMinion() == null
-                                || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(context.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        View payer = context.payingMinion();
-                        if (!isAttachedTo(source, payer)
-                                || !isVampire().test(context.game(), payer)
-                                || payer.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                                || isEquipmentForbiddenInActiveCombat(context.game(), payer.id())) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean isCombatCard = context.actionType() == GameActionType.COMBAT
-                                && LibraryCardSupport.hasCardType(context.card(), "Combat");
-                        return isCombatCard ? CostDelta.blood(-1) : CostDelta.ZERO;
+                    View payer = context.payingMinion();
+                    if (!isAttachedTo(source, payer)
+                            || !isVampire().test(context.game(), payer)
+                            || payer.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                            || isEquipmentForbiddenInActiveCombat(context.game(), payer.id())) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                })
+                    boolean isCombatCard = context.actionType() == GameActionType.COMBAT
+                            && LibraryCardSupport.hasCardType(context.card(), "Combat");
+                    return isCombatCard ? CostModifier.CostDelta.blood(-1) : CostModifier.CostDelta.ZERO;
+                                }))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":enter_combat")
                         .name("Eye of Hazimel: Enter Combat")
                         .action(ActionDefinition.builder()
@@ -895,7 +872,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .usable((game, provider, subject) -> isEyeOfHazimelUpkeepPending(game, provider, subject))
                         .mandatory((game, subject) -> subject instanceof PlayerView player
                                 && game.views().anyMatch(v ->
-                                id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                id.equals(v.optionalCardId().orElse(null))
                                         && isEyeOfHazimelUpkeepPending(game, v, player)))
                         .argument(OptionChoiceArgument.builder(Attributes.OPTION, ArgumentPromptSpec.OptionDomain.CUSTOM)
                                 .description("Choose whether to burn 1 pool or burn Eye of Hazimel")
@@ -1154,8 +1131,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 return;
                             }
                             View location = trigger.source(game)
-                                    .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                            && !CombatModifier.isPermanentSuppressed(game, v))
+                                    .filter(v -> v.isActiveInPlay())
                                     .orElse(null);
                             UUID enteringId = context.subjectId();
                             if (location == null || enteringId == null || !game.hasView(enteringId)) {
@@ -1171,7 +1147,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                             }
                             UUID predId = ctrl.predator() != null ? ctrl.predator().id() : null;
                             UUID preyId = ctrl.prey() != null ? ctrl.prey().id() : null;
-                            UUID enteringCtrlId = entering.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID enteringCtrlId = entering.optionalControllerId().orElse(null);
                             if (enteringCtrlId == null
                                     || (!enteringCtrlId.equals(predId) && !enteringCtrlId.equals(preyId))) {
                                 return;
@@ -1225,8 +1201,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .matchSubject(false)
                         .effect((game, trigger, context) -> {
                             View rv = trigger.source(game)
-                                    .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                            && !CombatModifier.isPermanentSuppressed(game, v))
+                                    .filter(v -> v.isActiveInPlay())
                                     .orElse(null);
                             if (rv == null) {
                                 return;
@@ -1258,8 +1233,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 .directed(true)
                                 .resolveAction((game, action) -> {
                                     View rv = resolveProviderFromAction(game, action, id).orElse(null);
-                                    if (rv == null || !rv.isInPlay() || rv.isAnyContested()
-                                            || CombatModifier.isPermanentSuppressed(game, rv)) {
+                                    if (rv == null || !rv.isActiveInPlay()) {
                                         return;
                                     }
                                     View bearer = rv.attachedTo().orElse(null);
@@ -1280,9 +1254,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .assignable((game, subject) -> isMinion().test(game, subject)
                                 && subject.optionalCard().map(c -> c.hasSubtype(CardSubtypes.WEREWOLF)).orElse(false))
                         .usable((game, provider, subject) -> {
-                            if (game == null || provider == null || !provider.isInPlay()
-                                    || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (game == null || provider == null || !provider.isActiveInPlay()
                                     || subject == null || !isReadyAndUnlocked().test(game, subject)) {
                                 return false;
                             }
@@ -1316,9 +1288,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                             }
                             UUID bearerId = eff.subjectId().orElse(null);
                             View weapon = resolveSourceCard(game, eff).orElse(null);
-                            if (bearerId == null || weapon == null || !weapon.isInPlay()
-                                    || weapon.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, weapon)) {
+                            if (bearerId == null || weapon == null || !weapon.isActiveInPlay()) {
                                 return;
                             }
                             UUID oppId = combat.opposingMinionId(bearerId);
@@ -1483,18 +1453,14 @@ public final class EquipmentShard1StubHelpersDtoK {
                 .clan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)
                 .notGun()
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.RANGED))
-                .combatModifier(new CombatModifier() {
-                    @Override
-                    public Optional<String> strikeDeclarationProhibitionReason(
-                            Game game, CombatView combat, View source, View striker, StrikeCandidate candidate) {
-                        if (source != null && source.id().equals(candidate.weaponCardId())
-                                && isAttachedTo(source, striker)
-                                && source.optionalInteger(Attributes.BLOOD, 0) < 1) {
-                            return Optional.of("Jar of Skin Eaters requires at least 1 blood on it");
-                        }
-                        return Optional.empty();
+                .combatModifier(CombatModifier.forbidStrike((game, combat, source, striker, candidate) -> {
+                    if (source != null && source.id().equals(candidate.weaponCardId())
+                            && isAttachedTo(source, striker)
+                            && source.optionalInteger(Attributes.BLOOD, 0) < 1) {
+                        return Optional.of("Jar of Skin Eaters requires at least 1 blood on it");
                     }
-                })
+                    return Optional.empty();
+                                }))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":inflict_damage")
                         .name("Jar of Skin Eaters: Inflict 3 Aggravated Damage and Burn")
                         .action(ActionDefinition.builder()
@@ -1535,8 +1501,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 .resolveAction((game, action) -> {
                                     View jar = resolveProviderFromAction(game, action, id).orElse(null);
                                     View actor = action.actingMinion();
-                                    if (jar == null || !jar.isInPlay() || jar.isAnyContested()
-                                            || CombatModifier.isPermanentSuppressed(game, jar)
+                                    if (jar == null || !jar.isActiveInPlay()
                                             || actor == null || actor.optionalInteger(Attributes.BLOOD, 0) < 1) {
                                         return;
                                     }
@@ -1545,9 +1510,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 }))
                         .assignable(allOf(vampireOfClan(Clan.GARGOYLE), isSlave()))
                         .usable((game, provider, subject) -> {
-                            if (game == null || provider == null || !provider.isInPlay()
-                                    || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (game == null || provider == null || !provider.isActiveInPlay()
                                     || subject == null || !isReadyAndUnlocked().test(game, subject)
                                     || !canPayBlood(1).test(game, subject)) {
                                 return false;
@@ -1666,8 +1629,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                 return;
                             }
                             View journal = trigger.source(game)
-                                    .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                            && !CombatModifier.isPermanentSuppressed(game, v))
+                                    .filter(v -> v.isActiveInPlay())
                                     .orElse(null);
                             if (journal == null) {
                                 return;
@@ -1711,9 +1673,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
-                            if (game == null || provider == null || !provider.isInPlay()
-                                    || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (game == null || provider == null || !provider.isActiveInPlay()
                                     || subject == null || !subject.id().equals(provider.controllerId())
                                     || game.view().currentAction().isPresent()
                                     || game.view().currentCombat().isPresent()
@@ -1909,20 +1869,16 @@ public final class EquipmentShard1StubHelpersDtoK {
                         id, "Enhanced Coagulant", 1, 0, false, false, false, null, isMinion(), null)
                 .subtype("Weapon")
                 .trigger(enhancedCoagulantHuntCleanupTrigger())
-                .combatModifier(new CombatModifier() {
-                    @Override
-                    public Optional<String> strikeDeclarationProhibitionReason(
-                            Game game, CombatView combat, View source, View striker, StrikeCandidate candidate) {
-                        if (source == null || !source.id().equals(candidate.weaponCardId())) {
-                            return Optional.empty();
-                        }
-                        UUID oppId = combat.opposingMinionId(striker.id());
-                        if (oppId != null && game.hasView(oppId) && !isVampire().test(game, game.getView(oppId))) {
-                            return Optional.of("Enhanced Coagulant cannot be used against a non-vampire");
-                        }
+                .combatModifier(CombatModifier.forbidStrike((game, combat, source, striker, candidate) -> {
+                    if (source == null || !source.id().equals(candidate.weaponCardId())) {
                         return Optional.empty();
                     }
-                })
+                    UUID oppId = combat.opposingMinionId(striker.id());
+                    if (oppId != null && game.hasView(oppId) && !isVampire().test(game, game.getView(oppId))) {
+                        return Optional.of("Enhanced Coagulant cannot be used against a non-vampire");
+                    }
+                    return Optional.empty();
+                                }))
                 .weapon(WeaponDefinition.builder(
                         StrikeDefinition.builder(id + ":strike", StrikeKind.WEAPON_STRIKE)
                                 .allowedRanges(CombatRange.CLOSE)
@@ -1954,27 +1910,18 @@ public final class EquipmentShard1StubHelpersDtoK {
                                     }
                                 })
                                 .build()))
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (source == null || context == null || context.game() == null
+                            || context.payingMinion() == null || context.card() == null
+                            || !source.isActiveInPlay()
+                            || !source.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
+                            || !isAttachedTo(source, context.payingMinion())) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (source == null || context == null || context.game() == null
-                                || context.payingMinion() == null || context.card() == null
-                                || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(context.game(), source)
-                                || !source.optionalBoolean(Attributes.COAGULANT_PENALTY, false)
-                                || !isAttachedTo(source, context.payingMinion())) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean requiresDiscipline = Disciplines.ALL.stream()
-                                .anyMatch(d -> context.card().get(d) != null);
-                        return requiresDiscipline ? CostDelta.blood(1) : CostDelta.ZERO;
-                    }
-                });
+                    boolean requiresDiscipline = Disciplines.ALL.stream()
+                            .anyMatch(d -> context.card().get(d) != null);
+                    return requiresDiscipline ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
+                                }));
     }
 
     /**
@@ -2081,29 +2028,20 @@ public final class EquipmentShard1StubHelpersDtoK {
         BiPredicate<Game, View> blackHandVamp = allOf(isVampire(), isBlackHand());
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Guarded Rubrics", 1, 0, true, false, false, null, blackHandVamp, null)
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (source == null || context == null || context.game() == null
+                            || context.card() == null
+                            || !Boolean.parseBoolean(context.card().get(Card.GEHENNA))
+                            || !source.isActiveInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (source == null || context == null || context.game() == null
-                                || context.card() == null
-                                || !Boolean.parseBoolean(context.card().get(Card.GEHENNA))
-                                || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(context.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean readyBearer = source.attachedTo()
-                                .filter(b -> isReady().test(context.game(), b)
-                                        && !b.booleanValue(
-                                        Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value())
-                                .isPresent();
-                        return readyBearer ? CostDelta.pool(1) : CostDelta.ZERO;
-                    }
-                })
+                    boolean readyBearer = source.attachedTo()
+                            .filter(b -> isReady().test(context.game(), b)
+                                    && !b.booleanValue(
+                                    Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value())
+                            .isPresent();
+                    return readyBearer ? CostModifier.CostDelta.pool(1) : CostModifier.CostDelta.ZERO;
+                                }))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":bleed")
                         .name("Guarded Rubrics: Bleed (+2 Bleed)")
                         .action(ActionDefinition.builder()
@@ -2148,8 +2086,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                     action.optionalId(Attributes.TARGET_CARD)
                                             .filter(game::hasView)
                                             .map(game::getView)
-                                            .filter(vamp -> vamp.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.ASH_HEAP
+                                            .filter(vamp -> vamp.isInRegion(Region.ASH_HEAP)
                                                     && Objects.equals(actingPlayerId, vamp.ownerId())
                                                     && vamp.optionalCard().map(Card::isVampire).orElse(false))
                                             .ifPresent(vamp -> {
@@ -2183,10 +2120,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         Objects.requireNonNull(id, "Card id is null");
         return baseVehicleBuilder(id, "Hawg", 0, null)
                 .combatEffect(CombatEffectDefinition.builder(id + ":press")
-                        .pressGrant(PressGrant.builder(id + ":press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()));
+                        .pressGrant(PressGrant.of(id + ":press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)));
     }
 
     /**
@@ -2247,9 +2181,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .use()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
-                            if (game == null || provider == null || !provider.isInPlay()
-                                    || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (game == null || provider == null || !provider.isActiveInPlay()
                                     || subject == null
                                     || !subject.id().equals(provider.controllerId())
                                     || !subject.id().equals(game.view().activePlayerId())
@@ -2294,9 +2226,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         .onStateCheck()
                         .includeContested()
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(heart -> {
-                            boolean invalid = !heart.isInPlay()
-                                    || heart.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, heart)
+                            boolean invalid = !heart.isActiveInPlay()
                                     || game.view().phase() != Phase.UNLOCK;
                             if (invalid) {
                                 clearHeartPendingBottom(game, heart);
@@ -2377,9 +2307,8 @@ public final class EquipmentShard1StubHelpersDtoK {
                             return current;
                         }
                         int bonus = host.attachedViews().stream()
-                                .filter(a -> a.isInPlay() && !a.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(host.game(), a)
-                                        && id.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .filter(a -> a.isActiveInPlay()
+                                        && id.equals(a.optionalCardId().orElse(null)))
                                 .mapToInt(a -> a.optionalInteger(Attributes.BLOOD, 0))
                                 .sum();
                         if (bonus <= 0) {
@@ -2423,10 +2352,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                         id, "IR Goggles", 0, 0, false, false, false, null, isMinion(), null)
                 .electronic()
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
-                        .maneuverGrant(ManeuverGrant.builder(id + ":maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()));
+                        .maneuverGrant(ManeuverGrant.of(id + ":maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)));
     }
 
     /**
@@ -2443,32 +2369,23 @@ public final class EquipmentShard1StubHelpersDtoK {
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Karavalanisha Vrana", 2, 0, true, false, false, Clan.RAVNOS,
                         vampireOfClan(Clan.RAVNOS), null)
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (source == null || context == null || context.game() == null
+                            || context.card() == null || context.payingMinion() == null
+                            || !source.isActiveInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (source == null || context == null || context.game() == null
-                                || context.card() == null || context.payingMinion() == null
-                                || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(context.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        View payer = context.payingMinion();
-                        if (!isAttachedTo(source, payer)
-                                || !isVampire().test(context.game(), payer)
-                                || !hasClan(Clan.RAVNOS).test(context.game(), payer)
-                                || payer.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                                || isEquipmentForbiddenInActiveCombat(context.game(), payer.id())
-                                || context.card().get(Disciplines.CHIMERSTRY) == null) {
-                            return CostDelta.ZERO;
-                        }
-                        return CostDelta.blood(-1);
+                    View payer = context.payingMinion();
+                    if (!isAttachedTo(source, payer)
+                            || !isVampire().test(context.game(), payer)
+                            || !hasClan(Clan.RAVNOS).test(context.game(), payer)
+                            || payer.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                            || isEquipmentForbiddenInActiveCombat(context.game(), payer.id())
+                            || context.card().get(Disciplines.CHIMERSTRY) == null) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                })
+                    return CostModifier.CostDelta.blood(-1);
+                                }))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":add_blood")
                         .name("Karavalanisha Vrana: Add 2 Blood to Younger Uncontrolled Ravnos")
                         .action(ActionDefinition.builder()
@@ -2484,8 +2401,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                                     action.optionalId(Attributes.TARGET_CARD)
                                             .filter(game::hasView)
                                             .map(game::getView)
-                                            .filter(unc -> unc.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.UNCONTROLLED
+                                            .filter(unc -> unc.isInRegion(Region.UNCONTROLLED)
                                                     && Objects.equals(action.actingPlayerId(), unc.controllerId())
                                                     && unc.optionalCard().map(Card::isVampire).orElse(false)
                                                     && hasClan(Clan.RAVNOS).test(game, unc)
@@ -2551,9 +2467,8 @@ public final class EquipmentShard1StubHelpersDtoK {
             return true;
         }
         return minion.attachedViews().stream()
-                .anyMatch(v -> v.isInPlay() && !v.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, v)
-                        && CARD_TRUE_FAITH.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(v -> v.isActiveInPlay()
+                        && v.hasCardId(CARD_TRUE_FAITH));
     }
 
     private static BiPredicate<Game, View> hasAttachedHaven() {
@@ -2653,7 +2568,7 @@ public final class EquipmentShard1StubHelpersDtoK {
     private static void burnPreventedDagger(Game game, View weapon) {
         clearDaggerPendingWatch(weapon);
         weapon.set(DAGGER_THROWN_HOST, (UUID) null);
-        if (weapon.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP) {
+        if (!weapon.isInRegion(Region.ASH_HEAP)) {
             StandardGameActions.burnPermanentToAshHeap(game, weapon);
         }
     }
@@ -2683,7 +2598,7 @@ public final class EquipmentShard1StubHelpersDtoK {
             return;
         }
         weapon.set(DAGGER_THROWN_HOST, (UUID) null);
-        if (weapon.optionalEnum(Attributes.REGION, Region.class, null) != Region.REMOVED) {
+        if (!weapon.isInRegion(Region.REMOVED)) {
             return;
         }
         if (game.hasView(hostId)) {
@@ -2718,13 +2633,13 @@ public final class EquipmentShard1StubHelpersDtoK {
         List<UUID> result = new ArrayList<>();
         for (CardView cv : player.hand()) {
             if (!cv.id().equals(excludeId)
-                    && CARD_DAGGER.equals(cv.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && cv.hasCardId(CARD_DAGGER)) {
                 result.add(cv.id());
             }
         }
         for (CardView cv : player.ashHeap()) {
             if (!cv.id().equals(excludeId)
-                    && CARD_DAGGER.equals(cv.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && cv.hasCardId(CARD_DAGGER)) {
                 result.add(cv.id());
             }
         }
@@ -2738,7 +2653,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         return holder.optionalId(attrKey)
                 .filter(game::hasView)
                 .map(game::getView)
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED);
+                .filter(v -> v.isInRegion(Region.REMOVED));
     }
 
     private static void burnStoredCardOnLeavePlay(Game game, View holder, String attrKey) {
@@ -2769,7 +2684,7 @@ public final class EquipmentShard1StubHelpersDtoK {
         return minion == null
                 || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                || "102326".equals(minion.optionalString(Attributes.CARD_ID).orElse(null));
+                || minion.hasCardId("102326");
     }
 
     private static boolean canMinionEquipStoredEquipment(Game game, View subject, View stored) {
@@ -2821,7 +2736,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                             }
                             return !Objects.equals(
                                     action.actingPlayerId(),
-                                    game.getView(targetId).optionalId(Attributes.CONTROLLER).orElse(null));
+                                    game.getView(targetId).optionalControllerId().orElse(null));
                         })
                         .variableBloodCost((game, action) -> action.optionalId(Attributes.TARGET_CARD)
                                 .filter(game::hasView)
@@ -2845,7 +2760,7 @@ public final class EquipmentShard1StubHelpersDtoK {
                             View inscribedCard = action.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                                    .filter(v -> v.isInRegion(Region.HAND))
                                     .orElse(null);
                             if (inscription == null || targetVamp == null || inscribedCard == null
                                     || cannotBearEquipment(targetVamp)) {
@@ -2892,7 +2807,7 @@ public final class EquipmentShard1StubHelpersDtoK {
 
     private static List<UUID> readyVampireIds(Game game) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isAnyContested()
                         && isVampire().test(game, v))
                 .map(View::id)
@@ -3138,9 +3053,7 @@ public final class EquipmentShard1StubHelpersDtoK {
     }
 
     private static boolean isEyeOfHazimelUpkeepPending(Game game, View provider, View subject) {
-        return game != null && provider != null && provider.isInPlay()
-                && !provider.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, provider)
+        return game != null && provider != null && provider.isActiveInPlay()
                 && subject != null
                 && subject.id().equals(provider.controllerId())
                 && subject.id().equals(game.view().activePlayerId())
@@ -3192,7 +3105,7 @@ public final class EquipmentShard1StubHelpersDtoK {
             return true;
         }
         String srcCardId = action.sourceCard()
-                .flatMap(v -> v.optionalString(Attributes.CARD_ID))
+                .flatMap(v -> v.optionalCardId())
                 .orElse(null);
         return CARD_MAGIC_OF_THE_SMITH.equals(srcCardId)
                 || CARD_GIFT_OF_BELLONA.equals(srcCardId)
@@ -3227,13 +3140,13 @@ public final class EquipmentShard1StubHelpersDtoK {
                 .or(() -> action.optionalId(Attributes.PROVIDER))
                 .filter(game::hasView)
                 .map(game::getView)
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                .filter(v -> cardId.equals(v.optionalCardId().orElse(null))
                         && LibraryCardSupport.isAttachedReadyBearer(game, v, actor));
         if (directProvider.isPresent()) {
             return directProvider;
         }
         return actor.attachedViews().stream()
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                .filter(v -> cardId.equals(v.optionalCardId().orElse(null))
                         && LibraryCardSupport.isAttachedReadyBearer(game, v, actor))
                 .findFirst();
     }
@@ -3243,13 +3156,13 @@ public final class EquipmentShard1StubHelpersDtoK {
                 .or(() -> action.optionalId(Attributes.PROVIDER))
                 .filter(game::hasView)
                 .map(game::getView)
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                .filter(v -> cardId.equals(v.optionalCardId().orElse(null)));
         if (byAttr.isPresent()) {
             return byAttr;
         }
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested()
-                        && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && cardId.equals(v.optionalCardId().orElse(null)))
                 .findFirst();
     }
 
@@ -3263,17 +3176,17 @@ public final class EquipmentShard1StubHelpersDtoK {
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && isMinion().test(game, v)
-                        && preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        && preyId.equals(v.optionalControllerId().orElse(null)))
                 .map(View::id)
                 .toList();
     }
 
     private static List<UUID> otherPlayerReadyMinionIds(Game game, UUID actingPlayerId) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isAnyContested()
                         && isMinion().test(game, v)
-                        && !Objects.equals(actingPlayerId, v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        && !Objects.equals(actingPlayerId, v.optionalControllerId().orElse(null)))
                 .map(View::id)
                 .toList();
     }
@@ -3283,7 +3196,7 @@ public final class EquipmentShard1StubHelpersDtoK {
             return List.of();
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isAnyContested()
                         && !v.id().equals(actor.id())
                         && isMinion().test(game, v))

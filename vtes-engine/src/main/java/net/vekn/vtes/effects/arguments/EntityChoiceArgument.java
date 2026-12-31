@@ -15,10 +15,8 @@ import java.util.function.Function;
  * Unified {@link GameActionArgument} for selecting one or more game entities (players, minions,
  * or permanents/cards) from a server-evaluated set of legal entity UUIDs.
  */
-public final class EntityChoiceArgument implements GameActionArgument {
+public final class EntityChoiceArgument extends AbstractPromptArgument<ArgumentPromptSpec.EntityChoiceSpec> {
 
-    private final String name;
-    private final String description;
     private final String targetActionLabel;
     private final ClientLocalizedText targetActionLabelI18n;
     private final List<EntityType> entityTypes;
@@ -28,12 +26,10 @@ public final class EntityChoiceArgument implements GameActionArgument {
     private final int maxSelections;
     private final Function<GameActionView, Integer> minSelectionsSupplier;
     private final Function<GameActionView, Integer> maxSelectionsSupplier;
-    private final Function<GameActionView, UUID> promptedPlayerSupplier;
     private final BiPredicate<GameActionView, List<UUID>> extraValidator;
 
     private EntityChoiceArgument(Builder builder) {
-        this.name = Objects.requireNonNull(builder.name, "Argument name is null");
-        this.description = builder.description;
+        super(builder.name, builder.description, builder.promptedPlayerSupplier);
         this.targetActionLabel = builder.targetActionLabel;
         this.targetActionLabelI18n = builder.targetActionLabelI18n;
         Objects.requireNonNull(builder.entityTypes, "entityTypes is null");
@@ -50,7 +46,6 @@ public final class EntityChoiceArgument implements GameActionArgument {
         this.maxSelections = builder.maxSelections;
         this.minSelectionsSupplier = builder.minSelectionsSupplier;
         this.maxSelectionsSupplier = builder.maxSelectionsSupplier;
-        this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
         this.extraValidator = builder.extraValidator;
     }
 
@@ -64,16 +59,88 @@ public final class EntityChoiceArgument implements GameActionArgument {
         return new Builder(name);
     }
 
-    @Override
-    public String name() {
-        return name;
+    /**
+     * Starts a builder targeting an active in-play minion ({@link EntityType#MINION} /
+     * {@link EntityType#CARD}) matching {@code filter}.
+     *
+     * @param name   target attribute/argument name, must not be null
+     * @param filter optional candidate filter receiving {@code (game, candidateView)}, or {@code null}
+     * @return pre-configured builder
+     */
+    public static Builder inPlayMinion(
+            String name, BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.View> filter) {
+        return builder(name)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY, Region.TORPOR)
+                .candidates(av -> av.game().views()
+                        .filter(v -> v.isInPlay()
+                                && !v.isAnyContested()
+                                && net.vekn.vtes.cards.CardRequirements.isMinion().test(av.game(), v)
+                                && (filter == null || filter.test(av.game(), v)))
+                        .map(net.vekn.vtes.views.View::id)
+                        .toList());
+    }
+
+    /**
+     * Starts a builder targeting an uncontested ready minion matching {@code filter}.
+     *
+     * @param name   target attribute/argument name, must not be null
+     * @param filter optional candidate filter receiving {@code (game, candidateView)}, or {@code null}
+     * @return pre-configured builder
+     */
+    public static Builder readyMinion(
+            String name, BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.View> filter) {
+        return builder(name)
+                .entityTypes(EntityType.MINION, EntityType.CARD)
+                .regions(Region.READY)
+                .candidates(av -> av.game().views()
+                        .filter(v -> v.isInReadyRegion()
+                                && !v.isAnyContested()
+                                && net.vekn.vtes.cards.CardRequirements.isMinion().test(av.game(), v)
+                                && (filter == null || filter.test(av.game(), v)))
+                        .map(net.vekn.vtes.views.View::id)
+                        .toList());
+    }
+
+    /**
+     * Starts a builder targeting an in-play, uncontested card/permanent matching {@code filter}.
+     *
+     * @param name   target attribute/argument name, must not be null
+     * @param filter optional candidate filter receiving {@code (game, candidateView)}, or {@code null}
+     * @return pre-configured builder
+     */
+    public static Builder inPlayCard(
+            String name, BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.View> filter) {
+        return builder(name)
+                .entityTypes(EntityType.CARD, EntityType.PERMANENT)
+                .regions(Region.IN_PLAY, Region.READY, Region.TORPOR)
+                .candidates(av -> av.game().views()
+                        .filter(v -> v.isInPlay()
+                                && !v.isAnyContested()
+                                && (filter == null || filter.test(av.game(), v)))
+                        .map(net.vekn.vtes.views.View::id)
+                        .toList());
+    }
+
+    /**
+     * Starts a builder targeting a non-ousted Methuselah matching {@code filter}.
+     *
+     * @param name   target attribute/argument name, must not be null
+     * @param filter optional candidate filter receiving {@code (game, playerView)}, or {@code null}
+     * @return pre-configured builder
+     */
+    public static Builder activePlayer(
+            String name, BiPredicate<net.vekn.vtes.Game, net.vekn.vtes.views.PlayerView> filter) {
+        return builder(name)
+                .entityTypes(EntityType.PLAYER)
+                .candidates(av -> av.game().view().players().stream()
+                        .filter(p -> !p.isOusted() && (filter == null || filter.test(av.game(), p)))
+                        .map(net.vekn.vtes.views.View::id)
+                        .toList());
     }
 
     @Override
-    public String description() {
-        if (description != null && !description.isBlank()) {
-            return description;
-        }
+    protected String defaultDescription() {
         return deriveDefaultDescription();
     }
 
@@ -118,7 +185,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
                 singular = "target minion";
                 plural = "target minions";
             }
-            if (net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(name)) {
+            if (net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(name())) {
                 singular = "second " + singular;
             }
         } else if (entityTypes.equals(List.of(EntityType.CARD))) {
@@ -165,7 +232,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
                 singular = "target card";
                 plural = "target cards";
             }
-            if (net.vekn.vtes.views.Attributes.TARGET_CARD_2.equals(name)) {
+            if (net.vekn.vtes.views.Attributes.TARGET_CARD_2.equals(name())) {
                 singular = "second " + singular;
             }
         } else if (entityTypes.contains(EntityType.PLAYER) && entityTypes.contains(EntityType.MINION)) {
@@ -203,14 +270,6 @@ public final class EntityChoiceArgument implements GameActionArgument {
         }
         char first = Character.toLowerCase(phrase.charAt(0));
         return ("aeiou".indexOf(first) >= 0 ? "an " : "a ") + phrase;
-    }
-
-    @Override
-    public void evaluate(GameActionView actionView) {
-        Objects.requireNonNull(actionView, "actionView is null");
-        ArgumentPromptSpec.EntityChoiceSpec spec = computeSpec(actionView);
-        UUID promptedPlayer = promptedPlayerSupplier != null ? promptedPlayerSupplier.apply(actionView) : null;
-        actionView.setArgumentPrompt(spec, promptedPlayer);
     }
 
     @Override
@@ -269,8 +328,10 @@ public final class EntityChoiceArgument implements GameActionArgument {
         return extraValidator == null || extraValidator.test(actionView, chosenIds);
     }
 
-    private ArgumentPromptSpec.EntityChoiceSpec computeSpec(GameActionView actionView) {
-        final List<UUID>[] holder = new List[1];
+    @Override
+    protected ArgumentPromptSpec.EntityChoiceSpec computeSpec(GameActionView actionView) {
+        java.util.concurrent.atomic.AtomicReference<List<UUID>> holder =
+                new java.util.concurrent.atomic.AtomicReference<>();
         net.vekn.vtes.views.View evalSubject = null;
         String evalCardId = null;
         if (actionView != null && actionView.game().hasView(actionView.id())) {
@@ -278,7 +339,7 @@ public final class EntityChoiceArgument implements GameActionArgument {
                     .orElseGet(actionView::controller);
             evalCardId = actionView.definition().cardId()
                     .or(() -> actionView.provider()
-                            .flatMap(p -> p.optionalString(net.vekn.vtes.views.Attributes.CARD_ID)))
+                            .flatMap(net.vekn.vtes.views.View::optionalCardId))
                     .orElse(null);
         }
         if (evalSubject != null) {
@@ -288,26 +349,25 @@ public final class EntityChoiceArgument implements GameActionArgument {
                     evalCardId,
                     actionView.definition().type(),
                     () -> {
-                        holder[0] = candidatesSupplier.apply(actionView);
+                        holder.set(candidatesSupplier.apply(actionView));
                         return true;
                     });
         } else {
-            holder[0] = candidatesSupplier.apply(actionView);
+            holder.set(candidatesSupplier.apply(actionView));
         }
-        List<UUID> raw = holder[0];
+        List<UUID> raw = holder.get();
         List<UUID> deduplicated = raw != null
                 ? List.copyOf(new LinkedHashSet<>(raw))
                 : List.of();
-        if ((net.vekn.vtes.views.Attributes.TARGET_MINION.equals(name)
-                || net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(name)
-                || net.vekn.vtes.views.Attributes.TARGET_MINIONS.equals(name)
-                || net.vekn.vtes.views.Attributes.TARGET_CARD.equals(name)
-                || net.vekn.vtes.views.Attributes.TARGET_CARD_2.equals(name))
+        String argName = name();
+        if ((net.vekn.vtes.views.Attributes.TARGET_MINION.equals(argName)
+                || net.vekn.vtes.views.Attributes.TARGET_MINION_2.equals(argName)
+                || net.vekn.vtes.views.Attributes.TARGET_MINIONS.equals(argName)
+                || net.vekn.vtes.views.Attributes.TARGET_CARD.equals(argName)
+                || net.vekn.vtes.views.Attributes.TARGET_CARD_2.equals(argName))
                 && !deduplicated.isEmpty()) {
             deduplicated = deduplicated.stream()
-                    .filter(id -> actionView.game().views()
-                            .filter(v -> id.equals(v.id()))
-                            .findFirst()
+                    .filter(id -> actionView.game().optionalView(id)
                             .map(v -> !net.vekn.vtes.cards.CardRequirements.isBlockedByTargetingImmunity(actionView, v))
                             .orElse(true))
                     .toList();

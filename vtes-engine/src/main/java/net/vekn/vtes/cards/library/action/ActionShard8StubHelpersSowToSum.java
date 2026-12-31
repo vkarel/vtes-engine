@@ -138,8 +138,8 @@ public final class ActionShard8StubHelpersSowToSum {
                             av.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
-                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.CRYPT
-                                            && ctrl.id().equals(c.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    .filter(c -> c.isInRegion(Region.CRYPT)
+                                            && ctrl.id().equals(c.optionalControllerId().orElse(null))
                                             && c.optionalCard().map(Card::isVampire).orElse(false)
                                             && c.integerValue(Attributes.CAPACITY, 0).value() <= maxCap)
                                     .ifPresent(v -> {
@@ -359,7 +359,7 @@ public final class ActionShard8StubHelpersSowToSum {
             UUID pid = mutable.removeFirst();
             List<View> eligible = game.views()
                     .filter(v -> v.isInPlay() && !v.isAnyContested()
-                            && pid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && pid.equals(v.optionalControllerId().orElse(null))
                             && isVampire().test(game, v)
                             && isReadyAndUnlocked().test(game, v)
                             && CardRequirements.effectiveCapacityForCardController(game, v, actor.controllerId()) < actorCap)
@@ -398,22 +398,18 @@ public final class ActionShard8StubHelpersSowToSum {
                 .name("Speed of Thought")
                 .type(CardTypes.ACTION)
                 .disciplines("cel")
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public boolean isBlockingForbidden(
-                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                        if (action == null || source == null || candidateBlocker == null
-                                || !action.sourceCardId().map(source.id()::equals).orElse(false)) {
-                            return false;
-                        }
-                        boolean sup = (id + "_2").equals(action.definition().id());
-                        if (sup) {
-                            return effectiveDisciplineLevel(candidateBlocker, Disciplines.CELERITY)
-                                    != DisciplineLevel.SUPERIOR;
-                        }
-                        return !hasActualDiscipline("cel").test(game, candidateBlocker);
+                .actionModifier(ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+                    if (action == null || source == null || candidateBlocker == null
+                            || !action.sourceCardId().map(source.id()::equals).orElse(false)) {
+                        return false;
                     }
-                })
+                    boolean sup = (id + "_2").equals(action.definition().id());
+                    if (sup) {
+                        return effectiveDisciplineLevel(candidateBlocker, Disciplines.CELERITY)
+                                != DisciplineLevel.SUPERIOR;
+                    }
+                    return !hasActualDiscipline("cel").test(game, candidateBlocker);
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .bleed(0)
@@ -477,8 +473,7 @@ public final class ActionShard8StubHelpersSowToSum {
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
                             if (game == null || provider == null || !(subject instanceof PlayerView player)
-                                    || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                                    || !provider.isActiveInPlay()
                                     || !player.id().equals(provider.controllerId())
                                     || !player.id().equals(game.view().activePlayerId())
                                     || game.view().currentWindow() == GameWindow.CANCEL_WINDOW
@@ -486,9 +481,8 @@ public final class ActionShard8StubHelpersSowToSum {
                                     || game.view().currentGameAction().isPresent()) {
                                 return false;
                             }
-                            long copies = game.views().filter(v -> v.isInPlay() && !v.isAnyContested()
-                                    && !CombatModifier.isPermanentSuppressed(game, v)
-                                    && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))).count();
+                            long copies = game.views().filter(v -> v.isActiveInPlay()
+                                    && id.equals(v.optionalCardId().orElse(null))).count();
                             return copies >= 5;
                         })
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -497,9 +491,8 @@ public final class ActionShard8StubHelpersSowToSum {
                                 .regions(Region.IN_PLAY)
                                 .selections(5, 5)
                                 .candidates(av -> av.game().views()
-                                        .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                                && !CombatModifier.isPermanentSuppressed(av.game(), v)
-                                                && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        .filter(v -> v.isActiveInPlay()
+                                                && id.equals(v.optionalCardId().orElse(null)))
                                         .map(View::id)
                                         .toList())
                                 .build())
@@ -520,7 +513,7 @@ public final class ActionShard8StubHelpersSowToSum {
                                     .filter(game::hasView)
                                     .map(game::getView)
                                     .filter(v -> v.isInPlay() && !v.isAnyContested()
-                                            && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                            && id.equals(v.optionalCardId().orElse(null)))
                                     .toList();
                             if (copies.size() < 5) {
                                 return;
@@ -536,8 +529,8 @@ public final class ActionShard8StubHelpersSowToSum {
                                     continue;
                                 }
                                 View v = game.getView(vid);
-                                if (v.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED
-                                        || !ctrl.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                if (!v.isInRegion(Region.UNCONTROLLED)
+                                        || !ctrl.id().equals(v.optionalControllerId().orElse(null))
                                         || !v.optionalCard().map(Card::isVampire).orElse(false)) {
                                     continue;
                                 }
@@ -692,7 +685,7 @@ public final class ActionShard8StubHelpersSowToSum {
                                         return;
                                     }
                                     List<View> preyUnlocked = game.views()
-                                            .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            .filter(v -> prey.id().equals(v.optionalControllerId().orElse(null))
                                                     && readyUnlockedMinion.test(game, v))
                                             .toList();
                                     if (preyUnlocked.size() == 1) {
@@ -753,7 +746,7 @@ public final class ActionShard8StubHelpersSowToSum {
                                         return List.of();
                                     }
                                     return av.game().views()
-                                            .filter(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            .filter(v -> preyId.equals(v.optionalControllerId().orElse(null))
                                                     && readyUnlockedMinion.test(av.game(), v))
                                             .map(View::id)
                                             .toList();
@@ -819,8 +812,7 @@ public final class ActionShard8StubHelpersSowToSum {
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
                             if (game == null || provider == null || !(subject instanceof PlayerView player)
-                                    || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                                    || !provider.isActiveInPlay()
                                     || provider.isUsedThisTurn()
                                     || !player.id().equals(provider.controllerId())
                                     || !inPhase(Phase.MASTER).test(game, player)
@@ -832,7 +824,7 @@ public final class ActionShard8StubHelpersSowToSum {
                             }
                             List<View> sources = game.views()
                                     .filter(v -> readyAnarch.test(game, v)
-                                            && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            && player.id().equals(v.optionalControllerId().orElse(null))
                                             && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                     .toList();
                             if (sources.isEmpty()) {
@@ -847,7 +839,7 @@ public final class ActionShard8StubHelpersSowToSum {
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
                                         .filter(v -> readyAnarch.test(av.game(), v)
-                                                && av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                && av.controllerId().equals(v.optionalControllerId().orElse(null))
                                                 && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                         .map(View::id)
                                         .toList())
@@ -883,8 +875,7 @@ public final class ActionShard8StubHelpersSowToSum {
                         .matchSubject(false)
                         .optional(true)
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(src -> {
-                            if (!src.isInPlay() || src.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, src)
+                            if (!src.isActiveInPlay()
                                     || src.optionalBoolean(Attributes.LOCKED, false)) {
                                 return;
                             }
@@ -903,7 +894,7 @@ public final class ActionShard8StubHelpersSowToSum {
                             UUID ctrlId = src.controllerId();
                             boolean hasOther = game.views().anyMatch(v -> !v.id().equals(blocker.id())
                                     && !v.id().equals(actingMinion.id())
-                                    && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && ctrlId.equals(v.optionalControllerId().orElse(null))
                                     && readyAnarch.test(game, v)
                                     && isUnlocked().test(game, v));
                             if (hasOther) {
@@ -930,7 +921,7 @@ public final class ActionShard8StubHelpersSowToSum {
                                     return av.game().views()
                                             .filter(v -> !Objects.equals(v.id(), blockerId)
                                                     && !Objects.equals(v.id(), actingId)
-                                                    && av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                    && av.controllerId().equals(v.optionalControllerId().orElse(null))
                                                     && readyAnarch.test(av.game(), v)
                                                     && isUnlocked().test(av.game(), v))
                                             .map(View::id)
@@ -1040,15 +1031,13 @@ public final class ActionShard8StubHelpersSowToSum {
                         .action(ActionDefinition.builder(id + ":burn")
                                 .directed(true)
                                 .resolveAction((game, action) -> action.sourceCard().ifPresent(src -> {
-                                    if (src.isInPlay() && !src.isAnyContested()
-                                            && !CombatModifier.isPermanentSuppressed(game, src)) {
+                                    if (src.isActiveInPlay()) {
                                         StandardGameActions.burnPermanentToAshHeap(game, src);
                                     }
                                 })))
                         .assignable(isMinion())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && isReadyAndUnlocked().test(game, subject)));
     }
 
@@ -1089,7 +1078,7 @@ public final class ActionShard8StubHelpersSowToSum {
     public static CardBuilder stealingYears(String id) {
         BiPredicate<View, View> olderInTorpor = (actor, v) -> actor != null && v != null
                 && !v.isAnyContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                && v.isInTorpor()
                 && isVampire().test(actor.game(), v)
                 && CardRequirements.effectiveCapacityForCardController(actor.game(), v, actor.controllerId())
                         > CardRequirements.effectiveCapacityForCardController(actor.game(), actor, actor.controllerId());
@@ -1107,7 +1096,7 @@ public final class ActionShard8StubHelpersSowToSum {
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
                                     View victim = action.targetMinion()
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR
+                                            .filter(v -> v.isInTorpor()
                                                     && !v.isAnyContested())
                                             .orElse(null);
                                     if (victim == null) {
@@ -1201,7 +1190,7 @@ public final class ActionShard8StubHelpersSowToSum {
                             if (game == null || provider == null || !(subject instanceof PlayerView player)) {
                                 return false;
                             }
-                            if (provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.ASH_HEAP
+                            if (!provider.isInRegion(Region.ASH_HEAP)
                                     || !player.id().equals(provider.controllerId())) {
                                 return false;
                             }
@@ -1590,8 +1579,8 @@ public final class ActionShard8StubHelpersSowToSum {
                                             continue;
                                         }
                                         View v = game.getView(cid);
-                                        if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
-                                                && ctrl.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        if (v.isInRegion(Region.ASH_HEAP)
+                                                && ctrl.id().equals(v.optionalControllerId().orElse(null))
                                                 && v.optionalCard().map(c -> !c.isCrypt()).orElse(false)) {
                                             v.moveTo(Region.LIBRARY);
                                             moved++;
@@ -1655,7 +1644,7 @@ public final class ActionShard8StubHelpersSowToSum {
                             int affected = 0;
                             for (View v : game.views().toList()) {
                                 if (v.isInPlay() && !v.isAnyContested()
-                                        && target.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        && target.id().equals(v.optionalControllerId().orElse(null))
                                         && isVampire().test(game, v) && isReady().test(game, v)) {
                                     if (v.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                         StandardGameActions.payBlood(v, 1);
@@ -1741,8 +1730,8 @@ public final class ActionShard8StubHelpersSowToSum {
                             av.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
                                     .map(game::getView)
-                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.CRYPT
-                                            && ctrl.id().equals(c.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    .filter(c -> c.isInRegion(Region.CRYPT)
+                                            && ctrl.id().equals(c.optionalControllerId().orElse(null))
                                             && c.optionalCard().map(Card::isVampire).orElse(false)
                                             && CardRequirements.effectiveDisciplineLevel(c, Disciplines.SERPENTIS)
                                             != DisciplineLevel.NONE)
@@ -1842,7 +1831,7 @@ public final class ActionShard8StubHelpersSowToSum {
                                     .map(game::getView)
                                     .filter(CardView.class::isInstance)
                                     .map(CardView.class::cast)
-                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY)
+                                    .filter(c -> c.isInRegion(Region.LIBRARY))
                                     .orElse(null);
                             if (chosen != null) {
                                 String name = chosen.optionalCard().map(Card::name).orElse("card");

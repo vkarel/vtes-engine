@@ -929,7 +929,7 @@ public final class CombatShard2StubHelpers {
         CombatCardHelpers.attachCombatCardToTarget(game, eff, oppCtrl.id(), card -> {
             card.set(Attributes.CONTROLLER, oppCtrl.id());
             eff.optionalId(Attributes.TARGET_CARD)
-                    .flatMap(cid -> CombatCardHelpers.findView_Wave23(game, cid))
+                    .flatMap(cid -> CombatCardHelpers.findView(game, cid))
                     .ifPresent(ashCard -> {
                         if (ashCard instanceof CardView cv) {
                             cv.moveTo(Region.REMOVED);

@@ -4,10 +4,12 @@ import i18n from '../i18n';
 import type {
   ChooseStrikeCommand,
   ClientCombat,
+  ClientCombatPrompt,
   ClientEntity,
   ClientPreventionOption,
   ClientStrikeOption,
   KrcgCard,
+  OutboundGameplayCommand,
 } from '../types/protocol';
 
 /**
@@ -173,4 +175,132 @@ export function computePreventionAmount(
       ? packet.remaining
       : Math.max(1, packet.initialAmount - packet.preventedAmount);
   return Math.max(1, Math.min(option.maxAmount, remaining));
+}
+
+export type CombatPromptActionGroup = 'maneuver' | 'strike' | 'prevent' | 'press';
+
+export interface CombatPromptActionItem {
+  group: CombatPromptActionGroup;
+  key: string;
+  label: string;
+  detail?: string;
+  command: OutboundGameplayCommand;
+}
+
+export interface BuildCombatPromptActionItemsParams {
+  gameId: string;
+  playerId: string;
+  combat: ClientCombat | null | undefined;
+  combatPrompt: ClientCombatPrompt;
+  strength: number | null;
+  entitiesById: Record<string, ClientEntity>;
+  cardsById: Record<string, KrcgCard>;
+  t?: TFunction;
+}
+
+/**
+ * Builds the canonical list of executable combat-prompt actions (maneuvers, strikes, damage
+ * preventions, and presses including {@code EITHER} splits) shared by both {@code ActionPanel}
+ * and {@code CombatOverlay}.
+ */
+export function buildCombatPromptActionItems(
+  params: BuildCombatPromptActionItemsParams,
+): CombatPromptActionItem[] {
+  const {
+    gameId,
+    playerId,
+    combat,
+    combatPrompt,
+    strength,
+    entitiesById,
+    cardsById,
+    t = i18n.t,
+  } = params;
+  const items: CombatPromptActionItem[] = [];
+  const resolveSource = (id: string | null | undefined) =>
+    resolveCombatSourceName(id, combat, entitiesById, cardsById);
+
+  combatPrompt.maneuverOptions.forEach((opt, idx) => {
+    const sourceName = resolveSource(opt.sourceId) ?? 'Maneuver';
+    items.push({
+      group: 'maneuver',
+      key: `maneuver-${opt.sourceId}-${opt.grantId}-${opt.targetRange}-${idx}`,
+      label: `${sourceName} → ${opt.targetRange}${opt.mandatory ? t('actionPanel.combat.mandatory') : ''}`,
+      detail: opt.usage,
+      command: {
+        type: 'DECLARE_MANEUVER',
+        gameId,
+        playerId,
+        sourceId: opt.sourceId,
+        grantId: opt.grantId,
+        targetRange: opt.targetRange,
+      },
+    });
+  });
+
+  combatPrompt.strikeOptions.forEach((opt, idx) => {
+    items.push({
+      group: 'strike',
+      key: `strike-${opt.kind}-${opt.weaponCardId ?? ''}-${opt.sourceCardId ?? ''}-${opt.strikeDefinitionId ?? ''}-${idx}`,
+      label: formatStrikeOptionLabel(opt, strength, resolveSource, t),
+      detail: opt.allowedRanges.join(', '),
+      command: buildChooseStrikeCommand(gameId, playerId, opt),
+    });
+  });
+
+  combatPrompt.preventionOptions.forEach((opt, idx) => {
+    const sourceName = resolveSource(opt.sourceId) ?? 'Prevent';
+    opt.targetPacketIds.forEach((packetId) => {
+      const amount = computePreventionAmount(opt, packetId, combat);
+      items.push({
+        group: 'prevent',
+        key: `prevent-${opt.sourceId}-${opt.grantId}-${packetId}-${idx}`,
+        label: t('actionPanel.combat.prevent', { source: sourceName, amount, packetId }),
+        detail: opt.usage,
+        command: {
+          type: 'PREVENT_DAMAGE',
+          gameId,
+          playerId,
+          sourceId: opt.sourceId,
+          grantId: opt.grantId,
+          packetId,
+          amount,
+        },
+      });
+    });
+  });
+
+  combatPrompt.pressOptions.forEach((opt, idx) => {
+    const sourceName = resolveSource(opt.sourceId) ?? 'Press';
+    const directions: Array<'CONTINUE' | 'END'> =
+      opt.direction === 'EITHER'
+        ? ['CONTINUE', 'END']
+        : [opt.direction === 'END' ? 'END' : 'CONTINUE'];
+    directions.forEach((direction) => {
+      items.push({
+        group: 'press',
+        key: `press-${opt.sourceId}-${opt.grantId}-${direction}-${idx}`,
+        label: t(
+          direction === 'CONTINUE'
+            ? 'actionPanel.combat.pressContinue'
+            : 'actionPanel.combat.pressEnd',
+          {
+            source: sourceName,
+            mandatory: opt.mandatory ? t('actionPanel.combat.mandatory') : '',
+          },
+        ),
+        detail: opt.usage,
+        command: {
+          type: 'DECLARE_PRESS',
+          gameId,
+          playerId,
+          sourceId: opt.sourceId,
+          grantId: opt.grantId,
+          direction,
+        },
+      });
+    });
+  });
+
+  return items;
 }

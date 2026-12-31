@@ -13,20 +13,16 @@ import java.util.function.Function;
  * {@link GameActionArgument} implementation that evaluates discrete enum or domain choices
  * (such as selecting a {@link Clan}) and validates client responses against those evaluated options.
  */
-public final class OptionChoiceArgument implements GameActionArgument {
+public final class OptionChoiceArgument extends AbstractPromptArgument<ArgumentPromptSpec.OptionChoiceSpec> {
 
-    private final String name;
-    private final String description;
     private final ArgumentPromptSpec.OptionDomain domain;
     private final Function<GameActionView, List<ArgumentPromptSpec.OptionItem>> optionsSupplier;
     private final int minSelections;
     private final int maxSelections;
-    private final Function<GameActionView, UUID> promptedPlayerSupplier;
     private final Function<GameActionView, List<String>> preselectedSupplier;
 
     private OptionChoiceArgument(Builder builder) {
-        this.name = Objects.requireNonNull(builder.name, "Argument name is null");
-        this.description = builder.description;
+        super(builder.name, builder.description, builder.promptedPlayerSupplier);
         this.domain = Objects.requireNonNull(builder.domain, "domain is null");
         this.optionsSupplier = Objects.requireNonNull(builder.optionsSupplier, "optionsSupplier is null");
         if (builder.minSelections < 0 || builder.maxSelections < builder.minSelections) {
@@ -34,7 +30,6 @@ public final class OptionChoiceArgument implements GameActionArgument {
         }
         this.minSelections = builder.minSelections;
         this.maxSelections = builder.maxSelections;
-        this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
         this.preselectedSupplier = builder.preselectedSupplier;
     }
 
@@ -212,21 +207,13 @@ public final class OptionChoiceArgument implements GameActionArgument {
     }
 
     @Override
-    public String name() {
-        return name;
-    }
-
-    @Override
-    public String description() {
-        if (description != null && !description.isBlank()) {
-            return description;
-        }
+    protected String defaultDescription() {
         return switch (domain) {
             case DISCIPLINE -> maxSelections > 1 ? "Choose Disciplines to use" : "Choose a Discipline";
             case CLAN -> maxSelections > 1 ? "Choose Clans" : "Choose a Clan";
             case SECT -> maxSelections > 1 ? "Choose Sects" : "Choose a Sect";
             case CARD_TYPE -> maxSelections > 1 ? "Choose card types" : "Choose a card type";
-            case CUSTOM -> switch (name) {
+            case CUSTOM -> switch (name()) {
                 case "voteSide" -> "Choose vote side (For / Against)";
                 case "combatRange" -> "Choose combat range";
                 case "chosenPath" -> "Choose Sabbat Path";
@@ -276,14 +263,6 @@ public final class OptionChoiceArgument implements GameActionArgument {
             formatted.add(label != null ? label : token);
         }
         return String.join(", ", formatted);
-    }
-
-    @Override
-    public void evaluate(GameActionView actionView) {
-        Objects.requireNonNull(actionView, "actionView is null");
-        ArgumentPromptSpec.OptionChoiceSpec spec = computeSpec(actionView);
-        UUID promptedPlayer = promptedPlayerSupplier != null ? promptedPlayerSupplier.apply(actionView) : null;
-        actionView.setArgumentPrompt(spec, promptedPlayer);
     }
 
     @Override
@@ -346,7 +325,8 @@ public final class OptionChoiceArgument implements GameActionArgument {
         return true;
     }
 
-    private ArgumentPromptSpec.OptionChoiceSpec computeSpec(GameActionView actionView) {
+    @Override
+    protected ArgumentPromptSpec.OptionChoiceSpec computeSpec(GameActionView actionView) {
         List<ArgumentPromptSpec.OptionItem> items = optionsSupplier.apply(actionView);
         List<ArgumentPromptSpec.OptionItem> safeItems = items != null ? items : List.of();
         int effectiveMax = safeItems.isEmpty()

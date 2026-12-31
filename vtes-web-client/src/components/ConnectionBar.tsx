@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DEFAULT_WS_URL, KRCG_DATA_URL as DEFAULT_KRCG_URL } from '../config';
 import { translatePhase } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
@@ -9,9 +10,6 @@ import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
 import type { ClientPlayer, ScenarioSeatIdentity } from '../types/protocol';
 import { SettingsModal } from './SettingsModal';
 import { readPlayerName } from './tableLayout';
-
-const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
-const DEFAULT_KRCG_URL = import.meta.env.VITE_KRCG_DATA_URL;
 
 export function resolveScenarioSeatForPlayer(
   targetPlayerId: string | null | undefined,

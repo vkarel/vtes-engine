@@ -371,9 +371,8 @@ public final class ModifierCardsHtoR {
                                 inReferendumState(ReferendumState.POST_REFERENDUM),
                                 referendumPassed(),
                                 (game, subject) -> game != null && subject != null && game.views().anyMatch(v ->
-                                        subject.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                                && v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                == Region.UNCONTROLLED
+                                        subject.controllerId().equals(v.optionalControllerId().orElse(null))
+                                                && v.isInRegion(Region.UNCONTROLLED)
                                                 && isVampire().test(game, v)
                                                 && hasSect(Sect.SABBAT).test(game, v)))))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -430,14 +429,8 @@ public final class ModifierCardsHtoR {
                 .combatEffect(CombatEffectDefinition.builder("101216:maneuver")
                         .duration(CombatEffectDuration.UNTIL_USED)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
-                        .pressGrant(PressGrant.builder("101216:press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
+                        .pressGrant(PressGrant.of("101216:press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .delta(Attributes.STEALTH, 1, "+1 stealth from Mind Tricks"))
@@ -597,10 +590,7 @@ public final class ModifierCardsHtoR {
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.BEFORE_RANGE)
                                 .delta(Attributes.STRENGTH, 1, "+1 strength from Obedient Flesh")
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
+                                .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                                 .preventionSpec(DamagePreventionSpec.builder("prevent")
                                         .amount(1)
                                         .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
@@ -689,7 +679,7 @@ public final class ModifierCardsHtoR {
                                         net.vekn.vtes.enums.ActionResolutionTiming.ON_SUCCESS,
                                         (game, action, effect) -> {
                                             View actor = action.actingMinion();
-                                            if (actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            if (actor.isInReadyRegion()
                                                     && actor.optionalInteger(Attributes.BLOOD, 0) >= 1) {
                                                 StandardGameActions.openFollowUpPrompt(
                                                         game,
@@ -945,14 +935,8 @@ public final class ModifierCardsHtoR {
                         .combat(CombatEffectDefinition.builder()
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.DETERMINE_RANGE, CombatStep.PRESS)
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
-                                .pressGrant(PressGrant.builder("press")
-                                        .direction(PressDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build()))
+                                .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
+                                .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                         .assignable(vampireWith("cel"))
                         .usable(canPayBlood(1)))
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -1075,7 +1059,7 @@ public final class ModifierCardsHtoR {
         Card card = provider != null
                 ? provider.optionalCard().orElse(null)
                 : game.cards().byId("101239");
-        PlayerView payingPlayer = subject.optionalId(Attributes.CONTROLLER)
+        PlayerView payingPlayer = subject.optionalControllerId()
                 .map(id -> game.getView(id, PlayerView.class))
                 .orElse(null);
         for (int x = 3; x >= 1; x--) {
@@ -1875,10 +1859,7 @@ public final class ModifierCardsHtoR {
                 .disciplines("ani aus")
                 .combatEffect(CombatEffectDefinition.builder(manId)
                         .duration(CombatEffectDuration.ROUND)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .build())
                 .combatEffect(CombatEffectDefinition.builder(noSceId)
                         .duration(CombatEffectDuration.COMBAT)
@@ -2275,7 +2256,7 @@ public final class ModifierCardsHtoR {
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .candidates(av -> av.game().views()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                        .filter(v -> v.isInReadyRegion())
                                         .filter(v -> !v.isContested())
                                         .filter(v -> isVampire().test(av.game(), v))
                                         .map(View::id)
@@ -2656,7 +2637,7 @@ public final class ModifierCardsHtoR {
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach((game, action, eff) -> eff.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> LibraryCardSupport.findView_ReactionWave18(game, tid))
+                                        .flatMap(tid -> LibraryCardSupport.findView(game, tid))
                                         .ifPresent(m -> TimedMinionRestrictions.apply(
                                                 m, MinionRestriction.CANNOT_PLAY_REACTION_CARDS,
                                                 EffectDuration.END_OF_ACTION, action.actingPlayerId(), id))))
@@ -2669,7 +2650,7 @@ public final class ModifierCardsHtoR {
                                         .map(blocker.id()::equals)
                                         .orElse(false))
                                 .onAttach((game, action, eff) -> eff.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> LibraryCardSupport.findView_ReactionWave18(game, tid))
+                                        .flatMap(tid -> LibraryCardSupport.findView(game, tid))
                                         .ifPresent(m -> TimedMinionRestrictions.apply(
                                                 m, MinionRestriction.CANNOT_PLAY_REACTION_CARDS,
                                                 EffectDuration.END_OF_ACTION, action.actingPlayerId(), id))))
@@ -2858,7 +2839,7 @@ public final class ModifierCardsHtoR {
                                     game.view().markUsedThisTurn("rc:" + id);
                                     StandardGameActions.payBlood(action.actingMinion(), 1);
                                     eff.optionalId(Attributes.TARGET_MINION)
-                                            .flatMap(tid -> LibraryCardSupport.findView_ReactionWave18(game, tid))
+                                            .flatMap(tid -> LibraryCardSupport.findView(game, tid))
                                             .ifPresent(m -> m.set(Attributes.LOCKED, true));
                                 }))
                         .assignable(vampireWithSuperior("tem"))
@@ -2885,10 +2866,7 @@ public final class ModifierCardsHtoR {
                 .attributeEffect(Attributes.STEALTH, 1)
                 .combatEffect(CombatEffectDefinition.builder(longManId)
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.LONG)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.LONG, CombatGrantUsage.ONCE_PER_COMBAT))
                         .build())
                 .trigger(TriggerDefinitionBuilder.create(id + ":torpor_burn")
                         .onMinionEnterTorpor()
@@ -2913,7 +2891,7 @@ public final class ModifierCardsHtoR {
                                 .onAttach((game, action, eff) -> {
                                     View actor = action.actingMinion();
                                     eff.optionalId(Attributes.SOURCE_CARD)
-                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                             .ifPresent(card -> {
                                                 card.moveTo(Region.IN_PLAY);
                                                 card.set(Attributes.CONTROLLER, actor.controllerId());
@@ -2970,9 +2948,9 @@ public final class ModifierCardsHtoR {
             return;
         }
         game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isContested()
-                        && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && ctrlId.equals(v.optionalControllerId().orElse(null))
                         && isVampire().test(game, v))
                 .forEach(v -> StandardGameActions.gainBloodCapped(v, bloodAmount));
     }

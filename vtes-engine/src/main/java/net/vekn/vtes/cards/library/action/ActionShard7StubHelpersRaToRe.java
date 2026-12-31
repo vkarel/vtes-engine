@@ -502,7 +502,7 @@ public final class ActionShard7StubHelpersRaToRe {
                                 .withDescription("Choose a younger ready vampire to receive Reality"))
                         .assignable(vampireWith("chi"))
                         .usable(allOf(readyWithBlood(3),
-                                ActionCardHelpers.existsActorScopedView_Wave16(youngerVamp)))
+                                ActionCardHelpers.existsActorScopedAnyView(youngerVamp)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -527,7 +527,7 @@ public final class ActionShard7StubHelpersRaToRe {
                                 .withDescription("Choose a locked younger vampire to move to uncontrolled"))
                         .assignable(vampireWithSuperior("chi"))
                         .usable(allOf(readyWithBlood(3),
-                                ActionCardHelpers.existsActorScopedView_Wave16(lockedYoungerVamp)))
+                                ActionCardHelpers.existsActorScopedAnyView(lockedYoungerVamp)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
                         .name("Reality: Burn This Card (+1 Stealth)")
@@ -1003,7 +1003,7 @@ public final class ActionShard7StubHelpersRaToRe {
                                 .withDescription("Choose a ready younger Gargoyle to reindoctrinate"))
                         .assignable(allOf(isVampire(), hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU)))
                         .usable(allOf(readyWithBlood(2),
-                                ActionCardHelpers.existsActorScopedView_Wave16(youngerGargoyle)))
+                                ActionCardHelpers.existsActorScopedAnyView(youngerGargoyle)))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 
@@ -1120,7 +1120,7 @@ public final class ActionShard7StubHelpersRaToRe {
                                 .withDescription("Choose another ready vampire to fill to capacity"))
                         .assignable(vampireWithSuperior("obe"))
                         .usable(allOf(readyWithBlood(1),
-                                ActionCardHelpers.existsActorScopedView_Wave16(otherVampBelowCap)))
+                                ActionCardHelpers.existsActorScopedAnyView(otherVampBelowCap)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_leave_torpor")
                         .name("Renewed Vigor: Burn to Leave Torpor")

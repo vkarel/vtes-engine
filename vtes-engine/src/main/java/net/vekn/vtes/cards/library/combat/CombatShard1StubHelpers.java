@@ -494,7 +494,7 @@ public final class CombatShard1StubHelpers {
                                 .orElse(List.of()))
                         .build())
                 .assignable(assignable)
-                .usable(allOf(CombatCardHelpers.atRange_Wave15(CombatRange.CLOSE), hasLegalMelee));
+                .usable(allOf(CombatCardHelpers.atRange(CombatRange.CLOSE), hasLegalMelee));
     }
 
     /**

@@ -1,4 +1,5 @@
 import type { ClientPlayer } from '../types/protocol';
+import { buildClockwiseRing } from './tableLayout';
 
 export const PLAYERS_CIRCLE_VIEWBOX_W = 280;
 export const PLAYERS_CIRCLE_VIEWBOX_H = 220;
@@ -101,22 +102,7 @@ export function buildPlayersCircleLayout(
   const activeSet = new Set(activeIds);
   const anchorId =
     viewerPlayerId && activeSet.has(viewerPlayerId) ? viewerPlayerId : activeIds[0];
-
-  const orderedActiveIds: string[] = [];
-  const visited = new Set<string>();
-  let cursor: string | undefined = anchorId;
-  while (cursor && activeSet.has(cursor) && !visited.has(cursor)) {
-    visited.add(cursor);
-    orderedActiveIds.push(cursor);
-    const nextPrey: string | undefined = playersById[cursor]?.attributes?.prey;
-    cursor = nextPrey && nextPrey.trim().length > 0 ? nextPrey.trim() : undefined;
-  }
-  for (const id of activeIds) {
-    if (!visited.has(id)) {
-      visited.add(id);
-      orderedActiveIds.push(id);
-    }
-  }
+  const orderedActiveIds = buildClockwiseRing(activeIds, playersById, anchorId);
 
   const count = orderedActiveIds.length;
   const activeNodes: ActiveCirclePlayerNode[] = orderedActiveIds.map((playerId, index) => {

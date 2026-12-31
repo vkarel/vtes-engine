@@ -14,9 +14,7 @@ import java.util.UUID;
  * specific pending {@link net.vekn.vtes.effects.combat.DamagePacket}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class PreventDamage implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class PreventDamage extends AbstractInboundGameMessage {
     private final UUID sourceId;
     private final String grantId;
     private final int packetId;
@@ -30,8 +28,7 @@ public class PreventDamage implements InboundGameMessage {
             @JsonProperty("grantId") String grantId,
             @JsonProperty("packetId") int packetId,
             @JsonProperty("amount") int amount) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.sourceId = Objects.requireNonNull(sourceId, "SourceId is null");
         Objects.requireNonNull(grantId, "GrantId is null");
         if (grantId.isBlank()) {
@@ -55,18 +52,6 @@ public class PreventDamage implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

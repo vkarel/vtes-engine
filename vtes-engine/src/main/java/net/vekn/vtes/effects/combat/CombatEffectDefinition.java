@@ -5,7 +5,10 @@ import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.NumericAttributeEffect;
 import net.vekn.vtes.enums.CombatEffectDuration;
+import net.vekn.vtes.enums.CombatGrantUsage;
+import net.vekn.vtes.enums.CombatRangeDirection;
 import net.vekn.vtes.enums.CombatStep;
+import net.vekn.vtes.enums.PressDirection;
 import net.vekn.vtes.views.CombatEffectView;
 import net.vekn.vtes.views.CombatView;
 
@@ -949,6 +952,18 @@ public interface CombatEffectDefinition {
         }
 
         /**
+         * Appends an optional maneuver grant with the given direction and usage limit.
+         *
+         * @param grantId   maneuver grant identifier, must not be blank
+         * @param direction allowed range direction, must not be null
+         * @param usage     usage limit, must not be null
+         * @return this builder
+         */
+        public Builder maneuver(String grantId, CombatRangeDirection direction, CombatGrantUsage usage) {
+            return maneuverGrant(ManeuverGrant.of(grantId, direction, usage));
+        }
+
+        /**
          * Appends a press grant exposed while this effect is attached.
          *
          * @param grant press grant, must not be null
@@ -958,6 +973,18 @@ public interface CombatEffectDefinition {
         public Builder pressGrant(PressGrant grant) {
             this.pressGrants.add(Objects.requireNonNull(grant, "PressGrant is null"));
             return this;
+        }
+
+        /**
+         * Appends an optional press grant with the given direction and usage limit.
+         *
+         * @param grantId   press grant identifier, must not be blank
+         * @param direction allowed press direction, must not be null
+         * @param usage     usage limit, must not be null
+         * @return this builder
+         */
+        public Builder press(String grantId, PressDirection direction, CombatGrantUsage usage) {
+            return pressGrant(PressGrant.of(grantId, direction, usage));
         }
 
         /**

@@ -345,14 +345,10 @@ public class RegistryResource {
     }
 
     private static Response badRequest(String code, String message, UUID gameId) {
-        return Response.status(Response.Status.BAD_REQUEST)
-                .entity(new ErrorResponse(code, message, gameId))
-                .build();
+        return net.vekn.vtes.service.ErrorResponses.badRequest(code, message, gameId);
     }
 
     private static Response notFound(String code, String message, UUID gameId) {
-        return Response.status(Response.Status.NOT_FOUND)
-                .entity(new ErrorResponse(code, message, gameId))
-                .build();
+        return net.vekn.vtes.service.ErrorResponses.notFound(code, message, gameId);
     }
 }

@@ -295,7 +295,7 @@ public final class PoliticalCardsRtoZ {
         Set<UUID> alreadyChosen = new HashSet<>();
         game.views()
                 .filter(v -> v.isInPlay() && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
-                .forEach(c -> alreadyChosen.addAll(PoliticalCardHelpers.parseUuidCsv_Wave22(c.optionalString(Attributes.TARGET_PLAYERS).orElse(""))));
+                .forEach(c -> alreadyChosen.addAll(PoliticalCardHelpers.parseUuidCsv(c.optionalString(Attributes.TARGET_PLAYERS).orElse(""))));
         return PoliticalCardHelpers.activePlayers(game).stream()
                 .filter(p -> !alreadyChosen.contains(p.id()))
                 .map(View::id).toList();

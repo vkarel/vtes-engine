@@ -1577,19 +1577,7 @@ public final class ClientStateSerializer {
             return List.of();
         }
         Set<ClientChooseAction> actions = new LinkedHashSet<>();
-        for (GameActionMap.GameActionEntry entry : player.gameActionEntries()) {
-            GameActionDefinition def = entry.definition();
-            if (!isActionAllowedNow(def, hasOngoingAction)) {
-                continue;
-            }
-            View provider = resolveActionProvider(game, entry.providerId(), player);
-            if (minionMandatoryOnly && !def.isMandatory(game, provider, player)) {
-                continue;
-            }
-            if (def.isUsable(game, provider, player)) {
-                actions.add(toChooseAction(game, player, def, entry.providerId()));
-            }
-        }
+        collectAssignedGameActions(game, player, hasOngoingAction, minionMandatoryOnly, actions);
         if (game.view().currentWindow() == GameWindow.PAY_COST) {
             GameActionDefinition payRemDef = game.gameActionDefinitions().byId(StandardGameActions.PAY_REMAINING_COST);
             if (payRemDef.isAssignable(game, player) && payRemDef.isUsable(game, player, player)) {
@@ -1597,14 +1585,7 @@ public final class ClientStateSerializer {
             }
         }
         for (CardView handCard : viewerHandCards) {
-            Optional<Card> cardOpt = handCard.optionalCard();
-            if (cardOpt.isPresent()) {
-                cardOpt.get().gameActions(game)
-                        .filter(def -> isActionAllowedNow(def, hasOngoingAction))
-                        .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, player))
-                        .filter(def -> def.isAssignable(game, player) && def.isUsable(game, handCard, player))
-                        .forEach(def -> actions.add(toChooseAction(game, handCard, def, handCard.id())));
-            }
+            collectCardGameActions(game, handCard, player, handCard, hasOngoingAction, minionMandatoryOnly, actions);
         }
         return List.copyOf(actions);
     }
@@ -1616,63 +1597,31 @@ public final class ClientStateSerializer {
             boolean hasOngoingAction,
             boolean minionMandatoryOnly) {
         Set<ClientChooseAction> actions = new LinkedHashSet<>();
-        for (GameActionMap.GameActionEntry entry : minion.gameActionEntries()) {
-            GameActionDefinition def = entry.definition();
-            if (!isActionAllowedNow(def, hasOngoingAction)) {
-                continue;
-            }
-            View provider = resolveActionProvider(game, entry.providerId(), minion);
-            if (minionMandatoryOnly && !def.isMandatory(game, provider, minion)) {
-                continue;
-            }
-            if (def.isUsable(game, provider, minion)) {
-                actions.add(toChooseAction(game, minion, def, entry.providerId()));
-            }
-        }
+        collectAssignedGameActions(game, minion, hasOngoingAction, minionMandatoryOnly, actions);
         for (CardView handCard : viewerHandCards) {
-            Optional<Card> cardOpt = handCard.optionalCard();
-            if (cardOpt.isPresent()) {
-                cardOpt.get().gameActions(game)
-                        .filter(def -> isActionAllowedNow(def, hasOngoingAction))
-                        .filter(def -> !minionMandatoryOnly || def.isMandatory(game, handCard, minion))
-                        .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, handCard, minion))
-                        .forEach(def -> actions.add(toChooseAction(game, minion, def, handCard.id())));
-            }
+            collectCardGameActions(game, handCard, minion, minion, hasOngoingAction, minionMandatoryOnly, actions);
         }
         for (View attached : minion.attachedViews()) {
-            if (!attached.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)) {
-                continue;
-            }
-            Optional<Card> cardOpt = attached.optionalCard();
-            if (cardOpt.isPresent()) {
-                cardOpt.get().gameActions(game)
-                        .filter(def -> isActionAllowedNow(def, hasOngoingAction))
-                        .filter(def -> !minionMandatoryOnly || def.isMandatory(game, attached, minion))
-                        .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, attached, minion))
-                        .forEach(def -> actions.add(toChooseAction(game, minion, def, attached.id())));
+            if (attached.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)) {
+                collectCardGameActions(game, attached, minion, minion, hasOngoingAction, minionMandatoryOnly, actions);
             }
         }
         // Stored play-as-if-from-hand cards on controller's permanents (e.g., Fleshforge Chamber, Erciyes Fragments)
-        UUID minionCtrlId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID minionCtrlId = minion.optionalControllerId().orElse(null);
         if (minionCtrlId != null) {
             game.views()
-                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED)
+                    .filter(v -> v.isInRegion(Region.REMOVED))
                     .filter(v -> v.optionalBoolean(Attributes.FLESHFORGE_STORED_CARD, false)
                             || v.optionalBoolean(Attributes.ERCIYES_STORED_CARD, false)
                             || v.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false))
                     .filter(v -> v.attachedTo()
-                            .filter(host -> host.isInPlay()
-                                    && !host.isAnyContested()
-                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, host)
-                                    && minionCtrlId.equals(host.optionalId(Attributes.CONTROLLER).orElse(null))
+                            .filter(host -> host.isActiveInPlay()
+                                    && host.isControlledBy(minionCtrlId)
                                     && (!v.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
                                     || host.attachedToId().map(minion.id()::equals).orElse(false)))
                             .isPresent())
-                    .forEach(stored -> stored.optionalCard().ifPresent(card -> card.gameActions(game)
-                            .filter(def -> isActionAllowedNow(def, hasOngoingAction))
-                            .filter(def -> !minionMandatoryOnly || def.isMandatory(game, stored, minion))
-                            .filter(def -> def.isAssignable(game, minion) && def.isUsable(game, stored, minion))
-                            .forEach(def -> actions.add(toChooseAction(game, minion, def, stored.id())))));
+                    .forEach(stored -> collectCardGameActions(
+                            game, stored, minion, minion, hasOngoingAction, minionMandatoryOnly, actions));
         }
         return List.copyOf(actions);
     }
@@ -1683,20 +1632,44 @@ public final class ClientStateSerializer {
             boolean hasOngoingAction,
             boolean minionMandatoryOnly) {
         Set<ClientChooseAction> actions = new LinkedHashSet<>();
-        for (GameActionMap.GameActionEntry entry : target.gameActionEntries()) {
+        collectAssignedGameActions(game, target, hasOngoingAction, minionMandatoryOnly, actions);
+        return List.copyOf(actions);
+    }
+
+    private static void collectAssignedGameActions(
+            Game game,
+            View subject,
+            boolean hasOngoingAction,
+            boolean minionMandatoryOnly,
+            Set<ClientChooseAction> actions) {
+        for (GameActionMap.GameActionEntry entry : subject.gameActionEntries()) {
             GameActionDefinition def = entry.definition();
             if (!isActionAllowedNow(def, hasOngoingAction)) {
                 continue;
             }
-            View provider = resolveActionProvider(game, entry.providerId(), target);
-            if (minionMandatoryOnly && !def.isMandatory(game, provider, target)) {
+            View provider = resolveActionProvider(game, entry.providerId(), subject);
+            if (minionMandatoryOnly && !def.isMandatory(game, provider, subject)) {
                 continue;
             }
-            if (def.isUsable(game, provider, target)) {
-                actions.add(toChooseAction(game, target, def, entry.providerId()));
+            if (def.isUsable(game, provider, subject)) {
+                actions.add(toChooseAction(game, subject, def, entry.providerId()));
             }
         }
-        return List.copyOf(actions);
+    }
+
+    private static void collectCardGameActions(
+            Game game,
+            View cardView,
+            View subject,
+            View chooseTarget,
+            boolean hasOngoingAction,
+            boolean minionMandatoryOnly,
+            Set<ClientChooseAction> actions) {
+        cardView.optionalCard().ifPresent(card -> card.gameActions(game)
+                .filter(def -> isActionAllowedNow(def, hasOngoingAction))
+                .filter(def -> !minionMandatoryOnly || def.isMandatory(game, cardView, subject))
+                .filter(def -> def.isAssignable(game, subject) && def.isUsable(game, cardView, subject))
+                .forEach(def -> actions.add(toChooseAction(game, chooseTarget, def, cardView.id()))));
     }
 
     private static ClientChooseAction toChooseAction(

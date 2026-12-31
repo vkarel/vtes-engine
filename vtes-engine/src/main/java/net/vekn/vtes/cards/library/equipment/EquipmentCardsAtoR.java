@@ -50,10 +50,7 @@ public final class EquipmentCardsAtoR {
                                         BOTH_RANGES,
                                         false))
                         .weaponType(WeaponDefinition.WeaponType.RANGED)
-                        .maneuverGrant(ManeuverGrant.builder("100001:maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("100001:maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -98,10 +95,7 @@ public final class EquipmentCardsAtoR {
                                         false))
                         .weaponType(WeaponDefinition.WeaponType.RANGED)
                         .limitedAdditionalStrikeWithSelf(true)
-                        .maneuverGrant(ManeuverGrant.builder("100032:maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("100032:maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -134,10 +128,7 @@ public final class EquipmentCardsAtoR {
                                         BOTH_RANGES,
                                         false))
                         .weaponType(WeaponDefinition.WeaponType.RANGED)
-                        .maneuverGrant(ManeuverGrant.builder("100107:maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("100107:maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -521,10 +512,7 @@ public final class EquipmentCardsAtoR {
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.meleeBonus(id + ":strike", 1, DamageType.NORMAL, false))
                         .weaponType(WeaponDefinition.WeaponType.MELEE)
-                        .maneuverGrant(ManeuverGrant.builder(id + ":maneuver")
-                                .direction(CombatRangeDirection.CLOSE)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()));
+                        .maneuverGrant(ManeuverGrant.of(id + ":maneuver", CombatRangeDirection.CLOSE, CombatGrantUsage.ONCE_PER_COMBAT)));
     }
 
     /**
@@ -539,13 +527,7 @@ public final class EquipmentCardsAtoR {
                 .weapon(WeaponDefinition.builder(StrikeDefinition.fixedDamage(
                                 id + ":strike", StrikeKind.WEAPON_STRIKE, 1, DamageType.NORMAL, BOTH_RANGES, false))
                         .weaponType(WeaponDefinition.WeaponType.RANGED)
-                        .maneuverGrant(ManeuverGrant.builder(id + ":maneuver_1")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())
-                        .maneuverGrant(ManeuverGrant.builder(id + ":maneuver_2")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()));
+                        .maneuverGrant(ManeuverGrant.of(id + ":maneuver_1", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))
+                        .maneuverGrant(ManeuverGrant.of(id + ":maneuver_2", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)));
     }
 }

@@ -14,9 +14,7 @@ import java.util.UUID;
  * combatant minion during {@link net.vekn.vtes.enums.CombatStep#CHOOSE_STRIKES}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class ChooseStrike implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class ChooseStrike extends AbstractInboundGameMessage {
     private final StrikeKind kind;
     private final UUID weaponCardId;
     private final UUID sourceCardId;
@@ -34,8 +32,7 @@ public class ChooseStrike implements InboundGameMessage {
             @JsonProperty("strikeDefinitionId") String strikeDefinitionId,
             @JsonProperty("firstStrike") boolean firstStrike,
             @JsonProperty("continueActionAfterCombat") boolean continueActionAfterCombat) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.kind = Objects.requireNonNull(kind, "StrikeKind is null");
         if (kind == StrikeKind.WEAPON_STRIKE && weaponCardId == null) {
             throw new IllegalArgumentException("WeaponCardId is required for WEAPON_STRIKE");
@@ -59,18 +56,6 @@ public class ChooseStrike implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

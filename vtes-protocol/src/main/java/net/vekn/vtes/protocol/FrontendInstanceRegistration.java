@@ -2,8 +2,6 @@ package net.vekn.vtes.protocol;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import java.util.Objects;
-
 /**
  * Heartbeat and instance registration payload sent by a {@code vtes-frontend} WebSocket gateway
  * instance to {@code vtes-registry}.
@@ -22,16 +20,8 @@ public record FrontendInstanceRegistration(
      * Validates instance metadata and heartbeat TTL.
      */
     public FrontendInstanceRegistration {
-        Objects.requireNonNull(instanceId, "instanceId is null");
-        if (instanceId.isBlank()) {
-            throw new IllegalArgumentException("instanceId is blank");
-        }
-        Objects.requireNonNull(baseUrl, "baseUrl is null");
-        if (baseUrl.isBlank()) {
-            throw new IllegalArgumentException("baseUrl is blank");
-        }
-        if (heartbeatTtlMs <= 0L) {
-            throw new IllegalArgumentException("heartbeatTtlMs must be > 0, got: " + heartbeatTtlMs);
-        }
+        ProtocolPreconditions.requireNonBlank(instanceId, "instanceId");
+        ProtocolPreconditions.requireNonBlank(baseUrl, "baseUrl");
+        ProtocolPreconditions.requirePositive(heartbeatTtlMs, "heartbeatTtlMs");
     }
 }

@@ -79,24 +79,18 @@ public class FrontendResource {
     @GET
     @Path("/precons")
     public Response listPreconstructedDecks(@QueryParam("validator") String validatorParam) {
-        boolean all = validatorParam != null && "ALL".equalsIgnoreCase(validatorParam.trim());
-        GameLobby.DeckValidatorType validatorType = null;
-        if (!all) {
-            if (validatorParam == null || validatorParam.isBlank()) {
-                validatorType = GameLobby.DeckValidatorType.STANDARD;
-            } else {
-                try {
-                    validatorType = GameLobby.DeckValidatorType.valueOf(
-                            validatorParam.trim().toUpperCase(Locale.ROOT));
-                } catch (IllegalArgumentException e) {
-                    return errorResponse(
-                            Response.Status.BAD_REQUEST,
-                            "INVALID_VALIDATOR",
-                            "Unsupported deck validator: " + validatorParam,
-                            null);
-                }
-            }
+        Optional<GameLobby.DeckValidatorType> validatorOpt;
+        try {
+            validatorOpt = net.vekn.vtes.service.ErrorResponses.parseValidatorParam(validatorParam);
+        } catch (IllegalArgumentException e) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_VALIDATOR",
+                    "Unsupported deck validator: " + validatorParam,
+                    null);
         }
+        boolean all = validatorOpt.isEmpty();
+        GameLobby.DeckValidatorType validatorType = validatorOpt.orElse(null);
         List<BackendInstanceRegistration> backends = clusterClient.listBackends();
         if (backends.isEmpty()) {
             return errorResponse(
@@ -482,14 +476,7 @@ public class FrontendResource {
     }
 
     private static UUID parseOptionalUuid(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(raw.trim());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
+        return net.vekn.vtes.service.ErrorResponses.parseOptionalUuid(raw);
     }
 
     private static Response proxyResponse(FrontendClusterClient.ProxyHttpResponse response) {
@@ -500,8 +487,6 @@ public class FrontendResource {
     }
 
     private static Response errorResponse(Response.Status status, String code, String message, UUID gameId) {
-        return Response.status(status)
-                .entity(new ErrorResponse(code, message, gameId))
-                .build();
+        return net.vekn.vtes.service.ErrorResponses.of(status, code, message, gameId);
     }
 }

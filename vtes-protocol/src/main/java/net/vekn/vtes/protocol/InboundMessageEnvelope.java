@@ -27,12 +27,7 @@ public record InboundMessageEnvelope(
     public InboundMessageEnvelope {
         Objects.requireNonNull(playerExternalId, "playerExternalId is null");
         Objects.requireNonNull(gameId, "gameId is null");
-        if (leaseEpoch < 1L) {
-            throw new IllegalArgumentException("leaseEpoch must be >= 1, got: " + leaseEpoch);
-        }
-        Objects.requireNonNull(payloadJson, "payloadJson is null");
-        if (payloadJson.isBlank()) {
-            throw new IllegalArgumentException("payloadJson is blank");
-        }
+        ProtocolPreconditions.requireAtLeast(leaseEpoch, 1L, "leaseEpoch");
+        ProtocolPreconditions.requireNonBlank(payloadJson, "payloadJson");
     }
 }

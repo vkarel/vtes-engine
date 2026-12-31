@@ -688,9 +688,6 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
     }
 
     private void requireNoOpenGameActionOrCancelWindow(TraceContext context) {
-        context.require(() -> game.view().currentWindow() != GameWindow.CANCEL_WINDOW,
-                "Cannot advance action while cancel window is open");
-        context.require(() -> game.view().currentGameAction().isEmpty(),
-                "Cannot advance action while a game action is on the stack");
+        game.view().requireNoOpenGameActionOrCancelWindow(context, "action");
     }
 }

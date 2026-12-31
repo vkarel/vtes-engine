@@ -12,9 +12,7 @@ import java.util.UUID;
  * Message indicating that a player has selected an action to initiate or play.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class ChooseGameAction implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class ChooseGameAction extends AbstractInboundGameMessage {
     private final String actionId;
     private final UUID subjectId;
     private final UUID providerId;
@@ -26,8 +24,7 @@ public class ChooseGameAction implements InboundGameMessage {
             @JsonProperty("actionId") String actionId,
             @JsonProperty("subjectId") UUID subjectId,
             @JsonProperty("providerId") UUID providerId) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.actionId = Objects.requireNonNull(actionId, "ActionId is null");
         this.subjectId = subjectId;
         this.providerId = providerId;
@@ -40,18 +37,6 @@ public class ChooseGameAction implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

@@ -644,7 +644,7 @@ export interface ActionMenuChoiceDisplayOptions {
   playFromHand?: boolean;
 }
 
-const KNOWN_STANDARD_ACTION_IDS = new Set([
+export const STANDARD_ACTION_IDS = new Set([
   'standard_bleed',
   'standard_hunt',
   'standard_rescue',
@@ -669,6 +669,66 @@ const KNOWN_STANDARD_ACTION_IDS = new Set([
   'standard_go_anarch',
   'payRemainingCost',
 ]);
+
+/**
+ * Formats the End Phase button label for the active turn phase.
+ */
+export function formatEndPhaseLabel(phase: string | undefined, t: TFunction = i18n.t): string {
+  switch (phase) {
+    case 'UNLOCK':
+      return t('endPhase.UNLOCK');
+    case 'MASTER':
+      return t('endPhase.MASTER');
+    case 'MINION':
+      return t('endPhase.MINION');
+    case 'INFLUENCE':
+      return t('endPhase.INFLUENCE');
+    case 'DISCARD':
+      return t('endPhase.DISCARD');
+    default:
+      return t('endPhase.default');
+  }
+}
+
+/**
+ * Formats player and entity game action buttons using human-readable standard names and resolved
+ * KRCG card names instead of raw definition or numeric card IDs.
+ */
+export function formatActionChoiceLabel(
+  choice: ClientChooseAction,
+  phase: string | undefined,
+  entitiesById: Record<string, ClientEntity>,
+  cardsById: Record<string, KrcgCard>,
+  t: TFunction = i18n.t,
+): string {
+  if (choice.actionId === 'standard_end_phase') {
+    return formatEndPhaseLabel(phase, t);
+  }
+  if (STANDARD_ACTION_IDS.has(choice.actionId)) {
+    return translateGameAction(t, choice.actionId);
+  }
+  if (choice.label && choice.label.trim().length > 0) {
+    const desc = translateActionDescription(t, choice.descriptionI18n, choice.description);
+    return desc ? `${choice.label} — ${desc}` : choice.label;
+  }
+  const directCard = cardsById[choice.actionId];
+  if (directCard) {
+    return directCard.name;
+  }
+  const colonIdx = choice.actionId.indexOf(':');
+  if (colonIdx > 0) {
+    const prefixCard = cardsById[choice.actionId.slice(0, colonIdx)];
+    if (prefixCard) {
+      return `${prefixCard.name} (${choice.actionId.slice(colonIdx + 1)})`;
+    }
+  }
+  const providerEntity = choice.providerId ? entitiesById[choice.providerId] : undefined;
+  const providerCard = providerEntity?.cardId ? cardsById[providerEntity.cardId] : undefined;
+  if (providerCard) {
+    return `${providerCard.name} (${choice.actionId})`;
+  }
+  return choice.actionId;
+}
 
 /**
  * Builds structured display metadata (title, discipline icon inputs, optional subject prefix,
@@ -726,7 +786,7 @@ export function buildActionMenuChoiceDisplay(
   );
 
   let rawTitle: string;
-  if (KNOWN_STANDARD_ACTION_IDS.has(choice.actionId)) {
+  if (STANDARD_ACTION_IDS.has(choice.actionId)) {
     rawTitle = translateGameAction(t, choice.actionId, choice.label);
   } else if (choice.label && choice.label.trim().length > 0) {
     rawTitle = choice.label.trim();
@@ -751,7 +811,7 @@ export function buildActionMenuChoiceDisplay(
       ? rawTitle.replace(BRACKET_DISC_STRIP_RE, ' ').replace(/\s+/g, ' ').trim() || rawTitle
       : rawTitle;
 
-  if (options.playFromHand && !KNOWN_STANDARD_ACTION_IDS.has(choice.actionId)) {
+  if (options.playFromHand && !STANDARD_ACTION_IDS.has(choice.actionId)) {
     const playVerb = t('table.contextMenu.play');
     const cardName = resolvedCard?.name?.trim();
     const normalizedTitle = title.trim();
@@ -784,7 +844,7 @@ export function buildActionMenuChoiceDisplay(
     translateActionDescription(t, choice.descriptionI18n, choice.description)?.trim() || null;
   const engineIsGeneric = isGenericActionDescription(engineDesc, t);
   const cardSummary =
-    resolvedCard?.cardText && !KNOWN_STANDARD_ACTION_IDS.has(choice.actionId)
+    resolvedCard?.cardText && !STANDARD_ACTION_IDS.has(choice.actionId)
       ? extractCardModeSummary(resolvedCard.cardText, effectiveDisciplines, effectiveLevel)
       : null;
 

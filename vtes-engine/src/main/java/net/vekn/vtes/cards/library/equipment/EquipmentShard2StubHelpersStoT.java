@@ -121,7 +121,7 @@ public final class EquipmentShard2StubHelpersStoT {
      */
     public static boolean isDiablerieTransferForbidden(View attached) {
         return attached != null
-                && CARD_SOUL_GEM_OF_ETRIUS.equals(attached.optionalString(Attributes.CARD_ID).orElse(null));
+                && attached.hasCardId(CARD_SOUL_GEM_OF_ETRIUS);
     }
 
     /**
@@ -141,10 +141,8 @@ public final class EquipmentShard2StubHelpersStoT {
         if (game == null || host == null || attached == null || targetRegion != Region.ASH_HEAP) {
             return false;
         }
-        return CARD_SOUL_GEM_OF_ETRIUS.equals(attached.optionalString(Attributes.CARD_ID).orElse(null))
-                && attached.isInPlay()
-                && !attached.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, attached)
+        return attached.hasCardId(CARD_SOUL_GEM_OF_ETRIUS)
+                && attached.isActiveInPlay()
                 && isVampire().test(game, host);
     }
 
@@ -173,9 +171,8 @@ public final class EquipmentShard2StubHelpersStoT {
             return;
         }
         List<View> soulGems = burnedVampire.attachedViews().stream()
-                .filter(v -> CARD_SOUL_GEM_OF_ETRIUS.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && v.isInPlay() && !v.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, v))
+                .filter(v -> v.hasCardId(CARD_SOUL_GEM_OF_ETRIUS)
+                        && v.isActiveInPlay())
                 .toList();
         if (soulGems.isEmpty()) {
             return;
@@ -300,7 +297,7 @@ public final class EquipmentShard2StubHelpersStoT {
     public static void applySanNicolasBurnDamageIfApplicable(
             Game game, View burnedLocation, UUID previousBearerId) {
         if (game == null || burnedLocation == null
-                || !CARD_SAN_NICOLAS.equals(burnedLocation.optionalString(Attributes.CARD_ID).orElse(null))) {
+                || !burnedLocation.hasCardId(CARD_SAN_NICOLAS)) {
             return;
         }
         UUID trackedBearer = burnedLocation.optionalId(SAN_NICOLAS_LAST_BEARER).orElse(null);
@@ -345,17 +342,13 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Sacr\u00e9-C\u0153ur Cathedral, France", 0, 2, true, true, false, null, isMinion(), null)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public boolean isBlockingForbidden(
-                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                        return actor != null
-                                && candidateBlocker != null
-                                && LibraryCardSupport.isAttachedReadyBearer(game, source, actor)
-                                && isVampire().test(game, actor)
-                                && isAlly().test(game, candidateBlocker);
-                    }
-                });
+                .actionModifier(ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+                    return actor != null
+                            && candidateBlocker != null
+                            && LibraryCardSupport.isAttachedReadyBearer(game, source, actor)
+                            && isVampire().test(game, actor)
+                            && isAlly().test(game, candidateBlocker);
+                                }));
     }
 
     /**
@@ -429,33 +422,25 @@ public final class EquipmentShard2StubHelpersStoT {
                         (game, action) -> action.sourceCard()
                                 .filter(View::isInPlay)
                                 .ifPresent(loc -> loc.set(SAN_NICOLAS_LAST_BEARER, action.actingMinionId())))
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (source == null || context == null || context.game() == null
+                            || context.actionType() != GameActionType.ACTION
+                            || !source.isInPlay() || source.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(context.game(), source)) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (source == null || context == null || context.game() == null
-                                || context.actionType() != GameActionType.ACTION
-                                || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(context.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        View bearer = source.attachedTo().orElse(null);
-                        if (bearer == null || !bearer.isInPlay() || bearer.isAnyContested()
-                                || !vampireOfClan(Clan.LASOMBRA).test(context.game(), bearer)) {
-                            return CostDelta.ZERO;
-                        }
-                        ActionView action = context.game().view().currentAction().orElse(null);
-                        if (action != null && action.isDirected()
-                                && action.targetMinionId().filter(bearer.id()::equals).isPresent()) {
-                            return CostDelta.pool(1);
-                        }
-                        return CostDelta.ZERO;
+                    View bearer = source.attachedTo().orElse(null);
+                    if (bearer == null || !bearer.isInPlay() || bearer.isAnyContested()
+                            || !vampireOfClan(Clan.LASOMBRA).test(context.game(), bearer)) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                })
+                    ActionView action = context.game().view().currentAction().orElse(null);
+                    if (action != null && action.isDirected()
+                            && action.targetMinionId().filter(bearer.id()::equals).isPresent()) {
+                        return CostModifier.CostDelta.pool(1);
+                    }
+                    return CostModifier.CostDelta.ZERO;
+                                }))
                 .trigger(TriggerDefinitionBuilder.create(id + ":sync_bearer")
                         .name("San Nicol\u00e1s de los Servitas: Track Bearer")
                         .onStateCheck()
@@ -555,8 +540,7 @@ public final class EquipmentShard2StubHelpersStoT {
                         .name("Seal of Veddartha: Add Counter During Unlock Phase")
                         .onPhaseBegin(Phase.UNLOCK)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(seal -> seal.isInPlay() && !seal.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, seal)
+                                .filter(seal -> seal.isActiveInPlay()
                                         && context.subjectId() != null
                                         && context.subjectId().equals(seal.controllerId())
                                         && seal.attachedTo().isPresent())
@@ -597,15 +581,13 @@ public final class EquipmentShard2StubHelpersStoT {
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
                                     action.sourceCard()
-                                            .filter(eq -> eq.isInPlay() && !eq.isAnyContested()
-                                                    && !CombatModifier.isPermanentSuppressed(game, eq))
+                                            .filter(eq -> eq.isActiveInPlay())
                                             .ifPresent(eq -> LibraryCardSupport.transferEquipmentOrRetainer(
                                                     game, eq, actor));
                                 }))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> game != null
-                                && provider != null && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider != null && provider.isActiveInPlay()
                                 && subject != null && isReadyAndUnlocked().test(game, subject)
                                 && !cannotHoldNonLocationEquipment(subject)
                                 && !provider.attachedToId().map(subject.id()::equals).orElse(false)
@@ -698,8 +680,7 @@ public final class EquipmentShard2StubHelpersStoT {
                                         })))
                         .assignable(isMinion())
                         .usable((game, provider, subject) -> game != null
-                                && provider != null && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider != null && provider.isActiveInPlay()
                                 && subject != null && isReadyAndUnlocked().test(game, subject)))
                 .trigger(TriggerDefinitionBuilder.create(id + ":sync_controller")
                         .name("Shackles of Enkidu: Sync Controller to Placing Vampire")
@@ -713,8 +694,7 @@ public final class EquipmentShard2StubHelpersStoT {
                         .name("Shackles of Enkidu: Shackled Vampire Burns 2 Blood")
                         .onPhaseBegin(Phase.UNLOCK)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(sh -> sh.isInPlay() && !sh.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, sh)
+                                .filter(sh -> sh.isActiveInPlay()
                                         && sh.optionalBoolean(Attributes.SHACKLES_OF_ENKIDU_ACTIVATED, false))
                                 .ifPresent(sh -> {
                                     syncShacklesController(game, sh);
@@ -759,9 +739,7 @@ public final class EquipmentShard2StubHelpersStoT {
                         .use()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && subject.id().equals(provider.controllerId())
                                 && game.view().phase() == Phase.UNLOCK
@@ -801,9 +779,7 @@ public final class EquipmentShard2StubHelpersStoT {
                                 .build())
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && subject.id().equals(provider.controllerId())
                                 && !shilmuloOwnedStoredCardIds(provider, subject.id()).isEmpty()
@@ -844,22 +820,18 @@ public final class EquipmentShard2StubHelpersStoT {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "The Signet of King Saul", 1, 0, true, false, false, null, isMinion(), null)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public boolean isBlockingForbidden(
-                            Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                        if (actor == null || candidateBlocker == null
-                                || !LibraryCardSupport.isAttachedReadyBearer(game, source, actor)) {
-                            return false;
-                        }
-                        if (CARD_UNLEASH_HELLS_FURY.equals(
-                                candidateBlocker.optionalString(Attributes.CARD_ID).orElse(null))) {
-                            return true;
-                        }
-                        return isVampire().test(game, candidateBlocker)
-                                && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value() >= 8;
+                .actionModifier(ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+                    if (actor == null || candidateBlocker == null
+                            || !LibraryCardSupport.isAttachedReadyBearer(game, source, actor)) {
+                        return false;
                     }
-                });
+                    if (CARD_UNLEASH_HELLS_FURY.equals(
+                            candidateBlocker.optionalCardId().orElse(null))) {
+                        return true;
+                    }
+                    return isVampire().test(game, candidateBlocker)
+                            && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value() >= 8;
+                                }));
     }
 
     /**
@@ -1134,8 +1106,7 @@ public final class EquipmentShard2StubHelpersStoT {
                                         })))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> game != null
-                                && provider != null && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider != null && provider.isActiveInPlay()
                                 && subject != null && readyWithPool(1).test(game, subject)));
     }
 
@@ -1422,26 +1393,22 @@ public final class EquipmentShard2StubHelpersStoT {
                         .duration(CombatEffectDuration.COMBAT)
                         .autoAttachInCombat(true)
                         .maneuverToLongForbidden(true))
-                .combatModifier(new CombatModifier() {
-                    @Override
-                    public Optional<String> strikeDeclarationProhibitionReason(
-                            Game game, CombatView combat, View source, View striker, StrikeCandidate candidate) {
-                        if (combat == null || source == null || striker == null || candidate == null
-                                || combat.range() != CombatRange.CLOSE
-                                || candidate.kind() == StrikeKind.NONE
-                                || !LibraryCardSupport.isAttachedReadyBearer(game, source, striker)) {
-                            return Optional.empty();
-                        }
-                        if (!canStrikeWithSwordOfTroile(combat, striker.id(), source)) {
-                            return Optional.empty();
-                        }
-                        if (candidate.kind() != StrikeKind.WEAPON_STRIKE
-                                || !source.id().equals(candidate.weaponCardId())) {
-                            return Optional.of("Each close-range strike must be made with Sword of Troile if possible");
-                        }
+                .combatModifier(CombatModifier.forbidStrike((game, combat, source, striker, candidate) -> {
+                    if (combat == null || source == null || striker == null || candidate == null
+                            || combat.range() != CombatRange.CLOSE
+                            || candidate.kind() == StrikeKind.NONE
+                            || !LibraryCardSupport.isAttachedReadyBearer(game, source, striker)) {
                         return Optional.empty();
                     }
-                });
+                    if (!canStrikeWithSwordOfTroile(combat, striker.id(), source)) {
+                        return Optional.empty();
+                    }
+                    if (candidate.kind() != StrikeKind.WEAPON_STRIKE
+                            || !source.id().equals(candidate.weaponCardId())) {
+                        return Optional.of("Each close-range strike must be made with Sword of Troile if possible");
+                    }
+                    return Optional.empty();
+                                }));
     }
 
     /**
@@ -1511,7 +1478,7 @@ public final class EquipmentShard2StubHelpersStoT {
                         .usable((game, provider, subject) -> isTalbotChainsawUnlockPending(game, provider, subject))
                         .mandatory((game, subject) -> subject instanceof PlayerView player
                                 && game.views().anyMatch(v ->
-                                id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                id.equals(v.optionalCardId().orElse(null))
                                         && isTalbotChainsawUnlockPending(game, v, player)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready minion you control to take 3 unpreventable weapon damage")
@@ -1706,7 +1673,7 @@ public final class EquipmentShard2StubHelpersStoT {
                         .usable((game, provider, subject) -> isTapestryChoicePending(game, provider, subject))
                         .mandatory((game, subject) -> subject instanceof PlayerView player
                                 && game.views().anyMatch(v ->
-                                id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                id.equals(v.optionalCardId().orElse(null))
                                         && isTapestryChoicePending(game, v, player)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose up to 1 of the top 3 library cards to burn")
@@ -1742,8 +1709,7 @@ public final class EquipmentShard2StubHelpersStoT {
                         .name("Tapestry of Blood: Gain 1 Blood When a Gehenna Event Is Played")
                         .onCardPlayed()
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(t -> t.isInPlay() && !t.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, t))
+                                .filter(t -> t.isActiveInPlay())
                                 .ifPresent(tapestry -> {
                                     Card playedCard = CryptCardHelpers.resolvePlayedCard(game, context);
                                     if (playedCard == null || !playedCard.isGehenna()
@@ -1775,32 +1741,24 @@ public final class EquipmentShard2StubHelpersStoT {
                         host -> host != null && isVampire().test(host.game(), host))
                 .attributeEffect(Card.INFERNAL, "true",
                         host -> host != null && isVampire().test(host.game(), host))
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (source == null || context == null || context.game() == null
+                            || context.card() == null || context.payingMinion() == null
+                            || !source.isInPlay() || source.isAnyContested()
+                            || CombatModifier.isPermanentSuppressed(context.game(), source)) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (source == null || context == null || context.game() == null
-                                || context.card() == null || context.payingMinion() == null
-                                || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(context.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        View payer = context.payingMinion();
-                        if (!isAttachedTo(source, payer)
-                                || !isVampire().test(context.game(), payer)
-                                || payer.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                                || isEquipmentForbiddenInActiveCombat(context.game(), payer.id())) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean requiresDai = cardRequiresDiscipline(
-                                context.card(), context.gameActionDefinition(), Disciplines.DAIMOINON, "dai");
-                        return requiresDai ? CostDelta.blood(-2) : CostDelta.ZERO;
+                    View payer = context.payingMinion();
+                    if (!isAttachedTo(source, payer)
+                            || !isVampire().test(context.game(), payer)
+                            || payer.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
+                            || isEquipmentForbiddenInActiveCombat(context.game(), payer.id())) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                })
+                    boolean requiresDai = cardRequiresDiscipline(
+                            context.card(), context.gameActionDefinition(), Disciplines.DAIMOINON, "dai");
+                    return requiresDai ? CostModifier.CostDelta.blood(-2) : CostModifier.CostDelta.ZERO;
+                                }))
                 .trigger(TriggerDefinitionBuilder.create(id + ":master_phase_begin_burn")
                         .name("The Textbook Damnation: Burn if Bearer Locked During Master Phase")
                         .onPhaseBegin(Phase.MASTER)
@@ -2059,7 +2017,7 @@ public final class EquipmentShard2StubHelpersStoT {
             return List.of();
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isAnyContested()
                         && isMinion().test(game, v)
                         && !controllerId.equals(v.controllerId()))
@@ -2072,7 +2030,7 @@ public final class EquipmentShard2StubHelpersStoT {
             return List.of();
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isAnyContested()
                         && isMinion().test(game, v)
                         && controllerId.equals(v.controllerId()))
@@ -2151,7 +2109,7 @@ public final class EquipmentShard2StubHelpersStoT {
             return LibraryCardSupport.isAttachedReadyBearer(game, source, actor);
         }
         return actor.attachedViews().stream()
-                .anyMatch(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                .anyMatch(v -> cardId.equals(v.optionalCardId().orElse(null))
                         && LibraryCardSupport.isAttachedReadyBearer(game, v, actor));
     }
 
@@ -2163,7 +2121,7 @@ public final class EquipmentShard2StubHelpersStoT {
         return minion == null
                 || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                || WellKnownCards.GRAVEBOUND_DRONE.equals(minion.optionalString(Attributes.CARD_ID).orElse(null));
+                || minion.hasCardId(WellKnownCards.GRAVEBOUND_DRONE);
     }
 
     private static boolean isEquipmentLockedUntilNextRound(CombatView combat, View equip) {

@@ -339,8 +339,8 @@ public final class ActionCardsR {
                                                     && isReady().test(game, t)
                                                     && (isAlly().test(game, t)
                                                             || (isVampire().test(game, t)
-                                                                    && ActionCardHelpers.capacityOf_Wave20(t)
-                                                                            < ActionCardHelpers.capacityOf_Wave20(actor))))
+                                                                    && ActionCardHelpers.capacityOf(t)
+                                                                            < ActionCardHelpers.capacityOf(actor))))
                                             .ifPresent(target -> {
                                                 target.set(Attributes.RED_LIST_REMOVED_OVERRIDE, (String) null);
                                                 target.set(Card.RED_LIST, Boolean.TRUE.toString());
@@ -656,7 +656,7 @@ public final class ActionCardsR {
                                 .withDescription("Choose a ready minion controlled by another Methuselah to enter combat with"))
                         .assignable(vampireOfSect(Sect.SABBAT))
                         .usable(allOf(isReadyAndUnlocked(),
-                                ActionCardHelpers.existsActorScopedView_Wave16(otherMinion)))
+                                ActionCardHelpers.existsActorScopedAnyView(otherMinion)))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 

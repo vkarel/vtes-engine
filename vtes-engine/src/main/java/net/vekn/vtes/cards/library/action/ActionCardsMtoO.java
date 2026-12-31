@@ -110,10 +110,7 @@ public final class ActionCardsMtoO {
                 .disciplines("cel obf pot")
                 .combatEffect(CombatEffectDefinition.builder("101147:maneuver")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("101147:maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("101147:maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .combatEffect(CombatEffectDefinition.builder("101147:strength")
                         .duration(CombatEffectDuration.COMBAT)
                         .delta(Attributes.STRENGTH, 1, "Make the Misere [pot] (+1 strength)"))
@@ -152,7 +149,7 @@ public final class ActionCardsMtoO {
                                 .resolveAction((game, action) -> {
                                     UUID playerId = action.actingPlayerId();
                                     game.views()
-                                            .filter(v -> v.optionalId(Attributes.CONTROLLER)
+                                            .filter(v -> v.optionalControllerId()
                                                     .map(playerId::equals)
                                                     .orElse(false))
                                             .filter(v -> !v.isAnyContested()
@@ -375,7 +372,7 @@ public final class ActionCardsMtoO {
                                 }))
                         .argument(ActionCardHelpers.actorScopedMinionArgument(youngerSabbat))
                         .assignable(vampireOfSect(Sect.SABBAT))
-                        .usable(allOf(readyWithBlood(1), ActionCardHelpers.existsActorScopedView_Wave16(youngerSabbat)))
+                        .usable(allOf(readyWithBlood(1), ActionCardHelpers.existsActorScopedAnyView(youngerSabbat)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_burn")
                         .name("Martial Ritus: Burn at Unlock")
@@ -391,9 +388,7 @@ public final class ActionCardsMtoO {
                                 (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn("unlock_burn")
                                 && subject.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> av.provider().ifPresent(src -> {
@@ -455,9 +450,7 @@ public final class ActionCardsMtoO {
                         .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && Objects.equals(provider.attachedToId().orElse(null), subject.id())))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":discard_burn")
                         .name("Masai Blood Milk: Burn During Next Turn's Discard Phase")
@@ -472,9 +465,7 @@ public final class ActionCardsMtoO {
                                 (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
                                 && subject != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject.id().equals(provider.controllerId())
                                 && game.view().turnNumber() > provider.optionalInteger(
                                         Attributes.MASAI_MILK_PLAYED_TURN, Integer.MAX_VALUE))
@@ -547,7 +538,7 @@ public final class ActionCardsMtoO {
                             }
                             action.optionalId(Attributes.TARGET_CARD)
                                     .flatMap(cid -> ActionCardHelpers.findView(game, cid))
-                                    .filter(unc -> unc.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                                    .filter(unc -> unc.isInRegion(Region.UNCONTROLLED)
                                             && prey.id().equals(unc.controllerId()))
                                     .ifPresent(unc -> {
                                         int blood = unc.optionalInteger(Attributes.BLOOD, 0);
@@ -625,22 +616,22 @@ public final class ActionCardsMtoO {
      * @return configured {@link CardBuilder}
      */
     private static CardBuilder mesmerize(String id) {
-        BiPredicate<View, View> equipOnAlly = (actor, v) -> ActionCardHelpers.isEquipment_ActionWave14(v)
+        BiPredicate<View, View> equipOnAlly = (actor, v) -> ActionCardHelpers.isNonLocationEquipment(v)
                 && !v.isAnyContested()
                 && LibraryCardSupport.canReceiveEquipmentOrRetainer(actor.game(), v, actor)
                 && !actor.game().wouldSelfContest(actor.controllerId(), v)
                 && v.attachedToId()
-                        .flatMap(hid -> LibraryCardSupport.findView_ActionWave14(actor.game(), hid))
+                        .flatMap(hid -> LibraryCardSupport.findView(actor.game(), hid))
                         .filter(host -> !host.isAnyContested()
                                 && isAlly().test(actor.game(), host)
                                 && isReady().test(actor.game(), host))
                         .isPresent();
-        BiPredicate<View, View> equipOnYoungerVamp = (actor, v) -> ActionCardHelpers.isEquipment_ActionWave14(v)
+        BiPredicate<View, View> equipOnYoungerVamp = (actor, v) -> ActionCardHelpers.isNonLocationEquipment(v)
                 && !v.isAnyContested()
                 && LibraryCardSupport.canReceiveEquipmentOrRetainer(actor.game(), v, actor)
                 && !actor.game().wouldSelfContest(actor.controllerId(), v)
                 && v.attachedToId()
-                        .flatMap(hid -> LibraryCardSupport.findView_ActionWave14(actor.game(), hid))
+                        .flatMap(hid -> LibraryCardSupport.findView(actor.game(), hid))
                         .filter(host -> !host.isAnyContested()
                                 && isVampire().test(actor.game(), host)
                                 && isReady().test(actor.game(), host)
@@ -790,9 +781,7 @@ public final class ActionCardsMtoO {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)));
+                                && provider.isActiveInPlay()));
     }
 
     private static GameActionDefinitionBuilder mindOfAChildMode(
@@ -801,7 +790,7 @@ public final class ActionCardsMtoO {
                 .action(ActionDefinition.builder()
                         .directed(true)
                         .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
-                                .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                .flatMap(tid -> ActionCardHelpers.findView(game, tid))
                                 .filter(t -> isReady().test(game, t)
                                         && isVampire().test(game, t)
                                         && !t.isAnyContested())
@@ -868,10 +857,7 @@ public final class ActionCardsMtoO {
                                 .duration(CombatEffectDuration.ROUND)
                                 .initialUses(1)
                                 .usableSteps(CombatStep.DETERMINE_RANGE)
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
+                                .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                                 .build())
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> isUnlockedAttachedMonstrousForm(game, provider, subject))
@@ -883,10 +869,7 @@ public final class ActionCardsMtoO {
                                 .duration(CombatEffectDuration.ROUND)
                                 .initialUses(1)
                                 .usableSteps(CombatStep.PRESS)
-                                .pressGrant(PressGrant.builder("press")
-                                        .direction(PressDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
+                                .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                                 .build())
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> isUnlockedAttachedMonstrousForm(game, provider, subject))
@@ -896,9 +879,7 @@ public final class ActionCardsMtoO {
     private static boolean isUnlockedAttachedMonstrousForm(Game game, View provider, View subject) {
         return provider != null
                 && subject != null
-                && provider.isInPlay()
-                && !provider.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, provider)
+                && provider.isActiveInPlay()
                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                 && provider.optionalId(Attributes.ATTACHED_TO).map(subject.id()::equals).orElse(false);
     }
@@ -930,12 +911,12 @@ public final class ActionCardsMtoO {
                                 .resolveAction((game, action) -> {
                                     View actor = action.actingMinion();
                                     action.optionalId(Attributes.TARGET_CARD)
-                                            .flatMap(cid -> LibraryCardSupport.findView_ActionWave14(game, cid))
+                                            .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                             .filter(loc -> cheapLocation.test(actor, loc))
                                             .ifPresent(loc -> MinionActionResolvers.transferPermanentControl(
                                                     game, loc, action.actingPlayer()));
                                 }))
-                        .argument(ActionCardHelpers.actorScopedCardArgument_ActionWave14(cheapLocation))
+                        .argument(ActionCardHelpers.actorScopedAnyCardArgument(cheapLocation))
                         .assignable(isMinion())
                         .usable(allOf(isReadyAndUnlocked(), LibraryCardSupport.existsActorScopedView(cheapLocation)))
                         .usable(StandardGameActions.handProviderUsable()));
@@ -963,10 +944,7 @@ public final class ActionCardsMtoO {
                 .maxOnePerMinion()
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(newMoonSigilPlayMode(ownVamp, Attributes.EFFECT_LEVEL_INFERIOR, vampireWith("spi")))
                 .gameAction(newMoonSigilPlayMode(ownVamp, Attributes.EFFECT_LEVEL_SUPERIOR, vampireWithSuperior("spi")))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":stealth")
@@ -1020,7 +998,7 @@ public final class ActionCardsMtoO {
                         })
                         .build())
                 .assignable(assignable)
-                .usable(allOf(readyWithBlood(2), ActionCardHelpers.existsActorScopedView_Wave16(ownVamp)))
+                .usable(allOf(readyWithBlood(2), ActionCardHelpers.existsActorScopedAnyView(ownVamp)))
                 .usable(StandardGameActions.handProviderUsable());
     }
 
@@ -1175,7 +1153,7 @@ public final class ActionCardsMtoO {
                                         .filter(v -> targetVamp.test(game, v))
                                         .ifPresent(v -> ActionShard5StubHelpersM.attachCardWithEnterPlay(
                                                 game, action, v, v.controllerId(), null))))
-                        .argument(ActionCardHelpers.inPlayMinionArgument_Wave16(targetVamp))
+                        .argument(ActionCardHelpers.filteredMinionArgument(targetVamp))
                         .assignable(vampireWithTitle(Title.PRIMOGEN))
                         .usable(allOf(readyWithBlood(1), existsViewMatching(targetVamp)))
                         .usable(StandardGameActions.handProviderUsable()));
@@ -1236,9 +1214,7 @@ public final class ActionCardsMtoO {
                                                 && isReady().test(game, v)
                                                 && !subject.controllerId().equals(v.controllerId()))))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider))
+                                && provider.isActiveInPlay())
                         .argument(StandardGameActions.otherControllerMinionTargetArgument(isReady())))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_location")
                         .name("Open War: Burn Location")
@@ -1261,9 +1237,7 @@ public final class ActionCardsMtoO {
                                                 && !v.isAnyContested()
                                                 && isLocationPermanent().test(game, v))))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider))
+                                && provider.isActiveInPlay())
                         .argument(StandardGameActions.anyInPlayLocationTargetArgument(Attributes.TARGET_CARD)))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":add_counter")
                         .name("Open War: Move 1 Pool Counter")
@@ -1279,9 +1253,7 @@ public final class ActionCardsMtoO {
                                 canPayPool(1),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider))
+                                && provider.isActiveInPlay())
                         .evaluate((game, av) -> av.provider().ifPresent(openWar -> {
                             if (!(av.controller() instanceof PlayerView player)) {
                                 return;
@@ -1319,11 +1291,11 @@ public final class ActionCardsMtoO {
                         .resolveAction((game, action) -> {
                             View actor = action.actingMinion();
                             action.optionalId(Attributes.TARGET_CARD)
-                                    .flatMap(cid -> LibraryCardSupport.findView_ActionWave14(game, cid))
+                                    .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                     .filter(eq -> filter.test(actor, eq))
                                     .ifPresent(eq -> LibraryCardSupport.transferEquipmentOrRetainer(game, eq, actor));
                         }))
-                .argument(ActionCardHelpers.actorScopedCardArgument_ActionWave14(filter))
+                .argument(ActionCardHelpers.actorScopedAnyCardArgument(filter))
                 .assignable(assignable)
                 .usable(allOf(isReadyAndUnlocked(), LibraryCardSupport.existsActorScopedView(filter)))
                 .usable(StandardGameActions.handProviderUsable());

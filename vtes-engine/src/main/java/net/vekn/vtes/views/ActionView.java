@@ -111,8 +111,8 @@ public class ActionView extends View {
                 .or(readyAction::subjectId)
                 .orElseThrow(() -> context.invalidArgument("Acting minion is missing for action").build());
         View actingMinion = game.getView(actingMinionId);
-        UUID actingPlayerId = actingMinion.optionalId(Attributes.CONTROLLER)
-                .or(() -> readyAction.optionalId(Attributes.CONTROLLER))
+        UUID actingPlayerId = actingMinion.optionalControllerId()
+                .or(() -> readyAction.optionalControllerId())
                 .orElseThrow(() -> context.invalidArgument("Acting player controller is missing").build());
 
         View providerView = readyAction.optionalId(Attributes.PROVIDER)
@@ -130,7 +130,7 @@ public class ActionView extends View {
         View sourceCard = explicitSourceCard != null ? explicitSourceCard
                 : (providerView != null ? providerView : subjectView);
         String resolvedCardId = readyAction.definition().cardId()
-                .or(() -> sourceCard != null ? sourceCard.optionalString(Attributes.CARD_ID) : Optional.empty())
+                .or(() -> sourceCard != null ? sourceCard.optionalCardId() : Optional.empty())
                 .orElse(null);
 
         Builder builder = builder(game)
@@ -193,10 +193,8 @@ public class ActionView extends View {
         if (sourceCard != null) {
             net.vekn.vtes.effects.standard.StandardGameActions.recordActionDisciplines(actionView, sourceCard);
         }
-        boolean hasPutrefactionSuperior = actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                && !att.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                && "101525".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+        boolean hasPutrefactionSuperior = actingMinion.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                && att.hasCardId("101525")
                 && att.optionalBoolean(Attributes.PUTREFACTION_SUPERIOR_ACTIVE, false));
         if (hasPutrefactionSuperior) {
             boolean isMortalAllyTrick = actingMinion.optionalBoolean(Attributes.TREATED_AS_MORTAL_ALLY, false);
@@ -233,10 +231,8 @@ public class ActionView extends View {
         // hunt or enter combat, burn 2 blood after CANCEL_WINDOW closes.
         if (actionDef.actionKind() != ActionKind.HUNT
                 && actionDef.actionKind() != ActionKind.ENTER_COMBAT) {
-            boolean hasEnrageSuperior = actingMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                    && !att.isAnyContested()
-                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                    && "100647".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+            boolean hasEnrageSuperior = actingMinion.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                    && att.hasCardId("100647")
                     && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                     att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)));
             if (hasEnrageSuperior) {
@@ -251,8 +247,8 @@ public class ActionView extends View {
                 boolean hasShadowCloak = target.attachedViews().stream()
                         .anyMatch(att -> att.isInPlay()
                                 && !att.isContested()
-                                && ("102281".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
-                                || ("101804".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                                && (att.hasCardId("102281")
+                                || (att.hasCardId("101804")
                                 && !Attributes.EFFECT_LEVEL_SUPERIOR.equalsIgnoreCase(
                                 att.optionalString(Attributes.EFFECT_LEVEL).orElse("")))));
                 if (hasShadowCloak && !CardRequirements.hasActualDiscipline("aus").test(game, actingMinion)) {
@@ -266,7 +262,7 @@ public class ActionView extends View {
                 boolean hasSupSleepUnseen = target.attachedViews().stream()
                         .anyMatch(att -> att.isInPlay()
                                 && !att.isContested()
-                                && "101804".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                                && att.hasCardId("101804")
                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equalsIgnoreCase(
                                 att.optionalString(Attributes.EFFECT_LEVEL).orElse("")));
                 if (hasSupSleepUnseen && !CardRequirements.hasSuperiorDiscipline("aus").test(game, actingMinion)) {
@@ -446,13 +442,11 @@ public class ActionView extends View {
             }
         }
         for (View att : List.copyOf(actingMinion.attachedViews())) {
-            if (att.isInPlay()
-                    && !att.isAnyContested()
-                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                    && "101801".equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+            if (att.isActiveInPlay()
+                    && att.hasCardId("101801")) {
                 att.optionalId(Attributes.ACTING_MINION)
                         .flatMap(casterId -> findView(game, casterId))
-                        .filter(caster -> caster.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(caster -> caster.isInReadyRegion()
                                 && !caster.isAnyContested())
                         .ifPresent(caster -> {
                             int actorBlood = actingMinion.optionalInteger(Attributes.BLOOD, 0);
@@ -508,22 +502,15 @@ public class ActionView extends View {
         if (game == null || context == null || !game.hasView(game.id())) {
             return;
         }
-        for (Trigger trigger : game.view().matchingTriggers(context)) {
-            trigger.definition().effect().execute(game, trigger, context);
-        }
+        game.view().fireTriggersNow(context);
     }
 
     private static Optional<View> findView(Game game, UUID id) {
-        if (game == null || id == null) {
-            return Optional.empty();
-        }
-        return game.views().filter(v -> id.equals(v.id())).findFirst();
+        return game != null ? game.optionalView(id) : Optional.empty();
     }
 
     private static Optional<PlayerView> findPlayerView(Game game, UUID id) {
-        return findView(game, id)
-                .filter(PlayerView.class::isInstance)
-                .map(PlayerView.class::cast);
+        return game != null ? game.optionalView(id, PlayerView.class) : Optional.empty();
     }
 
     private static Optional<UUID> resolveTargetEntityControllerId(Game game, ActionView action) {
@@ -532,10 +519,10 @@ public class ActionView extends View {
             if (ids.size() == 1) {
                 Optional<UUID> controllerId = findView(game, ids.getFirst())
                         .flatMap(v -> {
-                            if (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP) {
-                                return v.optionalId(Attributes.OWNER).or(() -> v.optionalId(Attributes.CONTROLLER));
+                            if (v.isInRegion(Region.ASH_HEAP)) {
+                                return v.optionalId(Attributes.OWNER).or(() -> v.optionalControllerId());
                             }
-                            return v.optionalId(Attributes.CONTROLLER);
+                            return v.optionalControllerId();
                         });
                 if (controllerId.isPresent()) {
                     return controllerId;
@@ -544,9 +531,9 @@ public class ActionView extends View {
                 Set<UUID> controllers = new LinkedHashSet<>();
                 for (UUID cid : ids) {
                     findView(game, cid)
-                            .flatMap(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
-                                    ? v.optionalId(Attributes.OWNER).or(() -> v.optionalId(Attributes.CONTROLLER))
-                                    : v.optionalId(Attributes.CONTROLLER))
+                            .flatMap(v -> v.isInRegion(Region.ASH_HEAP)
+                                    ? v.optionalId(Attributes.OWNER).or(() -> v.optionalControllerId())
+                                    : v.optionalControllerId())
                             .ifPresent(controllers::add);
                 }
                 if (controllers.size() == 1) {
@@ -559,7 +546,7 @@ public class ActionView extends View {
             Set<UUID> controllers = new LinkedHashSet<>();
             for (UUID mid : multiMinionIds) {
                 findView(game, mid)
-                        .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                        .flatMap(v -> v.optionalControllerId())
                         .ifPresent(controllers::add);
             }
             if (controllers.size() == 1) {
@@ -574,13 +561,13 @@ public class ActionView extends View {
                             .map(c -> "Master".equalsIgnoreCase(c.get(Card.TYPE)))
                             .orElse(false);
                     if (isMasterCard) {
-                        return v.optionalId(Attributes.CONTROLLER);
+                        return v.optionalControllerId();
                     }
                     return v.attachedToId()
                             .flatMap(hid -> findView(game, hid))
                             .filter(h -> h instanceof CardView || h instanceof MinionView)
-                            .flatMap(h -> h.optionalId(Attributes.CONTROLLER))
-                            .or(() -> v.optionalId(Attributes.CONTROLLER));
+                            .flatMap(h -> h.optionalControllerId())
+                            .or(() -> v.optionalControllerId());
                 });
     }
 
@@ -838,10 +825,8 @@ public class ActionView extends View {
             return;
         }
         long lockCount = minion.attachedViews().stream()
-                .filter(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                        && "101118".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(att -> att.isActiveInPlay()
+                        && att.hasCardId("101118"))
                 .count();
         for (int i = 0; i < lockCount; i++) {
             if (CardRequirements.isVampire().test(game, minion)) {
@@ -874,10 +859,8 @@ public class ActionView extends View {
         }
         boolean isMinistry = CardRequirements.hasClan(net.vekn.vtes.enums.Clan.MINISTRY).test(game, minion);
         for (View att : List.copyOf(minion.attachedViews())) {
-            if (!att.isInPlay()
-                    || att.isAnyContested()
-                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                    || !"101713".equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+            if (!att.isActiveInPlay()
+                    || !att.hasCardId("101713")) {
                 continue;
             }
             boolean sup = Attributes.EFFECT_LEVEL_SUPERIOR.equals(
@@ -901,7 +884,7 @@ public class ActionView extends View {
             return;
         }
         String cid = action.optionalCardId()
-                .or(() -> action.sourceCard().flatMap(v -> v.optionalString(Attributes.CARD_ID)))
+                .or(() -> action.sourceCard().flatMap(v -> v.optionalCardId()))
                 .orElse(null);
         if (!"102045".equals(cid)) {
             return;
@@ -955,7 +938,7 @@ public class ActionView extends View {
             return true;
         }
         View creator = game.getView(creatorId);
-        return creator.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+        return !creator.isInReadyRegion()
                 || creator.isAnyContested();
     }
 
@@ -1565,7 +1548,7 @@ public class ActionView extends View {
             // Foreshadowing Destruction [DOM] (100765) only counts against the bleed-modifier
             // limit while its +3 bleed bonus is active (target Methuselah has <= 9 pool,
             // per [RTR 20191031] [ANK 20211019-2]).
-            if ("100765".equals(eff.optionalString(Attributes.CARD_ID).orElse(null))
+            if (eff.hasCardId("100765")
                     && ("100765_2".equals(eff.actionEffectDefinitionId())
                     || Attributes.EFFECT_LEVEL_SUPERIOR.equals(eff.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))) {
                 return effectiveTargetPlayerId()
@@ -1678,10 +1661,8 @@ public class ActionView extends View {
         // Rastacourere (101546): attached vampire gets -1 stealth when attempting political actions.
         if (actionKind() == ActionKind.POLITICAL) {
             int rastaPenalty = (int) actor.attachedViews().stream()
-                    .filter(att -> att.isInPlay()
-                            && !att.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
-                            && "101546".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(att -> att.isActiveInPlay()
+                            && att.hasCardId("101546"))
                     .count();
             modifierStealth -= rastaPenalty;
         }
@@ -1690,18 +1671,14 @@ public class ActionView extends View {
         int strainedPenalty = 0;
         if (StandardGameActions.HUNT.equals(definition().id())
                 && CardRequirements.isVampire().test(game(), actor)
-                && game().views().anyMatch(v -> v.isInPlay()
-                && !v.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
-                && "101879".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                && game().views().anyMatch(v -> v.isActiveInPlay()
+                && v.hasCardId("101879"))) {
             strainedPenalty = -1;
         }
         int bcanPenalty = 0;
         if (definition().affectsUncontrolledVampire()
-                && game().views().anyMatch(v -> v.isInPlay()
-                && !v.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
-                && "100198".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                && game().views().anyMatch(v -> v.isActiveInPlay()
+                && v.hasCardId("100198"))) {
             bcanPenalty = -1;
         }
         int hexapedBonus = hexapedLinkBonus(actor);
@@ -1768,7 +1745,7 @@ public class ActionView extends View {
         Optional<View> partnerOpt = optionalId(Attributes.COTERIE_PARTNER_MINION)
                 .filter(id -> !id.equals(blockerView.id()))
                 .flatMap(id -> findView(game(), id))
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                .filter(v -> v.isInReadyRegion()
                         && !v.isContested());
         if (partnerOpt.isPresent()) {
             View partnerView = partnerOpt.get();
@@ -1809,10 +1786,8 @@ public class ActionView extends View {
             return 0;
         }
         return (int) actorView.attachedViews().stream()
-                .filter(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
-                        && "102003".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                .filter(att -> att.isActiveInPlay()
+                        && att.hasCardId("102003")
                         && Optional.of(blockerView.id()).equals(att.optionalId(Attributes.TRACKERS_MARK_MARKER)))
                 .count();
     }
@@ -1824,14 +1799,12 @@ public class ActionView extends View {
         UUID actorId = actorView.id();
         UUID targetPlayerId = targetPlayer.id();
         return (int) game().views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
-                        && "102072".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                .filter(v -> v.isActiveInPlay()
+                        && v.hasCardId("102072")
                         && Optional.of(actorId).equals(v.optionalId(Attributes.UNHOLY_PENANCE_OWNER))
                         && v.attachedTo()
                         .filter(host -> host.isInPlay()
-                                && targetPlayerId.equals(host.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                && targetPlayerId.equals(host.optionalControllerId().orElse(null)))
                         .isPresent())
                 .count();
     }
@@ -2175,7 +2148,7 @@ public class ActionView extends View {
         // Sonja Blue (201306): "May block as an ally" ([LSJ 20050224-1] / [LSJ 20060503]).
         // Re-evaluate block restrictions treating Sonja Blue as an ally; does not grant
         // ally-only intercept or alter her vampire status in combat.
-        if ("201306".equals(candidateMinion.optionalString(Attributes.CARD_ID).orElse(null))
+        if (candidateMinion.hasCardId("201306")
                 && !candidateMinion.isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), candidateMinion)) {
             return CardRequirements.withBlockAsAllyCandidate(
@@ -2201,7 +2174,7 @@ public class ActionView extends View {
         // Lord of Serenity [for] (101123): only vampires ignore normal blocking restrictions.
         if (definition().vampiresIgnoreBlockingRestrictions()
                 && !CardRequirements.isVampire().test(game(), candidateMinion)) {
-            UUID blockerCtrl = candidateMinion.optionalId(Attributes.CONTROLLER).orElse(null);
+            UUID blockerCtrl = candidateMinion.optionalControllerId().orElse(null);
             List<UUID> normalOrder = computeBlockingOrder(game(), actingPlayerId(), false, null);
             if (blockerCtrl == null || !normalOrder.contains(blockerCtrl)) {
                 return true;
@@ -2227,10 +2200,8 @@ public class ActionView extends View {
             return true;
         }
         // Reality [chi] (101560): attached vampire cannot block.
-        if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                && !att.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
-                && "101560".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+        if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                && att.hasCardId("101560"))) {
             return true;
         }
         if (optionalBoolean(Attributes.CHEAT_THE_FATES_TEM_MODE, false)
@@ -2240,14 +2211,12 @@ public class ActionView extends View {
         View actor = actingMinion();
         if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
                 && !att.isContested()
-                && "100977".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                && att.hasCardId("100977")
                 && Optional.of(actor.id()).equals(att.optionalId(Attributes.INFECTION_CANNOT_BLOCK_ACTOR)))) {
             return true;
         }
-        if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                && !att.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
-                && "101244".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+        if (candidateMinion.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                && att.hasCardId("101244"))) {
             return true;
         }
         if (ActionModifier.isBlockingForbidden(game(), this, actor, candidateMinion)) {
@@ -2374,10 +2343,8 @@ public class ActionView extends View {
             return false;
         }
         return blocker.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                        && "101291".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(att -> att.isActiveInPlay()
+                        && att.hasCardId("101291"));
     }
 
     /**
@@ -2526,7 +2493,7 @@ public class ActionView extends View {
                         || (CardRequirements.isMinion().test(game(), minion)
                         && CardRequirements.isReady().test(game(), minion)),
                 "Blocking minion must be ready");
-        UUID controllerId = minion.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID controllerId = minion.optionalControllerId().orElse(null);
         context.require(() -> controllerId != null && !controllerId.equals(actingPlayerId()),
                 "Acting player cannot block own action");
         context.require(() -> !hasDeclinedBlocks(controllerId),
@@ -2566,19 +2533,19 @@ public class ActionView extends View {
         return view != null && view.isInPlay()
                 && !view.isAnyContested()
                 && (game == null || !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, view))
-                && "102076".equals(view.optionalString(Attributes.CARD_ID).orElse(null));
+                && view.hasCardId("102076");
     }
 
     private void activateBlock(View minion, ActionEffectView triggeringEffect) {
         payBlockAttemptCosts(minion);
         boolean unleashActive = minion.optionalBoolean(Attributes.UNLEASH_HELLS_FURY_BLOCKER, false);
         if (unleashActive ? !minion.isInPlay()
-                : minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                : !minion.isInReadyRegion()) {
             returnFromFailedBlock(minion.id());
             return;
         }
         int nextAttempt = blockAttempt() + 1;
-        UUID blockerController = minion.optionalId(Attributes.CONTROLLER)
+        UUID blockerController = minion.optionalControllerId()
                 .orElseGet(this::actingPlayerId);
         set(Attributes.CURRENT_BLOCKING_PLAYER, blockerController);
         set(Attributes.BLOCKING_MINION, minion.id());
@@ -2649,7 +2616,7 @@ public class ActionView extends View {
         // [LSJ 20070808-1]: Continuing a blocked action card restores it from the ash heap to limbo.
         optionalId(Attributes.SOURCE_CARD)
                 .flatMap(id -> findView(game(), id))
-                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+                .filter(c -> c.isInRegion(Region.ASH_HEAP))
                 .ifPresent(c -> {
                     c.moveTo(Region.AS_IS_PLAYED);
                     c.optionalId(Attributes.OWNER)
@@ -2854,7 +2821,7 @@ public class ActionView extends View {
                     } else {
                         minion.burn(Region.ASH_HEAP);
                     }
-                    minion.optionalId(Attributes.CONTROLLER)
+                    minion.optionalControllerId()
                             .map(game().view()::player)
                             .ifPresent(PlayerView::reconcile);
                 }
@@ -2996,7 +2963,7 @@ public class ActionView extends View {
                 "Cannot declare blocked when stealth exceeds intercept");
 
         UUID blockingPlayerId = blockingMinion()
-                .flatMap(v -> v.optionalId(Attributes.CONTROLLER))
+                .flatMap(v -> v.optionalControllerId())
                 .orElse(actingPlayerId());
         View actor = actingMinion();
         applyTerrifyingVisageIfBlocked(blockingPlayerId);
@@ -3005,10 +2972,8 @@ public class ActionView extends View {
         // its controller burns 1 pool before block resolution.
         if (!optionalBoolean("condemnationDoomedPaid", false)) {
             long doomedCount = actor.attachedViews().stream()
-                    .filter(att -> att.isInPlay()
-                            && !att.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), att)
-                            && "100398".equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                    .filter(att -> att.isActiveInPlay()
+                            && att.hasCardId("100398")
                             && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                             att.optionalString(Attributes.EFFECT_LEVEL).orElse(null)))
                     .count();
@@ -3024,15 +2989,15 @@ public class ActionView extends View {
         if (actionKind() == ActionKind.BLEED) {
             game().views()
                     .filter(v -> v.isInPlay()
-                            && "100587".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            && v.hasCardId("100587"))
                     .toList()
                     .forEach(dw -> StandardGameActions.burnPermanentToAshHeap(game(), dw));
         }
         // Dónal O'Connor (200364): [RTR 19960530] burn 1 blood from blocking vampire immediately
         // when the block succeeds, before ACTION_BLOCKED reactions can spend that blood.
         if (!actor.isContested()
-                && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && "200364".equals(actor.optionalString(Attributes.CARD_ID).orElse(null))
+                && actor.isInReadyRegion()
+                && actor.hasCardId("200364")
                 && !optionalBoolean("donalBlockBloodBurned", false)) {
             blockingMinion()
                     .filter(b -> b.isInPlay() && CardRequirements.isVampire().test(game(), b))
@@ -3061,10 +3026,8 @@ public class ActionView extends View {
         // Member of the Entourage (101197): burn Member of the Entourage if it blocks a vampire (before block resolution).
         View blockerBeforeBlock = blockingMinion().orElse(null);
         if (blockerBeforeBlock != null
-                && blockerBeforeBlock.isInPlay()
-                && !blockerBeforeBlock.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), blockerBeforeBlock)
-                && "101197".equals(blockerBeforeBlock.optionalString(Attributes.CARD_ID).orElse(null))
+                && blockerBeforeBlock.isActiveInPlay()
+                && blockerBeforeBlock.hasCardId("101197")
                 && CardRequirements.isVampire().test(game(), actor)) {
             net.vekn.vtes.effects.standard.StandardGameActions.burnPermanentToAshHeap(game(), blockerBeforeBlock);
             set(Attributes.SKIP_COMBAT_ON_BLOCK, true);
@@ -3162,7 +3125,7 @@ public class ActionView extends View {
                 View actor = actingMinion();
                 PlayerView actPlayer = actingPlayer();
                 if (actor != null
-                        && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && actor.isInReadyRegion()
                         && !actor.isContested()
                         && !actPlayer.isOusted()) {
                     enterPostBlockForActingPlayer();
@@ -4069,10 +4032,8 @@ public class ActionView extends View {
         }
         View actor = actingMinion();
         boolean hasTerrifyingVisage = actor.attachedViews().stream()
-                .anyMatch(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
-                        && "102343".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(v -> v.isActiveInPlay()
+                        && v.hasCardId("102343"));
         if (hasTerrifyingVisage) {
             set("terrifyingVisageApplied", true);
             findPlayerView(game(), blockingPlayerId)
@@ -4099,10 +4060,8 @@ public class ActionView extends View {
             return;
         }
         long hierophantCount = actor.attachedViews().stream()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
-                        && "100923".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.isActiveInPlay()
+                        && v.hasCardId("100923"))
                 .count();
         if (hierophantCount > 0) {
             set("hierophantBlockedApplied", true);
@@ -4168,11 +4127,9 @@ public class ActionView extends View {
         }
         UUID actorCtrlId = acting.controllerId();
         View millicent = game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                        && actorCtrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && "101210".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> v.isActiveInPlay()
+                        && actorCtrlId.equals(v.optionalControllerId().orElse(null))
+                        && v.hasCardId("101210"))
                 .findFirst()
                 .orElse(null);
         if (millicent == null) {
@@ -4202,10 +4159,8 @@ public class ActionView extends View {
             return;
         }
         long copies = acting.attachedViews().stream()
-                .filter(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                        && "100018".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(att -> att.isActiveInPlay()
+                        && att.hasCardId("100018"))
                 .count();
         if (copies > 0) {
             PlayerView blockerCtrl = game.view().player(blocker.controllerId());
@@ -4237,10 +4192,8 @@ public class ActionView extends View {
             return;
         }
         for (View attached : List.copyOf(acting.attachedViews())) {
-            if (attached.isInPlay()
-                    && !attached.isAnyContested()
-                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, attached)
-                    && "102078".equals(attached.optionalString(Attributes.CARD_ID).orElse(null))) {
+            if (attached.isActiveInPlay()
+                    && attached.hasCardId("102078")) {
                 StandardGameActions.burnPermanentToAshHeap(game, attached);
             }
         }
@@ -4401,12 +4354,10 @@ public class ActionView extends View {
             net.vekn.vtes.effects.definitions.GameActionDefinition yorubaFail = game().gameActionDefinitions()
                     .findById("102201:fail_action").orElse(null);
             if (yorubaFail != null && game().views()
-                    .filter(v -> v.isInPlay()
-                            && !v.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                    .filter(v -> v.isActiveInPlay()
                             && !v.optionalBoolean(Attributes.LOCKED, false)
-                            && "102201".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                            && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            && v.hasCardId("102201")
+                            && playerId.equals(v.optionalControllerId().orElse(null)))
                     .anyMatch(shrine -> yorubaFail.isUsable(game(), shrine, player))) {
                 return true;
             }
@@ -4414,12 +4365,10 @@ public class ActionView extends View {
             net.vekn.vtes.effects.definitions.GameActionDefinition warsawUnlock = game().gameActionDefinitions()
                     .findById("102149:unlock_nosferatu").orElse(null);
             if (warsawUnlock != null && game().views()
-                    .filter(v -> v.isInPlay()
-                            && !v.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
+                    .filter(v -> v.isActiveInPlay()
                             && !v.optionalBoolean(Attributes.LOCKED, false)
-                            && "102149".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                            && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                            && v.hasCardId("102149")
+                            && playerId.equals(v.optionalControllerId().orElse(null)))
                     .anyMatch(station -> warsawUnlock.isUsable(game(), station, player))) {
                 return true;
             }
@@ -4427,11 +4376,9 @@ public class ActionView extends View {
             net.vekn.vtes.effects.definitions.GameActionDefinition screamerFail = game().gameActionDefinitions()
                     .findById("102292:fail_action").orElse(null);
             if (screamerFail != null && game().views()
-                    .filter(v -> v.isInPlay()
-                            && !v.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), v)
-                            && "102292".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                            && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> v.isActiveInPlay()
+                            && v.hasCardId("102292")
+                            && playerId.equals(v.optionalControllerId().orElse(null)))
                     .anyMatch(screamer -> screamerFail.isUsable(game(), screamer, player))) {
                 return true;
             }
@@ -4446,7 +4393,7 @@ public class ActionView extends View {
                                     .orElse(false))
                             .filter(def -> game().views()
                                     .filter(v -> v.isInPlay() && !v.isAnyContested())
-                                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> playerId.equals(v.optionalControllerId().orElse(null)))
                                     .anyMatch(v -> def.isAssignable(game(), v) && def.isUsable(game(), v))))
                     .findFirst()
                     .isPresent();
@@ -4477,7 +4424,7 @@ public class ActionView extends View {
         try {
             List<View> controlledInPlay = game().views()
                     .filter(v -> v.isInPlay() && !v.isAnyContested())
-                    .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                    .filter(v -> playerId.equals(v.optionalControllerId().orElse(null)))
                     .toList();
             boolean hasReaction = player.hand().stream()
                     .map(CardView::card)
@@ -4591,7 +4538,7 @@ public class ActionView extends View {
                     return true;
                 }
                 boolean minionUsable = other.controlledPermanents().stream()
-                        .filter(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(m -> m.isInReadyRegion())
                         .anyMatch(minion -> minion.gameActionEntries().stream()
                                 .filter(e -> e.providerId() != null
                                         && e.definition().type() == GameActionType.USE
@@ -4691,27 +4638,7 @@ public class ActionView extends View {
     }
 
     private List<UUID> activePlayersClockwiseFrom(UUID startPlayerId) {
-        List<UUID> result = new ArrayList<>();
-        Set<UUID> visited = new LinkedHashSet<>();
-        UUID cursor = startPlayerId;
-        while (cursor != null && visited.add(cursor)) {
-            Optional<PlayerView> playerOpt = findPlayerView(game(), cursor);
-            if (playerOpt.isEmpty()) {
-                break;
-            }
-            PlayerView player = playerOpt.get();
-            if (!player.isOusted()) {
-                result.add(cursor);
-            }
-            cursor = player.optionalId(Attributes.PREY).orElse(null);
-        }
-        game().views()
-                .filter(PlayerView.class::isInstance)
-                .map(PlayerView.class::cast)
-                .filter(p -> !p.isOusted() && !result.contains(p.id()))
-                .map(View::id)
-                .forEach(result::add);
-        return result;
+        return game().view().activePlayersClockwiseFrom(startPlayerId);
     }
 
     private void addDeclinedBlockPlayer(UUID playerId) {
@@ -4738,40 +4665,16 @@ public class ActionView extends View {
     }
 
     private void requireNoOpenGameActionOrCancelWindow(TraceContext context) {
-        context.require(() -> game().view().currentWindow() != GameWindow.CANCEL_WINDOW,
-                "Cannot advance action while cancel window is open");
-        context.require(() -> game().view().currentGameAction().isEmpty(),
-                "Cannot advance action while a game action is on the stack");
+        game().view().requireNoOpenGameActionOrCancelWindow(context, "action");
     }
 
     private ActionDefinition resolveDefinition() {
-        String actionDefId = mandatoryString(Attributes.ACTION_DEFINITION_ID);
-        TraceContext context = TraceContext.of(this, "resolveDefinition")
-                .argument("actionDefinitionId", actionDefId);
-        if (actionDefId.isBlank()) {
-            throw context.noSuchElement("ActionDefinitionId attribute is blank").build();
-        }
-        try {
-            return game().actionDefinitions().byId(actionDefId);
-        } catch (NoSuchElementException e) {
-            throw context.noSuchElement("ActionDefinition '${actionDefinitionId}' not found")
-                    .cause(e)
-                    .build();
-        }
+        return resolveMandatoryDefinition(
+                Attributes.ACTION_DEFINITION_ID, "ActionDefinition", game().actionDefinitions()::byId);
     }
 
     private static List<String> parseCsv(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        List<String> values = new ArrayList<>();
-        for (String token : raw.split(",")) {
-            String trimmed = token.trim();
-            if (!trimmed.isEmpty()) {
-                values.add(trimmed);
-            }
-        }
-        return Collections.unmodifiableList(values);
+        return net.vekn.vtes.utils.UuidCsv.parseStringList(raw);
     }
 
     private static List<UUID> parseUuidCsv(String raw) {
@@ -4787,11 +4690,7 @@ public class ActionView extends View {
     }
 
     private void setUuidCsv(String attribute, List<UUID> ids) {
-        if (ids == null || ids.isEmpty()) {
-            set(attribute, (String) null);
-        } else {
-            set(attribute, String.join(",", ids.stream().map(UUID::toString).toList()));
-        }
+        setUuidList(attribute, ids);
     }
 
     private void addAttemptedBlocker(UUID minionId) {

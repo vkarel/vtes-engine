@@ -1570,7 +1570,7 @@ public final class MasterShard1StubHelpersB {
                     }
                 })
                 .referendumDefinition(MasterCardHelpers.referendumBurnMasterDef(burnActionId + ":ref", 0))
-                .gameAction(MasterCardHelpers.putInPlayMasterAction_Wave21(0, null))
+                .gameAction(MasterCardHelpers.putInPlayMasterAction(0, null))
                 .providedGameAction(GameActionDefinitionBuilder.create(burnActionId)
                         .name("Bureaucratic Overload: Call Referendum to Burn")
                         .action(ActionDefinition.builder()

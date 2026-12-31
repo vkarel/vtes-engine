@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ClientEntity, ClientPlayer, KrcgCard } from '../types/protocol';
-import { formatActionChoiceLabel } from './ActionPanel';
 import {
   buildActionMenuChoiceDisplay,
   buildNumberRangeValues,
@@ -12,6 +11,7 @@ import {
   DISCARD_CARD_ACTION_ID,
   extractCardModeSummary,
   findPairedActions,
+  formatActionChoiceLabel,
   formatPairedActionOptionLabel,
   formatPlayModeBadge,
   getActionableInfluencePhaseEntities,
@@ -32,6 +32,7 @@ import {
   shouldAutoSubmitDiscardCardTarget,
   shouldReopenUncontrolledMenu,
   splitUncontrolledEntityActions,
+  STANDARD_ACTION_IDS,
   type PendingUncontrolledMenu,
 } from './cardInteractionUtils';
 
@@ -459,6 +460,16 @@ describe('cardInteractionUtils', () => {
         cardsById,
       ),
     ).toBe('Bleed');
+
+    expect(STANDARD_ACTION_IDS.has('standard_go_anarch')).toBe(true);
+    expect(
+      formatActionChoiceLabel(
+        { actionId: 'standard_go_anarch', subjectId: 'vamp1', providerId: null },
+        'MINION',
+        entitiesById,
+        cardsById,
+      ),
+    ).toBe('Go Anarch');
 
     expect(
       formatActionChoiceLabel(

@@ -340,4 +340,13 @@ export const {
   resetGameState,
 } = gameSlice.actions;
 
+export const selectGameId = (state: { game: GameUiState }): string | null =>
+  state.game.game?.id ?? null;
+
+export const selectViewerPlayer = (state: { game: GameUiState }): ClientPlayer | null =>
+  state.game.viewerPlayerId ? (state.game.playersById[state.game.viewerPlayerId] ?? null) : null;
+
+export const selectSelectedEntity = (state: { game: GameUiState }): ClientEntity | null =>
+  state.game.selectedEntityId ? (state.game.entitiesById[state.game.selectedEntityId] ?? null) : null;
+
 export default gameSlice.reducer;

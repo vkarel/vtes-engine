@@ -27,12 +27,7 @@ public record OutboundMessageEnvelope(
     public OutboundMessageEnvelope {
         Objects.requireNonNull(recipientExternalId, "recipientExternalId is null");
         Objects.requireNonNull(gameId, "gameId is null");
-        if (sequence < 0L) {
-            throw new IllegalArgumentException("sequence must be >= 0, got: " + sequence);
-        }
-        Objects.requireNonNull(payloadJson, "payloadJson is null");
-        if (payloadJson.isBlank()) {
-            throw new IllegalArgumentException("payloadJson is blank");
-        }
+        ProtocolPreconditions.requireAtLeast(sequence, 0L, "sequence");
+        ProtocolPreconditions.requireNonBlank(payloadJson, "payloadJson");
     }
 }

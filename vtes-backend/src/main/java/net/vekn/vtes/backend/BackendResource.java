@@ -77,24 +77,17 @@ public class BackendResource {
     @GET
     @Path("/precons")
     public Response listPreconstructedDecks(@QueryParam("validator") String validatorParam) {
-        if (validatorParam != null && "ALL".equalsIgnoreCase(validatorParam.trim())) {
-            return Response.ok(lobbyManager.listAllPreconstructedDecks()).build();
+        try {
+            return net.vekn.vtes.service.ErrorResponses.parseValidatorParam(validatorParam)
+                    .map(validatorType -> Response.ok(lobbyManager.listPreconstructedDecks(validatorType)).build())
+                    .orElseGet(() -> Response.ok(lobbyManager.listAllPreconstructedDecks()).build());
+        } catch (IllegalArgumentException e) {
+            return errorResponse(
+                    Response.Status.BAD_REQUEST,
+                    "INVALID_VALIDATOR",
+                    "Unsupported deck validator: " + validatorParam,
+                    null);
         }
-        GameLobby.DeckValidatorType validatorType;
-        if (validatorParam == null || validatorParam.isBlank()) {
-            validatorType = GameLobby.DeckValidatorType.STANDARD;
-        } else {
-            try {
-                validatorType = GameLobby.DeckValidatorType.valueOf(validatorParam.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException e) {
-                return errorResponse(
-                        Response.Status.BAD_REQUEST,
-                        "INVALID_VALIDATOR",
-                        "Unsupported deck validator: " + validatorParam,
-                        null);
-            }
-        }
-        return Response.ok(lobbyManager.listPreconstructedDecks(validatorType)).build();
     }
 
     /**
@@ -449,16 +442,10 @@ public class BackendResource {
     }
 
     private static Response errorResponse(Response.Status status, String code, Throwable error, UUID gameId) {
-        String message = error.getMessage();
-        if (message == null || message.isBlank()) {
-            message = error.getClass().getSimpleName();
-        }
-        return errorResponse(status, code, message, gameId);
+        return net.vekn.vtes.service.ErrorResponses.of(status, code, error, gameId);
     }
 
     private static Response errorResponse(Response.Status status, String code, String message, UUID gameId) {
-        return Response.status(status)
-                .entity(new ErrorResponse(code, message, gameId))
-                .build();
+        return net.vekn.vtes.service.ErrorResponses.of(status, code, message, gameId);
     }
 }

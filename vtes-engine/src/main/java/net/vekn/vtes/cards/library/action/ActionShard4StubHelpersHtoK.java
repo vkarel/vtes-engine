@@ -117,9 +117,7 @@ public final class ActionShard4StubHelpersHtoK {
                                         && s != null
                                         && s.optionalInteger(Attributes.BLOOD, 0) >= 1))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && provider.optionalBoolean(Attributes.BECAME_VAMPIRE, false)
                                 && !provider.optionalBoolean(Attributes.HATCHLING_FLIGHT_USED, false)
                                 && subject != null
@@ -252,7 +250,7 @@ public final class ActionShard4StubHelpersHtoK {
                             for (UUID cid : chosenIds) {
                                 if (game.hasView(cid) && game.getView(cid) instanceof CardView card
                                         && card.region() == Region.HAND
-                                        && ctrl.id().equals(card.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                        && ctrl.id().equals(card.optionalControllerId().orElse(null))) {
                                     chosenCards.add(card);
                                 }
                             }
@@ -298,9 +296,7 @@ public final class ActionShard4StubHelpersHtoK {
                                         && s != null
                                         && s.optionalInteger(Attributes.BLOOD, 0) >= 2))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn(id + ":add_counter")
                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                                 provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
@@ -376,27 +372,24 @@ public final class ActionShard4StubHelpersHtoK {
                                 isActivePlayer(),
                                 (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn(id + ":add_counter")
                                 && subject != null
                                 && subject.id().equals(provider.controllerId())
-                                && game.views().anyMatch(v -> subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && game.views().anyMatch(v -> subject.id().equals(v.optionalControllerId().orElse(null))
                                 && readyChiVampWithBlood.test(game, v)))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a ready vampire with Chimerstry you control to move 1 blood")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
-                                        .filter(v -> av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        .filter(v -> av.controllerId().equals(v.optionalControllerId().orElse(null))
                                                 && readyChiVampWithBlood.test(av.game(), v))
                                         .map(View::id)
                                         .toList())
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(res -> {
-                            if (!res.isInPlay() || res.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, res)
+                            if (!res.isActiveInPlay()
                                     || res.isUsedThisTurn(id + ":add_counter")) {
                                 return;
                             }
@@ -405,7 +398,7 @@ public final class ActionShard4StubHelpersHtoK {
                                 return;
                             }
                             View vamp = game.getView(vampId);
-                            if (!av.controllerId().equals(vamp.optionalId(Attributes.CONTROLLER).orElse(null))
+                            if (!av.controllerId().equals(vamp.optionalControllerId().orElse(null))
                                     || !readyChiVampWithBlood.test(game, vamp)) {
                                 return;
                             }
@@ -428,9 +421,7 @@ public final class ActionShard4StubHelpersHtoK {
                         .assignable(isPlayer())
                         .usable(allOf(isPlayer(), isBleedAction(), isDirectedAtController()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject instanceof PlayerView player
                                 && player.id().equals(provider.controllerId())
                                 && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1)
@@ -443,8 +434,7 @@ public final class ActionShard4StubHelpersHtoK {
                                 .unit("counters")
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(res -> {
-                            if (!res.isInPlay() || res.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, res)
+                            if (!res.isActiveInPlay()
                                     || !av.controllerId().equals(res.controllerId())) {
                                 av.set(Attributes.AMOUNT, 0);
                                 return;
@@ -526,9 +516,7 @@ public final class ActionShard4StubHelpersHtoK {
                                         && game.views().anyMatch(v -> nonCamarillaReadyVamp.test(game, v)
                                         && !subject.controllerId().equals(v.controllerId()))))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)))
+                                && provider.isActiveInPlay()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
                         .name("Imperial Decree: Burn")
                         .inPlayProvidedAbility()
@@ -542,9 +530,7 @@ public final class ActionShard4StubHelpersHtoK {
                         .assignable(isVampire())
                         .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)));
+                                && provider.isActiveInPlay()));
     }
 
     // =========================================================================
@@ -599,7 +585,7 @@ public final class ActionShard4StubHelpersHtoK {
                             Set<String> controllerIds = new LinkedHashSet<>();
                             for (UUID tid : chosen) {
                                 if (game.hasView(tid)) {
-                                    game.getView(tid).optionalId(Attributes.CONTROLLER)
+                                    game.getView(tid).optionalControllerId()
                                             .map(UUID::toString)
                                             .ifPresent(controllerIds::add);
                                 }
@@ -681,9 +667,7 @@ public final class ActionShard4StubHelpersHtoK {
                                         && game.views().anyMatch(v -> readyBrujah.test(game, v)
                                         && !subject.controllerId().equals(v.controllerId()))))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)))
+                                && provider.isActiveInPlay()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
                         .name("Judgment: Death to the Brujah! (Burn Controlled Brujah to Burn)")
                         .use()
@@ -699,25 +683,22 @@ public final class ActionShard4StubHelpersHtoK {
                                         && game.view().currentCombat().isEmpty()
                                         && subject != null
                                         && game.views().anyMatch(v -> inPlayBrujah.test(game, v)
-                                        && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))))
+                                        && subject.id().equals(v.optionalControllerId().orElse(null)))))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider))
+                                && provider.isActiveInPlay())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose a Brujah you control to burn")
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY, Region.TORPOR)
                                 .candidates(av -> av.game().views()
                                         .filter(v -> inPlayBrujah.test(av.game(), v)
-                                                && av.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                                && av.controllerId().equals(v.optionalControllerId().orElse(null)))
                                         .map(View::id)
                                         .toList())
                                 .build())
                         .evaluate((game, av) -> {
                             View provider = av.provider().orElse(null);
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)) {
+                            if (provider == null || !provider.isActiveInPlay()) {
                                 return;
                             }
                             UUID brujahId = av.optionalId(Attributes.TARGET_MINION).orElse(null);
@@ -726,7 +707,7 @@ public final class ActionShard4StubHelpersHtoK {
                             }
                             View brujah = game.getView(brujahId);
                             if (!inPlayBrujah.test(game, brujah)
-                                    || !av.controllerId().equals(brujah.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                    || !av.controllerId().equals(brujah.optionalControllerId().orElse(null))) {
                                 return;
                             }
                             brujah.burn(Region.ASH_HEAP);
@@ -757,9 +738,9 @@ public final class ActionShard4StubHelpersHtoK {
         BiPredicate<Game, View> existingDiary = (game, v) -> v != null
                 && v.isInPlay()
                 && !v.isAnyContested()
-                && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null));
+                && id.equals(v.optionalCardId().orElse(null));
         BiPredicate<Game, View> ashHeapMinion = (game, v) -> v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                && v.isInRegion(Region.ASH_HEAP)
                 && v.optionalCard().map(c -> c.isCrypt()
                         || (c.get(Card.TYPE) != null && c.get(Card.TYPE).contains(CardTypes.ALLY)))
                 .orElse(false);
@@ -819,9 +800,7 @@ public final class ActionShard4StubHelpersHtoK {
                         .matchSubject(false)
                         .optional(false)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(diary -> diary.isInPlay()
-                                        && !diary.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, diary))
+                                .filter(diary -> diary.isActiveInPlay())
                                 .ifPresent(diary -> {
                                     if (!context.wasMinion()) {
                                         return;
@@ -898,9 +877,7 @@ public final class ActionShard4StubHelpersHtoK {
                         .assignable(vampireOfClan(Clan.GIOVANNI))
                         .usable(allOf(isReadyAndUnlocked(), existsViewMatching(ashHeapMinion)))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && provider.optionalInteger(Attributes.COUNTERS, 0) >= 7));
     }
 
@@ -931,7 +908,7 @@ public final class ActionShard4StubHelpersHtoK {
                 && isReady().test(game, v)
                 && (isAlly().test(game, v) || isImbued().test(game, v)));
         BiPredicate<Game, View> ashHeapNonUniqueEquip = (game, v) -> v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                && v.isInRegion(Region.ASH_HEAP)
                 && v.optionalCard().map(c -> {
                     String type = c.get(Card.TYPE);
                     return type != null && type.contains(CardTypes.EQUIPMENT) && !c.isUnique();

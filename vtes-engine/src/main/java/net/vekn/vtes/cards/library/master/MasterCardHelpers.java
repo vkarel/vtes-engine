@@ -113,8 +113,8 @@ public final class MasterCardHelpers {
                         StandardGameActions.discardPlayedMasterCard(game, actionView);
                         return;
                     }
-                    UUID prevCtrlId = card.optionalId(Attributes.CONTROLLER).orElse(null);
-                    UUID hostCtrlId = targetMinion.optionalId(Attributes.CONTROLLER).orElse(prevCtrlId);
+                    UUID prevCtrlId = card.optionalControllerId().orElse(null);
+                    UUID hostCtrlId = targetMinion.optionalControllerId().orElse(prevCtrlId);
                     if (hostCtrlId != null && !hostCtrlId.equals(prevCtrlId)) {
                         card.set(Attributes.CONTROLLER, hostCtrlId);
                     }
@@ -153,7 +153,7 @@ public final class MasterCardHelpers {
                 if (provider == null || host == null || provider.game() == null) {
                     return false;
                 }
-                if (!cardId.equals(provider.optionalString(Attributes.CARD_ID).orElse(null))) {
+                if (!cardId.equals(provider.optionalCardId().orElse(null))) {
                     return false;
                 }
                 ActionView action = provider.game().view().currentAction().orElse(null);
@@ -216,7 +216,7 @@ public final class MasterCardHelpers {
                 StandardGameActions.payBlood(target, amount);
             } else {
                 target.set(Attributes.BLOOD, 0);
-                if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR) {
+                if (!target.isInTorpor()) {
                     game.queue().push(Events.changeMinionRegion(
                             target.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
                 }
@@ -305,7 +305,7 @@ public final class MasterCardHelpers {
                             return g.views()
                                     .filter(v -> safeFilter.test(g, v))
                                     .filter(v -> !controlledOnly
-                                            || ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                            || ctrlId.equals(v.optionalControllerId().orElse(null)))
                                     .map(View::id)
                                     .toList();
                         })
@@ -314,7 +314,7 @@ public final class MasterCardHelpers {
                     UUID targetId = av.mandatoryId(Attributes.TARGET_MINION);
                     View target = game.hasView(targetId) ? game.getView(targetId) : null;
                     if (target == null || !safeFilter.test(game, target)
-                            || (controlledOnly && !av.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null)))) {
+                            || (controlledOnly && !av.controllerId().equals(target.optionalControllerId().orElse(null)))) {
                         StandardGameActions.discardPlayedMasterCard(game, av);
                         return;
                     }
@@ -372,9 +372,7 @@ public final class MasterCardHelpers {
                 .assignable(actorFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider));
+                        && provider.isActiveInPlay());
     }
 
     static GameActionDefinitionBuilder burnPermanentDirectedAction(
@@ -426,9 +424,7 @@ public final class MasterCardHelpers {
             builder.usable(canPayBlood(bloodCost));
         }
         return builder.usable((game, provider, subject) -> provider != null
-                && provider.isInPlay()
-                && !provider.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                && provider.isActiveInPlay()
                 && subject != null);
     }
 
@@ -464,9 +460,7 @@ public final class MasterCardHelpers {
             builder.usable(canPayBlood(bloodCost));
         }
         return builder.usable((game, provider, subject) -> provider != null
-                && provider.isInPlay()
-                && !provider.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                && provider.isActiveInPlay()
                 && subject != null);
     }
 
@@ -507,8 +501,7 @@ public final class MasterCardHelpers {
             b.usable(canPayBlood(bloodCost));
         }
         return b.usable((game, provider, subject) -> provider != null
-                && provider.isInPlay() && !provider.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                && provider.isActiveInPlay()
                 && subject != null);
     }
 
@@ -657,8 +650,8 @@ public final class MasterCardHelpers {
                             int moved = 0;
                             for (View v : game.views()
                                     .filter(v -> v.isInPlay() && !v.isAnyContested())
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
-                                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> v.isInReadyRegion())
+                                    .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> isVampire().test(game, v) && hasClan(requiredClan).test(game, v))
                                     .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                     .toList()) {
@@ -729,8 +722,7 @@ public final class MasterCardHelpers {
                 .assignable(actorFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> {
-                    if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (provider == null || !provider.isActiveInPlay()
                             || subject == null) {
                         return false;
                     }
@@ -773,7 +765,7 @@ public final class MasterCardHelpers {
     static void discardOneChosenOrFirst(Game game, PlayerView ctrl, UUID chosenId) {
         CardView target = chosenId != null
                 ? findCardView(game, chosenId)
-                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND)
+                .filter(c -> c.isInRegion(Region.HAND))
                 .orElse(null)
                 : null;
         if (target == null && !ctrl.hand().isEmpty()) {
@@ -810,7 +802,7 @@ public final class MasterCardHelpers {
     static Optional<View> findActionSource(Game game, ActionView action) {
         return action.optionalId(Attributes.SOURCE_CARD)
                 .or(() -> action.optionalId(Attributes.PROVIDER))
-                .flatMap(cid -> findView_Wave21(game, cid));
+                .flatMap(cid -> findView(game, cid));
     }
 
     static Optional<CardView> findCardView(Game game, UUID id) {
@@ -819,12 +811,7 @@ public final class MasterCardHelpers {
 
     static Optional<View> findView(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
-        return id != null && game.hasView(id) ? Optional.of(game.getView(id)) : Optional.empty();
-    }
-
-    static Optional<View> findView_Wave21(Game game, UUID id) {
-        Objects.requireNonNull(game, "game is null");
-        return id == null ? Optional.empty() : Optional.of(game.getView(id));
+        return game.optionalView(id);
     }
 
     static void gainPool(PlayerView player, int amount) {
@@ -952,7 +939,7 @@ public final class MasterCardHelpers {
         if (view.optionalCard().map(Card::isWatchtower).orElse(false)) {
             return true;
         }
-        String cid = view.optionalString(Attributes.CARD_ID).orElse(null);
+        String cid = view.optionalCardId().orElse(null);
         return "102155".equals(cid) || "102156".equals(cid) || "102157".equals(cid) || "102158".equals(cid);
     }
 
@@ -1088,10 +1075,8 @@ public final class MasterCardHelpers {
                         return CostModifier.CostDelta.ZERO;
                     }
                     boolean pathActive = ctx.game().views()
-                            .anyMatch(v -> v.isInPlay()
-                                    && !v.isAnyContested()
-                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(ctx.game(), v)
-                                    && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                            .anyMatch(v -> v.isActiveInPlay()
+                                    && id.equals(v.optionalCardId().orElse(null)));
                     if (!pathActive) {
                         return CostModifier.CostDelta.ZERO;
                     }
@@ -1145,9 +1130,7 @@ public final class MasterCardHelpers {
                         .assignable(isMinion())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null));
     }
 
@@ -1172,20 +1155,6 @@ public final class MasterCardHelpers {
         }
         if (extraUsable != null) {
             b.usable(extraUsable);
-        }
-        return b.evaluate((game, av) -> {
-            PlayerView ctrl = game.view().player(av.controllerId());
-            StandardGameActions.putPlayedMasterInPlay(game, av, ctrl);
-        });
-    }
-
-    static GameActionDefinitionBuilder putInPlayMasterAction_Wave21(int poolCost, BiPredicate<Game, View> extraReq) {
-        GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create().master();
-        if (poolCost > 0) {
-            b.usable(canPayCardPool(poolCost));
-        }
-        if (extraReq != null) {
-            b.usable(extraReq);
         }
         return b.evaluate((game, av) -> {
             PlayerView ctrl = game.view().player(av.controllerId());
@@ -1234,9 +1203,7 @@ public final class MasterCardHelpers {
                 .assignable(callerFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null);
     }
 
@@ -1310,7 +1277,7 @@ public final class MasterCardHelpers {
                     PlayerView ctrl = game.view().player(av.controllerId());
                     av.optionalId(Attributes.TARGET_CARD)
                             .flatMap(cid -> findCardView(game, cid))
-                            .filter(vamp -> vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.CRYPT
+                            .filter(vamp -> vamp.isInRegion(Region.CRYPT)
                                     && ctrl.id().equals(vamp.controllerId())
                                     && vamp.optionalCard().map(cryptFilter::test).orElse(false))
                             .ifPresent(vamp -> {
@@ -1456,8 +1423,7 @@ public final class MasterCardHelpers {
                                 })
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(loc -> {
-                            if (!loc.isInPlay() || loc.isAnyContested()
-                                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, loc)
+                            if (!loc.isActiveInPlay()
                                     || loc.optionalBoolean(Attributes.LOCKED, false)) {
                                 return;
                             }
@@ -1582,8 +1548,7 @@ public final class MasterCardHelpers {
                                         .toList())
                                 .build())
                         .evaluate((game, av) -> av.provider().ifPresent(loc -> {
-                            if (!loc.isInPlay() || loc.isAnyContested()
-                                    || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, loc)
+                            if (!loc.isActiveInPlay()
                                     || loc.optionalBoolean(Attributes.LOCKED, false)
                                     || !av.controllerId().equals(loc.controllerId())) {
                                 return;
@@ -1601,8 +1566,8 @@ public final class MasterCardHelpers {
     static List<UUID> uncontrolledClanVampires(Game game, UUID controllerId, String clan) {
         Clan requiredClan = parseClanOrThrow(clan);
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
-                .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> v.isInRegion(Region.UNCONTROLLED))
+                .filter(v -> controllerId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isVampire().test(game, v) && hasClan(requiredClan).test(game, v))
                 .map(View::id)
                 .toList();
@@ -1616,7 +1581,7 @@ public final class MasterCardHelpers {
     static List<UUID> uncontrolledMatching(Game game, UUID playerId, Predicate<View> pred) {
         return game.views()
                 .filter(v -> playerId.equals(v.controllerId())
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                        && v.isInRegion(Region.UNCONTROLLED)
                         && pred.test(v))
                 .map(View::id)
                 .toList();
@@ -1633,9 +1598,7 @@ public final class MasterCardHelpers {
 
     static GameActionDefinitionBuilder.ProviderPredicate unlockedLocationControlledByPlayer() {
         return (game, provider, subject) -> provider != null
-                && provider.isInPlay()
-                && !provider.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                && provider.isActiveInPlay()
                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                 && subject instanceof PlayerView player
                 && player.id().equals(provider.controllerId());
@@ -1664,8 +1627,8 @@ public final class MasterCardHelpers {
         if (card == null || target == null) {
             return null;
         }
-        UUID prevCtrlId = card.optionalId(Attributes.CONTROLLER).orElse(av.controllerId());
-        UUID hostCtrlId = target.optionalId(Attributes.CONTROLLER).orElse(prevCtrlId);
+        UUID prevCtrlId = card.optionalControllerId().orElse(av.controllerId());
+        UUID hostCtrlId = target.optionalControllerId().orElse(prevCtrlId);
         if (hostCtrlId != null && !hostCtrlId.equals(prevCtrlId)) {
             card.set(Attributes.CONTROLLER, hostCtrlId);
         }
@@ -1688,16 +1651,12 @@ public final class MasterCardHelpers {
                 .master()
                 .assignable(isPlayer())
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && provider.optionalInteger(Attributes.BLOOD, 0) > 0
                         && subject != null
                         && subject.id().equals(provider.controllerId()))
                 .evaluate((game, av) -> av.provider().ifPresent(card -> {
-                    if (!card.isInPlay()
-                            || card.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, card)
+                    if (!card.isActiveInPlay()
                             || card.optionalInteger(Attributes.BLOOD, 0) <= 0) {
                         return;
                     }

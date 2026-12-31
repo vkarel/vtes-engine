@@ -1,13 +1,16 @@
 package net.vekn.vtes.effects.definitions;
 
-import java.util.*;
+import net.vekn.vtes.utils.DefinitionRepository;
+
+import java.util.Collection;
+import java.util.Map;
 
 /**
  * Immutable in-memory repository for storing and looking up {@link ActionEffectDefinition}
  * instances.
  */
-public class ActionEffectDefinitionsRepository implements ActionEffectDefinitions {
-    private final Map<String, ActionEffectDefinition> definitions;
+public class ActionEffectDefinitionsRepository extends DefinitionRepository<ActionEffectDefinition>
+        implements ActionEffectDefinitions {
 
     /**
      * Constructs a repository with a map of action effect definitions keyed by ID.
@@ -16,7 +19,7 @@ public class ActionEffectDefinitionsRepository implements ActionEffectDefinition
      * @throws NullPointerException if {@code definitions} is null
      */
     public ActionEffectDefinitionsRepository(Map<String, ActionEffectDefinition> definitions) {
-        this.definitions = Map.copyOf(Objects.requireNonNull(definitions, "Definitions is null"));
+        super(definitions, "ActionEffectDefinition");
     }
 
     /**
@@ -26,25 +29,6 @@ public class ActionEffectDefinitionsRepository implements ActionEffectDefinition
      * @throws NullPointerException if {@code definitions} or any element is null
      */
     public ActionEffectDefinitionsRepository(Collection<ActionEffectDefinition> definitions) {
-        Objects.requireNonNull(definitions, "Definitions is null");
-        Map<String, ActionEffectDefinition> map = new HashMap<>();
-        for (ActionEffectDefinition def : definitions) {
-            Objects.requireNonNull(def, "ActionEffectDefinition is null");
-            map.put(def.id(), def);
-        }
-        this.definitions = Map.copyOf(map);
-    }
-
-    @Override
-    public ActionEffectDefinition byId(String id) {
-        if (id != null && definitions.containsKey(id)) {
-            return definitions.get(id);
-        }
-        throw new NoSuchElementException("ActionEffectDefinition '" + id + "' not defined");
-    }
-
-    @Override
-    public Optional<ActionEffectDefinition> findById(String id) {
-        return id != null ? Optional.ofNullable(definitions.get(id)) : Optional.empty();
+        super(definitions, ActionEffectDefinition::id, "ActionEffectDefinition");
     }
 }

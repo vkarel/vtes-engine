@@ -572,7 +572,7 @@ public final class PoliticalCardsAtoP {
                                         boolean hasYoungVamp = game.views().anyMatch(v -> v.optionalEnum(
                                                 Attributes.REGION, Region.class, null) == Region.READY
                                                 && !v.isAnyContested()
-                                                && player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                && player.id().equals(v.optionalControllerId().orElse(null))
                                                 && isVampire().test(game, v)
                                                 && v.integerValue(Attributes.CAPACITY, 0).value() <= 4);
                                         StandardGameActions.payPool(game, player, hasYoungVamp ? 4 : 1);
@@ -752,7 +752,7 @@ public final class PoliticalCardsAtoP {
                             .filter(game::hasView)
                             .map(game::getView)
                             .filter(eq -> target != null && target.isInPlay()
-                                    && eq.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
+                                    && eq.isInRegion(Region.LIBRARY)
                                     && caller.id().equals(eq.ownerId()))
                             .ifPresent(eq -> {
                                 int poolCost = parseCost(eq.optionalCard()
@@ -855,9 +855,7 @@ public final class PoliticalCardsAtoP {
                         .effect((game, trigger, ctx) -> {
                             View card = trigger.source(game).orElse(null);
                             if (card == null
-                                    || !card.isInPlay()
-                                    || card.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, card)
+                                    || !card.isActiveInPlay()
                                     || card.attachedToId().isEmpty()
                                     || game.view().currentCombat().isEmpty()
                                     || !card.attachedToId().get().equals(ctx.subjectId())) {
@@ -1525,7 +1523,7 @@ public final class PoliticalCardsAtoP {
                                                 .map(View::id).toList())
                                         .build())
                                 .resolvePassed((game, ref) -> {
-                                    for (UUID pid : PoliticalCardHelpers.parseUuidCsv_Wave22(ref.optionalString(Attributes.TARGET_PLAYERS).orElse(""))) {
+                                    for (UUID pid : PoliticalCardHelpers.parseUuidCsv(ref.optionalString(Attributes.TARGET_PLAYERS).orElse(""))) {
                                         PlayerView p = game.view().player(pid);
                                         if (p != null && !p.isOusted()) {
                                             p.set(TARGET_COUNTER_ATTR, true);
@@ -1551,9 +1549,7 @@ public final class PoliticalCardsAtoP {
                                 isActivePlayer(),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn(id + ":unlock_damage")
                                 && subject instanceof PlayerView active
                                 && !active.isOusted()
@@ -1582,9 +1578,7 @@ public final class PoliticalCardsAtoP {
                         .use()
                         .allowOutOfTurn()
                         .assignable(isPlayer())
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                        .usable((game, provider, subject) -> provider != null && provider.isActiveInPlay()
                                 && game.view().currentGameAction().isEmpty()
                                 && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
                                 && game.view().currentWindow() != GameWindow.PAY_COST
@@ -1648,18 +1642,14 @@ public final class PoliticalCardsAtoP {
                                 .requiredClans(Clan.BRUJAH_ANTITRIBU))
                         .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(isReadyAndUnlocked())
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider))
+                        .usable((game, provider, subject) -> provider != null && provider.isActiveInPlay())
                         .argument(readyMinionTargetArg()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":cancel_blood_hunt")
                         .name("Dogs of War: Burn to Cancel Blood Hunt on Brujah antitribu")
                         .use()
                         .allowOutOfTurn()
                         .assignable(isPlayer())
-                        .usable((game, provider, subject) -> provider != null && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                        .usable((game, provider, subject) -> provider != null && provider.isActiveInPlay()
                                 && game.view().currentGameAction().isEmpty()
                                 && Objects.equals(provider.controllerId(), subject.id())
                                 && game.view().currentReferendum()
@@ -1719,7 +1709,7 @@ public final class PoliticalCardsAtoP {
                                 .onStart((game, ref) -> penalizeTitledVotes(game, ref))
                                 .term(PoliticalCardHelpers.anyActivePlayersArg())
                                 .resolvePassed((game, ref) -> {
-                                    for (UUID pid : PoliticalCardHelpers.parseUuidCsv_Wave22(ref.optionalString(Attributes.TARGET_PLAYERS).orElse(""))) {
+                                    for (UUID pid : PoliticalCardHelpers.parseUuidCsv(ref.optionalString(Attributes.TARGET_PLAYERS).orElse(""))) {
                                         PlayerView p = game.view().player(pid);
                                         if (p == null || p.isOusted()) {
                                             continue;
@@ -1854,9 +1844,7 @@ public final class PoliticalCardsAtoP {
                                         && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
                                         && game.view().currentWindow() != GameWindow.PAY_COST))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject instanceof PlayerView p
                                 && p.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> {
@@ -2015,9 +2003,7 @@ public final class PoliticalCardsAtoP {
                                 isActivePlayer(),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn(unlockActionId)
                                 && subject instanceof PlayerView active
                                 && !active.isOusted())
@@ -2028,9 +2014,7 @@ public final class PoliticalCardsAtoP {
                                         new ArgumentPromptSpec.OptionItem("SKIP", "Skip entire turn")))
                                 .build())
                         .evaluate((game, av) -> av.provider()
-                                .filter(card -> card.isInPlay()
-                                        && !card.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, card)
+                                .filter(card -> card.isActiveInPlay()
                                         && !card.isUsedThisTurn(unlockActionId))
                                 .ifPresent(card -> {
                                     card.markUsedThisTurn(unlockActionId);
@@ -2154,9 +2138,7 @@ public final class PoliticalCardsAtoP {
                         .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && game.view().currentGameAction().isEmpty()
                                 && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
                                 && game.view().currentWindow() != GameWindow.PAY_COST
@@ -2286,9 +2268,9 @@ public final class PoliticalCardsAtoP {
         }
         return game.views()
                 .filter(v -> controllerId.equals(v.controllerId())
-                        && BLOOD_HUNT_ACTION_CARD_ID.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
-                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP))
+                        && v.hasCardId(BLOOD_HUNT_ACTION_CARD_ID)
+                        && (v.isInRegion(Region.HAND)
+                        || v.isInRegion(Region.ASH_HEAP)))
                 .map(View::id)
                 .toList();
     }
@@ -2363,7 +2345,7 @@ public final class PoliticalCardsAtoP {
                                 .resolveAction((game, action) -> action.targetMinion().ifPresent(target ->
                                         action.targetCard()
                                                 .filter(c -> BLOOD_HUNT_ACTION_CARD_ID.equals(
-                                                        c.optionalString(Attributes.CARD_ID).orElse(null)))
+                                                        c.optionalCardId().orElse(null)))
                                                 .ifPresent(bhCard -> {
                                                     bhCard.moveTo(Region.IN_PLAY);
                                                     target.attachView(bhCard);
@@ -2374,10 +2356,9 @@ public final class PoliticalCardsAtoP {
                                 .filter(game::hasView)
                                 .map(game::getView)
                                 .filter(c -> BLOOD_HUNT_ACTION_CARD_ID.equals(
-                                        c.optionalString(Attributes.CARD_ID).orElse(null)))
+                                        c.optionalCardId().orElse(null)))
                                 .ifPresent(bhCard -> {
-                                    boolean fromHand = bhCard.optionalEnum(Attributes.REGION, Region.class, null)
-                                            == Region.HAND;
+                                    boolean fromHand = bhCard.isInRegion(Region.HAND);
                                     UUID ownerId = bhCard.controllerId();
                                     bhCard.moveTo(Region.AS_IS_PLAYED);
                                     av.set(Attributes.SOURCE_CARD, bhCard.id());
@@ -2449,7 +2430,7 @@ public final class PoliticalCardsAtoP {
                             av.optionalId(Attributes.TARGET_CARD)
                                     .filter(game::hasView)
                                     .map(cid -> game.getView(cid, CardView.class))
-                                    .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                    .filter(c -> c.isInRegion(Region.HAND)
                                             && chosen.id().equals(c.ownerId()))
                                     .ifPresent(chosen::discardCard);
                             chosen.reconcile();
@@ -2671,7 +2652,7 @@ public final class PoliticalCardsAtoP {
                     }
                     boolean hasKuta = ctx.payingMinion().attachedViews().stream()
                             .anyMatch(att -> att.isInPlay() && !att.isAnyContested()
-                                    && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                                    && id.equals(att.optionalCardId().orElse(null)));
                     if (!hasKuta) {
                         return CostModifier.CostDelta.ZERO;
                     }
@@ -2911,7 +2892,7 @@ public final class PoliticalCardsAtoP {
                     av.optionalId(Attributes.TARGET_MINION)
                             .filter(game::hasView)
                             .map(game::getView)
-                            .filter(u -> u.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
+                            .filter(u -> u.isInRegion(Region.UNCONTROLLED)
                                     && av.controllerId().equals(u.controllerId())
                                     && isVampire().test(game, u))
                             .ifPresent(u -> {
@@ -3020,7 +3001,7 @@ public final class PoliticalCardsAtoP {
                         .assignable(allOf(isVampire(), isTitled()))
                         .usable(allOf(isReadyAndUnlocked(),
                                 (game, s) -> game.views().noneMatch(v -> v.isInPlay()
-                                        && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))))
+                                        && id.equals(v.optionalCardId().orElse(null)))))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_counter")
                         .name("National Guard Support: Add 1 Counter")
@@ -3034,9 +3015,7 @@ public final class PoliticalCardsAtoP {
                                 isActivePlayer(),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn(id + ":unlock_counter")
                                 && subject != null
                                 && subject.id().equals(provider.controllerId()))
@@ -3053,7 +3032,7 @@ public final class PoliticalCardsAtoP {
     private static BiPredicate<Game, View> notHasAttachedCard(String cardId) {
         return (game, v) -> v != null && v.attachedViews().stream()
                 .noneMatch(att -> att.isInPlay()
-                        && cardId.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                        && cardId.equals(att.optionalCardId().orElse(null)));
     }
 
     /**
@@ -3361,12 +3340,12 @@ public final class PoliticalCardsAtoP {
                                 .resolvePassed((game, ref) -> ref.optionalId(Attributes.TARGET_CARD)
                                         .filter(game::hasView).map(game::getView)
                                         .ifPresent(contested -> {
-                                            String cardId = contested.optionalString(Attributes.CARD_ID).orElse(null);
+                                            String cardId = contested.optionalCardId().orElse(null);
                                             StandardGameActions.burnPermanentToAshHeap(game, contested);
                                             if (cardId != null) {
                                                 List<View> others = game.views()
                                                         .filter(v -> v.isInPlay()
-                                                                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                                                && cardId.equals(v.optionalCardId().orElse(null)))
                                                         .toList();
                                                 if (others.size() == 1) {
                                                     others.get(0).set(Attributes.CONTESTED, false);

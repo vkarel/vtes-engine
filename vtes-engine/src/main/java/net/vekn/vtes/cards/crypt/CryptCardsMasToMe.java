@@ -492,19 +492,15 @@ public final class CryptCardsMasToMe {
     private static final String MATTEUS_INTERCEPT_BONUS = "matteusInterceptBonus";
 
     private static ActionModifier cannotBlockCityTitleVampires() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                if (!source.id().equals(candidateBlocker.id()) || actor == null
-                        || !CardRequirements.isVampire().test(game, actor)
-                        || actor.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
-                    return false;
-                }
-                Title title = actor.enumValue(Attributes.TITLE, Title.class, null).value();
-                return title == Title.PRINCE || title == Title.ARCHBISHOP || title == Title.BARON;
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            if (!source.id().equals(candidateBlocker.id()) || actor == null
+                    || !CardRequirements.isVampire().test(game, actor)
+                    || actor.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
+                return false;
             }
-        };
+            Title title = actor.enumValue(Attributes.TITLE, Title.class, null).value();
+            return title == Title.PRINCE || title == Title.ARCHBISHOP || title == Title.BARON;
+                });
     }
 
     private static List<UUID> findYoungerUncontrolledVampires(Game game, View ref) {
@@ -512,7 +508,7 @@ public final class CryptCardsMasToMe {
         int cap = ref.integerValue(Attributes.CAPACITY, 0).value();
         return game.views()
                 .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
                         || ctrlId.equals(v.optionalId(Attributes.OWNER).orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
                 .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() < cap)
@@ -524,8 +520,8 @@ public final class CryptCardsMasToMe {
         return v != null
                 && v.isInPlay()
                 && !v.isContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && v.isInReadyRegion()
+                && ctrlId.equals(v.optionalControllerId().orElse(null))
                 && isVampire().test(game, v)
                 && hasSect(Sect.ANARCH).test(game, v);
     }
@@ -661,7 +657,7 @@ public final class CryptCardsMasToMe {
                 .name("Maskini: Track Failed Block Attempt")
                 .onBlockFailed()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(maskini -> {
                             View blocker = CryptCardHelpers.resolveBlocker(game, context);
@@ -676,7 +672,7 @@ public final class CryptCardsMasToMe {
                 .name("Maskini: Burn 1 Blood After Unsuccessful Action or Failed Block")
                 .onActionResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(maskini -> {
                             ActionView action = CryptCardHelpers.resolveAction(game, context);
@@ -708,7 +704,7 @@ public final class CryptCardsMasToMe {
                                             StandardGameActions.ROUND_OPTIONAL_MANEUVER,
                                             massassi.id(),
                                             massassi.id(),
-                                            massassi.optionalString(Attributes.CARD_ID).orElse(null)));
+                                            massassi.optionalCardId().orElse(null)));
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                         .entityTypes(EntityType.MINION, EntityType.CARD)
@@ -716,7 +712,7 @@ public final class CryptCardsMasToMe {
                         .candidates(av -> av.subject().map(actor -> {
                             UUID actorCtrl = actor.controllerId();
                             return av.game().views()
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> v.isInReadyRegion())
                                     .filter(v -> !v.isAnyContested())
                                     .filter(v -> isVampire().test(av.game(), v))
                                     .filter(v -> !actorCtrl.equals(v.controllerId()))
@@ -818,14 +814,11 @@ public final class CryptCardsMasToMe {
     }
 
     private static ActionModifier matteusActionInterceptBonus() {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                return source.id().equals(blocker.id())
-                        ? action.optionalInteger(MATTEUS_INTERCEPT_BONUS, 0)
-                        : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return source.id().equals(blocker.id())
+                    ? action.optionalInteger(MATTEUS_INTERCEPT_BONUS, 0)
+                    : 0;
+                });
     }
 
     /**
@@ -839,7 +832,7 @@ public final class CryptCardsMasToMe {
             if (ctx == null || ctx.card() == null || ctx.payingMinion() == null
                     || ctx.payingMinion().isAnyContested()
                     || ctx.actionType() != GameActionType.ACTION
-                    || !"200960".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                    || !"200960".equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                 return CostModifier.CostDelta.ZERO;
             }
             if (!"Action".equalsIgnoreCase(ctx.card().get(Card.TYPE))) {
@@ -942,7 +935,7 @@ public final class CryptCardsMasToMe {
                     return CostDelta.ZERO;
                 }
                 if (source != null) {
-                    if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    if (!source.isInReadyRegion()
                             || source.isAnyContested()
                             || !ctx.payingPlayer().id().equals(source.controllerId())) {
                         return CostDelta.ZERO;
@@ -973,7 +966,7 @@ public final class CryptCardsMasToMe {
         UUID preyId = prey.id();
         int cap = matthew.integerValue(Attributes.CAPACITY, 0).value();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> preyId.equals(v.controllerId()))
@@ -1026,7 +1019,7 @@ public final class CryptCardsMasToMe {
                 .name("Maureen: Arm +1 Pool After Successful Baali or [dai] Action")
                 .onActionResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(maureen -> {
                             ActionView action = CryptCardHelpers.resolveAction(game, context);
@@ -1143,7 +1136,7 @@ public final class CryptCardsMasToMe {
 
     private static List<UUID> findMelindaAdvTargets(Game game) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
                 .filter(v -> isVampire().test(game, v))
@@ -1319,21 +1312,21 @@ public final class CryptCardsMasToMe {
                     return CostDelta.ZERO;
                 }
                 if (source != null) {
-                    if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    if (!source.isInReadyRegion()
                             || source.isAnyContested()
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else if (ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
                         || ctx.payingMinion().isAnyContested()
-                        || !"200976".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        || !"200976".equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 boolean helenaReady = ctx.game().views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        v.isInReadyRegion()
                                 && !v.isAnyContested()
-                                && ("200586".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                                || "200587".equals(v.optionalString(Attributes.CARD_ID).orElse(null))));
+                                && (v.hasCardId("200586")
+                                || v.hasCardId("200587")));
                 return helenaReady ? CostDelta.blood(-1) : CostDelta.ZERO;
             }
         };

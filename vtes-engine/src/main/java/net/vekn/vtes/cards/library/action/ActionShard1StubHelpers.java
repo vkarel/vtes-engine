@@ -1083,9 +1083,7 @@ public final class ActionShard1StubHelpers {
                                 isActivePlayer(),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject instanceof PlayerView ctrl
                                 && provider.attachedTo()
                                 .map(host -> ctrl.id().equals(host.controllerId()))
@@ -1460,10 +1458,8 @@ public final class ActionShard1StubHelpers {
                         .map(c -> ActionCardHelpers.parseInt(c.get(Card.CAPACITY), 0))
                         .orElse(0));
         long barrennessCount = vampire.attachedViews().stream()
-                .filter(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && "100134".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(att -> att.isActiveInPlay()
+                        && att.hasCardId("100134"))
                 .count();
         if (barrennessCount == 0) {
             return CardRequirements.effectiveCapacityForCardController(game, vampire, actingControllerId);
@@ -1475,10 +1471,8 @@ public final class ActionShard1StubHelpers {
                 && !Objects.equals(actingControllerId, vampire.controllerId())
                 && hasSect(Sect.LAIBON).test(game, vampire)) {
             int oruns = (int) vampire.attachedViews().stream()
-                    .filter(att -> att.isInPlay()
-                            && !att.isAnyContested()
-                            && !CombatModifier.isPermanentSuppressed(game, att)
-                            && "101331".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(att -> att.isActiveInPlay()
+                            && att.hasCardId("101331"))
                     .count();
             orunBonus = 2 * oruns;
         }
@@ -1552,14 +1546,10 @@ public final class ActionShard1StubHelpers {
                 .bloodCost(2)
                 .attributeEffect(booleanTrueEffect(Attributes.CANNOT_ACT, "Bauble (cannot act)"))
                 .attributeEffect(booleanTrueEffect(Attributes.CANNOT_BLOCK, "Bauble (cannot block)"))
-                .referendumModifier(new ReferendumModifier() {
-                    @Override
-                    public boolean isMinionForbiddenFromVoting(
-                            Game game, ReferendumView referendum, View source, View minion) {
-                        return source != null && minion != null
-                                && source.attachedToId().map(minion.id()::equals).orElse(false);
-                    }
-                })
+                .referendumModifier(ReferendumModifier.forbidVoting((game, referendum, source, minion) -> {
+                    return source != null && minion != null
+                            && source.attachedToId().map(minion.id()::equals).orElse(false);
+                                }))
                 .providedGameAction(searchPrompt)
                 .gameAction(baublePlayAction(Attributes.EFFECT_LEVEL_INFERIOR, vampireWith("vic"), searchPromptId))
                 .gameAction(baublePlayAction(Attributes.EFFECT_LEVEL_SUPERIOR, vampireWithSuperior("vic"), searchPromptId))
@@ -1960,7 +1950,7 @@ public final class ActionShard1StubHelpers {
                                     if (parentAction.optionalBoolean("bigGameRedListUnlock", false)) {
                                         View actor = parentAction.actingMinion();
                                         if (actor != null
-                                                && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                                                && actor.isInReadyRegion()) {
                                             actor.set(Attributes.LOCKED, false);
                                         }
                                     }
@@ -1992,23 +1982,20 @@ public final class ActionShard1StubHelpers {
                 .type(CardTypes.ACTION)
                 .unique()
                 .poolCost(1)
-                .referendumModifier(new ReferendumModifier() {
-                    @Override
-                    public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                        if (source == null || minion == null
-                                || !source.attachedToId().map(minion.id()::equals).orElse(false)
-                                || !readyBhVampire.test(game, minion)) {
-                            return 0;
-                        }
-                        UUID cardCtrlId = source.controllerId();
-                        return (int) game.views()
-                                .filter(v -> v.isInPlay()
-                                        && !v.isAnyContested()
-                                        && Objects.equals(cardCtrlId, v.controllerId())
-                                        && readyBhVampire.test(game, v))
-                                .count();
+                .referendumModifier(ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+                    if (source == null || minion == null
+                            || !source.attachedToId().map(minion.id()::equals).orElse(false)
+                            || !readyBhVampire.test(game, minion)) {
+                        return 0;
                     }
-                })
+                    UUID cardCtrlId = source.controllerId();
+                    return (int) game.views()
+                            .filter(v -> v.isInPlay()
+                                    && !v.isAnyContested()
+                                    && Objects.equals(cardCtrlId, v.controllerId())
+                                    && readyBhVampire.test(game, v))
+                            .count();
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -2249,40 +2236,27 @@ public final class ActionShard1StubHelpers {
                 .type(CardTypes.ACTION)
                 .clan("Salubri antitribu")
                 .bloodCost(1)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int blockerInterceptDelta(
-                            Game game, ActionView action, View source, View actor, View blocker) {
-                        if (source == null || blocker == null) {
-                            return 0;
-                        }
-                        return csvContainsId(
-                                source.optionalString(Attributes.BLESSING_OF_THE_NAME_MINIONS).orElse(null),
-                                blocker.id())
-                                ? 1
-                                : 0;
+                .actionModifier(ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+                    if (source == null || blocker == null) {
+                        return 0;
                     }
-                })
-                .combatModifier(new CombatModifier() {
-                    @Override
-                    public int weaponStrikeDamageDelta(
-                            Game game,
-                            CombatView combat,
-                            View source,
-                            View striker,
-                            View weaponView,
-                            WeaponDefinition weapon) {
-                        if (source == null || striker == null || weapon == null
-                                || weapon.weaponType() != WeaponDefinition.WeaponType.MELEE) {
-                            return 0;
-                        }
-                        return csvContainsId(
-                                source.optionalString(Attributes.BLESSING_OF_THE_NAME_MINIONS).orElse(null),
-                                striker.id())
-                                ? 1
-                                : 0;
+                    return csvContainsId(
+                            source.optionalString(Attributes.BLESSING_OF_THE_NAME_MINIONS).orElse(null),
+                            blocker.id())
+                            ? 1
+                            : 0;
+                                }))
+                .combatModifier(CombatModifier.weaponDamage((game, combat, source, striker, weaponView, weapon) -> {
+                    if (source == null || striker == null || weapon == null
+                            || weapon.weaponType() != WeaponDefinition.WeaponType.MELEE) {
+                        return 0;
                     }
-                })
+                    return csvContainsId(
+                            source.optionalString(Attributes.BLESSING_OF_THE_NAME_MINIONS).orElse(null),
+                            striker.id())
+                            ? 1
+                            : 0;
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .usableByLockedMinion()
                         .action(ActionDefinition.builder()
@@ -2348,9 +2322,7 @@ public final class ActionShard1StubHelpers {
                                 isActivePlayer(),
                                 (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject instanceof PlayerView ctrl
                                 && ctrl.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> av.provider()
@@ -2617,7 +2589,7 @@ public final class ActionShard1StubHelpers {
      * @return configured {@link CardBuilder}
      */
     public static CardBuilder bloodTempering(String id) {
-        BiPredicate<Game, View> eligibleEquip = (game, v) -> ActionCardHelpers.isEquipment_ActionWave14(v)
+        BiPredicate<Game, View> eligibleEquip = (game, v) -> ActionCardHelpers.isNonLocationEquipment(v)
                 && notHasAttachedCard(id).test(game, v);
 
         return CardBuilder.create(id)
@@ -2625,22 +2597,13 @@ public final class ActionShard1StubHelpers {
                 .type(CardTypes.ACTION)
                 .disciplines("for qui")
                 .bloodCost(1)
-                .combatModifier(new CombatModifier() {
-                    @Override
-                    public int weaponStrikeDamageDelta(
-                            Game game,
-                            CombatView combat,
-                            View source,
-                            View striker,
-                            View weaponView,
-                            WeaponDefinition weapon) {
-                        if (source == null || weaponView == null || weapon == null
-                                || weapon.weaponType() != WeaponDefinition.WeaponType.MELEE) {
-                            return 0;
-                        }
-                        return source.attachedToId().map(weaponView.id()::equals).orElse(false) ? 1 : 0;
+                .combatModifier(CombatModifier.weaponDamage((game, combat, source, striker, weaponView, weapon) -> {
+                    if (source == null || weaponView == null || weapon == null
+                            || weapon.weaponType() != WeaponDefinition.WeaponType.MELEE) {
+                        return 0;
                     }
-                })
+                    return source.attachedToId().map(weaponView.id()::equals).orElse(false) ? 1 : 0;
+                                }))
                 .gameAction(bloodTemperingAction(eligibleEquip, vampireWithAll("for", "qui"), false))
                 .gameAction(bloodTemperingAction(eligibleEquip, vampireWithAllSuperior("for", "qui"), true));
     }
@@ -2699,17 +2662,14 @@ public final class ActionShard1StubHelpers {
                 .name("Bloodbath")
                 .type(CardTypes.ACTION)
                 .bloodCost(1)
-                .referendumModifier(new ReferendumModifier() {
-                    @Override
-                    public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                        if (source == null || minion == null
-                                || !source.attachedToId().map(minion.id()::equals).orElse(false)
-                                || !isReady().test(game, minion)) {
-                            return 0;
-                        }
-                        return isTitled().test(game, minion) ? 0 : 1;
+                .referendumModifier(ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+                    if (source == null || minion == null
+                            || !source.attachedToId().map(minion.id()::equals).orElse(false)
+                            || !isReady().test(game, minion)) {
+                        return 0;
                     }
-                })
+                    return isTitled().test(game, minion) ? 0 : 1;
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -2796,9 +2756,7 @@ public final class ActionShard1StubHelpers {
                         .assignable(isMinion())
                         .usable(isReadyAndUnlocked())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && csvContainsId(
                                 provider.optionalString(Attributes.BLOODLUST_MINIONS).orElse(null),
@@ -3015,7 +2973,7 @@ public final class ActionShard1StubHelpers {
         return game.views()
                 .filter(v -> Objects.equals(ctrlId, v.controllerId())
                         && isReady().test(game, v)
-                        && "100256".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.hasCardId("100256")
                         && v.optionalBoolean(Attributes.BECAME_VAMPIRE, false))
                 .count();
     }

@@ -1,22 +1,19 @@
 package net.vekn.vtes.backend;
 
 import io.opentelemetry.api.OpenTelemetry;
-import io.opentelemetry.context.Context;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import net.vekn.vtes.protocol.*;
+import net.vekn.vtes.service.ClusterHttpSupport;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.slf4j.MDC;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
@@ -29,9 +26,9 @@ import java.util.UUID;
 @ApplicationScoped
 public class HttpBackendClusterClient implements BackendClusterClient {
 
+    private final ClusterHttpSupport http;
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
-    private final OpenTelemetry openTelemetry;
     private final String registryBaseUrl;
 
     /**
@@ -64,9 +61,9 @@ public class HttpBackendClusterClient implements BackendClusterClient {
             ObjectMapper objectMapper,
             OpenTelemetry openTelemetry,
             String registryBaseUrl) {
-        this.httpClient = Objects.requireNonNull(httpClient, "httpClient is null");
-        this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper is null");
-        this.openTelemetry = Objects.requireNonNull(openTelemetry, "openTelemetry is null");
+        this.http = new ClusterHttpSupport(httpClient, objectMapper, openTelemetry);
+        this.httpClient = this.http.httpClient();
+        this.objectMapper = this.http.objectMapper();
         this.registryBaseUrl = trimTrailingSlash(Objects.requireNonNull(registryBaseUrl, "registryBaseUrl is null"));
     }
 
@@ -180,64 +177,30 @@ public class HttpBackendClusterClient implements BackendClusterClient {
     }
 
     private HttpResponse<String> sendJson(String method, String url, Object body, boolean require2xx) {
-        try {
-            String json = objectMapper.writeValueAsString(body);
-            HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
-                    .timeout(Duration.ofSeconds(3))
-                    .header("Content-Type", "application/json")
-                    .header("Accept", "application/json")
-                    .method(method, HttpRequest.BodyPublishers.ofString(json)));
-            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
-            if (require2xx) {
-                ensure2xx(response, method + " " + url);
-            }
-            return response;
-        } catch (IOException | InterruptedException | JacksonException e) {
-            restoreInterrupt(e);
-            throw new IllegalStateException("HTTP request failed for " + method + " " + url, e);
-        }
+        return http.sendJson(method, url, body, require2xx);
     }
 
     private HttpRequest buildRequest(HttpRequest.Builder builder) {
-        injectTraceHeaders(builder);
-        return builder.build();
-    }
-
-    private void injectTraceHeaders(HttpRequest.Builder builder) {
-        openTelemetry.getPropagators().getTextMapPropagator()
-                .inject(Context.current(), builder, HttpRequest.Builder::header);
-        String correlationId = MDC.get(TraceHeaders.MDC_CORRELATION_ID);
-        if (correlationId != null && !correlationId.isBlank()) {
-            builder.header(TraceHeaders.X_CORRELATION_ID, correlationId);
-        }
+        return http.buildRequest(builder);
     }
 
     private <T> T readJson(String body, Class<T> type) {
-        try {
-            return objectMapper.readValue(body, type);
-        } catch (JacksonException e) {
-            throw new IllegalStateException("Failed to deserialize " + type.getSimpleName(), e);
-        }
+        return http.readJson(body, type);
     }
 
     private static void ensure2xx(HttpResponse<String> response, String operation) {
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            throw new IllegalStateException(
-                    operation + " failed with HTTP " + response.statusCode() + ": " + response.body());
-        }
+        ClusterHttpSupport.ensure2xx(response, operation);
     }
 
     private static void restoreInterrupt(Exception e) {
-        if (e instanceof InterruptedException) {
-            Thread.currentThread().interrupt();
-        }
+        ClusterHttpSupport.restoreInterrupt(e);
     }
 
     private static String trimTrailingSlash(String url) {
-        return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
+        return ClusterHttpSupport.trimTrailingSlash(url);
     }
 
     private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+        return ClusterHttpSupport.encode(value);
     }
 }

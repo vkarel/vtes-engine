@@ -987,12 +987,12 @@ public final class CryptCardsMaToMar {
     private static final String MARLENA_RECRUIT_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("marlenaRecruitUsed");
 
     private static void armMariePierreIfSamediPair(Game game, View mp, View samediCand, View opposing) {
-        UUID ctrlId = mp.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID ctrlId = mp.optionalControllerId().orElse(null);
         if (ctrlId != null
                 && !mp.id().equals(samediCand.id())
-                && ctrlId.equals(samediCand.optionalId(Attributes.CONTROLLER).orElse(null))
-                && !ctrlId.equals(opposing.optionalId(Attributes.CONTROLLER).orElse(null))
-                && opposing.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && ctrlId.equals(samediCand.optionalControllerId().orElse(null))
+                && !ctrlId.equals(opposing.optionalControllerId().orElse(null))
+                && opposing.isInReadyRegion()
                 && !opposing.isAnyContested()
                 && CardRequirements.hasClan(Clan.SAMEDI).test(game, samediCand)) {
             mp.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, opposing.id());
@@ -1000,15 +1000,11 @@ public final class CryptCardsMaToMar {
     }
 
     private static ActionModifier cannotBeBlockedBySeducedVampires() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return actor != null && source.id().equals(actor.id())
-                        && CardRequirements.isVampire().test(game, candidateBlocker)
-                        && candidateBlocker.optionalInteger(MAKARIOS_SEDUCTION_COUNTERS, 0) > 0;
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return actor != null && source.id().equals(actor.id())
+                    && CardRequirements.isVampire().test(game, candidateBlocker)
+                    && candidateBlocker.optionalInteger(MAKARIOS_SEDUCTION_COUNTERS, 0) > 0;
+                });
     }
 
     private static List<UUID> findPreyVentrueOrBrujah(Game game, View makarios) {
@@ -1019,9 +1015,9 @@ public final class CryptCardsMaToMar {
         }
         UUID preyId = prey.id();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
-                .filter(v -> preyId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> preyId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isVampire().test(game, v))
                 .filter(v -> hasClan(Clan.VENTRUE).test(game, v) || hasClan(Clan.BRUJAH).test(game, v))
                 .map(View::id)
@@ -1030,7 +1026,7 @@ public final class CryptCardsMaToMar {
 
     private static List<UUID> findReadyNonSabbatVampires(Game game) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
                 .filter(v -> isVampire().test(game, v))
                 .filter(v -> !CardRequirements.hasSect(Sect.SABBAT).test(game, v))
@@ -1039,19 +1035,16 @@ public final class CryptCardsMaToMar {
     }
 
     private static ActionModifier macAlisterOtherTremereAura() {
-        return new ActionModifier() {
-            @Override
-            public int blockerInterceptDelta(Game game, ActionView action, View source, View actor, View blocker) {
-                return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && !source.isAnyContested()
-                        && action.isDirected()
-                        && !source.id().equals(blocker.id())
-                        && CardRequirements.hasClan(Clan.TREMERE).test(game, blocker)
-                        && action.targetMinion().filter(t -> t.id().equals(source.id())).isPresent()
-                        ? 1
-                        : 0;
-            }
-        };
+        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+            return source.isInReadyRegion()
+                    && !source.isAnyContested()
+                    && action.isDirected()
+                    && !source.id().equals(blocker.id())
+                    && CardRequirements.hasClan(Clan.TREMERE).test(game, blocker)
+                    && action.targetMinion().filter(t -> t.id().equals(source.id())).isPresent()
+                    ? 1
+                    : 0;
+                });
     }
 
     /**
@@ -1079,7 +1072,7 @@ public final class CryptCardsMaToMar {
                     }
                     UUID ctrlId = ctx.previousControllerId().orElse(null);
                     if (ctrlId == null && game.hasView(leavingId)) {
-                        ctrlId = game.getView(leavingId).optionalId(Attributes.CONTROLLER).orElse(null);
+                        ctrlId = game.getView(leavingId).optionalControllerId().orElse(null);
                     }
                     if (ctrlId != null) {
                         PlayerView ctrl = game.view().player(ctrlId);
@@ -1116,13 +1109,13 @@ public final class CryptCardsMaToMar {
                 }
                 if (source != null) {
                     if (source.isAnyContested()
-                            || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !source.isInReadyRegion()
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else if (ctx.payingMinion().isAnyContested()
                         || ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                        || !"200898".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        || !"200898".equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 Card c = ctx.card();
@@ -1137,7 +1130,7 @@ public final class CryptCardsMaToMar {
                 if (ctx.game() != null && ctx.game().view().currentGameAction().isPresent()) {
                     var activeGa = ctx.game().view().currentGameAction().get();
                     String activeCardId = activeGa.definition().cardId()
-                            .or(() -> activeGa.provider().flatMap(p -> p.optionalString(Attributes.CARD_ID)))
+                            .or(() -> activeGa.provider().flatMap(p -> p.optionalCardId()))
                             .orElse(null);
                     if (c.id().equals(activeCardId)) {
                         var def = activeGa.definition();
@@ -1334,7 +1327,7 @@ public final class CryptCardsMaToMar {
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.READY)
                                 .candidates(av -> av.game().views()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                        .filter(v -> v.isInReadyRegion())
                                         .filter(v -> !v.isContested())
                                         .filter(v -> isMinion().test(av.game(), v))
                                         .map(View::id)
@@ -1344,7 +1337,7 @@ public final class CryptCardsMaToMar {
                         .resolvePassed((game, ref) -> ref.optionalId(Attributes.TARGET_MINION)
                                 .filter(game::hasView)
                                 .map(game::getView)
-                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                .filter(v -> v.isInReadyRegion()
                                         && !v.isContested())
                                 .ifPresent(target -> CryptCardHelpers.applyOneDamageToMinion(game, target))))
                 .assignable(isVampire())
@@ -1417,7 +1410,7 @@ public final class CryptCardsMaToMar {
             public int normalStrikeEnvironmentalDamage(
                     Game game, CombatView combat, View source, View victim) {
                 if (source == null || victim == null || combat == null
-                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        || !source.isInReadyRegion()
                         || source.isAnyContested()
                         || combat.range() != CombatRange.CLOSE
                         || !combat.isCombatant(source.id())) {
@@ -1429,35 +1422,28 @@ public final class CryptCardsMaToMar {
     }
 
     private static ActionModifier margaretFrancisBleedBonus() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!source.id().equals(actingMinion.id())
-                        || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                        || source.isAnyContested()) {
-                    return 0;
-                }
-                boolean francisReady = game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isAnyContested()
-                                && "200475".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
-                return francisReady ? 1 : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!source.id().equals(actingMinion.id())
+                    || !source.isInReadyRegion()
+                    || source.isAnyContested()) {
+                return 0;
             }
-        };
+            boolean francisReady = game.views().anyMatch(v ->
+                    v.isInReadyRegion()
+                            && !v.isAnyContested()
+                            && v.hasCardId("200475"));
+            return francisReady ? 1 : 0;
+                });
     }
 
     private static ReferendumModifier maldavisAdvPrimogenCallerBonus() {
-        return new ReferendumModifier() {
-            @Override
-            public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
-                return referendum.callingMinionId().filter(source.id()::equals).isPresent()
-                        && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                        && minion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN
-                        ? 1
-                        : 0;
-            }
-        };
+        return ReferendumModifier.voteBonus((game, referendum, source, minion) -> {
+            return referendum.callingMinionId().filter(source.id()::equals).isPresent()
+                    && !minion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                    && minion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN
+                    ? 1
+                    : 0;
+                });
     }
 
     /**
@@ -1482,9 +1468,9 @@ public final class CryptCardsMaToMar {
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.game().views()
-                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                .filter(v -> v.isInReadyRegion())
                                 .filter(v -> !v.isAnyContested())
-                                .filter(v -> "200903".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                .filter(v -> v.hasCardId("200903")
                                         || "200903".equals(v.optionalString(Attributes.MERGED_CARD_ID).orElse(null)))
                                 .map(View::id)
                                 .toList())
@@ -1498,29 +1484,25 @@ public final class CryptCardsMaToMar {
                         existsViewMatching(allOf(
                                 isReady(),
                                 notAnyContested(),
-                                (game, v) -> "200903".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                (game, v) -> v.hasCardId("200903")
                                         || "200903".equals(v.optionalString(Attributes.MERGED_CARD_ID).orElse(null))))));
     }
 
     private static ActionModifier maldavisTargetPrimogenPenalty() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!source.id().equals(actingMinion.id())) {
-                    return 0;
-                }
-                UUID targetPid = targetPlayer.id();
-                boolean hasPrimogen = game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested()
-                                && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v)
-                                && !v.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                                && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN);
-                return hasPrimogen ? -1 : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!source.id().equals(actingMinion.id())) {
+                return 0;
             }
-        };
+            UUID targetPid = targetPlayer.id();
+            boolean hasPrimogen = game.views().anyMatch(v ->
+                    v.isInReadyRegion()
+                            && !v.isContested()
+                            && targetPid.equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && !v.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                            && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN);
+            return hasPrimogen ? -1 : 0;
+                });
     }
 
     private static TriggerDefinitionBuilder marcelDeBreauGehennaEdgeTrigger() {
@@ -1528,7 +1510,7 @@ public final class CryptCardsMaToMar {
                 .name("Marcel de Breau: Arm Pool Gain on Gehenna Event With The Edge")
                 .onCardPlayed()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(marcel -> {
                             Card playedCard = CryptCardHelpers.resolvePlayedCard(game, context);
@@ -1538,7 +1520,7 @@ public final class CryptCardsMaToMar {
                             }
                             UUID edgeHolder = game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null);
                             if (edgeHolder != null
-                                    && edgeHolder.equals(marcel.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                    && edgeHolder.equals(marcel.optionalControllerId().orElse(null))) {
                                 marcel.set(MARCEL_POOL_READY, true);
                             }
                         }));
@@ -1597,15 +1579,15 @@ public final class CryptCardsMaToMar {
                     return CostDelta.ZERO;
                 }
                 if (source != null) {
-                    if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    if (!source.isInReadyRegion()
                             || source.isAnyContested()) {
                         return CostDelta.ZERO;
                     }
                 } else {
                     boolean marcellusReady = ctx.game().views().anyMatch(v ->
-                            v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            v.isInReadyRegion()
                                     && !v.isAnyContested()
-                                    && "200910".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                                    && v.hasCardId("200910"));
                     if (!marcellusReady) {
                         return CostDelta.ZERO;
                     }
@@ -1632,7 +1614,7 @@ public final class CryptCardsMaToMar {
             @Override
             public Optional<String> validateActionAnnouncement(
                     Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
-                if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                if (!source.isInReadyRegion()
                         || source.isAnyContested()
                         || action.actionKind() != ActionKind.POLITICAL
                         || action.sourceCard().isPresent()
@@ -1651,7 +1633,7 @@ public final class CryptCardsMaToMar {
                 .name("Marcellus: Charge 1 Blood for Nosferatu Innate Political Action")
                 .onActionResolved()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(marcellus -> {
                             ActionView action = CryptCardHelpers.resolveAction(game, context);
@@ -1673,7 +1655,7 @@ public final class CryptCardsMaToMar {
                 .name("Marcos Belegrad: Methuselahs Casting Against Votes Burn 1 Pool on Tally")
                 .onReferendumPreResolve()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(marcos -> {
                             if (!context.wasTallied()) {
@@ -1746,12 +1728,12 @@ public final class CryptCardsMaToMar {
                 }
                 if (source != null) {
                     if (source.isAnyContested()
-                            || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !source.isInReadyRegion()
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else if (ctx.payingMinion().isAnyContested()
-                        || !"200913".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        || !"200913".equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 boolean isBleedActionCard = ctx.game() != null
@@ -1937,42 +1919,38 @@ public final class CryptCardsMaToMar {
     }
 
     private static ActionModifier marcusVitelSabbatBleedAura(boolean advancedMerged) {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
-                    return 0;
-                }
-                if (advancedMerged) {
-                    if (!source.optionalBoolean(Attributes.MERGED, false)
-                            || !CardRequirements.hasSect(Sect.SABBAT).test(game, source)) {
-                        return 0;
-                    }
-                } else {
-                    if (source.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                            || source.enumValue(Attributes.TITLE, Title.class, null).value() != Title.PRINCE) {
-                        return 0;
-                    }
-                }
-                UUID actorCtrl = actingMinion.controllerId();
-                if (actorCtrl == null || !actorCtrl.equals(source.optionalId(Attributes.CONTROLLER).orElse(null))) {
-                    return 0;
-                }
-                if (!CardRequirements.isVampire().test(game, actingMinion)
-                        || !CardRequirements.hasSect(Sect.SABBAT).test(game, actingMinion)) {
-                    return 0;
-                }
-                UUID targetPid = targetPlayer.id();
-                boolean targetHasCamarilla = game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested()
-                                && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v)
-                                && CardRequirements.hasSect(Sect.CAMARILLA).test(game, v));
-                return targetHasCamarilla ? 1 : 0;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!source.isInReadyRegion()) {
+                return 0;
             }
-        };
+            if (advancedMerged) {
+                if (!source.optionalBoolean(Attributes.MERGED, false)
+                        || !CardRequirements.hasSect(Sect.SABBAT).test(game, source)) {
+                    return 0;
+                }
+            } else {
+                if (source.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                        || source.enumValue(Attributes.TITLE, Title.class, null).value() != Title.PRINCE) {
+                    return 0;
+                }
+            }
+            UUID actorCtrl = actingMinion.controllerId();
+            if (actorCtrl == null || !actorCtrl.equals(source.optionalControllerId().orElse(null))) {
+                return 0;
+            }
+            if (!CardRequirements.isVampire().test(game, actingMinion)
+                    || !CardRequirements.hasSect(Sect.SABBAT).test(game, actingMinion)) {
+                return 0;
+            }
+            UUID targetPid = targetPlayer.id();
+            boolean targetHasCamarilla = game.views().anyMatch(v ->
+                    v.isInReadyRegion()
+                            && !v.isContested()
+                            && targetPid.equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasSect(Sect.CAMARILLA).test(game, v));
+            return targetHasCamarilla ? 1 : 0;
+                });
     }
 
     /**
@@ -2074,7 +2052,7 @@ public final class CryptCardsMaToMar {
         return context -> {
             if (context == null || context.card() == null || context.payingMinion() == null
                     || context.payingMinion().isContested()
-                    || !"200927".equals(context.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                    || !"200927".equals(context.payingMinion().optionalCardId().orElse(null))) {
                 return CostModifier.CostDelta.ZERO;
             }
             Card card = context.card();
@@ -2124,7 +2102,7 @@ public final class CryptCardsMaToMar {
                     mp.set(Attributes.MARIE_PIERRE_FOLLOWUP_TARGET, (UUID) null);
                     if (oppId != null && game.hasView(oppId)) {
                         View opp = game.getView(oppId);
-                        if (opp.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                        if (!opp.isInReadyRegion()
                                 || opp.isAnyContested()
                                 || mp.controllerId().equals(opp.controllerId())) {
                             return;
@@ -2151,7 +2129,7 @@ public final class CryptCardsMaToMar {
                 .onCombatEnd()
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> !v.isContested()
-                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                && v.isInReadyRegion())
                         .ifPresent(mp -> {
                             UUID actingId = context.actingMinionId().orElse(null);
                             UUID defendingId = context.defendingMinionId().orElse(null);
@@ -2235,8 +2213,7 @@ public final class CryptCardsMaToMar {
                             int blood = combatant.optionalInteger(Attributes.BLOOD, 0);
                             if (blood >= 1) {
                                 combatant.set(Attributes.BLOOD, blood - 1);
-                            } else if (combatant.optionalEnum(Attributes.REGION, Region.class, null)
-                                    == Region.READY) {
+                            } else if (combatant.isInReadyRegion()) {
                                 game.queue().push(Events.changeMinionRegion(
                                         combatant.id(), Region.TORPOR, RegionChangeCause.UNMENDED_DAMAGE));
                             }
@@ -2332,7 +2309,7 @@ public final class CryptCardsMaToMar {
                 .name("Maris Streck: Choose Top-to-Bottom Order for Peeked Top 5 Library Cards")
                 .use()
                 .mandatory((game, subject) -> subject != null
-                        && game.views().anyMatch(v -> "200935".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && game.views().anyMatch(v -> v.hasCardId("200935")
                         && subject.id().equals(v.controllerId())
                         && v.optionalBoolean(Attributes.MARIS_REARRANGE_PENDING, false)))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -2476,7 +2453,7 @@ public final class CryptCardsMaToMar {
                 .name("Marta: Arm Optional 1 Blood Gain After Diablerizing Older Vampire")
                 .onDiablerieCompleted()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(marta -> {
                             if (context.diableristId().filter(marta.id()::equals).isPresent()
@@ -2499,7 +2476,7 @@ public final class CryptCardsMaToMar {
                 .usable((game, provider, subject) -> provider.optionalBoolean(Attributes.MARTA_DIABLERIE_READY, false))
                 .evaluate((game, av) -> av.provider().ifPresent(marta -> {
                     marta.set(Attributes.MARTA_DIABLERIE_READY, (String) null);
-                    if (marta.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    if (marta.isInReadyRegion()
                             && !marta.isAnyContested()) {
                         StandardGameActions.gainBloodCapped(marta, 1);
                     }
@@ -2525,7 +2502,7 @@ public final class CryptCardsMaToMar {
                 .name("Marthe Dizier: Track Cards Played During Combat")
                 .onCardPlayed()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isAnyContested())
                         .ifPresent(marthe -> {
                             UUID playedCardEntityId = context.subjectId();
@@ -2616,23 +2593,19 @@ public final class CryptCardsMaToMar {
     }
 
     private static ActionModifier martinFranckelNoTremerePenalty() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                if (!source.id().equals(actingMinion.id())) {
-                    return 0;
-                }
-                UUID targetPid = targetPlayer.id();
-                boolean hasTremere = game.views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                && !v.isContested()
-                                && targetPid.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                && CardRequirements.isVampire().test(game, v)
-                                && CardRequirements.hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU).test(game, v));
-                return hasTremere ? 0 : -1;
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            if (!source.id().equals(actingMinion.id())) {
+                return 0;
             }
-        };
+            UUID targetPid = targetPlayer.id();
+            boolean hasTremere = game.views().anyMatch(v ->
+                    v.isInReadyRegion()
+                            && !v.isContested()
+                            && targetPid.equals(v.optionalControllerId().orElse(null))
+                            && CardRequirements.isVampire().test(game, v)
+                            && CardRequirements.hasAnyClan(Clan.TREMERE, Clan.TREMERE_ANTITRIBU).test(game, v));
+            return hasTremere ? 0 : -1;
+                });
     }
 
     /**
@@ -2661,13 +2634,13 @@ public final class CryptCardsMaToMar {
                 }
                 if (source != null) {
                     if (source.isAnyContested()
-                            || source.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !source.isInReadyRegion()
                             || !source.id().equals(ctx.payingMinion().id())) {
                         return CostDelta.ZERO;
                     }
                 } else if (ctx.payingMinion().isAnyContested()
                         || ctx.payingMinion().optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
-                        || !"200944".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                        || !"200944".equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 String type = ctx.card().get(Card.TYPE);
@@ -2702,7 +2675,7 @@ public final class CryptCardsMaToMar {
                 .action(ActionDefinition.builder(actionId)
                         .directed(true)
                         .resolveAction((game, action) -> action.targetMinion()
-                                .filter(m -> m.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                .filter(m -> m.isInReadyRegion()
                                         && !m.isAnyContested()
                                         && !action.actingPlayerId().equals(m.controllerId()))
                                 .ifPresent(mary -> {
@@ -2731,9 +2704,9 @@ public final class CryptCardsMaToMar {
                             int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
                             UUID actorCtrl = actor.controllerId();
                             return av.game().views()
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                    .filter(v -> v.isInReadyRegion())
                                     .filter(v -> !v.isAnyContested())
-                                    .filter(v -> "200947".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                    .filter(v -> v.hasCardId("200947"))
                                     .filter(v -> !actorCtrl.equals(v.controllerId()))
                                     .filter(v -> actorCap > v.integerValue(Attributes.CAPACITY, 0).value())
                                     .map(View::id)
@@ -2751,9 +2724,9 @@ public final class CryptCardsMaToMar {
                             int actorCap = actor.integerValue(Attributes.CAPACITY, 0).value();
                             UUID actorCtrl = actor.controllerId();
                             return game.views().anyMatch(v ->
-                                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    v.isInReadyRegion()
                                             && !v.isAnyContested()
-                                            && "200947".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                                            && v.hasCardId("200947")
                                             && !actorCtrl.equals(v.controllerId())
                                             && actorCap > v.integerValue(Attributes.CAPACITY, 0).value());
                         }));
@@ -2801,18 +2774,14 @@ public final class CryptCardsMaToMar {
     }
 
     private static ActionModifier maryAnneInnerCircleBleedAura() {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                return source.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        && CardRequirements.isVampire().test(game, actingMinion)
-                        && !actingMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                        && actingMinion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.INNER_CIRCLE
-                        ? -2
-                        : 0;
-            }
-        };
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            return source.isInReadyRegion()
+                    && CardRequirements.isVampire().test(game, actingMinion)
+                    && !actingMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                    && actingMinion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.INNER_CIRCLE
+                    ? -2
+                    : 0;
+                });
     }
 
 }

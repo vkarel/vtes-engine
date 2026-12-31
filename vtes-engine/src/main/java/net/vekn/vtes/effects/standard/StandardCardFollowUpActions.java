@@ -130,7 +130,7 @@ public final class StandardCardFollowUpActions {
                         .candidates(av -> {
                             UUID ctrlId = av.controllerId();
                             return av.game().views()
-                                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> isControlledAllyOrRetainerInPlay(av.game(), v))
                                     .map(View::id)
                                     .toList();
@@ -177,7 +177,7 @@ public final class StandardCardFollowUpActions {
         }
         warGhoul.set("warGhoulSacrificeTriggered", true);
         List<View> candidates = game.views()
-                .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> controllerId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isControlledAllyOrRetainerInPlay(game, v))
                 .toList();
         if (candidates.isEmpty()) {
@@ -341,7 +341,7 @@ public final class StandardCardFollowUpActions {
         Objects.requireNonNull(player, "player is null");
         UUID ctrlId = player.id();
         return game.views()
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> isVampire().and(isReadyAndUnlocked()).and(hasSect(Sect.ANARCH)).test(game, v))
                 .filter(anarch -> !piperEligibleHandCards(game, player, anarch).isEmpty())
@@ -422,8 +422,8 @@ public final class StandardCardFollowUpActions {
         View card = game.getView(cardId);
         Card staticCard = card.optionalCard().orElse(null);
         if (staticCard == null
-                || card.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND
-                || !player.id().equals(anarch.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !card.isInRegion(Region.HAND)
+                || !player.id().equals(anarch.optionalControllerId().orElse(null))
                 || !isVampire().and(isReadyAndUnlocked()).and(hasSect(Sect.ANARCH)).test(game, anarch)) {
             return;
         }
@@ -441,10 +441,8 @@ public final class StandardCardFollowUpActions {
                 && "Gargoyle".equalsIgnoreCase(staticCard.get(Card.CLAN))
                 && (staticCard.isAlly() || "Retainer".equalsIgnoreCase(staticCard.get(Card.TYPE)))) {
             View soulOfEarth = anarch.attachedViews().stream()
-                    .filter(att -> att.isInPlay()
-                            && !att.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                            && "101833".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(att -> att.isActiveInPlay()
+                            && att.hasCardId("101833"))
                     .findFirst()
                     .orElse(null);
             if (soulOfEarth != null
@@ -668,7 +666,7 @@ public final class StandardCardFollowUpActions {
                 .evaluate((game, av) -> {
                     if ("UNLOCK".equalsIgnoreCase(av.optionalString(Attributes.OPTION).orElse(""))) {
                         av.subject()
-                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                .filter(v -> v.isInReadyRegion()
                                         && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                 .ifPresent(vamp -> {
                                     payBlood(vamp, 1);
@@ -796,15 +794,13 @@ public final class StandardCardFollowUpActions {
             return;
         }
         game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                .filter(v -> v.isActiveInPlay()
                         && !v.optionalBoolean(Attributes.LOCKED, false)
-                        && "102298".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && v.hasCardId("102298"))
                 .findFirst()
                 .ifPresent(crypt -> {
                     UUID ctrlId = crypt.controllerId();
-                    boolean hasHecata = game.views().anyMatch(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                    boolean hasHecata = game.views().anyMatch(v -> ctrlId.equals(v.optionalControllerId().orElse(null))
                             && !v.isAnyContested()
                             && isVampire().test(game, v)
                             && hasClan(Clan.HECATA).test(game, v)
@@ -835,7 +831,7 @@ public final class StandardCardFollowUpActions {
                         .candidates(av -> {
                             UUID ctrlId = av.controllerId();
                             return av.game().views()
-                                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> !v.isAnyContested())
                                     .filter(v -> isVampire().test(av.game(), v))
                                     .filter(v -> hasClan(Clan.HECATA).test(av.game(), v))
@@ -847,15 +843,13 @@ public final class StandardCardFollowUpActions {
                 .evaluate((game, av) -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
                         .map(game::getView)
-                        .filter(target -> av.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                        .filter(target -> av.controllerId().equals(target.optionalControllerId().orElse(null))
                                 && !target.isAnyContested()
                                 && isVampire().test(game, target)
                                 && hasClan(Clan.HECATA).test(game, target)
                                 && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, target))
                         .ifPresent(target -> av.subject().ifPresent(crypt -> {
-                            if (crypt.isInPlay()
-                                    && !crypt.isAnyContested()
-                                    && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, crypt)
+                            if (crypt.isActiveInPlay()
                                     && !crypt.optionalBoolean(Attributes.LOCKED, false)) {
                                 crypt.set(Attributes.LOCKED, true);
                                 gainBloodCapped(target, 1);
@@ -885,14 +879,12 @@ public final class StandardCardFollowUpActions {
         }
         UUID actingMinionId = action.actingMinionId();
         View yawp = game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                .filter(v -> v.isActiveInPlay()
                         && !v.optionalBoolean(Attributes.LOCKED, false)
-                        && "102199".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && v.hasCardId("102199"))
                 .filter(v -> {
                     UUID ctrlId = v.controllerId();
-                    return game.views().anyMatch(m -> ctrlId.equals(m.optionalId(Attributes.CONTROLLER).orElse(null))
+                    return game.views().anyMatch(m -> ctrlId.equals(m.optionalControllerId().orElse(null))
                             && !m.id().equals(actingMinionId)
                             && isVampire().test(game, m)
                             && hasSect(Sect.SABBAT).test(game, m)
@@ -932,7 +924,7 @@ public final class StandardCardFollowUpActions {
                                     .map(id -> av.game().getView(id, ActionView.class).actingMinionId())
                                     .orElse(null);
                             return av.game().views()
-                                    .filter(m -> ctrlId.equals(m.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(m -> ctrlId.equals(m.optionalControllerId().orElse(null)))
                                     .filter(m -> !m.id().equals(actingMinionId))
                                     .filter(m -> isVampire().test(av.game(), m))
                                     .filter(m -> hasSect(Sect.SABBAT).test(av.game(), m))
@@ -955,9 +947,7 @@ public final class StandardCardFollowUpActions {
                             .orElse(null);
                     View yawp = av.subject().orElse(null);
                     if (sabbat != null && yawp != null
-                            && yawp.isInPlay()
-                            && !yawp.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, yawp)
+                            && yawp.isActiveInPlay()
                             && !yawp.optionalBoolean(Attributes.LOCKED, false)
                             && isVampire().test(game, sabbat)
                             && hasSect(Sect.SABBAT).test(game, sabbat)
@@ -995,7 +985,7 @@ public final class StandardCardFollowUpActions {
         }
         View caller = game.getView(callingMinionId);
         if (!isVampire().test(game, caller)
-                || !callingPlayerId.equals(caller.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                || !callingPlayerId.equals(caller.optionalControllerId().orElse(null))) {
             return;
         }
         PlayerView player = game.view().player(callingPlayerId);
@@ -1007,12 +997,10 @@ public final class StandardCardFollowUpActions {
             return;
         }
         View privPos = game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                .filter(v -> v.isActiveInPlay()
                         && !v.optionalBoolean(Attributes.LOCKED, false)
-                        && "102334".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && callingPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        && v.hasCardId("102334")
+                        && callingPlayerId.equals(v.optionalControllerId().orElse(null)))
                 .findFirst()
                 .orElse(null);
         if (privPos != null) {
@@ -1045,9 +1033,8 @@ public final class StandardCardFollowUpActions {
                     View privPos = av.subject().orElse(null);
                     PlayerView player = game.view().player(av.controllerId());
                     if (privPos != null && !player.isOusted()
-                            && privPos.isInPlay() && !privPos.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, privPos)
-                            && av.controllerId().equals(privPos.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && privPos.isActiveInPlay()
+                            && av.controllerId().equals(privPos.optionalControllerId().orElse(null))
                             && !privPos.optionalBoolean(Attributes.LOCKED, false)) {
                         PlayerView prey = player.prey();
                         if (prey != null && !prey.isOusted()) {
@@ -1097,10 +1084,10 @@ public final class StandardCardFollowUpActions {
         game.reconcile();
         game.view().appendCurrentActionLogDetail("entered play as 1-cap Ministry vampire (must hunt this turn)");
 
-        boolean hasDisciplineChoice = game.views().anyMatch(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY
-                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
-                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP)
+        boolean hasDisciplineChoice = game.views().anyMatch(v -> player.id().equals(v.optionalControllerId().orElse(null))
+                && (v.isInRegion(Region.LIBRARY)
+                || v.isInRegion(Region.HAND)
+                || v.isInRegion(Region.ASH_HEAP))
                 && isDisciplineCard(v));
         if (hasDisciplineChoice) {
             openFollowUpPrompt(game, WATERS_OF_DUAT_DISCIPLINE, player.id(), card.id(), action.id());
@@ -1126,7 +1113,7 @@ public final class StandardCardFollowUpActions {
                         .candidates(av -> {
                             UUID ctrlId = av.controllerId();
                             return av.game().views()
-                                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> {
                                         Region r = v.optionalEnum(Attributes.REGION, Region.class, null);
                                         return r == Region.LIBRARY || r == Region.HAND || r == Region.ASH_HEAP;
@@ -1147,7 +1134,7 @@ public final class StandardCardFollowUpActions {
                     boolean attachedFromLibrary = false;
                     if (newVamp != null && player != null && discCard != null
                             && newVamp.isInPlay() && !newVamp.isAnyContested()
-                            && player.id().equals(discCard.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && player.id().equals(discCard.optionalControllerId().orElse(null))
                             && isDisciplineCard(discCard)) {
                         Region srcRegion = discCard.optionalEnum(Attributes.REGION, Region.class, null);
                         if (srcRegion == Region.LIBRARY || srcRegion == Region.HAND || srcRegion == Region.ASH_HEAP) {
@@ -1328,10 +1315,10 @@ public final class StandardCardFollowUpActions {
                                 .map(game::getView)
                                 .orElse(null);
                         if (vamp != null && ally != null
-                                && vamp.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && vamp.isInReadyRegion()
                                 && !vamp.isContested()
                                 && vamp.optionalInteger(Attributes.BLOOD, 0) >= 1
-                                && ally.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && ally.isInReadyRegion()
                                 && !ally.isContested()
                                 && ally.optionalBoolean(Attributes.LOCKED, false)) {
                             payBlood(vamp, 1);
@@ -1479,9 +1466,9 @@ public final class StandardCardFollowUpActions {
                                 .orElse(null);
                         if (actor != null
                                 && target != null
-                                && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && actor.isInReadyRegion()
                                 && actor.optionalInteger(Attributes.BLOOD, 0) >= 2
-                                && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR) {
+                                && target.isInTorpor()) {
                             payBlood(actor, 2);
                             target.moveTo(Region.READY);
                             game.reconcile();
@@ -1538,8 +1525,7 @@ public final class StandardCardFollowUpActions {
                     promptView.optionalId(Attributes.TARGET_CARD)
                             .map(game::getView)
                             .filter(StandardGameActions::isDisciplineCard)
-                            .filter(card -> card.optionalEnum(Attributes.REGION, Region.class,
-                                    null) == Region.LIBRARY)
+                            .filter(card -> card.isInRegion(Region.LIBRARY))
                             .ifPresent(card -> {
                                 card.moveTo(Region.IN_PLAY);
                                 actor.attachView(card);
@@ -1670,7 +1656,7 @@ public final class StandardCardFollowUpActions {
                 || forbiddenByAnachronism
                 || (isEquipmentCard && !isLocationEquip
                 && (actingMinion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                || "102326".equals(actingMinion.optionalString(Attributes.CARD_ID).orElse(null))))) {
+                || actingMinion.hasCardId("102326")))) {
             StandardGameActions.burnPermanentToAshHeap(game, card);
             return;
         }
@@ -1722,7 +1708,7 @@ public final class StandardCardFollowUpActions {
         if (game == null || equippingPlayer == null || equippedCard == null) {
             return;
         }
-        if ("101767".equals(equippedCard.optionalString(Attributes.CARD_ID).orElse(null))) {
+        if (equippedCard.hasCardId("101767")) {
             equippingPlayer.reconcile();
             for (int i = 0; i < 2; i++) {
                 List<CardView> lib = equippingPlayer.library();
@@ -1794,7 +1780,7 @@ public final class StandardCardFollowUpActions {
                     return false;
                 }
                 if ("Equipment".equals(cardType)
-                        && "102326".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                        && subject.hasCardId("102326")) {
                     return false;
                 }
                 boolean isAllyOrRetainerCard = cardType != null
@@ -1807,10 +1793,8 @@ public final class StandardCardFollowUpActions {
                                         .orElse(false)))
                         .orElse(false);
                 if ((isAllyOrRetainerCard || isRecruitOrEmployAction)
-                        && subject.attachedViews().stream().anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                        && "100526".equals(att.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                        && subject.attachedViews().stream().anyMatch(att -> att.isActiveInPlay()
+                        && att.hasCardId("100526"))) {
                     return false;
                 }
             }
@@ -1821,15 +1805,15 @@ public final class StandardCardFollowUpActions {
             if (provider.optionalBoolean(Attributes.HUKROS_STASHED_CARD, false)
                     && subject != null
                     && provider.attachedToId().map(subject.id()::equals).orElse(false)
-                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && subject.isInReadyRegion()
                     && !subject.isContested()
-                    && "200612".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    && subject.hasCardId("200612")) {
                 return true;
             }
             if (provider.optionalBoolean(Attributes.ECHO_OF_HARMONIES_HELD, false)
                     && subject != null
                     && provider.attachedToId().map(subject.id()::equals).orElse(false)
-                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && subject.isInReadyRegion()
                     && !subject.isContested()) {
                 return true;
             }
@@ -1839,14 +1823,12 @@ public final class StandardCardFollowUpActions {
                     && provider.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
                     && subject != null
                     && game != null
-                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && subject.isInReadyRegion()
                     && !subject.isAnyContested()
                     && hasClan(Clan.GANGREL).test(game, subject)
                     && provider.attachedTo()
-                    .filter(gift -> gift.isInPlay()
-                            && !gift.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, gift)
-                            && "100827".equals(gift.optionalString(Attributes.CARD_ID).orElse(null))
+                    .filter(gift -> gift.isActiveInPlay()
+                            && gift.hasCardId("100827")
                             && gift.attachedToId().map(subject.id()::equals).orElse(false))
                     .isPresent()) {
                 return true;
@@ -1857,14 +1839,12 @@ public final class StandardCardFollowUpActions {
                     && provider.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
                     && subject != null
                     && game != null
-                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && subject.isInReadyRegion()
                     && !subject.isAnyContested()
                     && subject.optionalString(Attributes.PERSISTENT_ECHO_PLAY_LEVEL).isPresent()
                     && provider.attachedTo()
-                    .filter(echo -> echo.isInPlay()
-                            && !echo.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, echo)
-                            && "101392".equals(echo.optionalString(Attributes.CARD_ID).orElse(null))
+                    .filter(echo -> echo.isActiveInPlay()
+                            && echo.hasCardId("101392")
                             && Objects.equals(echo.controllerId(), subject.controllerId()))
                     .isPresent()) {
                 return true;
@@ -1873,9 +1853,9 @@ public final class StandardCardFollowUpActions {
             if (region == Region.ASH_HEAP
                     && subject != null
                     && game != null
-                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && subject.isInReadyRegion()
                     && !subject.isContested()) {
-                PlayerView ctrl = subject.optionalId(Attributes.CONTROLLER)
+                PlayerView ctrl = subject.optionalControllerId()
                         .map(game.view()::player)
                         .orElse(null);
                 if (ctrl != null
@@ -1889,7 +1869,7 @@ public final class StandardCardFollowUpActions {
                     && subject != null
                     && game != null
                     && Optional.of(subject.id()).equals(game.view().optionalId(Attributes.MASSASSI_HONOR_ACTOR))
-                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && subject.isInReadyRegion()
                     && !subject.isContested()) {
                 return true;
             }
@@ -1906,13 +1886,13 @@ public final class StandardCardFollowUpActions {
             if (provider.optionalBoolean(Attributes.AARON_STORED_EQUIPMENT, false)
                     && subject != null
                     && game != null
-                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && subject.isInReadyRegion()
                     && !subject.isAnyContested()
                     && provider.attachedToId().filter(game::hasView).map(game::getView)
-                    .filter(aaron -> aaron.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    .filter(aaron -> aaron.isInReadyRegion()
                             && !aaron.isAnyContested()
                             && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, aaron)
-                            && "102367".equals(aaron.optionalString(Attributes.CARD_ID).orElse(null))
+                            && aaron.hasCardId("102367")
                             && subject.controllerId().equals(aaron.controllerId()))
                     .isPresent()) {
                 return true;
@@ -1922,8 +1902,8 @@ public final class StandardCardFollowUpActions {
             if (provider.optionalBoolean(Attributes.SATYR_STORED_COMBAT_CARD, false)
                     && subject != null
                     && game != null
-                    && "101737".equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
-                    && subject.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    && subject.hasCardId("101737")
+                    && subject.isInReadyRegion()
                     && !subject.isAnyContested()
                     && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, subject)
                     && !subject.isUsedInCombat("101737:use_card")
@@ -1937,14 +1917,12 @@ public final class StandardCardFollowUpActions {
                     && game != null) {
                 UUID subjectPlayerId = subject instanceof PlayerView
                         ? subject.id()
-                        : subject.optionalId(Attributes.CONTROLLER).orElse(null);
+                        : subject.optionalControllerId().orElse(null);
                 if (subjectPlayerId != null && provider.attachedToId()
                         .filter(game::hasView)
                         .map(game::getView)
-                        .filter(frag -> frag.isInPlay()
-                                && !frag.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, frag)
-                                && "100656".equals(frag.optionalString(Attributes.CARD_ID).orElse(null))
+                        .filter(frag -> frag.isActiveInPlay()
+                                && frag.hasCardId("100656")
                                 && subjectPlayerId.equals(frag.controllerId()))
                         .isPresent()) {
                     return true;
@@ -1958,10 +1936,8 @@ public final class StandardCardFollowUpActions {
             return provider.attachedToId()
                     .filter(game::hasView)
                     .map(game::getView)
-                    .filter(chamber -> chamber.isInPlay()
-                            && !chamber.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, chamber)
-                            && CARD_FLESHFORGE_CHAMBER.equals(chamber.optionalString(Attributes.CARD_ID).orElse(null))
+                    .filter(chamber -> chamber.isActiveInPlay()
+                            && chamber.hasCardId(CARD_FLESHFORGE_CHAMBER)
                             && chamber.controllerId().equals(subject.controllerId()))
                     .isPresent();
         };
@@ -1978,9 +1954,7 @@ public final class StandardCardFollowUpActions {
         return (game, provider, subject) -> provider != null
                 && subject != null
                 && provider.id().equals(subject.id())
-                && provider.isInPlay()
-                && !provider.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider);
+                && provider.isActiveInPlay();
     }
 
     /**
@@ -2176,7 +2150,7 @@ public final class StandardCardFollowUpActions {
         if (staticCard != null
                 && "101293".equals(staticCard.id())
                 && recruiter != null
-                && recruiter.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && recruiter.isInReadyRegion()
                 && !recruiter.isUsedThisTurn("recruit_ally")) {
             recruiter.set(Attributes.LOCKED, false);
         }
@@ -2237,14 +2211,14 @@ public final class StandardCardFollowUpActions {
                         noActiveGameAction()))
                 .usable((game, provider, subject) -> provider != null
                         && subject instanceof PlayerView player
-                        && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && provider.isInReadyRegion()
                         && !provider.isAnyContested()
                         && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
                         && !provider.isUsedThisTurn(actionId)
                         && player.id().equals(provider.controllerId())
                         && provider.optionalInteger(Attributes.LIFE, 0) <= maxLifeInclusive)
                 .evaluate((game, av) -> av.provider().ifPresent(ally -> {
-                    if (ally.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    if (!ally.isInReadyRegion()
                             || ally.isAnyContested()
                             || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, ally)
                             || ally.isUsedThisTurn(actionId)) {
@@ -2272,11 +2246,11 @@ public final class StandardCardFollowUpActions {
             return 0;
         }
         boolean ashurReady = game.views().anyMatch(v ->
-                "201741".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                v.hasCardId("201741")
+                        && v.isInReadyRegion()
                         && !v.isAnyContested()
                         && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
-                        && controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+                        && controllerId.equals(v.optionalControllerId().orElse(null)));
         return ashurReady ? 1 : 0;
     }
 
@@ -2294,10 +2268,8 @@ public final class StandardCardFollowUpActions {
             return 0;
         }
         boolean carmineInPlay = game.views().anyMatch(v ->
-                "200247".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v));
+                v.hasCardId("200247")
+                        && v.isActiveInPlay());
         return carmineInPlay ? 1 : 0;
     }
 
@@ -2404,7 +2376,7 @@ public final class StandardCardFollowUpActions {
                 .filter(v -> isReady().test(game, v) && !v.isAnyContested())
                 .filter(v -> allowOwnMinions
                         || controllerId == null
-                        || !controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        || !controllerId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> !vampiresOnly || isVampire().test(game, v))
                 .filter(v -> extraTargetFilter == null || extraTargetFilter.test(game, v))
                 .map(View::id)
@@ -2430,7 +2402,7 @@ public final class StandardCardFollowUpActions {
                     && !targetMinionId.equals(action.actingMinionId())) {
                 View targetMinion = game.getView(targetMinionId);
                 if (isMinion().test(game, targetMinion)
-                        && targetMinion.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && targetMinion.isInReadyRegion()
                         && !targetMinion.isAnyContested()) {
                     CombatView.createFromAction(game, action, targetMinionId, false);
                 }
@@ -2483,9 +2455,7 @@ public final class StandardCardFollowUpActions {
                 .subjectScope(TriggerSubjectScope.CONTROLLER)
                 .matchSubject(true)
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(ally -> ally.isInPlay()
-                                && !ally.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, ally))
+                        .filter(ally -> ally.isActiveInPlay())
                         .ifPresent(ally -> {
                             int maxLife = ally.optionalCard()
                                     .map(card -> parseCardStat(card, Card.LIFE, 0))
@@ -2500,9 +2470,9 @@ public final class StandardCardFollowUpActions {
     private static Optional<View> resolvePlayedCard(GameActionView actionView) {
         return actionView.provider()
                 .filter(v -> v.type() == EntityType.CARD
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED)
+                        && v.isInRegion(Region.AS_IS_PLAYED))
                 .or(() -> actionView.subject().filter(v -> v.type() == EntityType.CARD
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED))
+                        && v.isInRegion(Region.AS_IS_PLAYED)))
                 .or(() -> actionView.provider().filter(v -> v.type() == EntityType.CARD))
                 .or(() -> actionView.subject().filter(v -> v.type() == EntityType.CARD));
     }
@@ -2543,12 +2513,12 @@ public final class StandardCardFollowUpActions {
         UUID actingPlayerId = action.actingPlayerId();
         View actor = action.actingMinion();
         int actorCap = actor != null ? actor.integerValue(Attributes.CAPACITY, 0).value() : 0;
-        String cid = action.optionalString(Attributes.CARD_ID).orElse(null);
+        String cid = action.optionalCardId().orElse(null);
         boolean requireYounger = !"101513".equals(cid) && !"101972".equals(cid);
         boolean requireGangrel = "101972".equals(cid);
         action.targetCard()
-                .filter(target -> target.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
-                .filter(target -> target.optionalId(Attributes.CONTROLLER).map(actingPlayerId::equals).orElse(false))
+                .filter(target -> target.isInRegion(Region.UNCONTROLLED))
+                .filter(target -> target.optionalControllerId().map(actingPlayerId::equals).orElse(false))
                 .filter(target -> !requireGangrel
                         || CardRequirements.hasClan(Clan.GANGREL).test(action.game(), target))
                 .filter(target -> !requireYounger || actorCap <= 0
@@ -2579,7 +2549,7 @@ public final class StandardCardFollowUpActions {
                 UUID targetId = UUID.fromString(valueStr.trim());
                 View target = actionView.game().getView(targetId);
                 UUID controllerId = actionView.controllerId();
-                return target.optionalId(Attributes.CONTROLLER).map(controllerId::equals).orElse(false)
+                return target.optionalControllerId().map(controllerId::equals).orElse(false)
                         && isVampire().test(actionView.game(), target)
                         && inRegion(Region.UNCONTROLLED).test(actionView.game(), target)
                         && vampireRequirement.test(actionView.game(), target);
@@ -2727,7 +2697,7 @@ public final class StandardCardFollowUpActions {
                     UUID controllerId = actionView.controllerId();
                     Game game = actionView.game();
                     return game.views()
-                            .filter(v -> v.optionalId(Attributes.CONTROLLER).map(controllerId::equals).orElse(false)
+                            .filter(v -> v.optionalControllerId().map(controllerId::equals).orElse(false)
                                     && isVampire().test(game, v)
                                     && inRegion(Region.UNCONTROLLED).test(game, v)
                                     && vampireRequirement.test(game, v))
@@ -2761,7 +2731,7 @@ public final class StandardCardFollowUpActions {
                     UUID controllerId = actionView.controllerId();
                     Game game = actionView.game();
                     return game.views()
-                            .filter(v -> v.optionalId(Attributes.CONTROLLER).map(controllerId::equals).orElse(false)
+                            .filter(v -> v.optionalControllerId().map(controllerId::equals).orElse(false)
                                     && isVampire().test(game, v)
                                     && inRegion(Region.UNCONTROLLED).test(game, v)
                                     && v.integerValue(Attributes.CAPACITY, 0).value() < actorCap)
@@ -2906,7 +2876,7 @@ public final class StandardCardFollowUpActions {
             }
             effectView.subject().ifPresent(subject -> subject.set(Attributes.LOCKED, true));
             UUID reactingPlayerId = effectView.subject()
-                    .flatMap(subject -> subject.optionalId(Attributes.CONTROLLER))
+                    .flatMap(subject -> subject.optionalControllerId())
                     .or(() -> effectView.optionalId(Attributes.EFFECT_PLAYER))
                     .orElseThrow(() -> TraceContext.of(effectView, "redirectBleedToPredatorsPredatorOnAttach")
                             .noSuchElement("Reacting player is missing")

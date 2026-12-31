@@ -194,7 +194,7 @@ function createEmptySeatGroup(player: ClientPlayer, role: SeatRole): PlayerSeatG
   };
 }
 
-function buildClockwiseRing(
+export function buildClockwiseRing(
   activeIds: string[],
   playersById: Record<string, ClientPlayer>,
   anchorId: string,
@@ -207,8 +207,8 @@ function buildClockwiseRing(
   while (cursor && activeSet.has(cursor) && !visited.has(cursor)) {
     visited.add(cursor);
     ring.push(cursor);
-    const nextPrey: string | undefined = playersById[cursor]?.attributes.prey;
-    cursor = nextPrey && nextPrey.trim().length > 0 ? nextPrey : undefined;
+    const nextPrey: string | undefined = playersById[cursor]?.attributes?.prey;
+    cursor = nextPrey && nextPrey.trim().length > 0 ? nextPrey.trim() : undefined;
   }
 
   for (const id of activeIds) {

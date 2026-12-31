@@ -264,13 +264,153 @@ public interface ActionModifier {
     }
 
     // =========================================================================
+    // Functional Static Factories
+    // =========================================================================
+
+    /**
+     * Functional interface for stealth or hunt deltas on an ongoing action.
+     */
+    @FunctionalInterface
+    interface ActionDeltaFn {
+        /**
+         * Computes a signed delta for {@code actingMinion} in {@code action}.
+         *
+         * @param game         current game instance
+         * @param action       ongoing action view
+         * @param source       active modifier source view
+         * @param actingMinion acting minion view
+         * @return signed delta
+         */
+        int apply(Game game, ActionView action, View source, View actingMinion);
+    }
+
+    /**
+     * Functional interface for blocker-scoped integer deltas (e.g., intercept or block blood cost).
+     */
+    @FunctionalInterface
+    interface BlockerDeltaFn {
+        /**
+         * Computes a signed delta for {@code candidateBlocker}.
+         *
+         * @param game             current game instance
+         * @param action           ongoing action view
+         * @param source           active modifier source view
+         * @param actor            acting minion view
+         * @param candidateBlocker candidate blocking minion view
+         * @return signed delta
+         */
+        int apply(Game game, ActionView action, View source, View actor, View candidateBlocker);
+    }
+
+    /**
+     * Functional interface for bleed deltas targeting a Methuselah.
+     */
+    @FunctionalInterface
+    interface BleedDeltaFn {
+        /**
+         * Computes a signed bleed delta for {@code actingMinion} bleeding {@code targetPlayer}.
+         *
+         * @param game         current game instance
+         * @param action       ongoing bleed action view
+         * @param source       active modifier source view
+         * @param actingMinion acting minion view
+         * @param targetPlayer target Methuselah view, may be null
+         * @return signed bleed delta
+         */
+        int apply(Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer);
+    }
+
+    /**
+     * Functional interface for block-prohibition predicates.
+     */
+    @FunctionalInterface
+    interface BlockPredicate {
+        /**
+         * Tests whether {@code candidateBlocker} is forbidden from blocking {@code action}.
+         *
+         * @param game             current game instance
+         * @param action           ongoing action view
+         * @param source           active modifier source view
+         * @param actor            acting minion view
+         * @param candidateBlocker candidate blocking minion view
+         * @return {@code true} if blocking is forbidden
+         */
+        boolean test(Game game, ActionView action, View source, View actor, View candidateBlocker);
+    }
+
+    /**
+     * Creates an {@link ActionModifier} contributing {@link #stealthDelta}.
+     *
+     * @param fn stealth delta function, must not be null
+     * @return action modifier
+     */
+    static ActionModifier stealth(ActionDeltaFn fn) {
+        Objects.requireNonNull(fn, "fn is null");
+        return new ActionModifier() {
+            @Override
+            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
+                return fn.apply(game, action, source, actingMinion);
+            }
+        };
+    }
+
+    /**
+     * Creates an {@link ActionModifier} contributing {@link #blockerInterceptDelta}.
+     *
+     * @param fn blocker intercept delta function, must not be null
+     * @return action modifier
+     */
+    static ActionModifier blockerIntercept(BlockerDeltaFn fn) {
+        Objects.requireNonNull(fn, "fn is null");
+        return new ActionModifier() {
+            @Override
+            public int blockerInterceptDelta(
+                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                return fn.apply(game, action, source, actor, candidateBlocker);
+            }
+        };
+    }
+
+    /**
+     * Creates an {@link ActionModifier} contributing {@link #bleedDelta}.
+     *
+     * @param fn bleed delta function, must not be null
+     * @return action modifier
+     */
+    static ActionModifier bleed(BleedDeltaFn fn) {
+        Objects.requireNonNull(fn, "fn is null");
+        return new ActionModifier() {
+            @Override
+            public int bleedDelta(
+                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
+                return fn.apply(game, action, source, actingMinion, targetPlayer);
+            }
+        };
+    }
+
+    /**
+     * Creates an {@link ActionModifier} forbidding blocks matching {@code predicate}.
+     *
+     * @param predicate block prohibition predicate, must not be null
+     * @return action modifier
+     */
+    static ActionModifier forbidBlock(BlockPredicate predicate) {
+        Objects.requireNonNull(predicate, "predicate is null");
+        return new ActionModifier() {
+            @Override
+            public boolean isBlockingForbidden(
+                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
+                return predicate.test(game, action, source, actor, candidateBlocker);
+            }
+        };
+    }
+
+    // =========================================================================
     // Static Aggregation Helpers
     // =========================================================================
 
     private static boolean isActiveModifierSource(Game game, View source) {
-        if (!source.isInPlay()
-                || source.isAnyContested()
-                || CombatModifier.isPermanentSuppressed(game, source)
+        if (!source.isActiveInPlay()
                 || CardRequirements.isMinionSpecialAbilitiesSuppressed(game, source)) {
             return false;
         }
@@ -300,20 +440,7 @@ public interface ActionModifier {
     }
 
     private static List<ActionModifier> modifiersOf(View source) {
-        List<ActionModifier> primary = source.optionalCard()
-                .map(Card::actionModifiers)
-                .orElse(List.of());
-        Card merged = source.optionalMergedCard().orElse(null);
-        if (merged == null || merged.actionModifiers().isEmpty()) {
-            return primary;
-        }
-        if (primary.isEmpty()) {
-            return merged.actionModifiers();
-        }
-        List<ActionModifier> combined = new ArrayList<>(primary.size() + merged.actionModifiers().size());
-        combined.addAll(primary);
-        combined.addAll(merged.actionModifiers());
-        return combined;
+        return ActiveModifiers.of(source, Card::actionModifiers);
     }
 
     /**

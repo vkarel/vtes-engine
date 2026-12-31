@@ -201,13 +201,13 @@ public final class AllyShard2StubHelpersRtoT {
                                 noActiveGameAction()))
                         .usable((game, provider, subject) -> provider != null
                                 && subject instanceof PlayerView player
-                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && provider.isInReadyRegion()
                                 && !provider.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(game, provider)
                                 && !provider.isUsedThisTurn(unlockBurnId)
                                 && player.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> av.provider().ifPresent(corpse -> {
-                            if (corpse.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            if (!corpse.isInReadyRegion()
                                     || corpse.isAnyContested()
                                     || CombatModifier.isPermanentSuppressed(game, corpse)
                                     || corpse.isUsedThisTurn(unlockBurnId)) {
@@ -256,10 +256,7 @@ public final class AllyShard2StubHelpersRtoT {
                         false, Clan.GANGREL, 0, 5, vampireOfClan(Clan.GANGREL), readyWithPool(5))
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(StandardCardFollowUpActions.allyEnterCombatAction(false, null, 0, 1, false))
                 .providedGameAction(StandardCardFollowUpActions.allyUnlockPhaseHealAction(
                         id, "Renegade Garou", 2, 1));
@@ -429,7 +426,7 @@ public final class AllyShard2StubHelpersRtoT {
         if (game == null || player == null || vehicle == null || minion == null
                 || !minion.isInPlay()
                 || minion.isAnyContested()
-                || minion.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !minion.isInReadyRegion()
                 || !player.id().equals(minion.controllerId())
                 || !isMinion().test(game, minion)
                 || !LibraryCardSupport.canReceiveEquipmentOrRetainer(game, vehicle, minion)) {
@@ -469,10 +466,7 @@ public final class AllyShard2StubHelpersRtoT {
                 .playDisciplineCardsAsVampire("pot", 3)
                 .combatEffect(CombatEffectDefinition.builder(id + ":combat")
                         .duration(CombatEffectDuration.COMBAT)
-                        .pressGrant(PressGrant.builder("press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())
+                        .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))
                         .forbidsStrike((game, combat, eff, striker, candidate) -> {
                             if (combat == null || combat.round() != 1
                                     || candidate == null || candidate.kind() == StrikeKind.NONE) {
@@ -573,7 +567,7 @@ public final class AllyShard2StubHelpersRtoT {
                         .usable((game, provider, subject) -> provider != null
                                 && subject instanceof PlayerView player
                                 && isActiveUncontestedAlly(game, provider)
-                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && provider.isInReadyRegion()
                                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                                 && player.id().equals(provider.controllerId())
                                 && !ronZertnertTargetCandidates(game, provider, player.id()).isEmpty())
@@ -589,7 +583,7 @@ public final class AllyShard2StubHelpersRtoT {
                         .evaluate((game, av) -> av.provider().ifPresent(ron -> {
                             UUID ctrlId = av.controllerId();
                             if (!isActiveUncontestedAlly(game, ron)
-                                    || ron.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !ron.isInReadyRegion()
                                     || ron.optionalBoolean(Attributes.LOCKED, false)
                                     || !ctrlId.equals(ron.controllerId())) {
                                 return;
@@ -699,10 +693,7 @@ public final class AllyShard2StubHelpersRtoT {
                                 .duration(CombatEffectDuration.ROUND)
                                 .initialUses(1)
                                 .usableSteps(CombatStep.PRESS)
-                                .pressGrant(PressGrant.builder("press")
-                                        .direction(PressDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build())
+                                .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                                 .build())
                         .assignable(isAlly())
                         .usable(allOf(
@@ -765,7 +756,7 @@ public final class AllyShard2StubHelpersRtoT {
                         .usable((game, provider, subject) -> provider != null
                                 && subject instanceof PlayerView player
                                 && isActiveUncontestedAlly(game, provider)
-                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && provider.isInReadyRegion()
                                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                                 && player.id().equals(provider.controllerId())
                                 && !saatetTaBonusOptions(game, player).isEmpty())
@@ -779,7 +770,7 @@ public final class AllyShard2StubHelpersRtoT {
                         .evaluate((game, av) -> av.provider().ifPresent(saatet -> {
                             if (!(av.controller() instanceof PlayerView player)
                                     || !isActiveUncontestedAlly(game, saatet)
-                                    || saatet.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !saatet.isInReadyRegion()
                                     || saatet.optionalBoolean(Attributes.LOCKED, false)
                                     || !player.id().equals(saatet.controllerId())) {
                                 return;
@@ -1033,7 +1024,7 @@ public final class AllyShard2StubHelpersRtoT {
                                     game.views()
                                             .filter(v -> v.isInPlay()
                                                     && !v.isAnyContested()
-                                                    && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                                    && id.equals(v.optionalCardId().orElse(null)))
                                             .toList()
                                             .forEach(samuel -> {
                                                 samuel.set(Card.RED_LIST, "true");
@@ -1048,7 +1039,7 @@ public final class AllyShard2StubHelpersRtoT {
                                 isReadyAndUnlocked(),
                                 notAnyContested()))
                         .usable((game, provider, subject) -> isActiveUncontestedAlly(game, provider)
-                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && provider.isInReadyRegion()
                                 && !isRedList().test(game, provider)))
                 .providedGameAction(StandardCardFollowUpActions.allyUnlockPhaseHealAction(
                         id, "Samuel Haight", 3, 1));
@@ -1111,7 +1102,7 @@ public final class AllyShard2StubHelpersRtoT {
                                         ActionState.BLOCK_ATTEMPT)))
                         .usable((game, provider, subject) -> {
                             if (!isActiveUncontestedAlly(game, provider)
-                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !provider.isInReadyRegion()
                                     || !(subject instanceof PlayerView ctrl)
                                     || !ctrl.id().equals(provider.controllerId())) {
                                 return false;
@@ -1148,7 +1139,7 @@ public final class AllyShard2StubHelpersRtoT {
                                 inActionState(ActionState.AS_THE_ACTION_IS_ANNOUNCED)))
                         .usable((game, provider, subject) -> {
                             if (!isActiveUncontestedAlly(game, provider)
-                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !provider.isInReadyRegion()
                                     || subject == null
                                     || !subject.id().equals(provider.controllerId())) {
                                 return false;
@@ -1186,7 +1177,7 @@ public final class AllyShard2StubHelpersRtoT {
                 && !target.id().equals(screamer.id())
                 && target.isInPlay()
                 && isAlly().test(game, target)
-                && ctrlId.equals(target.optionalId(Attributes.CONTROLLER).orElse(null));
+                && ctrlId.equals(target.optionalControllerId().orElse(null));
     }
 
     /**
@@ -1294,9 +1285,9 @@ public final class AllyShard2StubHelpersRtoT {
             av.optionalId(Attributes.TARGET_CARD)
                     .filter(game::hasView)
                     .map(game::getView)
-                    .filter(card -> card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                    .filter(card -> card.isInRegion(Region.HAND)
                             && ctrl.id().equals(card.optionalId(Attributes.OWNER)
-                            .or(() -> card.optionalId(Attributes.CONTROLLER)).orElse(null))
+                            .or(() -> card.optionalControllerId()).orElse(null))
                             && card.optionalCard()
                             .map(c -> LibraryCardSupport.hasCardType(c, CardTypes.COMBAT))
                             .orElse(false))
@@ -1418,8 +1409,7 @@ public final class AllyShard2StubHelpersRtoT {
                                             game, action, 1, 0, true,
                                             null, null, null, Attributes.EFFECT_LEVEL_INFERIOR);
                                     if (firstRecruit && actor != null
-                                            && actor.optionalEnum(Attributes.REGION, Region.class, null)
-                                            == Region.READY) {
+                                            && actor.isInReadyRegion()) {
                                         actor.set(Attributes.LOCKED, false);
                                     }
                                 }))
@@ -1438,8 +1428,7 @@ public final class AllyShard2StubHelpersRtoT {
                                             game, action, 1, 0, true,
                                             null, null, null, Attributes.EFFECT_LEVEL_SUPERIOR);
                                     if (firstRecruit && actor != null
-                                            && actor.optionalEnum(Attributes.REGION, Region.class, null)
-                                            == Region.READY) {
+                                            && actor.isInReadyRegion()) {
                                         actor.set(Attributes.LOCKED, false);
                                     }
                                 }))
@@ -1460,7 +1449,7 @@ public final class AllyShard2StubHelpersRtoT {
                         .usable((game, provider, subject) -> provider != null
                                 && subject instanceof PlayerView player
                                 && isActiveUncontestedAlly(game, provider)
-                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && provider.isInReadyRegion()
                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                                 provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                                 && !provider.isUsedThisTurn()
@@ -1470,7 +1459,7 @@ public final class AllyShard2StubHelpersRtoT {
                             if (ctrl == null
                                     || ctrl.pool() < 1
                                     || !isActiveUncontestedAlly(game, servitor)
-                                    || servitor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !servitor.isInReadyRegion()
                                     || servitor.isUsedThisTurn()) {
                                 return;
                             }
@@ -1492,12 +1481,12 @@ public final class AllyShard2StubHelpersRtoT {
                         .usable((game, provider, subject) -> provider != null
                                 && subject instanceof PlayerView player
                                 && isActiveUncontestedAlly(game, provider)
-                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && provider.isInReadyRegion()
                                 && !provider.isUsedThisTurn()
                                 && player.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> av.provider().ifPresent(servitor -> {
                             if (!isActiveUncontestedAlly(game, servitor)
-                                    || servitor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !servitor.isInReadyRegion()
                                     || servitor.isUsedThisTurn()) {
                                 return;
                             }
@@ -1563,10 +1552,7 @@ public final class AllyShard2StubHelpersRtoT {
                         .combat(CombatEffectDefinition.builder(id + ":man_eff")
                                 .duration(CombatEffectDuration.ROUND)
                                 .usableSteps(CombatStep.DETERMINE_RANGE)
-                                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                        .direction(CombatRangeDirection.EITHER)
-                                        .usage(CombatGrantUsage.SINGLE_USE)
-                                        .build()))
+                                .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                         .assignable(vampireOfClan(Clan.BRUJAH_ANTITRIBU))
                         .usable(allOf(vampireOfClan(Clan.BRUJAH_ANTITRIBU), isCombatant()))
                         .usable(AllyCardHelpers.providerSameControllerAsSubject())
@@ -2011,7 +1997,7 @@ public final class AllyShard2StubHelpersRtoT {
                         .usable(StandardGameActions.inPlaySelfProviderUsable())
                         .evaluate((game, av) -> av.subject()
                                 .filter(tutu -> isActiveUncontestedAlly(game, tutu)
-                                        && tutu.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        && tutu.isInReadyRegion()
                                         && isLocked().test(game, tutu))
                                 .ifPresent(tutu -> {
                                     tutu.set(Attributes.LOCKED, false);
@@ -2074,7 +2060,7 @@ public final class AllyShard2StubHelpersRtoT {
                 .map(game::getView)
                 .filter(host -> !host.isAnyContested()
                         && isVampire().test(game, host)
-                        && host.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                        && host.isInTorpor())
                 .isPresent();
     }
 
@@ -2223,10 +2209,7 @@ public final class AllyShard2StubHelpersRtoT {
                 .combatEffect(CombatEffectDefinition.builder(pressEffectId)
                         .duration(CombatEffectDuration.ROUND)
                         .usableSteps(CombatStep.PRESS)
-                        .pressGrant(PressGrant.builder(id + ":press_grant")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .pressGrant(PressGrant.of(id + ":press_grant", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(StandardGameActions.recruitAllyActionDefinition(1, 0, false,
                                 null, null, null, Attributes.EFFECT_LEVEL_INFERIOR))
@@ -2253,7 +2236,7 @@ public final class AllyShard2StubHelpersRtoT {
                         .usable((game, provider, subject) -> provider != null
                                 && subject instanceof PlayerView player
                                 && isActiveUncontestedAlly(game, provider)
-                                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && provider.isInReadyRegion()
                                 && provider.optionalInteger(Attributes.LIFE, 0) >= 1
                                 && player.id().equals(provider.controllerId())
                                 && !eligibleUnderbridgeStrayPressCombatants(game, player.id()).isEmpty())
@@ -2272,7 +2255,7 @@ public final class AllyShard2StubHelpersRtoT {
                             if (playerId == null || combat == null
                                     || combat.step() != CombatStep.PRESS
                                     || !isActiveUncontestedAlly(game, stray)
-                                    || stray.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !stray.isInReadyRegion()
                                     || !playerId.equals(stray.controllerId())) {
                                 return;
                             }
@@ -2323,7 +2306,7 @@ public final class AllyShard2StubHelpersRtoT {
                                         ActionState.ACTION_BLOCKED)))
                         .usable((game, provider, subject) -> {
                             if (!isActiveUncontestedAlly(game, provider)
-                                    || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !provider.isInReadyRegion()
                                     || !(subject instanceof PlayerView player)
                                     || !player.id().equals(provider.controllerId())) {
                                 return false;
@@ -2350,7 +2333,7 @@ public final class AllyShard2StubHelpersRtoT {
                             UUID ctrlId = av.subject().map(View::id).orElse(null);
                             if (ctrlId == null
                                     || !isActiveUncontestedAlly(game, stray)
-                                    || stray.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                    || !stray.isInReadyRegion()
                                     || !ctrlId.equals(stray.controllerId())) {
                                 return;
                             }
@@ -2404,7 +2387,7 @@ public final class AllyShard2StubHelpersRtoT {
                 && !candidate.id().equals(stray.id())
                 && candidate.isInPlay()
                 && !candidate.isAnyContested()
-                && candidate.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && candidate.isInReadyRegion()
                 && candidate.optionalBoolean(Attributes.LOCKED, false)
                 && ctrlId.equals(candidate.controllerId())
                 && isMinion().test(game, candidate);
@@ -2528,8 +2511,6 @@ public final class AllyShard2StubHelpersRtoT {
     private static boolean isActiveUncontestedAlly(Game game, View view) {
         return game != null
                 && view != null
-                && view.isInPlay()
-                && !view.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, view);
+                && view.isActiveInPlay();
     }
 }

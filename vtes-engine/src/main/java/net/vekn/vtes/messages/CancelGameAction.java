@@ -5,7 +5,6 @@ import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -14,9 +13,7 @@ import java.util.UUID;
  * revealed to other players yet.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class CancelGameAction implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class CancelGameAction extends AbstractInboundGameMessage {
     private final UUID gameActionId;
 
     @JsonCreator
@@ -24,8 +21,7 @@ public class CancelGameAction implements InboundGameMessage {
             @JsonProperty("gameId") UUID gameId,
             @JsonProperty("playerId") UUID playerId,
             @JsonProperty("gameActionId") UUID gameActionId) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.gameActionId = gameActionId;
     }
 
@@ -36,18 +32,6 @@ public class CancelGameAction implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

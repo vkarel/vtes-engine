@@ -793,7 +793,7 @@ public final class ActionCardsP {
                 && isReady().test(game, v)
                 && vampireOfSect(Sect.SABBAT).test(game, v)
                 && !isBlackHand().test(game, v)
-                && ActionCardHelpers.capacityOf_Wave20(v) > 6;
+                && ActionCardHelpers.capacityOf(v) > 6;
         return ActionCardHelpers.actionCard(id, "Praetorian Backer", null, null, 0, 1, true, false)
                 .subtype("Title")
                 .attributeEffect(Attributes.TITLE, Title.CARDINAL)
@@ -803,7 +803,7 @@ public final class ActionCardsP {
                                 .directed((game, action) -> StandardGameActions
                                         .isTargetControlledByOtherPlayer(game, action, Attributes.TARGET_MINION))
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                        .flatMap(tid -> ActionCardHelpers.findView(game, tid))
                                         .filter(target -> eligibleTarget.test(game, target))
                                         .ifPresent(target -> ActionShard5StubHelpersM.attachCardWithEnterPlay(
                                                 game, action, target, action.actingPlayerId(), null))))
@@ -861,7 +861,7 @@ public final class ActionCardsP {
                         .argument(ActionCardHelpers.actorScopedMinionArgument(lockedYoungerOrAlly))
                         .assignable(vampireWith("aus"))
                         .usable(allOf(readyWithBlood(1),
-                                ActionCardHelpers.existsActorScopedView_Wave16(lockedYoungerOrAlly)))
+                                ActionCardHelpers.existsActorScopedAnyView(lockedYoungerOrAlly)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
@@ -1035,7 +1035,7 @@ public final class ActionCardsP {
                                             m.syncProvidedGameActions();
                                             game.reconcile();
                                         })))
-                        .argument(ActionCardHelpers.inPlayMinionArgument_Wave16(redListMinion))
+                        .argument(ActionCardHelpers.filteredMinionArgument(redListMinion))
                         .assignable(allOf(isVampire(), isTitled(), not(isRedList())))
                         .usable(allOf(isReadyAndUnlocked(), existsViewMatching(redListMinion)))
                         .usable(StandardGameActions.handProviderUsable()));
@@ -1067,7 +1067,7 @@ public final class ActionCardsP {
                                 .baseStealth(1)
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
-                                        .flatMap(cid -> ActionCardHelpers.findView_Wave20(game, cid))
+                                        .flatMap(cid -> ActionCardHelpers.findView(game, cid))
                                         .filter(t -> t.isInPlay() && !t.isAnyContested())
                                         .ifPresent(t -> {
                                             if (isAlly().test(game, t)) {
@@ -1092,7 +1092,7 @@ public final class ActionCardsP {
                         .action(ActionDefinition.builder()
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                        .flatMap(tid -> ActionCardHelpers.findView(game, tid))
                                         .filter(t -> eligibleVamp.test(game, t))
                                         .ifPresent(t -> ActionShard5StubHelpersM.attachCardWithEnterPlay(
                                                 game, action, t, action.actingPlayerId(),
@@ -1215,7 +1215,7 @@ public final class ActionCardsP {
                                 .baseStealth(1)
                                 .directed(false)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_MINION)
-                                        .flatMap(tid -> ActionCardHelpers.findView_Wave20(game, tid))
+                                        .flatMap(tid -> ActionCardHelpers.findView(game, tid))
                                         .filter(t -> t.isInPlay() && !t.isAnyContested()
                                                 && isReady().test(game, t)
                                                 && isMinion().test(game, t)
@@ -1589,7 +1589,7 @@ public final class ActionCardsP {
                         .argument(ActionCardHelpers.actorScopedMinionArgument(youngerReadyVamp))
                         .assignable(vampireWithSuperior("dom"))
                         .usable(allOf(readyWithBlood(2),
-                                ActionCardHelpers.existsActorScopedView_Wave16(youngerReadyVamp)))
+                                ActionCardHelpers.existsActorScopedAnyView(youngerReadyVamp)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":take_control")
                         .name("Puppet Master: Burn to Unlock and Take Control")

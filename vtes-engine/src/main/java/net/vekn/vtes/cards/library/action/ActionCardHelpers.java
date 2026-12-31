@@ -153,7 +153,10 @@ public final class ActionCardHelpers {
                 .build();
     }
 
-    static EntityChoiceArgument actorScopedCardArgument_ActionWave14(BiPredicate<View, View> filter) {
+    /**
+     * Builds an actor-scoped target-card argument whose candidate filter governs region/visibility.
+     */
+    static EntityChoiceArgument actorScopedAnyCardArgument(BiPredicate<View, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .entityTypes(EntityType.MINION, EntityType.CARD, EntityType.PERMANENT)
                 .candidates(av -> {
@@ -232,7 +235,7 @@ public final class ActionCardHelpers {
             return;
         }
         int cur = minion.optionalInteger(Attributes.BLOOD, 0);
-        int cap = capacityOf_Wave20(minion);
+        int cap = capacityOf(minion);
         int next = cap > 0 ? Math.min(cap, cur + amount) : cur + amount;
         minion.set(Attributes.BLOOD, Math.max(cur, next));
     }
@@ -241,12 +244,12 @@ public final class ActionCardHelpers {
         if (game == null || subject == null) {
             return List.of();
         }
-        int cap = capacityOf_Wave20(subject);
+        int cap = capacityOf(subject);
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && isReady().test(game, v)
                         && (isAlly().test(game, v)
-                        || (isVampire().test(game, v) && capacityOf_Wave20(v) < cap)))
+                        || (isVampire().test(game, v) && capacityOf(v) < cap)))
                 .toList();
     }
 
@@ -512,11 +515,7 @@ public final class ActionCardHelpers {
     }
 
     static int capacityOf(View v) {
-        return v != null ? v.integerValue(Attributes.CAPACITY, 0).value() : 0;
-    }
-
-    static int capacityOf_Wave20(View minion) {
-        return minion.integerValue(Attributes.CAPACITY, 0).value();
+        return v != null ? v.capacity() : 0;
     }
 
     /**
@@ -680,7 +679,10 @@ public final class ActionCardHelpers {
                 && filter.test(subject, v));
     }
 
-    static BiPredicate<Game, View> existsActorScopedView_Wave16(BiPredicate<View, View> filter) {
+    /**
+     * Checks whether any view in the game matches the actor-scoped predicate (without pre-filtering region).
+     */
+    static BiPredicate<Game, View> existsActorScopedAnyView(BiPredicate<View, View> filter) {
         return (game, actor) -> game != null && actor != null
                 && game.views().anyMatch(v -> filter.test(actor, v));
     }
@@ -688,7 +690,7 @@ public final class ActionCardHelpers {
     static BiPredicate<Game, View> existsOtherReadyMinion(BiPredicate<View, View> filter) {
         return (game, subject) -> subject != null && game.views().anyMatch(v -> v.isInPlay()
                 && !v.isAnyContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && v.isInReadyRegion()
                 && !v.id().equals(subject.id())
                 && filter.test(subject, v));
     }
@@ -696,17 +698,12 @@ public final class ActionCardHelpers {
     static Optional<View> findActionSource(Game game, ActionView action) {
         return action.optionalId(Attributes.SOURCE_CARD)
                 .or(() -> action.optionalId(Attributes.PROVIDER))
-                .flatMap(cid -> findView_Wave20(game, cid));
+                .flatMap(cid -> findView(game, cid));
     }
 
     static Optional<View> findView(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
-        return id == null ? Optional.empty() : Optional.of(game.getView(id));
-    }
-
-    static Optional<View> findView_Wave20(Game game, UUID id) {
-        Objects.requireNonNull(game, "game is null");
-        return id == null ? Optional.empty() : Optional.of(game.getView(id));
+        return game.optionalView(id);
     }
 
     static void gainPool(PlayerView player, int amount) {
@@ -792,7 +789,10 @@ public final class ActionCardHelpers {
                 .build();
     }
 
-    static EntityChoiceArgument inPlayCardArgument_Wave16(BiPredicate<Game, View> filter) {
+    /**
+     * Builds a target-card argument whose candidate filter governs region/visibility.
+     */
+    static EntityChoiceArgument filteredCardArgument(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .entityTypes(EntityType.MINION, EntityType.CARD, EntityType.PERMANENT)
                 .candidates(av -> av.game().views()
@@ -814,7 +814,10 @@ public final class ActionCardHelpers {
                 .build();
     }
 
-    static EntityChoiceArgument inPlayMinionArgument_Wave16(BiPredicate<Game, View> filter) {
+    /**
+     * Builds a target-minion argument whose candidate filter governs region/visibility.
+     */
+    static EntityChoiceArgument filteredMinionArgument(BiPredicate<Game, View> filter) {
         return EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .candidates(av -> av.game().views()
@@ -883,10 +886,6 @@ public final class ActionCardHelpers {
                 .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE))
                         && !c.isLocation())
                 .orElse(false);
-    }
-
-    static boolean isEquipment_ActionWave14(View v) {
-        return isNonLocationEquipment(v);
     }
 
     static boolean isRetainer(View v) {
@@ -1086,12 +1085,12 @@ public final class ActionCardHelpers {
     }
 
     static List<View> youngerReadyVampires(Game game, View subject) {
-        int cap = capacityOf_Wave20(subject);
+        int cap = capacityOf(subject);
         return game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested()
                         && isReady().test(game, v)
                         && isVampire().test(game, v)
-                        && capacityOf_Wave20(v) < cap)
+                        && capacityOf(v) < cap)
                 .toList();
     }
 }

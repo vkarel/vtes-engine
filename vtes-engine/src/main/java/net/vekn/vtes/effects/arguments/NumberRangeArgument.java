@@ -17,10 +17,8 @@ import java.util.function.ToIntFunction;
  * ({@link ArgumentPromptSpec.NumberRangeSpec}) onto {@link GameActionView} and validates scalar
  * numeric submissions against those bounds, step size, and optional custom rules.
  */
-public final class NumberRangeArgument implements GameActionArgument {
+public final class NumberRangeArgument extends AbstractPromptArgument<ArgumentPromptSpec.NumberRangeSpec> {
 
-    private final String name;
-    private final String description;
     private final ToIntFunction<GameActionView> minSupplier;
     private final ToIntFunction<GameActionView> maxSupplier;
     private final int step;
@@ -28,12 +26,10 @@ public final class NumberRangeArgument implements GameActionArgument {
     private final ToIntFunction<GameActionView> splitTotalSupplier;
     private final String leftLabel;
     private final String rightLabel;
-    private final Function<GameActionView, UUID> promptedPlayerSupplier;
     private final BiPredicate<GameActionView, Integer> extraValidator;
 
     private NumberRangeArgument(Builder builder) {
-        this.name = Objects.requireNonNull(builder.name, "Argument name is null");
-        this.description = builder.description;
+        super(builder.name, builder.description, builder.promptedPlayerSupplier);
         this.minSupplier = Objects.requireNonNull(builder.minSupplier, "minSupplier is null");
         this.maxSupplier = Objects.requireNonNull(builder.maxSupplier, "maxSupplier is null");
         if (builder.step <= 0) {
@@ -44,7 +40,6 @@ public final class NumberRangeArgument implements GameActionArgument {
         this.splitTotalSupplier = builder.splitTotalSupplier;
         this.leftLabel = builder.leftLabel;
         this.rightLabel = builder.rightLabel;
-        this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
         this.extraValidator = builder.extraValidator;
     }
 
@@ -59,15 +54,7 @@ public final class NumberRangeArgument implements GameActionArgument {
     }
 
     @Override
-    public String name() {
-        return name;
-    }
-
-    @Override
-    public String description() {
-        if (description != null && !description.isBlank()) {
-            return description;
-        }
+    protected String defaultDescription() {
         if (unit != null && !unit.isBlank()) {
             return switch (unit.trim().toLowerCase(java.util.Locale.ROOT)) {
                 case "blood" -> "Choose amount of blood";
@@ -82,7 +69,7 @@ public final class NumberRangeArgument implements GameActionArgument {
                 default -> "Choose amount (" + unit.trim() + ")";
             };
         }
-        return GameActionArgument.defaultDescriptionForName(name);
+        return GameActionArgument.defaultDescriptionForName(name());
     }
 
     /**
@@ -92,18 +79,6 @@ public final class NumberRangeArgument implements GameActionArgument {
      */
     public String unit() {
         return unit;
-    }
-
-    @Override
-    public void evaluate(GameActionView actionView) {
-        Objects.requireNonNull(actionView, "actionView is null");
-        ArgumentPromptSpec.NumberRangeSpec spec = computeSpec(actionView);
-        if (spec == null) {
-            actionView.clearArgumentPrompt();
-            return;
-        }
-        UUID promptedPlayer = promptedPlayerSupplier != null ? promptedPlayerSupplier.apply(actionView) : null;
-        actionView.setArgumentPrompt(spec, promptedPlayer);
     }
 
     @Override
@@ -137,7 +112,8 @@ public final class NumberRangeArgument implements GameActionArgument {
         return extraValidator == null || extraValidator.test(actionView, chosen);
     }
 
-    private ArgumentPromptSpec.NumberRangeSpec computeSpec(GameActionView actionView) {
+    @Override
+    protected ArgumentPromptSpec.NumberRangeSpec computeSpec(GameActionView actionView) {
         int min = minSupplier.applyAsInt(actionView);
         int max = maxSupplier.applyAsInt(actionView);
         if (max < min) {

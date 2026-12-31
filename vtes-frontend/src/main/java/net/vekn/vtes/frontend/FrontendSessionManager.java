@@ -478,11 +478,8 @@ public class FrontendSessionManager {
                     envelope.gameId(), envelope.recipientExternalId());
             return DeliveryResult.UNAUTHORIZED;
         }
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, envelope.gameId().toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, envelope.recipientExternalId().toString());
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
+                envelope.gameId(), envelope.recipientExternalId())) {
             PlayerSession session = sessions.get(envelope.recipientExternalId());
             if (session == null || !session.socket().isOpen()) {
                 framesOutOfflineCounter.increment();
@@ -500,9 +497,6 @@ public class FrontendSessionManager {
             LOG.debug("Delivered outbound frame game={} recipient={} seq={}",
                     envelope.gameId(), envelope.recipientExternalId(), envelope.sequence());
             return DeliveryResult.DELIVERED;
-        } finally {
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 

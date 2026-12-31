@@ -696,6 +696,63 @@ public final class CardTestHarness {
     }
 
     /**
+     * Checks whether the action identified by {@code actionId} is assignable to {@code subject}
+     * and usable with {@code provider} in the current game state.
+     *
+     * @param provider providing card/permanent view, may be {@code null}
+     * @param actionId game action definition ID
+     * @param subject  acting subject view
+     * @return {@code true} if assignable and usable
+     */
+    public boolean isProvidedUsable(View provider, String actionId, View subject) {
+        GameActionDefinition def = game.gameActionDefinitions().byId(actionId);
+        return def.isAssignable(game, subject) && def.isUsable(game, provider, subject);
+    }
+
+    /**
+     * Checks whether {@code subject} has an assigned action entry for {@code actionId} provided
+     * by {@code provider} that is currently usable.
+     *
+     * @param provider providing card/permanent view
+     * @param actionId game action definition ID
+     * @param subject  acting subject view
+     * @return {@code true} if assigned from {@code provider} and currently usable
+     */
+    public boolean isAssignedProvidedUsable(View provider, String actionId, View subject) {
+        return subject.gameActionEntries().stream()
+                .filter(e -> actionId.equals(e.definition().id()) && provider.id().equals(e.providerId()))
+                .anyMatch(e -> e.definition().isUsable(game, provider, subject));
+    }
+
+    /**
+     * Returns the list of currently usable game action IDs assigned directly to {@code subject}.
+     *
+     * @param subject subject view to inspect
+     * @return list of usable game action definition IDs
+     */
+    public List<String> usableActionIds(View subject) {
+        return subject.usableGameActions().stream()
+                .map(GameActionDefinition::id)
+                .toList();
+    }
+
+    /**
+     * Passes priority for every player while {@link GameWindow#CANCEL_WINDOW} is active on {@code game}.
+     *
+     * @param game target game instance
+     */
+    public static void passAllCancelPriority(Game game) {
+        int guard = 0;
+        while (game.view().currentWindow() == GameWindow.CANCEL_WINDOW
+                && game.view().priorityPlayerId().isPresent()
+                && guard++ < IMPULSE_GUARD) {
+            UUID priorityPlayerId = game.view().priorityPlayerId().orElseThrow();
+            game.queue().push(Events.passCancelPriority(priorityPlayerId));
+            game.handleAllEvents();
+        }
+    }
+
+    /**
      * Passes all priority in {@link GameWindow#CANCEL_WINDOW} and pays remaining default costs in
      * {@link GameWindow#PAY_COST} until neither window is active.
      *

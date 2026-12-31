@@ -353,11 +353,9 @@ public class GameManager {
         List<PreparedSeat> preparedSeats = prepareSeats(request.players(), env);
 
         UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGame(gameId)) {
             GameRoute route = clusterClient.claimGame(gameId, instanceId, leaseTtlMs)
                     .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for game " + gameId));
 
@@ -376,7 +374,6 @@ public class GameManager {
                     game);
         } finally {
             lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
         }
     }
 
@@ -407,11 +404,9 @@ public class GameManager {
         }
 
         UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGame(gameId)) {
             GameRoute route = clusterClient.claimGame(gameId, instanceId, leaseTtlMs)
                     .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for game " + gameId));
 
@@ -425,7 +420,6 @@ public class GameManager {
                     game);
         } finally {
             lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
         }
     }
 
@@ -447,16 +441,13 @@ public class GameManager {
                 .map(s -> new PreparedSeat(s.playerExternalId(), s.name(), s.deck(), List.of(), List.of()))
                 .toList();
 
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGame(gameId)) {
             Game game = buildNewGame(gameId, preparedSeats, true, gameMode, deckValidator);
             return persistAndCacheGame(gameId, leaseEpoch, ownerBackendId, ownerBackendUrl, preparedSeats.size(), game);
         } finally {
             lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
         }
     }
 
@@ -509,13 +500,10 @@ public class GameManager {
      */
     public void subscribe(SubscribeGameRequest request) {
         Objects.requireNonNull(request, "request is null");
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, request.gameId().toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
         ReentrantLock lock = lockFor(request.gameId());
         lock.lock();
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
+                request.gameId(), request.playerExternalId())) {
             ManagedGame managed = loadOrReconstitute(request.gameId(), request.leaseEpoch());
             Game game = managed.game;
             Optional<PlayerView> seated = findSeatedPlayer(game, request.playerExternalId());
@@ -531,8 +519,6 @@ public class GameManager {
             }
         } finally {
             lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -545,21 +531,16 @@ public class GameManager {
     public void unsubscribe(UUID gameId, UUID playerExternalId) {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(playerExternalId, "playerExternalId is null");
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, playerExternalId.toString());
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
+                gameId, playerExternalId)) {
             ManagedGame managed = games.get(gameId);
             if (managed != null && managed.spectators.remove(playerExternalId)) {
                 LOG.info("Unsubscribed spectator game={} player={}", gameId, playerExternalId);
             }
         } finally {
             lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -573,11 +554,8 @@ public class GameManager {
     public void handleInboundMessage(InboundMessageEnvelope envelope) {
         Objects.requireNonNull(envelope, "envelope is null");
         Timer.Sample sample = Timer.start(meterRegistry);
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, envelope.gameId().toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, envelope.playerExternalId().toString());
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
+                envelope.gameId(), envelope.playerExternalId())) {
             InboundGameMessage message = parseInboundMessage(envelope.payloadJson());
             if (!envelope.gameId().equals(message.gameId())) {
                 throw new IllegalArgumentException(
@@ -633,8 +611,6 @@ public class GameManager {
             throw e;
         } finally {
             sample.stop(messageDurationTimer);
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -761,9 +737,9 @@ public class GameManager {
                 message.sequence(),
                 payloadJson);
 
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, recipientExternalId.toString());
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.builder()
+                .playerId(recipientExternalId)
+                .open()) {
             Optional<PlayerRoute> routeOpt = resolvePlayerRoute(recipientExternalId);
             if (routeOpt.isEmpty()) {
                 outboundOfflineCounter.increment();
@@ -801,8 +777,6 @@ public class GameManager {
             } else {
                 outboundOfflineCounter.increment();
             }
-        } finally {
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -847,14 +821,6 @@ public class GameManager {
         LOG.info("Reconstituted game from snapshot game={} version={} leaseEpoch={}",
                 gameId, snapshot.version(), expectedLeaseEpoch);
         return loaded;
-    }
-
-    private static void restoreMdc(String key, String previousValue) {
-        if (previousValue == null) {
-            MDC.remove(key);
-        } else {
-            MDC.put(key, previousValue);
-        }
     }
 
     private Game buildNewGame(

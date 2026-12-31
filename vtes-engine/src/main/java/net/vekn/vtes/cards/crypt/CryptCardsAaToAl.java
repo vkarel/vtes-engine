@@ -92,14 +92,8 @@ public final class CryptCardsAaToAl {
                 .disciplines("cel pot AUS DOM FOR")
                 .combatEffect(CombatEffectDefinition.builder("201663:combat")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("201663:maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())
-                        .pressGrant(PressGrant.builder("201663:press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())));
+                        .maneuverGrant(ManeuverGrant.of("201663:maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))
+                        .pressGrant(PressGrant.of("201663:press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))));
 
         add(cards, CardBuilder.create("200004")
                 .name("Abd al-Rashid (G2)")
@@ -887,7 +881,7 @@ public final class CryptCardsAaToAl {
                         return CostModifier.CostDelta.ZERO;
                     }
                     boolean isStrikeCard = ctx.game().view().currentGameAction()
-                            .filter(ga -> ctx.card().id().equals(ga.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .filter(ga -> ctx.card().id().equals(ga.optionalCardId().orElse(null)))
                             .flatMap(ga -> ga.definition().combatEffectDefinition())
                             .map(d -> d.strikeDefinition().isPresent())
                             .orElseGet(() -> ctx.card().definedCombatEffectDefinitions().stream()
@@ -910,7 +904,7 @@ public final class CryptCardsAaToAl {
                     }
                     View opponent = opponentId != null ? ctx.game().getView(opponentId) : null;
                     if (opponent == null || opponent.isContested()
-                            || !"201738".equals(opponent.optionalString(Attributes.CARD_ID).orElse(null))) {
+                            || !opponent.hasCardId("201738")) {
                         return CostModifier.CostDelta.ZERO;
                     }
                     int payerCap = ctx.payingMinion().integerValue(Attributes.CAPACITY, 0).value();
@@ -1207,7 +1201,7 @@ public final class CryptCardsAaToAl {
                 .usable((game, provider, subject) -> {
                     View actor = game.view().currentAction().map(ActionView::actingMinion).orElse(null);
                     if (actor == null || actor.id().equals(provider.id())
-                            || !subject.id().equals(actor.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                            || !subject.id().equals(actor.optionalControllerId().orElse(null))) {
                         return false;
                     }
                     if (isAlly().test(game, actor)) {
@@ -1263,10 +1257,7 @@ public final class CryptCardsAaToAl {
         return CombatEffectDefinition.builder("200032:vs_werewolf")
                 .duration(CombatEffectDuration.COMBAT)
                 .usableSteps(CombatStep.PRESS, CombatStep.RESOLVE_STRIKES)
-                .pressGrant(PressGrant.builder("200032:press")
-                        .direction(PressDirection.EITHER)
-                        .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                        .build())
+                .pressGrant(PressGrant.of("200032:press", PressDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))
                 .preventionSpec(net.vekn.vtes.effects.combat.DamagePreventionSpec.builder("200032:prevent_werewolf")
                         .amount(999)
                         .allowedTypes(DamageType.NORMAL, DamageType.AGGRAVATED)
@@ -1423,7 +1414,7 @@ public final class CryptCardsAaToAl {
                     || ctx.payingMinion().isContested()
                     || ctx.card().isCrypt()
                     || (ctx.sourceCardView() != null && ctx.sourceCardView().isInPlay())
-                    || !"200011".equals(ctx.payingMinion().optionalString(Attributes.CARD_ID).orElse(null))) {
+                    || !"200011".equals(ctx.payingMinion().optionalCardId().orElse(null))) {
                 return CostModifier.CostDelta.ZERO;
             }
             boolean isCombat = ctx.actionType() == GameActionType.COMBAT
@@ -1435,24 +1426,21 @@ public final class CryptCardsAaToAl {
     }
 
     private static ActionModifier adhiamboWeaponOrEnterCombatStealth() {
-        return new ActionModifier() {
-            @Override
-            public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                if (!source.id().equals(actingMinion.id())) {
-                    return 0;
-                }
-                boolean isWeaponEquip = action.sourceCard()
-                        .filter(sc -> sc.optionalEnum(Attributes.REGION, Region.class, null) == Region.AS_IS_PLAYED)
-                        .flatMap(View::optionalCard)
-                        .filter(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
-                        .flatMap(Card::weaponDefinition)
-                        .isPresent();
-                boolean isEnterCombat = action.actionKind() == ActionKind.ENTER_COMBAT
-                        || (action.actionDefinitionId() != null
-                        && action.actionDefinitionId().endsWith(":enter_combat"));
-                return (isWeaponEquip || isEnterCombat) ? 1 : 0;
+        return ActionModifier.stealth((game, action, source, actingMinion) -> {
+            if (!source.id().equals(actingMinion.id())) {
+                return 0;
             }
-        };
+            boolean isWeaponEquip = action.sourceCard()
+                    .filter(sc -> sc.isInRegion(Region.AS_IS_PLAYED))
+                    .flatMap(View::optionalCard)
+                    .filter(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
+                    .flatMap(Card::weaponDefinition)
+                    .isPresent();
+            boolean isEnterCombat = action.actionKind() == ActionKind.ENTER_COMBAT
+                    || (action.actionDefinitionId() != null
+                    && action.actionDefinitionId().endsWith(":enter_combat"));
+            return (isWeaponEquip || isEnterCombat) ? 1 : 0;
+                });
     }
 
     /**
@@ -1538,7 +1526,7 @@ public final class CryptCardsAaToAl {
                     }
                     View aeron = game.getView(aeronId);
                     if (aeron.isContested()
-                            || aeron.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                            || !aeron.isInReadyRegion()) {
                         return;
                     }
                     UUID oppId = combat.opposingMinionId(aeronId);
@@ -1546,7 +1534,7 @@ public final class CryptCardsAaToAl {
                         return;
                     }
                     View opp = game.getView(oppId);
-                    if (opp.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+                    if (!opp.isInReadyRegion()) {
                         return;
                     }
                     combat.addPendingDamagePacket(DamagePacket.builder()
@@ -1643,7 +1631,7 @@ public final class CryptCardsAaToAl {
                             UUID actingPlayerId = context.actingPlayerId().orElse(null);
                             if (playedCard == null || !playedCard.isGehenna()
                                     || actingPlayerId == null
-                                    || !actingPlayerId.equals(afifa.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                    || !actingPlayerId.equals(afifa.optionalControllerId().orElse(null))) {
                                 return;
                             }
                             PlayerView ctrlPlayer = game.view().player(actingPlayerId);
@@ -1653,7 +1641,7 @@ public final class CryptCardsAaToAl {
                             if (game.view().phase() == Phase.DISCARD) {
                                 ctrlPlayer.set(AFIFA_GEHENNA_PLAYED_THIS_TURN, true);
                             }
-                            if (afifa.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                            if (afifa.isInReadyRegion()) {
                                 PlayerView prey = ctrlPlayer.prey();
                                 if (prey != null && !prey.isOusted() && !prey.id().equals(ctrlPlayer.id())) {
                                     StandardGameActions.payPool(game, prey, 1);
@@ -1818,9 +1806,9 @@ public final class CryptCardsAaToAl {
                         aisha.set(AISHA_USED_REF, ref.id().toString());
                         UUID ctrlId = aisha.controllerId();
                         int readyAnarchs = (int) game.views()
-                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                .filter(v -> v.isInReadyRegion())
                                 .filter(v -> !v.isContested())
-                                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                                 .filter(v -> isVampire().test(game, v) && hasSect(Sect.ANARCH).test(game, v))
                                 .count();
                         if (readyAnarchs > 0) {
@@ -1864,7 +1852,7 @@ public final class CryptCardsAaToAl {
                         return;
                     }
                     View opp = game.getView(oppId);
-                    if (opp.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    if (!opp.isInReadyRegion()
                             || opp.isContested()) {
                         return;
                     }
@@ -2068,7 +2056,7 @@ public final class CryptCardsAaToAl {
                 .name("Al-Muntaquim: Arm Unlock After Gehenna Event Played")
                 .onCardPlayed()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested()
                                 && v.optionalBoolean(Attributes.LOCKED, false))
                         .ifPresent(al -> {
@@ -2087,13 +2075,13 @@ public final class CryptCardsAaToAl {
                 .effect((game, trigger, context) -> trigger.source(game)
                         .filter(v -> v.isInPlay() && !v.isContested())
                         .ifPresent(al -> {
-                            UUID ctrlId = al.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID ctrlId = al.optionalControllerId().orElse(null);
                             if (ctrlId == null) {
                                 return;
                             }
                             long count = game.views()
                                     .filter(v -> v.isInPlay() && !v.isContested())
-                                    .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> CardRequirements.isVampire().test(game, v))
                                     .filter(v -> CardRequirements.hasClan(Clan.TRUE_BRUJAH).test(game, v))
                                     .count();
@@ -2118,10 +2106,10 @@ public final class CryptCardsAaToAl {
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.READY)
                         .candidates(av -> av.provider().map(al -> av.game().views()
-                                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                .filter(v -> v.isInReadyRegion())
                                 .filter(v -> !v.isContested())
                                 .filter(v -> !v.id().equals(al.id()))
-                                .filter(v -> al.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                .filter(v -> al.controllerId().equals(v.optionalControllerId().orElse(null)))
                                 .filter(v -> hasClan(Clan.GARGOYLE).test(av.game(), v))
                                 .filter(v -> v.optionalBoolean(Attributes.LOCKED, false))
                                 .map(View::id)
@@ -2135,7 +2123,7 @@ public final class CryptCardsAaToAl {
                 .usable((game, provider, subject) -> game.views().anyMatch(v -> isReady().test(game, v)
                         && isLocked().test(game, v)
                         && !v.id().equals(provider.id())
-                        && subject.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        && subject.id().equals(v.optionalControllerId().orElse(null))
                         && hasClan(Clan.GARGOYLE).test(game, v)))
                 .evaluate((game, av) -> av.provider().ifPresent(al -> av.optionalId(Attributes.TARGET_MINION)
                         .filter(game::hasView)
@@ -2166,16 +2154,16 @@ public final class CryptCardsAaToAl {
                 Game game = context.game();
                 UUID playerId = context.payingPlayer().id();
                 boolean alanReady = game.views().anyMatch(v ->
-                        "200041".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        v.hasCardId("200041")
+                                && v.isInReadyRegion()
                                 && !v.isContested()
-                                && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+                                && playerId.equals(v.optionalControllerId().orElse(null)));
                 if (!alanReady) {
                     return 0;
                 }
                 return game.views()
                         .filter(v -> v.isInPlay() && !v.isContested())
-                        .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        .filter(v -> playerId.equals(v.optionalControllerId().orElse(null)))
                         .filter(v -> v.optionalCard().map(Card::isInvestment).orElse(false))
                         .mapToInt(v -> Math.max(0, v.optionalInteger(Attributes.BLOOD, 0)))
                         .sum();
@@ -2222,7 +2210,7 @@ public final class CryptCardsAaToAl {
                 .filter(game::hasView)
                 .map(game::getView)
                 .orElse(null);
-        if (payingMinion != null && !controllerId.equals(payingMinion.optionalId(Attributes.CONTROLLER).orElse(null))) {
+        if (payingMinion != null && !controllerId.equals(payingMinion.optionalControllerId().orElse(null))) {
             return false;
         }
         boolean isEquipCard = pay.optionalId(Attributes.COST_SOURCE_CARD)
@@ -2289,7 +2277,7 @@ public final class CryptCardsAaToAl {
                 .name("Alan Sovereign: +1 Counter on Played Investment Card")
                 .onCardPlayed()
                 .effect((game, trigger, context) -> trigger.source(game)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        .filter(v -> v.isInReadyRegion()
                                 && !v.isContested())
                         .ifPresent(alan -> {
                             Card playedCard = CryptCardHelpers.resolvePlayedCard(game, context);
@@ -2304,10 +2292,10 @@ public final class CryptCardsAaToAl {
                                 return;
                             }
                             View playedView = game.getView(playedEntityId);
-                            UUID ctrlId = alan.optionalId(Attributes.CONTROLLER).orElse(null);
+                            UUID ctrlId = alan.optionalControllerId().orElse(null);
                             if (playedView.isInPlay()
                                     && ctrlId != null
-                                    && ctrlId.equals(playedView.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                    && ctrlId.equals(playedView.optionalControllerId().orElse(null))) {
                                 playedView.set(Attributes.BLOOD, playedView.optionalInteger(Attributes.BLOOD, 0) + 1);
                             }
                         }));
@@ -2722,18 +2710,18 @@ public final class CryptCardsAaToAl {
 
     private static List<View> aliciaCortezLockCandidates(Game game, View alicia, ActionView action) {
         UUID targetPlayerId = action.targetPlayerId()
-                .or(() -> action.targetMinion().flatMap(m -> m.optionalId(Attributes.CONTROLLER)))
-                .or(() -> action.targetCard().flatMap(c -> c.optionalId(Attributes.CONTROLLER)))
+                .or(() -> action.targetMinion().flatMap(m -> m.optionalControllerId()))
+                .or(() -> action.targetCard().flatMap(c -> c.optionalControllerId()))
                 .orElse(null);
         if (targetPlayerId == null) {
             return List.of();
         }
         int aliciaCap = alicia.integerValue(Attributes.CAPACITY, 0).value();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
                 .filter(v -> !v.optionalBoolean(Attributes.LOCKED, false))
-                .filter(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> targetPlayerId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isVampire().test(game, v))
                 .filter(v -> v.integerValue(Attributes.CAPACITY, 0).value() < aliciaCap)
                 .toList();
@@ -2856,10 +2844,10 @@ public final class CryptCardsAaToAl {
                             UUID bleedTargetId = action.effectiveTargetPlayerId().orElse(null);
                             if (bleedTargetId != null) {
                                 game.views()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                                        .filter(v -> v.isInReadyRegion()
+                                                || v.isInTorpor())
                                         .filter(v -> !v.isContested())
-                                        .filter(v -> bleedTargetId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                        .filter(v -> bleedTargetId.equals(v.optionalControllerId().orElse(null)))
                                         .filter(v -> CardRequirements.isVampire().test(game, v)
                                                 && CardRequirements.hasSect(Sect.ANARCH).test(game, v))
                                         .toList()
@@ -2968,36 +2956,28 @@ public final class CryptCardsAaToAl {
     private static ActionModifier cannotBeBlockedByYoungerClan(String clan) {
         Clan requiredClan = Clan.fromName(clan)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return actor != null && source.id().equals(actor.id())
-                        && CardRequirements.isVampire().test(game, candidateBlocker)
-                        && CardRequirements.hasClan(requiredClan).test(game, candidateBlocker)
-                        && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value()
-                        < actor.integerValue(Attributes.CAPACITY, 0).value();
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return actor != null && source.id().equals(actor.id())
+                    && CardRequirements.isVampire().test(game, candidateBlocker)
+                    && CardRequirements.hasClan(requiredClan).test(game, candidateBlocker)
+                    && candidateBlocker.integerValue(Attributes.CAPACITY, 0).value()
+                    < actor.integerValue(Attributes.CAPACITY, 0).value();
+                });
     }
 
     private static ActionModifier cannotBlockUndirectedActions() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return source.id().equals(candidateBlocker.id())
-                        && action != null
-                        && !action.isDirected();
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return source.id().equals(candidateBlocker.id())
+                    && action != null
+                    && !action.isDirected();
+                });
     }
 
     private static List<View> controlledCaitiffVampires(Game game, UUID ctrlId) {
         return game.views()
                 .filter(View::isInPlay)
                 .filter(v -> !v.isContested())
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isVampire().test(game, v) && hasClan(Clan.CAITIFF).test(game, v))
                 .toList();
     }
@@ -3019,7 +2999,7 @@ public final class CryptCardsAaToAl {
                 .filter(View::isInPlay)
                 .filter(v -> !v.isContested())
                 .filter(v -> controllerFilter == null
-                        || controllerFilter.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                        || controllerFilter.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> v.optionalCard().map(Card::isInvestment).orElse(false))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                 .map(View::id)
@@ -3031,7 +3011,7 @@ public final class CryptCardsAaToAl {
         return game.views()
                 .filter(View::isInPlay)
                 .filter(v -> !v.isContested() && !actor.id().equals(v.id()))
-                .filter(v -> ctrlId == null || !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> ctrlId == null || !ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> v.attachedViews().stream().anyMatch(att -> att.isInPlay()
                         && att.optionalCard()
                         .map(c -> "Equipment".equalsIgnoreCase(c.get(Card.TYPE)))
@@ -3043,10 +3023,10 @@ public final class CryptCardsAaToAl {
     private static List<UUID> findOtherPlayerCamarillaVampires(Game game, View actor) {
         UUID ctrlId = actor.controllerId();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
                 .filter(v -> !v.id().equals(actor.id()))
-                .filter(v -> ctrlId == null || !ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> ctrlId == null || !ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
                 .filter(v -> v.enumValue(Attributes.SECT, Sect.class, null).value() == Sect.CAMARILLA)
                 .map(View::id)
@@ -3055,7 +3035,7 @@ public final class CryptCardsAaToAl {
 
     private static List<UUID> findOtherReadyToreador(Game game, UUID alexId) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
                 .filter(v -> !v.id().equals(alexId))
                 .filter(v -> CardRequirements.isVampire().test(game, v))
@@ -3068,10 +3048,10 @@ public final class CryptCardsAaToAl {
         if (cand == null || !cand.isInPlay() || cand.isContested()) {
             return false;
         }
-        if (cand.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+        if (!cand.isInReadyRegion()
                 || !cand.optionalBoolean(Attributes.LOCKED, false)
                 || cand.id().equals(actor.id())
-                || !actor.controllerId().equals(cand.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                || !actor.controllerId().equals(cand.optionalControllerId().orElse(null))) {
             return false;
         }
         return isVampire().test(game, cand) || CryptCardHelpers.isSubtype(cand, "Mummy");
@@ -3084,16 +3064,12 @@ public final class CryptCardsAaToAl {
     }
 
     private static ActionModifier mergedFlatBleed(int delta) {
-        return new ActionModifier() {
-            @Override
-            public int bleedDelta(
-                    Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                return source.id().equals(actingMinion.id())
-                        && actingMinion.optionalBoolean(Attributes.MERGED, false)
-                        ? delta
-                        : 0;
-            }
-        };
+        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
+            return source.id().equals(actingMinion.id())
+                    && actingMinion.optionalBoolean(Attributes.MERGED, false)
+                    ? delta
+                    : 0;
+                });
     }
 
     private static void moveToTopOfLibrary(PlayerView ctrl, CardView card) {
@@ -3109,10 +3085,10 @@ public final class CryptCardsAaToAl {
     private static List<View> otherReadyControlledVampiresWithBlood(Game game, View afifa) {
         UUID ctrlId = afifa.controllerId();
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                .filter(v -> v.isInReadyRegion())
                 .filter(v -> !v.isContested())
                 .filter(v -> !v.id().equals(afifa.id()))
-                .filter(v -> ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                .filter(v -> ctrlId.equals(v.optionalControllerId().orElse(null)))
                 .filter(v -> isVampire().test(game, v))
                 .filter(v -> v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                 .toList();

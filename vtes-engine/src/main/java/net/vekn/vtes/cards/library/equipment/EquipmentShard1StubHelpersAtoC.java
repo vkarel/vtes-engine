@@ -346,30 +346,23 @@ public final class EquipmentShard1StubHelpersAtoC {
         return CardBuilder.create(id)
                 .name("An Anarch Manifesto")
                 .type(CardTypes.EQUIPMENT)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                        if (!isAttachedUsableEquipment(source, actingMinion)
-                                || !hasSect(Sect.ANARCH).test(game, actingMinion)) {
-                            return 0;
-                        }
-                        return actionRequiresAnarch(game, action) ? 1 : 0;
+                .actionModifier(ActionModifier.stealth((game, action, source, actingMinion) -> {
+                    if (!isAttachedUsableEquipment(source, actingMinion)
+                            || !hasSect(Sect.ANARCH).test(game, actingMinion)) {
+                        return 0;
                     }
-                })
-                .combatModifier(new CombatModifier() {
-                    @Override
-                    public int strengthDelta(
-                            Game game, CombatView combat, View source, View minion, View opponent) {
-                        if (opponent == null || !isAttachedTo(source, opponent)) {
-                            return 0;
-                        }
-                        return isVampire().test(game, minion)
-                                && isTitled().test(game, minion)
-                                && !hasSect(Sect.ANARCH).test(game, minion)
-                                ? 1
-                                : 0;
+                    return actionRequiresAnarch(game, action) ? 1 : 0;
+                                }))
+                .combatModifier(CombatModifier.strength((game, combat, source, minion, opponent) -> {
+                    if (opponent == null || !isAttachedTo(source, opponent)) {
+                        return 0;
                     }
-                })
+                    return isVampire().test(game, minion)
+                            && isTitled().test(game, minion)
+                            && !hasSect(Sect.ANARCH).test(game, minion)
+                            ? 1
+                            : 0;
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -396,16 +389,12 @@ public final class EquipmentShard1StubHelpersAtoC {
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "The Ancestor's Talisman", 0, 0, true, false, false,
                         Clan.BANU_HAQIM, vampireOfClan(Clan.BANU_HAQIM), null)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int blockerInterceptDelta(
-                            Game game, ActionView action, View source, View actor, View blocker) {
-                        if (!isAttachedUsableEquipment(source, blocker)) {
-                            return 0;
-                        }
-                        return actionRequiresAnyDiscipline(game, action, tracked) ? 1 : 0;
+                .actionModifier(ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+                    if (!isAttachedUsableEquipment(source, blocker)) {
+                        return 0;
                     }
-                });
+                    return actionRequiresAnyDiscipline(game, action, tracked) ? 1 : 0;
+                                }));
     }
 
     /**
@@ -422,38 +411,30 @@ public final class EquipmentShard1StubHelpersAtoC {
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "The Ankara Citadel, Turkey", 0, 2, true, true, false,
                         Clan.TREMERE, vampireOfClan(Clan.TREMERE), null)
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (source == null || context == null || context.game() == null
+                            || context.card() == null || context.payingMinion() == null) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (source == null || context == null || context.game() == null
-                                || context.card() == null || context.payingMinion() == null) {
-                            return CostDelta.ZERO;
-                        }
-                        if (!isAttachedTo(source, context.payingMinion())
-                                || !isVampire().test(context.game(), context.payingMinion())) {
-                            return CostDelta.ZERO;
-                        }
-                        if (context.sourceCardView() != null && context.sourceCardView().isInPlay()) {
-                            return CostDelta.ZERO;
-                        }
-                        if (context.actionType() == GameActionType.MODIFIER
-                                || (context.actionType() == null
-                                && LibraryCardSupport.hasCardType(context.card(), "Action Modifier"))) {
-                            return CostDelta.ZERO;
-                        }
-                        int baseBlood = Math.max(0, context.baseBloodCost() + context.variableBloodCost());
-                        if (baseBlood <= 0) {
-                            return CostDelta.ZERO;
-                        }
-                        int halved = baseBlood / 2;
-                        return CostDelta.blood(-(baseBlood - halved));
+                    if (!isAttachedTo(source, context.payingMinion())
+                            || !isVampire().test(context.game(), context.payingMinion())) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                });
+                    if (context.sourceCardView() != null && context.sourceCardView().isInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    if (context.actionType() == GameActionType.MODIFIER
+                            || (context.actionType() == null
+                            && LibraryCardSupport.hasCardType(context.card(), "Action Modifier"))) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    int baseBlood = Math.max(0, context.baseBloodCost() + context.variableBloodCost());
+                    if (baseBlood <= 0) {
+                        return CostModifier.CostDelta.ZERO;
+                    }
+                    int halved = baseBlood / 2;
+                    return CostModifier.CostDelta.blood(-(baseBlood - halved));
+                                }));
     }
 
     /**
@@ -540,7 +521,7 @@ public final class EquipmentShard1StubHelpersAtoC {
             if (ctrl == null || ctrl.isOusted() || ctrl.prey() == null || ctrl.prey().isOusted()) {
                 return false;
             }
-            return ctrl.prey().id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null));
+            return ctrl.prey().id().equals(v.optionalControllerId().orElse(null));
         };
         BiPredicate<Game, View> anyVampireFilter = EquipmentShard1StubHelpersAtoC::isInPlayOrTorporVampire;
 
@@ -685,12 +666,9 @@ public final class EquipmentShard1StubHelpersAtoC {
 
         return EquipmentCardHelpers.baseEquipBuilder(id, "Banshee Ironwail", 2, true, isMinion(), false, null)
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.MELEE))
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                        return isAttachedUsableEquipment(source, actingMinion) ? -1 : 0;
-                    }
-                })
+                .actionModifier(ActionModifier.stealth((game, action, source, actingMinion) -> {
+                    return isAttachedUsableEquipment(source, actingMinion) ? -1 : 0;
+                                }))
                 .trigger(TriggerDefinitionBuilder.create(id + ":block_burn")
                         .name("Banshee Ironwail: Acting Minion Burns 1 Blood or Life on Block")
                         .onBlockSucceeded()
@@ -754,7 +732,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                     boolean usedBerettaThisRound = combat.committedStrikeSource(minion.id())
                             .filter(game::hasView)
                             .map(game::getView)
-                            .map(v -> CARD_BERETTA_9MM.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .map(v -> v.hasCardId(CARD_BERETTA_9MM))
                             .orElse(false);
                     return !usedBerettaThisRound;
                 })
@@ -831,23 +809,15 @@ public final class EquipmentShard1StubHelpersAtoC {
                     }
                 })
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.MELEE))
-                .combatModifier(new CombatModifier() {
-                    @Override
-                    public Optional<String> strikeDeclarationProhibitionReason(
-                            Game game,
-                            CombatView combat,
-                            View source,
-                            View striker,
-                            StrikeCandidate candidate) {
-                        if (candidate.weaponCardId() == null || !candidate.weaponCardId().equals(source.id())) {
-                            return Optional.empty();
-                        }
-                        if (!isVampire().test(game, striker) || !hasMinCapacity(6).test(game, striker)) {
-                            return Optional.of("Blade of Enoch is only usable by a vampire with capacity 6 or more");
-                        }
+                .combatModifier(CombatModifier.forbidStrike((game, combat, source, striker, candidate) -> {
+                    if (candidate.weaponCardId() == null || !candidate.weaponCardId().equals(source.id())) {
                         return Optional.empty();
                     }
-                });
+                    if (!isVampire().test(game, striker) || !hasMinCapacity(6).test(game, striker)) {
+                        return Optional.of("Blade of Enoch is only usable by a vampire with capacity 6 or more");
+                    }
+                    return Optional.empty();
+                                }));
     }
 
     /**
@@ -960,29 +930,25 @@ public final class EquipmentShard1StubHelpersAtoC {
         Objects.requireNonNull(id, "Card id is null");
         BiPredicate<Game, View> eligibleHost = (game, v) -> v != null
                 && !v.isAnyContested()
-                && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                && (v.isInReadyRegion()
+                || v.isInTorpor())
                 && isMinion().test(game, v)
                 && !v.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 && !v.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                && !WellKnownCards.GRAVEBOUND_DRONE.equals(v.optionalString(Attributes.CARD_ID).orElse(null));
+                && !v.hasCardId(WellKnownCards.GRAVEBOUND_DRONE);
 
         return CardBuilder.create(id)
                 .name("Bloodstone")
                 .type(CardTypes.EQUIPMENT)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int blockerInterceptDelta(
-                            Game game, ActionView action, View source, View actor, View blocker) {
-                        if (actor == null || blocker == null || !isAttachedTo(source, actor)) {
-                            return 0;
-                        }
-                        return isVampire().test(game, blocker)
-                                && source.optionalId(BLOODSTONE_PLACER).map(blocker.id()::equals).orElse(false)
-                                ? 2
-                                : 0;
+                .actionModifier(ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+                    if (actor == null || blocker == null || !isAttachedTo(source, actor)) {
+                        return 0;
                     }
-                })
+                    return isVampire().test(game, blocker)
+                            && source.optionalId(BLOODSTONE_PLACER).map(blocker.id()::equals).orElse(false)
+                            ? 2
+                            : 0;
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .actionKind(ActionKind.EQUIP)
@@ -996,7 +962,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                                         return false;
                                     }
                                     UUID targetCtrl = game.getView(targetId)
-                                            .optionalId(Attributes.CONTROLLER).orElse(null);
+                                            .optionalControllerId().orElse(null);
                                     return targetCtrl != null && !targetCtrl.equals(action.actingPlayerId());
                                 })
                                 .resolveAction((game, action) -> {
@@ -1013,7 +979,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                                         StandardGameActions.burnPermanentToAshHeap(game, card);
                                         return;
                                     }
-                                    UUID oldCtrlId = card.optionalId(Attributes.CONTROLLER).orElse(null);
+                                    UUID oldCtrlId = card.optionalControllerId().orElse(null);
                                     UUID newCtrlId = target.controllerId();
                                     card.set(Attributes.CONTROLLER, newCtrlId);
                                     card.moveTo(Region.IN_PLAY);
@@ -1408,25 +1374,21 @@ public final class EquipmentShard1StubHelpersAtoC {
         Objects.requireNonNull(id, "Card id is null");
         BiPredicate<Game, View> isReadyMinion = (game, v) -> v != null
                 && !v.isAnyContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && v.isInReadyRegion()
                 && isMinion().test(game, v);
 
         return CardBuilder.create(id)
                 .name("Canopic Jar")
                 .type(CardTypes.EQUIPMENT)
                 .disciplines("ser")
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int blockerInterceptDelta(
-                            Game game, ActionView action, View source, View actor, View blocker) {
-                        if (actor == null || !isAttachedUsableEquipment(source, blocker)) {
-                            return 0;
-                        }
-                        return source.optionalId(CANOPIC_JAR_TARGET).map(actor.id()::equals).orElse(false)
-                                ? 1
-                                : 0;
+                .actionModifier(ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+                    if (actor == null || !isAttachedUsableEquipment(source, blocker)) {
+                        return 0;
                     }
-                })
+                    return source.optionalId(CANOPIC_JAR_TARGET).map(actor.id()::equals).orElse(false)
+                            ? 1
+                            : 0;
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create(id + ":inf")
                         .name("Canopic Jar [ser]")
                         .action(ActionDefinition.builder()
@@ -1531,16 +1493,13 @@ public final class EquipmentShard1StubHelpersAtoC {
         Objects.requireNonNull(id, "Card id is null");
         return EquipmentCardHelpers.baseEquipBuilder(
                         id, "Catacombs", 0, 1, true, true, false, null, isMinion(), null)
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int stealthDelta(Game game, ActionView action, View source, View actingMinion) {
-                        return action.actionKind() == ActionKind.RESCUE
-                                && isAttachedTo(source, actingMinion)
-                                && isVampire().test(game, actingMinion)
-                                ? 1
-                                : 0;
-                    }
-                })
+                .actionModifier(ActionModifier.stealth((game, action, source, actingMinion) -> {
+                    return action.actionKind() == ActionKind.RESCUE
+                            && isAttachedTo(source, actingMinion)
+                            && isVampire().test(game, actingMinion)
+                            ? 1
+                            : 0;
+                                }))
                 .rescueCostModifier((game, source, actor, target) ->
                         actor != null && isAttachedTo(source, actor) && isVampire().test(game, actor)
                                 ? -1
@@ -1588,11 +1547,10 @@ public final class EquipmentShard1StubHelpersAtoC {
                                     UUID ctrlId = actor.controllerId();
                                     game.views()
                                             .filter(v -> v.isInPlay() && !v.isAnyContested())
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.READY)
+                                            .filter(v -> v.isInReadyRegion())
                                             .filter(v -> !v.id().equals(actor.id()))
                                             .filter(v -> ctrlId.equals(
-                                                    v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                                    v.optionalControllerId().orElse(null)))
                                             .filter(v -> isVampire().test(game, v)
                                                     && hasSect(Sect.SABBAT).test(game, v))
                                             .forEach(v -> StandardGameActions.gainBloodCapped(v, 1));
@@ -1743,9 +1701,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                         .onDiablerieCompleted()
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game)
-                                .filter(codex -> codex.isInPlay()
-                                        && !codex.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(game, codex))
+                                .filter(codex -> codex.isActiveInPlay())
                                 .ifPresent(codex -> {
                                     UUID diableristId = context.diableristId().orElse(context.subjectId());
                                     if (diableristId == null || !game.hasView(diableristId)) {
@@ -1761,11 +1717,10 @@ public final class EquipmentShard1StubHelpersAtoC {
                                     int victimCap = context.victimCapacity();
                                     List<View> otherReadyVampires = game.views()
                                             .filter(v -> v.isInPlay() && !v.isAnyContested())
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null)
-                                                    == Region.READY)
+                                            .filter(v -> v.isInReadyRegion())
                                             .filter(v -> !v.id().equals(diablerist.id()))
                                             .filter(v -> ctrlId.equals(
-                                                    v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                                    v.optionalControllerId().orElse(null)))
                                             .filter(v -> isVampire().test(game, v))
                                             .toList();
                                     List<UUID> youngerIds = new ArrayList<>();
@@ -1864,15 +1819,11 @@ public final class EquipmentShard1StubHelpersAtoC {
      * @return reusable {@link ActionModifier}
      */
     public static ActionModifier cloakOfTheAbaloneModifier() {
-        return new ActionModifier() {
-            @Override
-            public boolean isBlockingForbidden(
-                    Game game, ActionView action, View source, View actor, View candidateBlocker) {
-                return actor != null
-                        && isAttachedUsableEquipment(source, actor)
-                        && hasAnyClan(Clan.TOREADOR, Clan.TOREADOR_ANTITRIBU).test(game, candidateBlocker);
-            }
-        };
+        return ActionModifier.forbidBlock((game, action, source, actor, candidateBlocker) -> {
+            return actor != null
+                    && isAttachedUsableEquipment(source, actor)
+                    && hasAnyClan(Clan.TOREADOR, Clan.TOREADOR_ANTITRIBU).test(game, candidateBlocker);
+                });
     }
 
     /**
@@ -1901,9 +1852,9 @@ public final class EquipmentShard1StubHelpersAtoC {
                     return 0;
                 }
                 boolean noReadyUnlockedMinion = game.views().noneMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        v.isInReadyRegion()
                                 && !v.isAnyContested()
-                                && targetPlayer.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                && targetPlayer.id().equals(v.optionalControllerId().orElse(null))
                                 && !v.optionalBoolean(Attributes.LOCKED, false)
                                 && isMinion().test(game, v));
                 return noReadyUnlockedMinion ? 3 : 0;
@@ -1948,7 +1899,7 @@ public final class EquipmentShard1StubHelpersAtoC {
             return false;
         }
         View ambulance = actor.attachedViews().stream()
-                .filter(att -> CARD_AMBULANCE.equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(att -> att.hasCardId(CARD_AMBULANCE))
                 .filter(att -> !att.optionalBoolean(Attributes.LOCKED, false))
                 .filter(att -> LibraryCardSupport.isAttachedReadyBearer(game, att, actor))
                 .findFirst()
@@ -2006,10 +1957,8 @@ public final class EquipmentShard1StubHelpersAtoC {
             return;
         }
         boolean hasBanshee = blocker.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && CARD_BANSHEE_IRONWAIL.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(att -> att.isActiveInPlay()
+                        && att.hasCardId(CARD_BANSHEE_IRONWAIL));
         if (!hasBanshee) {
             return;
         }
@@ -2039,7 +1988,7 @@ public final class EquipmentShard1StubHelpersAtoC {
         }
         UUID actorId = action.actingMinionId();
         return blocker.attachedViews().stream()
-                .anyMatch(att -> CARD_CANOPIC_JAR.equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                .anyMatch(att -> att.hasCardId(CARD_CANOPIC_JAR)
                         && LibraryCardSupport.isAttachedReadyBearer(game, att, blocker)
                         && att.optionalId(CANOPIC_JAR_TARGET).map(actorId::equals).orElse(false));
     }
@@ -2076,18 +2025,16 @@ public final class EquipmentShard1StubHelpersAtoC {
             return false;
         }
         boolean hasBook = bearer.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && CARD_BOOK_OF_GOING_FORTH.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(att -> att.isActiveInPlay()
+                        && att.hasCardId(CARD_BOOK_OF_GOING_FORTH));
         if (!hasBook) {
             return false;
         }
-        UUID oldCtrlId = burnedAlly.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID oldCtrlId = burnedAlly.optionalControllerId().orElse(null);
         UUID newCtrlId = bearer.controllerId();
         burnedAlly.set(Attributes.CONTROLLER, newCtrlId);
         burnedAlly.set(Attributes.LOCKED, true);
-        if (burnedAlly.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY) {
+        if (!burnedAlly.isInReadyRegion()) {
             burnedAlly.moveTo(Region.READY);
         }
         if (burnedAlly.optionalInteger(Attributes.LIFE, 0) <= 0) {
@@ -2190,7 +2137,7 @@ public final class EquipmentShard1StubHelpersAtoC {
                 && candidate.weaponCardId() != null
                 && game.hasView(candidate.weaponCardId())
                 && CARD_BUNDI.equals(game.getView(candidate.weaponCardId())
-                .optionalString(Attributes.CARD_ID).orElse(null));
+                .optionalCardId().orElse(null));
     }
 
     /**
@@ -2224,7 +2171,7 @@ public final class EquipmentShard1StubHelpersAtoC {
             if (!LibraryCardSupport.isInPlayEquipment(att)
                     || att.isAnyContested()
                     || CombatModifier.isPermanentSuppressed(game, att)
-                    || CARD_CAMERA_PHONE.equals(att.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    || att.hasCardId(CARD_CAMERA_PHONE)) {
                 continue;
             }
             Card card = att.optionalCard().orElse(null);
@@ -2256,7 +2203,7 @@ public final class EquipmentShard1StubHelpersAtoC {
             if (!LibraryCardSupport.isInPlayEquipment(source)
                     || source.isAnyContested()
                     || CombatModifier.isPermanentSuppressed(game, source)
-                    || CARD_CAMERA_PHONE.equals(source.optionalString(Attributes.CARD_ID).orElse(null))) {
+                    || source.hasCardId(CARD_CAMERA_PHONE)) {
                 continue;
             }
             Card card = source.optionalCard().orElse(null);
@@ -2274,7 +2221,7 @@ public final class EquipmentShard1StubHelpersAtoC {
             boolean fromOtherEquip = eff.optionalId(Attributes.SOURCE_CARD)
                     .filter(game::hasView)
                     .map(game::getView)
-                    .filter(src -> !CARD_CAMERA_PHONE.equals(src.optionalString(Attributes.CARD_ID).orElse(null)))
+                    .filter(src -> !src.hasCardId(CARD_CAMERA_PHONE))
                     .map(src -> src.optionalCard()
                             .map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE))
                                     && !c.isLocation())
@@ -2350,9 +2297,9 @@ public final class EquipmentShard1StubHelpersAtoC {
             }
             UUID ctrlId = subject.controllerId();
             return game.views().anyMatch(v ->
-                    v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                    v.isInReadyRegion()
                             && !v.isAnyContested()
-                            && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                            && ctrlId.equals(v.optionalControllerId().orElse(null))
                             && titled.test(game, v));
         };
     }
@@ -2452,10 +2399,8 @@ public final class EquipmentShard1StubHelpersAtoC {
     private static boolean hasAnotherBeretta(Game game, View striker, View thisBeretta) {
         return striker.attachedViews().stream()
                 .anyMatch(att -> !att.id().equals(thisBeretta.id())
-                        && att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && CARD_BERETTA_9MM.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                        && att.isActiveInPlay()
+                        && att.hasCardId(CARD_BERETTA_9MM));
     }
 
     private static boolean isOpposingMeleeWeaponStrikePacket(Game game, CombatView combat, DamagePacket packet) {
@@ -2489,10 +2434,8 @@ public final class EquipmentShard1StubHelpersAtoC {
             return 0;
         }
         return (int) target.attachedViews().stream()
-                .filter(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && CARD_BUNDI.equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(att -> att.isActiveInPlay()
+                        && att.hasCardId(CARD_BUNDI))
                 .count();
     }
 
@@ -2506,7 +2449,7 @@ public final class EquipmentShard1StubHelpersAtoC {
 
     private static Optional<View> findUnusedAmulet(Game game, View subject) {
         return subject.attachedViews().stream()
-                .filter(att -> CARD_AMULET_TEMPORAL.equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(att -> att.hasCardId(CARD_AMULET_TEMPORAL))
                 .filter(att -> LibraryCardSupport.isAttachedReadyBearer(game, att, subject))
                 .filter(att -> !att.isUsedThisTurn(AMULET_TEMPORAL_USAGE_KEY))
                 .findFirst();

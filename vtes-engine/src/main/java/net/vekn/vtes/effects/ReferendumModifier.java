@@ -154,24 +154,82 @@ public interface ReferendumModifier {
     }
 
     // =========================================================================
+    // Functional Static Factories
+    // =========================================================================
+
+    /**
+     * Functional interface for minion vote deltas.
+     */
+    @FunctionalInterface
+    interface VoteDeltaFn {
+        /**
+         * Computes a signed vote delta for {@code minion}.
+         *
+         * @param game       current game instance
+         * @param referendum active referendum view, may be null outside a referendum
+         * @param source     active modifier source view
+         * @param minion     voting minion view
+         * @return signed vote delta
+         */
+        int apply(Game game, ReferendumView referendum, View source, View minion);
+    }
+
+    /**
+     * Functional interface for minion referendum predicates (e.g., voting prohibitions).
+     */
+    @FunctionalInterface
+    interface MinionPredicate {
+        /**
+         * Tests {@code minion} in {@code referendum}.
+         *
+         * @param game       current game instance
+         * @param referendum active referendum view
+         * @param source     active modifier source view
+         * @param minion     candidate minion view
+         * @return {@code true} if predicate holds
+         */
+        boolean test(Game game, ReferendumView referendum, View source, View minion);
+    }
+
+    /**
+     * Creates a {@link ReferendumModifier} contributing {@link #minionVoteBonus}.
+     *
+     * @param fn vote delta function, must not be null
+     * @return referendum modifier
+     */
+    static ReferendumModifier voteBonus(VoteDeltaFn fn) {
+        Objects.requireNonNull(fn, "fn is null");
+        return new ReferendumModifier() {
+            @Override
+            public int minionVoteBonus(Game game, ReferendumView referendum, View source, View minion) {
+                return fn.apply(game, referendum, source, minion);
+            }
+        };
+    }
+
+    /**
+     * Creates a {@link ReferendumModifier} forbidding {@code minion} from voting.
+     *
+     * @param predicate voting prohibition predicate, must not be null
+     * @return referendum modifier
+     */
+    static ReferendumModifier forbidVoting(MinionPredicate predicate) {
+        Objects.requireNonNull(predicate, "predicate is null");
+        return new ReferendumModifier() {
+            @Override
+            public boolean isMinionForbiddenFromVoting(
+                    Game game, ReferendumView referendum, View source, View minion) {
+                return predicate.test(game, referendum, source, minion);
+            }
+        };
+    }
+
+    // =========================================================================
     // Static Aggregation Helpers
     // =========================================================================
 
     private static List<ReferendumModifier> modifiersOf(View source) {
-        List<ReferendumModifier> primary = source.optionalCard()
-                .map(Card::referendumModifiers)
-                .orElse(List.of());
-        Card merged = source.optionalMergedCard().orElse(null);
-        if (merged == null || merged.referendumModifiers().isEmpty()) {
-            return primary;
-        }
-        if (primary.isEmpty()) {
-            return merged.referendumModifiers();
-        }
-        List<ReferendumModifier> combined = new ArrayList<>(primary.size() + merged.referendumModifiers().size());
-        combined.addAll(primary);
-        combined.addAll(merged.referendumModifiers());
-        return combined;
+        return ActiveModifiers.of(source, Card::referendumModifiers);
     }
 
     /**
@@ -187,18 +245,8 @@ public interface ReferendumModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()
-                    || CombatModifier.isPermanentSuppressed(game, source)) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                if (mod.isMinionForbiddenFromVoting(game, referendum, source, minion)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::referendumModifiers,
+                (source, mod) -> mod.isMinionForbiddenFromVoting(game, referendum, source, minion));
     }
 
     /**
@@ -217,18 +265,8 @@ public interface ReferendumModifier {
         if (minion.isAnyContested()) {
             return false;
         }
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()
-                    || CombatModifier.isPermanentSuppressed(game, source)) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                if (mod.isMinionForbiddenFromVotingAgainst(game, referendum, source, minion)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(game, Card::referendumModifiers,
+                (source, mod) -> mod.isMinionForbiddenFromVotingAgainst(game, referendum, source, minion));
     }
 
     /**
@@ -255,34 +293,8 @@ public interface ReferendumModifier {
      * @return immutable {@link BonusSummary}
      */
     static BonusSummary minionBallotBonusSummary(Game game, ReferendumView referendum, View minion) {
-        Objects.requireNonNull(game, "game is null");
-        Objects.requireNonNull(minion, "minion is null");
-        if (minion.isAnyContested()) {
-            return BonusSummary.EMPTY;
-        }
-        int total = 0;
-        List<String> explanations = new ArrayList<>();
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()
-                    || CombatModifier.isPermanentSuppressed(game, source)) {
-                continue;
-            }
-            int sourceDelta = 0;
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                try {
-                    sourceDelta += mod.minionBallotBonus(game, referendum, source, minion);
-                } catch (NullPointerException ignored) {
-                    // Modifier requires an active referendum
-                }
-            }
-            if (sourceDelta != 0) {
-                total += sourceDelta;
-                String sourceName = source.optionalCard().map(Card::name).orElse("effect");
-                String unit = Math.abs(sourceDelta) == 1 ? "ballot" : "ballots";
-                explanations.add((sourceDelta > 0 ? "+" : "") + sourceDelta + " " + unit + " from " + sourceName);
-            }
-        }
-        return explanations.isEmpty() ? BonusSummary.EMPTY : new BonusSummary(total, List.copyOf(explanations));
+        return collectBonusSummary(game, minion, "ballot", "ballots",
+                (source, mod) -> mod.minionBallotBonus(game, referendum, source, minion));
     }
 
     /**
@@ -296,6 +308,16 @@ public interface ReferendumModifier {
      * @return immutable {@link BonusSummary}
      */
     static BonusSummary minionVoteBonusSummary(Game game, ReferendumView referendum, View minion) {
+        return collectBonusSummary(game, minion, "vote", "votes",
+                (source, mod) -> mod.minionVoteBonus(game, referendum, source, minion));
+    }
+
+    private static BonusSummary collectBonusSummary(
+            Game game,
+            View minion,
+            String singularUnit,
+            String pluralUnit,
+            java.util.function.ToIntBiFunction<View, ReferendumModifier> deltaFn) {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(minion, "minion is null");
         if (minion.isAnyContested()) {
@@ -303,15 +325,11 @@ public interface ReferendumModifier {
         }
         int total = 0;
         List<String> explanations = new ArrayList<>();
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()
-                    || CombatModifier.isPermanentSuppressed(game, source)) {
-                continue;
-            }
+        for (View source : game.activeInPlayViews().toList()) {
             int sourceDelta = 0;
             for (ReferendumModifier mod : modifiersOf(source)) {
                 try {
-                    sourceDelta += mod.minionVoteBonus(game, referendum, source, minion);
+                    sourceDelta += deltaFn.applyAsInt(source, mod);
                 } catch (NullPointerException ignored) {
                     // Modifier requires an active referendum
                 }
@@ -319,7 +337,7 @@ public interface ReferendumModifier {
             if (sourceDelta != 0) {
                 total += sourceDelta;
                 String sourceName = source.optionalCard().map(Card::name).orElse("effect");
-                String unit = Math.abs(sourceDelta) == 1 ? "vote" : "votes";
+                String unit = Math.abs(sourceDelta) == 1 ? singularUnit : pluralUnit;
                 explanations.add((sourceDelta > 0 ? "+" : "") + sourceDelta + " " + unit + " from " + sourceName);
             }
         }
@@ -342,17 +360,8 @@ public interface ReferendumModifier {
         if (minion.isAnyContested()) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()
-                    || CombatModifier.isPermanentSuppressed(game, source)) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                total += mod.minionBallotBonus(game, referendum, source, minion);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::referendumModifiers,
+                (source, mod) -> mod.minionBallotBonus(game, referendum, source, minion));
     }
 
     /**
@@ -371,17 +380,8 @@ public interface ReferendumModifier {
         if (minion.isAnyContested()) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()
-                    || CombatModifier.isPermanentSuppressed(game, source)) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                total += mod.minionVoteBonus(game, referendum, source, minion);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::referendumModifiers,
+                (source, mod) -> mod.minionVoteBonus(game, referendum, source, minion));
     }
 
     /**
@@ -403,17 +403,8 @@ public interface ReferendumModifier {
         if (minion.isAnyContested()) {
             return 0;
         }
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()
-                    || CombatModifier.isPermanentSuppressed(game, source)) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                total += mod.minionVoteBonusForSide(game, referendum, source, minion, side);
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(game, Card::referendumModifiers,
+                (source, mod) -> mod.minionVoteBonusForSide(game, referendum, source, minion, side));
     }
 
     /**
@@ -429,19 +420,11 @@ public interface ReferendumModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
-        for (View source : game.views().toList()) {
-            Region sourceRegion = source.optionalEnum(Attributes.REGION, Region.class, null);
-            if (!source.isInPlay() || source.isAnyContested()
-                    || sourceRegion == Region.INCAPACITATED) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                if (mod.requiresBloodToVoteAgainst(game, referendum, source, minion)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(
+                game,
+                source -> source.isInPlay() && !source.isAnyContested() && !source.isInRegion(Region.INCAPACITATED),
+                Card::referendumModifiers,
+                (source, mod) -> mod.requiresBloodToVoteAgainst(game, referendum, source, minion));
     }
 
     /**
@@ -457,16 +440,11 @@ public interface ReferendumModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(playerId, "playerId is null");
-        int total = 0;
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                total += Math.max(0, mod.edgeVoteBonus(game, referendum, source, playerId));
-            }
-        }
-        return total;
+        return ActiveModifiers.sumInt(
+                game,
+                source -> source.isInPlay() && !source.isAnyContested(),
+                Card::referendumModifiers,
+                (source, mod) -> Math.max(0, mod.edgeVoteBonus(game, referendum, source, playerId)));
     }
 
     /**
@@ -482,16 +460,13 @@ public interface ReferendumModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
-        int best = 1;
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                best = Math.max(best, mod.voteMultiplier(game, referendum, source, minion));
-            }
-        }
-        return best;
+        int[] best = {1};
+        ActiveModifiers.forEach(
+                game,
+                source -> source.isInPlay() && !source.isAnyContested(),
+                Card::referendumModifiers,
+                (source, mod) -> best[0] = Math.max(best[0], mod.voteMultiplier(game, referendum, source, minion)));
+        return best[0];
     }
 
     /**
@@ -507,16 +482,10 @@ public interface ReferendumModifier {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(referendum, "referendum is null");
         Objects.requireNonNull(minion, "minion is null");
-        for (View source : game.views().toList()) {
-            if (!source.isInPlay() || source.isAnyContested()) {
-                continue;
-            }
-            for (ReferendumModifier mod : modifiersOf(source)) {
-                if (mod.forbidsOtherVoteMultipliers(game, referendum, source, minion)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return ActiveModifiers.anyMatch(
+                game,
+                source -> source.isInPlay() && !source.isAnyContested(),
+                Card::referendumModifiers,
+                (source, mod) -> mod.forbidsOtherVoteMultipliers(game, referendum, source, minion));
     }
 }

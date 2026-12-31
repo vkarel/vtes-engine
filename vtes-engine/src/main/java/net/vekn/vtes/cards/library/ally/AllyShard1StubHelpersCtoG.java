@@ -131,10 +131,7 @@ public final class AllyShard1StubHelpersCtoG {
                 .attributeEffect(lifeBleed)
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(AllyCardHelpers.stealBloodOrLifeAction(
                         id + ":steal", "Cãoera: Steal 1 Blood/Life (+1 Stealth)", true));
     }
@@ -261,7 +258,7 @@ public final class AllyShard1StubHelpersCtoG {
     }
 
     private static boolean isEligibleDarkWebEquipment(Game game, View actor, PlayerView player, View eqView) {
-        if (eqView == null || eqView.optionalEnum(Attributes.REGION, Region.class, null) != Region.LIBRARY) {
+        if (eqView == null || !eqView.isInRegion(Region.LIBRARY)) {
             return false;
         }
         if (!player.id().equals(eqView.ownerId())) {
@@ -389,7 +386,7 @@ public final class AllyShard1StubHelpersCtoG {
         }
         UUID currentHostId = discCard.attachedToId().orElse(null);
         return game.views()
-                .filter(v -> actorCtrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(v -> actorCtrlId.equals(v.optionalControllerId().orElse(null))
                         && !v.isAnyContested()
                         && !v.id().equals(currentHostId)
                         && isVampire().test(game, v)
@@ -418,7 +415,7 @@ public final class AllyShard1StubHelpersCtoG {
             return;
         }
         UUID oldHostId = disc.attachedToId().orElse(null);
-        if (!actorCtrlId.equals(dest.optionalId(Attributes.CONTROLLER).orElse(null))
+        if (!actorCtrlId.equals(dest.optionalControllerId().orElse(null))
                 || dest.isAnyContested()
                 || dest.id().equals(oldHostId)
                 || !isVampire().test(game, dest)
@@ -442,7 +439,7 @@ public final class AllyShard1StubHelpersCtoG {
         }
         UUID predId = pred.id();
         return game.views()
-                .filter(v -> predId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(v -> predId.equals(v.optionalControllerId().orElse(null))
                         && !v.isAnyContested()
                         && isVampire().test(game, v)
                         && isReadyOrTorpor(v)
@@ -462,7 +459,7 @@ public final class AllyShard1StubHelpersCtoG {
         }
         View target = action.targetMinion().orElse(null);
         if (target == null || target.isAnyContested()
-                || !pred.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !pred.id().equals(target.optionalControllerId().orElse(null))
                 || !isVampire().test(game, target)
                 || !isReadyOrTorpor(target)
                 || !hasClan(Clan.TREMERE_ANTITRIBU).test(game, target)) {
@@ -520,7 +517,7 @@ public final class AllyShard1StubHelpersCtoG {
 
     private static List<UUID> eligibleDevikiBanuHaqimTargets(Game game, UUID playerId) {
         return game.views()
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(v -> playerId.equals(v.optionalControllerId().orElse(null))
                         && !v.isAnyContested()
                         && isReady().test(game, v)
                         && vampireOfClan(Clan.BANU_HAQIM).test(game, v)
@@ -561,7 +558,7 @@ public final class AllyShard1StubHelpersCtoG {
                 .map(game::getView)
                 .orElse(null);
         if (banu == null || disc == null
-                || !player.id().equals(banu.optionalId(Attributes.CONTROLLER).orElse(null))
+                || !player.id().equals(banu.optionalControllerId().orElse(null))
                 || banu.isAnyContested()
                 || !isReady().test(game, banu)
                 || !vampireOfClan(Clan.BANU_HAQIM).test(game, banu)) {
@@ -719,12 +716,12 @@ public final class AllyShard1StubHelpersCtoG {
                 }
                 UUID playerId = context.payingPlayer().id();
                 boolean hasUnlocked = context.game().views().anyMatch(v ->
-                        v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        v.isInReadyRegion()
                                 && !v.isAnyContested()
                                 && !CombatModifier.isPermanentSuppressed(context.game(), v)
                                 && !v.optionalBoolean(Attributes.LOCKED, false)
                                 && playerId.equals(v.controllerId())
-                                && CARD_ECCENTRIC_BILLIONAIRE.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                                && v.hasCardId(CARD_ECCENTRIC_BILLIONAIRE));
                 // Max 1 Eccentric Billionaire may reduce a given card's cost.
                 return hasUnlocked ? 1 : 0;
             }
@@ -832,7 +829,7 @@ public final class AllyShard1StubHelpersCtoG {
             Game game, View provider, View subject, String resurrectId) {
         // [ANK 20180511-1]: Must be ready in play; cannot be used from ash heap.
         if (provider == null || subject == null
-                || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !provider.isInReadyRegion()
                 || provider.isAnyContested()
                 || CombatModifier.isPermanentSuppressed(game, provider)
                 || !provider.controllerId().equals(subject.id())
@@ -850,14 +847,14 @@ public final class AllyShard1StubHelpersCtoG {
     private static long countControlledEmeraldLegionnaires(Game game, UUID playerId) {
         return game.views()
                 .filter(v -> v.isInPlay()
-                        && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && CARD_EMERALD_LEGIONNAIRE.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && playerId.equals(v.optionalControllerId().orElse(null))
+                        && v.hasCardId(CARD_EMERALD_LEGIONNAIRE))
                 .count();
     }
 
     private static long countReadyUniqueHarbingers(Game game, UUID playerId) {
         return game.views()
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(v -> playerId.equals(v.optionalControllerId().orElse(null))
                         && !v.isAnyContested()
                         && isReady().test(game, v)
                         && vampireOfClan(Clan.HARBINGER_OF_SKULLS).test(game, v)
@@ -867,7 +864,7 @@ public final class AllyShard1StubHelpersCtoG {
 
     private static List<UUID> ashHeapEmeraldLegionnaireIds(Game game, UUID playerId) {
         return game.view().player(playerId).ashHeap().stream()
-                .filter(c -> CARD_EMERALD_LEGIONNAIRE.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(c -> c.hasCardId(CARD_EMERALD_LEGIONNAIRE))
                 .map(View::id)
                 .toList();
     }
@@ -881,9 +878,9 @@ public final class AllyShard1StubHelpersCtoG {
         View target = av.optionalId(Attributes.TARGET_CARD)
                 .filter(game::hasView)
                 .map(game::getView)
-                .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                .filter(c -> c.isInRegion(Region.ASH_HEAP)
                         && player.id().equals(c.ownerId())
-                        && CARD_EMERALD_LEGIONNAIRE.equals(c.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && c.hasCardId(CARD_EMERALD_LEGIONNAIRE))
                 .orElse(null);
         if (target == null) {
             return;
@@ -1097,7 +1094,7 @@ public final class AllyShard1StubHelpersCtoG {
                 .orElse(false);
         GameActionDefinitionBuilder.ProviderPredicate fiorellaProvider = (game, provider, subject) -> provider != null
                 && subject != null
-                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && provider.isInReadyRegion()
                 && !provider.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, provider)
                 && !provider.optionalBoolean(Attributes.LOCKED, false)
@@ -1203,9 +1200,7 @@ public final class AllyShard1StubHelpersCtoG {
                                 isActivePlayer()))
                         .usable((game, provider, subject) -> provider != null
                                 && subject instanceof PlayerView player
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn(unlockBurnId)
                                 && player.id().equals(provider.controllerId()))
                         .evaluate((game, av) -> av.provider().ifPresent(ally -> {
@@ -1432,7 +1427,7 @@ public final class AllyShard1StubHelpersCtoG {
                                             .map(game::getView)
                                             .orElse(null);
                                     if (gianna == null
-                                            || gianna.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                                            || !gianna.isInReadyRegion()
                                             || gianna.isAnyContested()
                                             || CombatModifier.isPermanentSuppressed(game, gianna)
                                             || gianna.optionalBoolean(Attributes.LOCKED, false)) {
@@ -1512,7 +1507,7 @@ public final class AllyShard1StubHelpersCtoG {
 
     private static boolean canActivateGiannaStrikeDamage(Game game, View provider, View subject) {
         if (provider == null || subject == null
-                || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !provider.isInReadyRegion()
                 || provider.isAnyContested()
                 || CombatModifier.isPermanentSuppressed(game, provider)
                 || provider.optionalBoolean(Attributes.LOCKED, false)
@@ -1731,9 +1726,7 @@ public final class AllyShard1StubHelpersCtoG {
     private static CardBuilder graveboundDrone(String id) {
         GameActionDefinitionBuilder.ProviderPredicate donorPredicate = (game, provider, subject) -> provider != null
                 && subject != null
-                && provider.isInPlay()
-                && !provider.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, provider)
+                && provider.isActiveInPlay()
                 && !provider.id().equals(subject.id())
                 && provider.controllerId().equals(subject.controllerId())
                 && provider.optionalInteger(Attributes.LIFE, 0) >= 1;
@@ -1776,7 +1769,7 @@ public final class AllyShard1StubHelpersCtoG {
                         .assignable(isMinion())
                         .usable((game, subject) -> game != null && subject != null
                                 && !subject.isAnyContested()
-                                && WellKnownCards.GRAVEBOUND_DRONE.equals(subject.optionalString(Attributes.CARD_ID).orElse(null))
+                                && subject.hasCardId(WellKnownCards.GRAVEBOUND_DRONE)
                                 && game.view().currentCombat()
                                 .filter(c -> c.step() == CombatStep.DAMAGE_RESOLUTION
                                         && c.isCombatant(subject.id())
@@ -1809,7 +1802,7 @@ public final class AllyShard1StubHelpersCtoG {
                                 (game, subject) -> subject != null
                                         && !subject.isAnyContested()
                                         && WellKnownCards.GRAVEBOUND_DRONE.equals(
-                                        subject.optionalString(Attributes.CARD_ID).orElse(null))
+                                        subject.optionalCardId().orElse(null))
                                         && Attributes.EFFECT_LEVEL_SUPERIOR.equalsIgnoreCase(
                                         subject.effectLevel().orElse(""))))
                         .usable(donorPredicate)
@@ -1967,7 +1960,7 @@ public final class AllyShard1StubHelpersCtoG {
     private static boolean canUseGreyThorneUnlockHeal(
             Game game, View provider, View subject, String unlockHealId) {
         if (provider == null || subject == null
-                || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                || !provider.isInReadyRegion()
                 || provider.isAnyContested()
                 || CombatModifier.isPermanentSuppressed(game, provider)
                 || provider.optionalInteger(Attributes.LIFE, 0) != 1
@@ -1983,7 +1976,7 @@ public final class AllyShard1StubHelpersCtoG {
 
     private static List<UUID> readyAnarchsWithBlood(Game game, UUID playerId) {
         return game.views()
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(v -> playerId.equals(v.optionalControllerId().orElse(null))
                         && !v.isAnyContested()
                         && isReady().test(game, v)
                         && vampireOfSect(Sect.ANARCH).test(game, v)
@@ -2001,7 +1994,7 @@ public final class AllyShard1StubHelpersCtoG {
         View anarch = av.optionalId(Attributes.TARGET_MINION)
                 .filter(game::hasView)
                 .map(game::getView)
-                .filter(v -> ctrl.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(v -> ctrl.id().equals(v.optionalControllerId().orElse(null))
                         && !v.isAnyContested()
                         && isReady().test(game, v)
                         && vampireOfSect(Sect.ANARCH).test(game, v)
@@ -2053,7 +2046,7 @@ public final class AllyShard1StubHelpersCtoG {
         String choice = av.optionalString(Attributes.OPTION).orElse(OptionTokens.DECLINE).trim();
         if (OptionTokens.BURN.equalsIgnoreCase(choice)
                 && guardian != null
-                && guardian.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && guardian.isInReadyRegion()
                 && !guardian.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, guardian)) {
             StandardGameActions.burnPermanentToAshHeap(game, guardian);
@@ -2084,7 +2077,7 @@ public final class AllyShard1StubHelpersCtoG {
                             action.targetMinion()
                                     .filter(target -> isVampire().test(game, target)
                                             && !target.isAnyContested()
-                                            && target.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                                            && target.isInTorpor())
                                     .ifPresent(target -> {
                                         StandardGameActions.burnPermanentToAshHeap(game, target);
                                         if (gainLife > 0 && ally.isInPlay()) {
@@ -2100,7 +2093,7 @@ public final class AllyShard1StubHelpersCtoG {
                         .candidates(av -> av.game().views()
                                 .filter(v -> isVampire().test(av.game(), v)
                                         && !v.isAnyContested()
-                                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                                        && v.isInTorpor())
                                 .map(View::id)
                                 .toList())
                         .build())
@@ -2108,7 +2101,7 @@ public final class AllyShard1StubHelpersCtoG {
                 .usable(allOf(inPhase(Phase.MINION), isActivePlayer(), isReadyAndUnlocked(),
                         (game, s) -> game.views().anyMatch(v -> isVampire().test(game, v)
                                 && !v.isAnyContested()
-                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)))
+                                && v.isInTorpor())))
                 .usable(StandardGameActions.inPlaySelfProviderUsable());
     }
 
@@ -2122,15 +2115,13 @@ public final class AllyShard1StubHelpersCtoG {
 
     private static boolean isActiveInPlay(Game game, View v) {
         return v != null
-                && v.isInPlay()
-                && !v.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, v);
+                && v.isActiveInPlay();
     }
 
     private static boolean isReadyUnlockedOwnedBy(Game game, View provider, View subject) {
         return provider != null
                 && subject != null
-                && provider.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && provider.isInReadyRegion()
                 && !provider.isAnyContested()
                 && !CombatModifier.isPermanentSuppressed(game, provider)
                 && !provider.optionalBoolean(Attributes.LOCKED, false)
@@ -2242,7 +2233,7 @@ public final class AllyShard1StubHelpersCtoG {
                 continue;
             }
             View card = game.getView(uid);
-            if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+            if (card.isInRegion(Region.ASH_HEAP)
                     && ownerId.equals(card.ownerId())) {
                 cards.add(card);
             }

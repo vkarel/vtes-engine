@@ -2,8 +2,6 @@ package net.vekn.vtes.protocol;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import java.util.Objects;
-
 /**
  * Heartbeat and instance registration payload sent by a {@code vtes-backend} service to
  * {@code vtes-registry}.
@@ -24,19 +22,9 @@ public record BackendInstanceRegistration(
      * Validates instance metadata, active game count, and lease TTL.
      */
     public BackendInstanceRegistration {
-        Objects.requireNonNull(instanceId, "instanceId is null");
-        if (instanceId.isBlank()) {
-            throw new IllegalArgumentException("instanceId is blank");
-        }
-        Objects.requireNonNull(baseUrl, "baseUrl is null");
-        if (baseUrl.isBlank()) {
-            throw new IllegalArgumentException("baseUrl is blank");
-        }
-        if (activeGames < 0) {
-            throw new IllegalArgumentException("activeGames must be >= 0, got: " + activeGames);
-        }
-        if (leaseTtlMs <= 0L) {
-            throw new IllegalArgumentException("leaseTtlMs must be > 0, got: " + leaseTtlMs);
-        }
+        ProtocolPreconditions.requireNonBlank(instanceId, "instanceId");
+        ProtocolPreconditions.requireNonBlank(baseUrl, "baseUrl");
+        ProtocolPreconditions.requireNonNegative(activeGames, "activeGames");
+        ProtocolPreconditions.requirePositive(leaseTtlMs, "leaseTtlMs");
     }
 }

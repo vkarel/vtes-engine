@@ -14,9 +14,7 @@ import java.util.UUID;
  * during {@link net.vekn.vtes.enums.CombatStep#PRESS} to continue or end combat.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class DeclarePress implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class DeclarePress extends AbstractInboundGameMessage {
     private final UUID sourceId;
     private final String grantId;
     private final PressDirection direction;
@@ -28,8 +26,7 @@ public class DeclarePress implements InboundGameMessage {
             @JsonProperty("sourceId") UUID sourceId,
             @JsonProperty("grantId") String grantId,
             @JsonProperty("direction") PressDirection direction) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.sourceId = Objects.requireNonNull(sourceId, "SourceId is null");
         Objects.requireNonNull(grantId, "GrantId is null");
         if (grantId.isBlank()) {
@@ -50,18 +47,6 @@ public class DeclarePress implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

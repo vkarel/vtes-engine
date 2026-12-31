@@ -21,6 +21,7 @@ import net.vekn.vtes.triggers.TriggerContext;
 import net.vekn.vtes.triggers.TriggerDefinition;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 /**
  * Root game-level view representing the overall match state, current turn
@@ -2376,15 +2377,99 @@ public class GameView extends View {
 
     /**
      * Immediately executes all registered triggers matching {@code context} synchronously without
-     * pushing a {@code TriggerEvent} onto the event queue.
+     * pushing a {@code TriggerEvent} onto the event queue, re-validating each trigger's
+     * registration and live condition before execution.
      *
      * @param context trigger context describing the occurring event, must not be null
      */
     public void fireTriggersNow(TriggerContext context) {
+        fireTriggersNow(context, null);
+    }
+
+    /**
+     * Immediately executes registered triggers matching {@code context} and optional {@code filter}
+     * synchronously, re-validating each trigger's registration and live condition before execution.
+     *
+     * @param context trigger context describing the occurring event, must not be null
+     * @param filter  optional predicate to restrict which matched triggers execute, or {@code null}
+     */
+    public void fireTriggersNow(TriggerContext context, Predicate<Trigger> filter) {
         Objects.requireNonNull(context, "TriggerContext is null");
         for (Trigger trigger : matchingTriggers(context)) {
-            trigger.definition().effect().execute(game(), trigger, context);
+            if (filter != null && !filter.test(trigger)) {
+                continue;
+            }
+            trigger(trigger.id())
+                    .filter(t -> t.definition().condition().test(game(), t))
+                    .ifPresent(t -> t.definition().effect().execute(game(), t, context));
         }
+    }
+
+    /**
+     * Returns active (non-ousted) player IDs ordered clockwise around {@link Attributes#PREY}
+     * links starting from {@code startPlayerId}, appending any unreachable non-ousted players.
+     *
+     * @param startPlayerId starting player UUID, may be {@code null}
+     * @return ordered list of non-ousted player UUIDs
+     */
+    public List<UUID> activePlayersClockwiseFrom(UUID startPlayerId) {
+        List<UUID> result = new ArrayList<>();
+        Set<UUID> visited = new LinkedHashSet<>();
+        UUID cursor = startPlayerId;
+        while (cursor != null && visited.add(cursor)) {
+            Optional<PlayerView> playerOpt = game().optionalView(cursor, PlayerView.class);
+            if (playerOpt.isEmpty()) {
+                break;
+            }
+            PlayerView player = playerOpt.get();
+            if (!player.isOusted()) {
+                result.add(cursor);
+            }
+            cursor = player.optionalId(Attributes.PREY).orElse(null);
+        }
+        game().views()
+                .filter(PlayerView.class::isInstance)
+                .map(PlayerView.class::cast)
+                .filter(p -> !p.isOusted() && !result.contains(p.id()))
+                .map(View::id)
+                .forEach(result::add);
+        return result;
+    }
+
+    /**
+     * Returns {@code true} if {@code playerId} currently has impulse (or active-player priority
+     * when no combat, referendum, or action is open) to use player-level optional abilities.
+     *
+     * @param playerId player UUID to check, may be {@code null}
+     * @return {@code true} if the player currently has an opportunity to act
+     */
+    public boolean hasPlayerImpulseOpportunity(UUID playerId) {
+        if (playerId == null) {
+            return false;
+        }
+        if (currentCombat().isPresent()) {
+            return currentCombat().get().impulsePlayerId().map(playerId::equals).orElse(true);
+        }
+        if (currentReferendum().isPresent()) {
+            return currentReferendum().get().impulsePlayerId().map(playerId::equals).orElse(true);
+        }
+        if (currentAction().isPresent()) {
+            return currentAction().get().impulsePlayerId().map(playerId::equals).orElse(true);
+        }
+        return optionalId(Attributes.ACTIVE_PLAYER).map(playerId::equals).orElse(true);
+    }
+
+    /**
+     * Enforces that neither a cancel window nor a game action stack frame is currently open.
+     *
+     * @param context trace context used for failure reporting
+     * @param label   context verb/noun describing what cannot proceed (e.g., {@code "action"})
+     */
+    public void requireNoOpenGameActionOrCancelWindow(TraceContext context, String label) {
+        context.require(() -> currentWindow() != GameWindow.CANCEL_WINDOW,
+                "Cannot advance " + label + " while cancel window is open");
+        context.require(() -> currentGameAction().isEmpty(),
+                "Cannot advance " + label + " while a game action is on the stack");
     }
 
     @Override

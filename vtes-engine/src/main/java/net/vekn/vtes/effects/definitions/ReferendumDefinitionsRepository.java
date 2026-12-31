@@ -1,12 +1,15 @@
 package net.vekn.vtes.effects.definitions;
 
-import java.util.*;
+import net.vekn.vtes.utils.DefinitionRepository;
+
+import java.util.Collection;
+import java.util.Map;
 
 /**
  * Immutable in-memory repository for storing and looking up {@link ReferendumDefinition} instances.
  */
-public class ReferendumDefinitionsRepository implements ReferendumDefinitions {
-    private final Map<String, ReferendumDefinition> definitions;
+public class ReferendumDefinitionsRepository extends DefinitionRepository<ReferendumDefinition>
+        implements ReferendumDefinitions {
 
     /**
      * Constructs a repository with a map of referendum definitions keyed by ID.
@@ -15,7 +18,7 @@ public class ReferendumDefinitionsRepository implements ReferendumDefinitions {
      * @throws NullPointerException if {@code definitions} is null
      */
     public ReferendumDefinitionsRepository(Map<String, ReferendumDefinition> definitions) {
-        this.definitions = Map.copyOf(Objects.requireNonNull(definitions, "Definitions is null"));
+        super(definitions, "ReferendumDefinition");
     }
 
     /**
@@ -25,25 +28,6 @@ public class ReferendumDefinitionsRepository implements ReferendumDefinitions {
      * @throws NullPointerException if {@code definitions} or any element is null
      */
     public ReferendumDefinitionsRepository(Collection<ReferendumDefinition> definitions) {
-        Objects.requireNonNull(definitions, "Definitions is null");
-        Map<String, ReferendumDefinition> map = new HashMap<>();
-        for (ReferendumDefinition def : definitions) {
-            Objects.requireNonNull(def, "ReferendumDefinition is null");
-            map.put(def.id(), def);
-        }
-        this.definitions = Map.copyOf(map);
-    }
-
-    @Override
-    public ReferendumDefinition byId(String id) {
-        if (id != null && definitions.containsKey(id)) {
-            return definitions.get(id);
-        }
-        throw new NoSuchElementException("ReferendumDefinition '" + id + "' not defined");
-    }
-
-    @Override
-    public Optional<ReferendumDefinition> findById(String id) {
-        return id != null ? Optional.ofNullable(definitions.get(id)) : Optional.empty();
+        super(definitions, ReferendumDefinition::id, "ReferendumDefinition");
     }
 }

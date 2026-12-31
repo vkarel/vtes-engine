@@ -86,8 +86,7 @@ public final class ActionShard3StubHelpersFtoG {
                                 isActivePlayer(),
                                 (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || subject == null
                                     || !provider.attachedToId().map(subject.id()::equals).orElse(false)) {
                                 return false;
@@ -187,10 +186,8 @@ public final class ActionShard3StubHelpersFtoG {
                             return 0;
                         }
                         return context.payingMinion().attachedViews().stream()
-                                .filter(att -> att.isInPlay()
-                                        && !att.isAnyContested()
-                                        && !CombatModifier.isPermanentSuppressed(context.game(), att)
-                                        && id.equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .filter(att -> att.isActiveInPlay()
+                                        && id.equals(att.optionalCardId().orElse(null)))
                                 .mapToInt(att -> att.optionalInteger(Attributes.COUNTERS, 0))
                                 .sum();
                     }
@@ -209,9 +206,7 @@ public final class ActionShard3StubHelpersFtoG {
                                 isActivePlayer(),
                                 (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn("unlock_counter")
                                 && subject != null
                                 && subject.id().equals(provider.controllerId()))
@@ -226,8 +221,7 @@ public final class ActionShard3StubHelpersFtoG {
                         .usableInPayCost()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || subject == null || !subject.id().equals(provider.controllerId())
                                     || provider.optionalInteger(Attributes.COUNTERS, 0) <= 0) {
                                 return false;
@@ -342,7 +336,7 @@ public final class ActionShard3StubHelpersFtoG {
                 && isVampire().test(actor.game(), v)
                 && isReady().test(actor.game(), v)
                 && !v.isAnyContested()
-                && actor.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && actor.controllerId().equals(v.optionalControllerId().orElse(null))
                 && isNonTitled().test(actor.game(), v)
                 && notHasAttachedCard(id).test(actor.game(), v);
 
@@ -438,9 +432,7 @@ public final class ActionShard3StubHelpersFtoG {
                         .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && provider.optionalBoolean("formOfCorruptionPendingCounter", false)
                                 && subject != null
                                 && subject.id().equals(provider.controllerId()))
@@ -465,9 +457,7 @@ public final class ActionShard3StubHelpersFtoG {
                                 isActivePlayer(),
                                 (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && subject.id().equals(provider.controllerId())
                                 && !formOfCorruptionStealCandidates(game, provider, subject.id()).isEmpty())
@@ -521,8 +511,8 @@ public final class ActionShard3StubHelpersFtoG {
                 .usable(StandardGameActions.handProviderUsable())
                 .usable(allOf(isReadyAndUnlocked(), (game, s) -> s != null && game.views().noneMatch(
                         v -> v.isInPlay() && !v.isAnyContested()
-                                && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                                && s.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))));
+                                && id.equals(v.optionalCardId().orElse(null))
+                                && s.controllerId().equals(v.optionalControllerId().orElse(null)))));
     }
 
     private static List<UUID> formOfCorruptionStealCandidates(Game game, View foc, UUID ctrlId) {
@@ -533,11 +523,11 @@ public final class ActionShard3StubHelpersFtoG {
         }
         int counters = foc.optionalInteger(Attributes.COUNTERS, 0);
         return game.views()
-                .filter(v -> prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                .filter(v -> prey.id().equals(v.optionalControllerId().orElse(null))
                         && isVampire().test(game, v)
                         && !v.isAnyContested()
-                        && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                        && (v.isInReadyRegion()
+                        || v.isInTorpor())
                         && v.optionalInteger(Attributes.BLOOD, 0) <= counters
                         && !game.wouldSelfContest(ctrlId, v))
                 .map(View::id)
@@ -558,8 +548,8 @@ public final class ActionShard3StubHelpersFtoG {
      */
     public static CardBuilder foundersOfTheEbonyKingdom(String id) {
         BiPredicate<View, View> targetFilter = (actor, v) -> v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                && actor.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && v.isInRegion(Region.UNCONTROLLED)
+                && actor.controllerId().equals(v.optionalControllerId().orElse(null))
                 && isVampire().test(actor.game(), v)
                 && hasSect(Sect.LAIBON).test(actor.game(), v)
                 && LibraryCardSupport.capacityOf(v) < LibraryCardSupport.capacityOf(actor)
@@ -736,9 +726,7 @@ public final class ActionShard3StubHelpersFtoG {
                         .allowOutOfTurn()
                         .assignable(isMinion())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && Attributes.EFFECT_LEVEL_INFERIOR.equals(
                                 provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                                 && subject != null
@@ -768,9 +756,7 @@ public final class ActionShard3StubHelpersFtoG {
                         .allowOutOfTurn()
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && Attributes.EFFECT_LEVEL_SUPERIOR.equals(
                                 provider.optionalString(Attributes.EFFECT_LEVEL).orElse(null))
                                 && subject != null
@@ -800,8 +786,8 @@ public final class ActionShard3StubHelpersFtoG {
     private static BiPredicate<Game, View> notControlsFrozenObject(String id) {
         return (game, s) -> game != null && s != null && game.views().noneMatch(
                 v -> v.isInPlay() && !v.isAnyContested()
-                        && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                        && s.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)));
+                        && id.equals(v.optionalCardId().orElse(null))
+                        && s.controllerId().equals(v.optionalControllerId().orElse(null)));
     }
 
     // =========================================================================
@@ -821,7 +807,7 @@ public final class ActionShard3StubHelpersFtoG {
                 && isVampire().test(actor.game(), v)
                 && isReady().test(actor.game(), v)
                 && !v.isAnyContested()
-                && !actor.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && !actor.controllerId().equals(v.optionalControllerId().orElse(null))
                 && LibraryCardSupport.capacityOf(v) > LibraryCardSupport.capacityOf(actor);
 
         return CardBuilder.create(id)
@@ -840,10 +826,10 @@ public final class ActionShard3StubHelpersFtoG {
                             if (acting == null || defending == null) {
                                 return;
                             }
-                            boolean actReady = acting.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            boolean actReady = acting.isInReadyRegion()
                                     && !acting.isAnyContested()
                                     && combat.pendingRegionChange(acting.id()).isEmpty();
-                            boolean defReady = defending.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                            boolean defReady = defending.isInReadyRegion()
                                     && !defending.isAnyContested()
                                     && combat.pendingRegionChange(defending.id()).isEmpty();
                             if (actReady != defReady) {
@@ -898,8 +884,8 @@ public final class ActionShard3StubHelpersFtoG {
      */
     public static CardBuilder gather(String id) {
         BiPredicate<View, View> youngerUncGangrel = (actor, v) -> v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                && actor.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && v.isInRegion(Region.UNCONTROLLED)
+                && actor.controllerId().equals(v.optionalControllerId().orElse(null))
                 && isVampire().test(actor.game(), v)
                 && hasClan(Clan.GANGREL).test(actor.game(), v)
                 && LibraryCardSupport.capacityOf(v) < LibraryCardSupport.capacityOf(actor);
@@ -957,8 +943,7 @@ public final class ActionShard3StubHelpersFtoG {
                                 inPhase(Phase.INFLUENCE),
                                 (game, s) -> game != null && game.view().currentGameAction().isEmpty()))
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || provider.optionalBoolean(Attributes.LOCKED, false)
                                     || subject == null || !subject.id().equals(provider.controllerId())) {
                                 return false;
@@ -968,8 +953,8 @@ public final class ActionShard3StubHelpersFtoG {
                                     .map(game::getView)
                                     .orElse(null);
                             return tracked != null
-                                    && tracked.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                    && subject.id().equals(tracked.optionalId(Attributes.CONTROLLER).orElse(null))
+                                    && tracked.isInRegion(Region.UNCONTROLLED)
+                                    && subject.id().equals(tracked.optionalControllerId().orElse(null))
                                     && !game.wouldContestAnyInPlay(tracked);
                         })
                         .evaluate((game, av) -> av.provider().ifPresent(gather -> {
@@ -978,7 +963,7 @@ public final class ActionShard3StubHelpersFtoG {
                                     .map(game::getView)
                                     .orElse(null);
                             if (tracked == null
-                                    || tracked.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED
+                                    || !tracked.isInRegion(Region.UNCONTROLLED)
                                     || game.wouldContestAnyInPlay(tracked)) {
                                 return;
                             }
@@ -1002,9 +987,7 @@ public final class ActionShard3StubHelpersFtoG {
                                         .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card))))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay()
-                                && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && subject != null
                                 && inPhase(Phase.MINION).test(game, subject)
                                 && readyWithPool(1).test(game, subject)));
@@ -1038,8 +1021,7 @@ public final class ActionShard3StubHelpersFtoG {
                                     View actor = action.actingMinion();
                                     View target = action.targetCard().orElse(null);
                                     if (actor == null || target == null
-                                            || target.optionalEnum(Attributes.REGION, Region.class, null)
-                                            != Region.ASH_HEAP) {
+                                            || !target.isInRegion(Region.ASH_HEAP)) {
                                         return;
                                     }
                                     int gain = ghostEaterBloodAmount(target);
@@ -1096,7 +1078,7 @@ public final class ActionShard3StubHelpersFtoG {
             }
         }
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                .filter(v -> v.isInRegion(Region.ASH_HEAP)
                         && v.optionalBoolean(Attributes.BURNED_FROM_PLAY, false)
                         && (recentIds.isEmpty() || recentIds.contains(v.id().toString()))
                         && !raw.isBlank()
@@ -1202,7 +1184,7 @@ public final class ActionShard3StubHelpersFtoG {
                                         continue;
                                     }
                                     View card = game.getView(cid);
-                                    if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND) {
+                                    if (card.isInRegion(Region.HAND)) {
                                         card.set(Attributes.GIFT_OF_PROTEUS_STORED, true);
                                         card.set(Attributes.PRIVATE_PEEK_VIEWER, av.controllerId());
                                         card.set(Attributes.ATTACHED_TO, gift.id());
@@ -1231,7 +1213,7 @@ public final class ActionShard3StubHelpersFtoG {
                                 .filter(src -> src.isInPlay()
                                         && !src.isAnyContested()
                                         && game.view().currentGameAction().isEmpty()
-                                        && game.views().noneMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                                        && game.views().noneMatch(v -> v.isInRegion(Region.REMOVED)
                                         && v.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
                                         && src.id().equals(v.optionalId(Attributes.ATTACHED_TO).orElse(null))))
                                 .ifPresent(src -> StandardGameActions.burnPermanentToAshHeap(game, src))))
@@ -1241,7 +1223,7 @@ public final class ActionShard3StubHelpersFtoG {
                         .matchSubject(true)
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(src ->
                                 game.views()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                                        .filter(v -> v.isInRegion(Region.REMOVED)
                                                 && v.optionalBoolean(Attributes.GIFT_OF_PROTEUS_STORED, false)
                                                 && src.id().equals(v.optionalId(Attributes.ATTACHED_TO).orElse(null)))
                                         .toList()
@@ -1337,7 +1319,7 @@ public final class ActionShard3StubHelpersFtoG {
                                     .map(game::getView)
                                     .orElse(null);
                             boolean openedHavenChoice = false;
-                            if (chosen != null && chosen.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY) {
+                            if (chosen != null && chosen.isInRegion(Region.LIBRARY)) {
                                 boolean isHaven = chosen.optionalCard()
                                         .map(c -> c.hasSubtype(CardSubtypes.HAVEN))
                                         .orElse(false);
@@ -1617,7 +1599,7 @@ public final class ActionShard3StubHelpersFtoG {
     private static GameActionDefinitionBuilder graspTheGhostlyMode(
             boolean allowUnique, BiPredicate<Game, View> assignable) {
         BiPredicate<View, View> targetFilter = (actor, v) -> v != null
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                && v.isInRegion(Region.ASH_HEAP)
                 && !actor.controllerId().equals(v.optionalId(Attributes.OWNER).orElse(null))
                 && v.optionalCard().map(c -> CardTypes.EQUIPMENT.equalsIgnoreCase(c.get(Card.TYPE))
                 && !c.isLocation()
@@ -1692,28 +1674,19 @@ public final class ActionShard3StubHelpersFtoG {
                 .type(CardTypes.ACTION)
                 .disciplines("mal dai")
                 .bloodCost(1)
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, context) -> {
+                    if (source == null || context == null || context.payingMinion() == null
+                            || !source.isActiveInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext context) {
-                        if (source == null || context == null || context.payingMinion() == null
-                                || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(context.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        if (!source.attachedToId().map(context.payingMinion().id()::equals).orElse(false)) {
-                            return CostDelta.ZERO;
-                        }
-                        if (context.isBleedAction() || context.actionType() == GameActionType.COMBAT) {
-                            return CostDelta.blood(1);
-                        }
-                        return CostDelta.ZERO;
+                    if (!source.attachedToId().map(context.payingMinion().id()::equals).orElse(false)) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                })
+                    if (context.isBleedAction() || context.actionType() == GameActionType.COMBAT) {
+                        return CostModifier.CostDelta.blood(1);
+                    }
+                    return CostModifier.CostDelta.ZERO;
+                                }))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)
@@ -1829,8 +1802,7 @@ public final class ActionShard3StubHelpersFtoG {
                         .usableByLockedMinion()
                         .assignable(isMinion())
                         .usable((game, provider, subject) -> {
-                            if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                            if (provider == null || !provider.isActiveInPlay()
                                     || subject == null
                                     || !provider.attachedToId().map(subject.id()::equals).orElse(false)
                                     || !StandardGameActions.canMinionAttemptUnlockBlock(game, subject)) {
@@ -1843,7 +1815,7 @@ public final class ActionShard3StubHelpersFtoG {
                             View loc = game.getView(guardedLocId);
                             if (!loc.isInPlay() || loc.isAnyContested()
                                     || !Objects.equals(provider.controllerId(),
-                                    loc.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                                    loc.optionalControllerId().orElse(null))) {
                                 return false;
                             }
                             return game.view().currentAction()

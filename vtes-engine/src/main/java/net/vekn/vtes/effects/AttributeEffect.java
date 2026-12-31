@@ -208,5 +208,145 @@ public interface AttributeEffect {
             }
         };
     }
+
+    /**
+     * Creates a numeric delta {@link AttributeEffect} gated by a provider/host predicate.
+     *
+     * @param attribute   target attribute name, must not be null
+     * @param delta       signed numeric delta
+     * @param description explanation string recorded on {@link Value}
+     * @param test        predicate receiving {@code (provider, host)}, or {@code null} for always
+     * @return numeric attribute effect
+     */
+    static AttributeEffect numericDelta(
+            String attribute,
+            int delta,
+            String description,
+            java.util.function.BiPredicate<View, View> test) {
+        Objects.requireNonNull(attribute, "attribute is null");
+        return new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return attribute;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                return matchesEffectLevel(provider) && (test == null || test.test(provider, host));
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                int base = current != null && current.value() != null && !current.value().isBlank()
+                        ? Integer.parseInt(current.value())
+                        : 0;
+                return (current != null ? current : Value.of(Integer.toString(base)))
+                        .alter(Integer.toString(base + delta), description);
+            }
+        };
+    }
+
+    /**
+     * Creates a table-wide global numeric delta {@link AttributeEffect} ({@link #isGlobal()} =
+     * {@code true}) automatically guarded by {@code provider.isActiveInPlay() && host.isActiveInPlay()}.
+     *
+     * @param attribute   target attribute name, must not be null
+     * @param delta       signed numeric delta
+     * @param description explanation string recorded on {@link Value}
+     * @param test        additional predicate receiving {@code (provider, host)}, or {@code null}
+     * @return global numeric attribute effect
+     */
+    static AttributeEffect globalNumericDelta(
+            String attribute,
+            int delta,
+            String description,
+            java.util.function.BiPredicate<View, View> test) {
+        Objects.requireNonNull(attribute, "attribute is null");
+        return new AttributeEffect() {
+            @Override
+            public boolean isGlobal() {
+                return true;
+            }
+
+            @Override
+            public String attribute() {
+                return attribute;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                return provider != null && host != null
+                        && provider.isActiveInPlay()
+                        && host.isActiveInPlay()
+                        && (test == null || test.test(provider, host));
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                int base = current != null && current.value() != null && !current.value().isBlank()
+                        ? Integer.parseInt(current.value())
+                        : 0;
+                return (current != null ? current : Value.of(Integer.toString(base)))
+                        .alter(Integer.toString(base + delta), description);
+            }
+        };
+    }
+
+    /**
+     * Creates an {@link AttributeEffect} setting a boolean attribute to {@code "true"}.
+     *
+     * @param attribute   target attribute name, must not be null
+     * @param description explanation string recorded on {@link Value}
+     * @return boolean-true attribute effect
+     */
+    static AttributeEffect booleanTrue(String attribute, String description) {
+        return stringValue(attribute, "true", description, null);
+    }
+
+    /**
+     * Creates a conditional {@link AttributeEffect} setting a boolean attribute to {@code "true"}.
+     *
+     * @param attribute   target attribute name, must not be null
+     * @param description explanation string recorded on {@link Value}
+     * @param test        predicate receiving {@code (provider, host)}, or {@code null}
+     * @return boolean-true attribute effect
+     */
+    static AttributeEffect booleanTrue(
+            String attribute, String description, java.util.function.BiPredicate<View, View> test) {
+        return stringValue(attribute, "true", description, test);
+    }
+
+    /**
+     * Creates an {@link AttributeEffect} setting {@code attribute} to a fixed {@code value}.
+     *
+     * @param attribute   target attribute name, must not be null
+     * @param value       override value string
+     * @param description explanation string recorded on {@link Value}
+     * @param test        predicate receiving {@code (provider, host)}, or {@code null}
+     * @return string-override attribute effect
+     */
+    static AttributeEffect stringValue(
+            String attribute,
+            String value,
+            String description,
+            java.util.function.BiPredicate<View, View> test) {
+        Objects.requireNonNull(attribute, "attribute is null");
+        return new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return attribute;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                return matchesEffectLevel(provider) && (test == null || test.test(provider, host));
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return (current != null ? current : Value.<String>of(null)).alter(value, description);
+            }
+        };
+    }
 }
 

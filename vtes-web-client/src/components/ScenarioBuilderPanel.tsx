@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DEFAULT_WS_URL, KRCG_DATA_URL as KRCG_URL } from '../config';
 import { translatePhase, translateRegion } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards } from '../store/cardsSlice';
 import { clearLobbyError, createScenario, fetchPreconstructedDecks } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
-import type { PreconstructedDeckSummary } from '../types/protocol';
 import { searchCards } from './cardSearch';
+import { DismissibleAlert } from './DismissibleAlert';
+import { groupPreconsBySet, PreconDeckSelect } from './PreconDeckSelect';
 import {
   type AttributeScope,
   attributesForScope,
@@ -19,9 +21,6 @@ import {
   parseScenarioFile,
   serializeScenarioDraft,
 } from './scenarioSerialization';
-
-const DEFAULT_WS_URL = import.meta.env.VITE_WS_URL ?? 'ws://localhost:8080/ws';
-const KRCG_URL = import.meta.env.VITE_KRCG_DATA_URL;
 
 const PHASES = ['UNLOCK', 'MASTER', 'MINION', 'INFLUENCE', 'DISCARD'] as const;
 const REGIONS = [
@@ -39,24 +38,6 @@ const CUSTOM_ATTR_KEY = '__custom__';
 
 function newUid(): string {
   return globalThis.crypto.randomUUID();
-}
-
-function groupPreconsBySet(
-  precons: PreconstructedDeckSummary[] | undefined,
-): Array<[string, PreconstructedDeckSummary[]]> {
-  if (!precons || precons.length === 0) {
-    return [];
-  }
-  const grouped = new Map<string, PreconstructedDeckSummary[]>();
-  for (const precon of precons) {
-    const list = grouped.get(precon.setName);
-    if (list) {
-      list.push(precon);
-    } else {
-      grouped.set(precon.setName, [precon]);
-    }
-  }
-  return Array.from(grouped.entries());
 }
 
 function createDefaultPlayer(index: number): DraftPlayer {
@@ -388,21 +369,19 @@ export function ScenarioBuilderPanel() {
   return (
     <main className="lobby-shell">
       {error && (
-        <div className="lobby-error" role="alert">
-          <span>{error}</span>
-          <button type="button" className="secondary-btn" onClick={() => dispatch(clearLobbyError())}>
-            {t('lobby.dismiss')}
-          </button>
-        </div>
+        <DismissibleAlert
+          message={error}
+          actionLabel={t('lobby.dismiss')}
+          onAction={() => dispatch(clearLobbyError())}
+        />
       )}
 
       {importError && (
-        <div className="lobby-error" role="alert">
-          <span>{importError}</span>
-          <button type="button" className="secondary-btn" onClick={() => setImportError(null)}>
-            {t('lobby.dismiss')}
-          </button>
-        </div>
+        <DismissibleAlert
+          message={importError}
+          actionLabel={t('lobby.dismiss')}
+          onAction={() => setImportError(null)}
+        />
       )}
 
       {importNotice && (
@@ -416,18 +395,11 @@ export function ScenarioBuilderPanel() {
       )}
 
       {cardsStatus === 'failed' && (
-        <div className="lobby-error" role="alert">
-          <span>
-            {t('scenario.krcgFailed', { error: cardsError ?? t('scenario.networkError') })}
-          </span>
-          <button
-            type="button"
-            className="secondary-btn"
-            onClick={() => void dispatch(loadKrcgCards(KRCG_URL))}
-          >
-            {t('scenario.retryKrcg')}
-          </button>
-        </div>
+        <DismissibleAlert
+          message={t('scenario.krcgFailed', { error: cardsError ?? t('scenario.networkError') })}
+          actionLabel={t('scenario.retryKrcg')}
+          onAction={() => void dispatch(loadKrcgCards(KRCG_URL))}
+        />
       )}
 
       <section className="panel-card">
@@ -634,35 +606,28 @@ export function ScenarioBuilderPanel() {
                 <label htmlFor={`player-precon-${player.uid}`}>
                   {t('scenario.preconDeckOptional')}
                 </label>
-                <select
+                <PreconDeckSelect
                   id={`player-precon-${player.uid}`}
                   value={player.preconstructedDeckId}
-                  onChange={(e) =>
+                  groups={preconGroups}
+                  loading={loadingPrecons}
+                  loadingLabel={t('scenario.preconLoading')}
+                  placeholderLabel={t('scenario.preconNone')}
+                  valueField="id"
+                  formatOption={(precon) =>
+                    t('scenario.preconOption', {
+                      name: precon.name,
+                      crypt: precon.cryptCount,
+                      library: precon.libraryCount,
+                    })
+                  }
+                  onChange={(val) =>
                     updatePlayer(player.uid, (p) => ({
                       ...p,
-                      preconstructedDeckId: e.target.value,
+                      preconstructedDeckId: val,
                     }))
                   }
-                >
-                  <option value="">
-                    {loadingPrecons && preconGroups.length === 0
-                      ? t('scenario.preconLoading')
-                      : t('scenario.preconNone')}
-                  </option>
-                  {preconGroups.map(([setName, precons]) => (
-                    <optgroup key={setName} label={setName}>
-                      {precons.map((precon) => (
-                        <option key={precon.id} value={precon.id}>
-                          {t('scenario.preconOption', {
-                            name: precon.name,
-                            crypt: precon.cryptCount,
-                            library: precon.libraryCount,
-                          })}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+                />
                 {player.preconstructedDeckId && (
                   <>
                     <label className="checkbox-inline">

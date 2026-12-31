@@ -1454,7 +1454,7 @@ public final class CombatShard3StubHelpers {
             game.reconcile();
             return;
         }
-        int cap = CombatCardHelpers.capacityOf_Wave23(illusion);
+        int cap = CombatCardHelpers.capacityOf(illusion);
         int blood = fullCapacity ? cap : (cap / 2);
         illusion.set(Attributes.NON_CONTESTING, true);
         illusion.set(Attributes.ILLUSION_REMOVE_AFTER_COMBAT, true);
@@ -2188,7 +2188,7 @@ public final class CombatShard3StubHelpers {
                     UUID oppId = combat.opposingMinionId(striker.id());
                     View opp = oppId != null && game.hasView(oppId) ? game.getView(oppId) : null;
                     boolean younger = opp != null && isVampire().test(game, opp)
-                            && CombatCardHelpers.capacityOf_Wave23(opp) < CombatCardHelpers.capacityOf_Wave23(striker);
+                            && CombatCardHelpers.capacityOf(opp) < CombatCardHelpers.capacityOf(striker);
                     return younger
                             ? Optional.empty()
                             : Optional.of("Liquefy the Mortal Coil diablerie strike requires a younger opposing vampire");
@@ -2206,8 +2206,8 @@ public final class CombatShard3StubHelpers {
                             View opp = game.getView(oppId);
                             if (opp.isInPlay()
                                     && isVampire().test(game, opp)
-                                    && CombatCardHelpers.capacityOf_Wave23(opp)
-                                    < CombatCardHelpers.capacityOf_Wave23(striker)) {
+                                    && CombatCardHelpers.capacityOf(opp)
+                                    < CombatCardHelpers.capacityOf(striker)) {
                                 StandardGameActions.performCombatDiablerie(game, combat, striker, opp);
                             }
                         })

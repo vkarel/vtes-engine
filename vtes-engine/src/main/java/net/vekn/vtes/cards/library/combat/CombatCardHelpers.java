@@ -77,16 +77,6 @@ public final class CombatCardHelpers {
                 && game.view().currentCombat().map(c -> c.range() == range).orElse(false);
     }
 
-    static BiPredicate<Game, View> atRange_Wave15(CombatRange range) {
-        return (game, subject) -> game.view().currentCombat()
-                .map(c -> c.range() == range)
-                .orElse(false);
-    }
-
-    static BiPredicate<Game, View> atRange_Wave23(CombatRange range) {
-        return (g, s) -> g.view().currentCombat().map(c -> c.range() == range).orElse(false);
-    }
-
     static void attachCombatCardToTarget(
             Game game,
             View source,
@@ -97,24 +87,6 @@ public final class CombatCardHelpers {
         }
         View cardView = source.optionalId(Attributes.SOURCE_CARD)
                 .flatMap(cid -> LibraryCardSupport.findView(game, cid))
-                .orElse(source);
-        if (cardView instanceof CardView card) {
-            View target = game.getView(targetId);
-            card.moveTo(Region.IN_PLAY);
-            target.attachView(card);
-            customizer.accept(card);
-            card.syncProvidedGameActions();
-            game.reconcile();
-        }
-    }
-
-    static void attachCombatCardToTarget_Wave23(
-            Game game, View source, UUID targetId, Consumer<CardView> customizer) {
-        if (source == null) {
-            return;
-        }
-        View cardView = source.optionalId(Attributes.SOURCE_CARD)
-                .flatMap(cid -> findView_Wave23(game, cid))
                 .orElse(source);
         if (cardView instanceof CardView card) {
             View target = game.getView(targetId);
@@ -154,25 +126,6 @@ public final class CombatCardHelpers {
         return eff;
     }
 
-    static CombatEffectView attachCombatSubEffect_Wave9(
-            Game game,
-            CombatView combat,
-            String defId,
-            CombatEffectDuration duration,
-            UUID subjectId,
-            int usesRemaining) {
-        CombatEffectView eff = CombatEffectView.builder(game)
-                .combatId(combat.id())
-                .definitionId(defId)
-                .duration(duration)
-                .usesRemaining(usesRemaining)
-                .index(combat.nextEffectSequence())
-                .subjectId(subjectId)
-                .build();
-        combat.reconcile();
-        return eff;
-    }
-
     static CombatEffectDefinition.Builder attachOnStrikeEffect(
             String defId, int damage, String effectLevel, boolean burnIfMortal) {
         return CombatEffectDefinition.builder(defId)
@@ -195,7 +148,7 @@ public final class CombatCardHelpers {
                                         .sourceKind(DamageSourceKind.MINION)
                                         .sourceEntityId(striker.id())
                                         .sourceCardId(source != null
-                                                ? source.optionalString(Attributes.CARD_ID).orElse(null)
+                                                ? source.optionalCardId().orElse(null)
                                                 : null)
                                         .damageType(DamageType.NORMAL)
                                         .initialAmount(damage)
@@ -232,7 +185,7 @@ public final class CombatCardHelpers {
                             View actor = action.actingMinion();
                             Optional<View> specificProvider = action.sourceCard()
                                     .filter(a -> a.isInPlay() && !a.isContested()
-                                            && cardId.equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                            && cardId.equals(a.optionalCardId().orElse(null))
                                             && a.attachedToId().map(actor.id()::equals).orElse(false));
                             if (specificProvider.isPresent()) {
                                 StandardGameActions.burnPermanentToAshHeap(game, specificProvider.get());
@@ -240,7 +193,7 @@ public final class CombatCardHelpers {
                             }
                             actor.attachedViews().stream()
                                     .filter(a -> a.isInPlay() && !a.isContested()
-                                            && cardId.equals(a.optionalString(Attributes.CARD_ID).orElse(null)))
+                                            && cardId.equals(a.optionalCardId().orElse(null)))
                                     .findFirst()
                                     .ifPresent(card -> StandardGameActions.burnPermanentToAshHeap(game, card));
                         }))
@@ -290,13 +243,6 @@ public final class CombatCardHelpers {
         }
     }
 
-    static void burnUpToBlood_Wave9(View vampire, int amount) {
-        int current = vampire.optionalInteger(Attributes.BLOOD, 0);
-        if (current > 0) {
-            vampire.set(Attributes.BLOOD, Math.max(0, current - amount));
-        }
-    }
-
     static GameActionDefinitionBuilder cancelFrenzyOnSelfAction(BiPredicate<Game, View> assignable) {
         return LibraryCardSupport.reflexCancelFrenzyAction("abo", 0).assignable(assignable);
     }
@@ -338,11 +284,7 @@ public final class CombatCardHelpers {
     }
 
     static int capacityOf(View v) {
-        return v != null ? v.integerValue(Attributes.CAPACITY, 0).value() : 0;
-    }
-
-    static int capacityOf_Wave23(View minion) {
-        return minion.integerValue(Attributes.CAPACITY, 0).value();
+        return v != null ? v.capacity() : 0;
     }
 
     static int circleOf(View minion) {
@@ -356,17 +298,6 @@ public final class CombatCardHelpers {
                     }
                 })
                 .orElse(-1);
-    }
-
-    static int circleOf_Wave23(View minion) {
-        return minion.optionalCard().map(c -> {
-            String g = c.get(Card.GROUP);
-            try {
-                return g != null ? Integer.parseInt(g.trim()) : -1;
-            } catch (NumberFormatException ignored) {
-                return -1;
-            }
-        }).orElse(-1);
     }
 
     static CardBuilder combatCard(String id, String name, String disciplines, int bloodCost) {
@@ -409,39 +340,6 @@ public final class CombatCardHelpers {
         return b;
     }
 
-    static CardBuilder combatCard_Wave19(
-            String id,
-            String name,
-            String disciplines,
-            Clan clan,
-            int bloodCost,
-            boolean reflex,
-            boolean frenzy,
-            boolean burnOption) {
-        CardBuilder b = CardBuilder.create(id)
-                .name(name)
-                .type(CardTypes.COMBAT);
-        if (disciplines != null && !disciplines.isBlank()) {
-            b.disciplines(disciplines);
-        }
-        if (clan != null) {
-            b.clan(clan);
-        }
-        if (bloodCost > 0) {
-            b.bloodCost(bloodCost);
-        }
-        if (reflex) {
-            b.reflex();
-        }
-        if (frenzy) {
-            b.frenzy();
-        }
-        if (burnOption) {
-            b.burnOption();
-        }
-        return b;
-    }
-
     static CardBuilder combatCard(
             String id,
             String name,
@@ -449,33 +347,7 @@ public final class CombatCardHelpers {
             Clan clan,
             int bloodCost,
             boolean burnOption) {
-        CardBuilder b = CardBuilder.create(id)
-                .name(name)
-                .type(CardTypes.COMBAT);
-        if (disciplines != null && !disciplines.isBlank()) {
-            b.disciplines(disciplines);
-        }
-        if (clan != null) {
-            b.clan(clan);
-        }
-        if (bloodCost > 0) {
-            b.bloodCost(bloodCost);
-        }
-        if (burnOption) {
-            b.burnOption();
-        }
-        return b;
-    }
-
-    static CardBuilder combatCard_Wave9(String id, String name, String disciplines, int bloodCost) {
-        CardBuilder builder = CardBuilder.create(id).name(name).type(CardTypes.COMBAT);
-        if (disciplines != null && !disciplines.isBlank()) {
-            builder.disciplines(disciplines);
-        }
-        if (bloodCost > 0) {
-            builder.bloodCost(bloodCost);
-        }
-        return builder;
+        return combatCard(id, name, disciplines, clan, bloodCost, false, false, burnOption);
     }
 
     static List<CardView> combatCardsInAshHeap(PlayerView player) {
@@ -518,26 +390,6 @@ public final class CombatCardHelpers {
         return b;
     }
 
-    static GameActionDefinitionBuilder discOption_Wave15(
-            CombatEffectDefinition.Builder effectBuilder,
-            String disc,
-            boolean superior,
-            int bloodCost,
-            BiPredicate<Game, View> extraUsable) {
-        GameActionDefinitionBuilder b = GameActionDefinitionBuilder.create()
-                .combat(effectBuilder)
-                .assignable(superior ? vampireWithSuperior(disc) : vampireWith(disc))
-                .usable(StandardGameActions.handProviderUsable());
-        if (bloodCost > 0 && extraUsable != null) {
-            b.usable(allOf(canPayBlood(bloodCost), extraUsable));
-        } else if (bloodCost > 0) {
-            b.usable(canPayBlood(bloodCost));
-        } else if (extraUsable != null) {
-            b.usable(extraUsable);
-        }
-        return b;
-    }
-
     static CombatEffectDefinition.Builder dodgeEffect(
             String id,
             Set<CombatRange> ranges,
@@ -553,10 +405,7 @@ public final class CombatCardHelpers {
             List<CombatStep> steps = new ArrayList<>();
             if (withManeuver) {
                 steps.add(CombatStep.DETERMINE_RANGE);
-                b.maneuverGrant(ManeuverGrant.builder("maneuver")
-                        .direction(CombatRangeDirection.EITHER)
-                        .usage(CombatGrantUsage.SINGLE_USE)
-                        .build());
+                b.maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE));
             }
             steps.add(CombatStep.CHOOSE_STRIKES);
             if (pressDir != null) {
@@ -633,19 +482,14 @@ public final class CombatCardHelpers {
     static Optional<View> findUnlockedAye(View subject) {
         return subject.attachedViews().stream()
                 .filter(v -> v.isInPlay() && !v.isContested()
-                        && "100120".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+                        && v.hasCardId("100120")
                         && !v.optionalBoolean(Attributes.LOCKED, false))
                 .findFirst();
     }
 
     static Optional<View> findView(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
-        return id == null ? Optional.empty() : Optional.of(game.getView(id));
-    }
-
-    static Optional<View> findView_Wave23(Game game, UUID id) {
-        Objects.requireNonNull(game, "game is null");
-        return id == null ? Optional.empty() : Optional.of(game.getView(id));
+        return game.optionalView(id);
     }
 
     static StrikeDefinition.StrikeResolver fixedDamageResolver(
@@ -659,7 +503,7 @@ public final class CombatCardHelpers {
                     .targetMinionId(combat.opposingMinionId(striker.id()))
                     .sourceKind(DamageSourceKind.MINION)
                     .sourceEntityId(striker.id())
-                    .sourceCardId(source != null ? source.optionalString(Attributes.CARD_ID).orElse(null) : null)
+                    .sourceCardId(source != null ? source.optionalCardId().orElse(null) : null)
                     .damageType(damageType)
                     .initialAmount(amount)
                     .unpreventable(unpreventable)
@@ -721,7 +565,7 @@ public final class CombatCardHelpers {
                             if (opposing.kind() != StrikeKind.DODGE && dmg > 0) {
                                 String resolvedCardId = cardId != null
                                         ? cardId
-                                        : (source != null ? source.optionalString(Attributes.CARD_ID).orElse(null) : null);
+                                        : (source != null ? source.optionalCardId().orElse(null) : null);
                                 combat.addPendingDamagePacket(DamagePacket.builder()
                                         .packetId(combat.nextDamageSequence())
                                         .targetMinionId(combat.opposingMinionId(striker.id()))
@@ -764,7 +608,7 @@ public final class CombatCardHelpers {
                                 .targetMinionId(targetId)
                                 .sourceKind(DamageSourceKind.MINION)
                                 .sourceEntityId(striker.id())
-                                .sourceCardId(source != null ? source.optionalString(Attributes.CARD_ID).orElse(null) : null)
+                                .sourceCardId(source != null ? source.optionalCardId().orElse(null) : null)
                                 .damageType(damageType)
                                 .initialAmount(amount)
                                 .unpreventable(unpreventable)
@@ -941,7 +785,7 @@ public final class CombatCardHelpers {
                                     + combat.handStrikeDamageBonus(striker.id()) + handBonus);
                             if (total > 0) {
                                 String cardId = source != null
-                                        ? source.optionalString(Attributes.CARD_ID).orElse(null)
+                                        ? source.optionalCardId().orElse(null)
                                         : null;
                                 combat.addPendingDamagePacket(DamagePacket.builder()
                                         .packetId(combat.nextDamageSequence())
@@ -992,7 +836,7 @@ public final class CombatCardHelpers {
 
     static boolean hasAttachedCard(View host, String cardId) {
         return host.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay() && cardId.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(att -> att.isInPlay() && cardId.equals(att.optionalCardId().orElse(null)));
     }
 
     static BiPredicate<Game, View> hasFlight() {
@@ -1038,14 +882,8 @@ public final class CombatCardHelpers {
     }
 
     static BiPredicate<Game, View> isCombatRound(int round) {
-        return (game, subject) -> game.view().currentCombat()
-                .map(c -> c.round() == round)
-                .orElse(false);
-    }
-
-    static BiPredicate<Game, View> isCombatRound_Wave9(int expectedRound) {
         return (game, subject) -> game != null
-                && game.view().currentCombat().map(c -> c.round() == expectedRound).orElse(false);
+                && game.view().currentCombat().map(c -> c.round() == round).orElse(false);
     }
 
     static boolean isEquipmentView(View v) {
@@ -1055,9 +893,9 @@ public final class CombatCardHelpers {
         if (v.isInPlay()
                 && (v.optionalBoolean(Attributes.ACTS_AS_EQUIPMENT_IN_PLAY, false)
                 || v.optionalBoolean(Attributes.MOLOTOV_IS_EQUIPMENT, false)
-                || "101235".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                || "102169".equals(v.optionalString(Attributes.CARD_ID).orElse(null))
-                || "102208".equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                || v.hasCardId("101235")
+                || v.hasCardId("102169")
+                || v.hasCardId("102208"))) {
             return true;
         }
         return v.optionalCard()
@@ -1095,58 +933,30 @@ public final class CombatCardHelpers {
                 .orElse(true);
     }
 
-    static BiPredicate<Game, View> notUsedThisCombat_Wave9(String cardId) {
-        return (game, subject) -> game != null && subject != null
-                && game.view().currentCombat()
-                .map(c -> !c.hasCombatUsedAction(subject.id() + ":" + cardId))
-                .orElse(false);
-    }
-
     static BiPredicate<Game, View> notUsedThisRound(String key) {
         return (game, subject) -> game.view().currentCombat()
                 .map(c -> !c.hasRoundUsedAction(subject.id() + ":" + key))
                 .orElse(true);
     }
 
-    static BiPredicate<Game, View> notUsedThisRound_Wave9(String cardId) {
+    static BiPredicate<Game, View> oncePerCombat(String key) {
         return (game, subject) -> game != null && subject != null
                 && game.view().currentCombat()
-                .map(c -> !c.hasRoundUsedAction(subject.id() + ":" + cardId))
-                .orElse(false);
-    }
-
-    static BiPredicate<Game, View> oncePerCombat(String key) {
-        return (game, subject) -> game.view().currentCombat()
                 .map(c -> !c.hasCombatUsedAction(subject.id() + ":" + key))
                 .orElse(false);
     }
 
-    static BiPredicate<Game, View> oncePerCombat_Wave23(String key) {
-        return (g, s) -> g.view().currentCombat()
-                .map(c -> !c.hasCombatUsedAction(s.id() + ":" + key)).orElse(false);
-    }
-
     static BiPredicate<Game, View> oncePerRound(String key) {
-        return (game, subject) -> game.view().currentCombat()
+        return (game, subject) -> game != null && subject != null
+                && game.view().currentCombat()
                 .map(c -> !c.hasRoundUsedAction(subject.id() + ":" + key))
                 .orElse(false);
-    }
-
-    static BiPredicate<Game, View> oncePerRound_Wave23(String key) {
-        return (g, s) -> g.view().currentCombat()
-                .map(c -> !c.hasRoundUsedAction(s.id() + ":" + key)).orElse(false);
     }
 
     static Optional<View> opposingCombatant(Game game, View subject) {
         if (game == null || subject == null) {
             return Optional.empty();
         }
-        return game.view().currentCombat()
-                .filter(c -> c.isCombatant(subject.id()))
-                .map(c -> game.getView(c.opposingMinionId(subject.id())));
-    }
-
-    static Optional<View> opposingCombatant_Wave23(Game game, View subject) {
         return game.view().currentCombat()
                 .filter(c -> c.isCombatant(subject.id()))
                 .map(c -> game.getView(c.opposingMinionId(subject.id())));
@@ -1338,12 +1148,6 @@ public final class CombatCardHelpers {
     static BiPredicate<Game, View> roundAtLeast(int minRound) {
         return (game, subject) -> game != null
                 && game.view().currentCombat().map(c -> c.round() >= minRound).orElse(false);
-    }
-
-    static BiPredicate<Game, View> roundAtLeast_Wave15(int minRound) {
-        return (game, subject) -> game.view().currentCombat()
-                .map(c -> c.round() >= minRound)
-                .orElse(false);
     }
 
     static CombatEffectDefinition.Builder sceContinueActionEffect(
@@ -1592,7 +1396,7 @@ public final class CombatCardHelpers {
                                 .targetMinionId(combat.opposingMinionId(striker.id()))
                                 .sourceKind(DamageSourceKind.MINION)
                                 .sourceEntityId(striker.id())
-                                .sourceCardId(source != null ? source.optionalString(Attributes.CARD_ID).orElse(null) : null)
+                                .sourceCardId(source != null ? source.optionalCardId().orElse(null) : null)
                                 .damageType(DamageType.NORMAL)
                                 .initialAmount(amount)
                                 .build());
@@ -1655,10 +1459,7 @@ public final class CombatCardHelpers {
             List<CombatStep> steps = new ArrayList<>();
             if (withManeuver) {
                 steps.add(CombatStep.DETERMINE_RANGE);
-                b.maneuverGrant(ManeuverGrant.builder("maneuver")
-                        .direction(CombatRangeDirection.EITHER)
-                        .usage(CombatGrantUsage.SINGLE_USE)
-                        .build());
+                b.maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE));
             }
             steps.add(CombatStep.CHOOSE_STRIKES);
             if (pressDir != null) {

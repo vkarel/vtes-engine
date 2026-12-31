@@ -26,16 +26,8 @@ public record CreateGameResponse(
      */
     public CreateGameResponse {
         Objects.requireNonNull(gameId, "gameId is null");
-        Objects.requireNonNull(backendInstanceId, "backendInstanceId is null");
-        if (backendInstanceId.isBlank()) {
-            throw new IllegalArgumentException("backendInstanceId is blank");
-        }
-        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
-        if (backendBaseUrl.isBlank()) {
-            throw new IllegalArgumentException("backendBaseUrl is blank");
-        }
-        if (leaseEpoch < 1L) {
-            throw new IllegalArgumentException("leaseEpoch must be >= 1, got: " + leaseEpoch);
-        }
+        ProtocolPreconditions.requireNonBlank(backendInstanceId, "backendInstanceId");
+        ProtocolPreconditions.requireNonBlank(backendBaseUrl, "backendBaseUrl");
+        ProtocolPreconditions.requireAtLeast(leaseEpoch, 1L, "leaseEpoch");
     }
 }

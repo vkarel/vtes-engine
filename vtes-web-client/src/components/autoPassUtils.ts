@@ -6,6 +6,7 @@ import type {
   OutboundGameplayCommand,
 } from '../types/protocol';
 import { buildChooseStrikeCommand } from './combatPromptUtils';
+import { buildChooseGameActionCommand } from './entityLookupUtils';
 
 export interface AutoPassParams {
   gameId: string | null;
@@ -121,14 +122,7 @@ export function resolveAutoPassCommand({
     !prompts?.combatPrompt
   ) {
     const choice = playerActions[0];
-    return {
-      type: 'CHOOSE_GAME_ACTION',
-      gameId,
-      playerId: viewerPlayerId,
-      actionId: choice.actionId,
-      ...(choice.subjectId ? { subjectId: choice.subjectId } : {}),
-      ...(choice.providerId ? { providerId: choice.providerId } : {}),
-    };
+    return buildChooseGameActionCommand(gameId, viewerPlayerId, choice);
   }
 
   if (playerActions.length > 0) {

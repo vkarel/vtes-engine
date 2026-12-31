@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { translateCombatRange, translateCombatStep } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { resolveEntityCardImageUrl } from '../store/cardsSlice';
-import { selectEntity } from '../store/gameSlice';
+import { useFailedUrls } from '../hooks/useFailedUrls';
+import { selectEntity, selectGameId, selectViewerPlayer } from '../store/gameSlice';
 import { sendGameMessage } from '../store/wsMiddleware';
 import type {
   ClientCombat,
@@ -12,7 +13,6 @@ import type {
   ClientDamagePacket,
   ClientDeclaredStrike,
   ClientEntity,
-  ClientPlayer,
   KrcgCard,
 } from '../types/protocol';
 import { splitLabelDisciplineTokens } from './ActionLogTree';
@@ -28,7 +28,10 @@ import {
   type CombatantEffectEntry,
 } from './combatOverlayUtils';
 import { formatStrikeOptionLabel, resolveCombatSourceName } from './combatPromptUtils';
+import { OverlayWaitingFooter } from './OverlayWaitingFooter';
 import { PlayModeBadge } from './PlayModeBadge';
+import { UsableActionButton } from './UsableActionButton';
+import { resolveEntityCard, resolvePlayerName } from './entityLookupUtils';
 
 export interface CombatOverlayProps {
   combat: ClientCombat;
@@ -39,30 +42,6 @@ export interface CombatOverlayProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
   onHoverEntity: (entityId: string | null) => void;
-}
-
-function resolvePlayerName(
-  playerId: string | null | undefined,
-  playersById: Record<string, ClientPlayer>,
-): string | null {
-  if (!playerId) {
-    return null;
-  }
-  return playersById[playerId]?.attributes?.name ?? playerId.slice(0, 8);
-}
-
-function resolveEntityCard(
-  entityId: string | null | undefined,
-  entitiesById: Record<string, ClientEntity>,
-  cardsById: Record<string, KrcgCard>,
-): { entity: ClientEntity | null; card: KrcgCard | null; label: string | null } {
-  if (!entityId) {
-    return { entity: null, card: null, label: null };
-  }
-  const entity = entitiesById[entityId] ?? null;
-  const card = entity?.cardId ? (cardsById[entity.cardId] ?? null) : null;
-  const label = card?.name ?? entity?.cardId ?? entity?.type ?? null;
-  return { entity, card, label };
 }
 
 /**
@@ -82,7 +61,6 @@ export function CombatOverlay({
 }: CombatOverlayProps) {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
-  const game = useAppSelector((state) => state.game.game);
   const viewerPlayerId = useAppSelector((state) => state.game.viewerPlayerId);
   const isSpectator = useAppSelector((state) => state.game.isSpectator);
   const prompts = useAppSelector((state) => state.game.prompts);
@@ -90,15 +68,11 @@ export function CombatOverlay({
   const entitiesById = useAppSelector((state) => state.game.entitiesById);
   const cardsById = useAppSelector((state) => state.cards.cardsById);
   const selectedEntityId = useAppSelector((state) => state.game.selectedEntityId);
-  const [failedIconUrls, setFailedIconUrls] = useState<Record<string, boolean>>({});
+  const { failedUrls: failedIconUrls, markFailed: markIconFailed } = useFailedUrls();
   const [selectedPreventionKey, setSelectedPreventionKey] = useState<string | null>(null);
 
-  const markIconFailed = (url: string) => {
-    setFailedIconUrls((prev) => (prev[url] ? prev : { ...prev, [url]: true }));
-  };
-
-  const gameId = game?.id ?? null;
-  const viewer = viewerPlayerId ? (playersById[viewerPlayerId] ?? null) : null;
+  const gameId = useAppSelector(selectGameId);
+  const viewer = useAppSelector(selectViewerPlayer);
   const suppressCommittedPrompt = Boolean(
     resolveCommittedCombatCommand({
       gameId,
@@ -402,41 +376,25 @@ export function CombatOverlay({
           {actions.length > 0 ? (
             <div className="combat-action-list">
               {actions.map((item) => (
-                <button
+                <UsableActionButton
                   key={item.key}
-                  type="button"
-                  className="combat-action-btn is-usable"
+                  title={item.label}
+                  detail={item.detail}
+                  copyCount={item.copyCount}
+                  effectLevel={item.effectLevel}
+                  disciplines={item.disciplines}
+                  fallbackCardDisciplines={item.fallbackCardDisciplines}
+                  failedIconUrls={failedIconUrls}
+                  onIconError={markIconFailed}
                   onClick={() => {
                     if (item.command) {
                       dispatch(sendGameMessage(item.command));
                     }
                   }}
-                  onMouseEnter={() => {
-                    if (item.hoverEntityId && entitiesById[item.hoverEntityId]) {
-                      onHoverEntity(item.hoverEntityId);
-                    }
-                  }}
-                  onMouseLeave={() => {
-                    if (item.hoverEntityId) {
-                      onHoverEntity(null);
-                    }
-                  }}
-                >
-                  <span className="combat-action-header">
-                    <PlayModeBadge
-                      effectLevel={item.effectLevel}
-                      disciplines={item.disciplines}
-                      fallbackCardDisciplines={item.fallbackCardDisciplines}
-                      failedIconUrls={failedIconUrls}
-                      onIconError={markIconFailed}
-                    />
-                    <span className="combat-action-title">{item.label}</span>
-                    {item.copyCount && item.copyCount > 1 && (
-                      <span className="combat-action-count">×{item.copyCount}</span>
-                    )}
-                  </span>
-                  {item.detail && <span className="combat-action-detail">{item.detail}</span>}
-                </button>
+                  hoverEntityId={item.hoverEntityId}
+                  hasHoverEntity={Boolean(item.hoverEntityId && entitiesById[item.hoverEntityId])}
+                  onHoverEntity={onHoverEntity}
+                />
               ))}
             </div>
           ) : (
@@ -590,12 +548,7 @@ export function CombatOverlay({
           })}
         </div>
       )}
-      {waitingForPlayerName && (
-        <div className="overlay-waiting-footer" role="status" aria-live="polite">
-          <span className="overlay-waiting-spinner" aria-hidden="true" />
-          <span>{t('contextOverlay.waitingForPlayer', { name: waitingForPlayerName })}</span>
-        </div>
-      )}
+      <OverlayWaitingFooter waitingForPlayerName={waitingForPlayerName} />
     </div>
   );
 }

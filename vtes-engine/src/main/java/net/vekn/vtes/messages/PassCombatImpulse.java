@@ -1,11 +1,9 @@
 package net.vekn.vtes.messages;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
-import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -17,16 +15,13 @@ import java.util.UUID;
  * {@link net.vekn.vtes.enums.CombatStep#END_OF_COMBAT}).
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class PassCombatImpulse implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class PassCombatImpulse extends AbstractInboundGameMessage {
 
     @JsonCreator
     private PassCombatImpulse(
             @JsonProperty("gameId") UUID gameId,
             @JsonProperty("playerId") UUID playerId) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
     }
 
     /**
@@ -36,18 +31,6 @@ public class PassCombatImpulse implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     @Override

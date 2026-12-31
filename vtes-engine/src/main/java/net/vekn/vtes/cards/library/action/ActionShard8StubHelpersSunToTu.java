@@ -113,8 +113,7 @@ public final class ActionShard8StubHelpersSunToTu {
                         .optional(true)
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(src -> {
                             ActionView act = game.view().currentAction().orElse(null);
-                            if (act == null || !src.isInPlay() || src.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, src)
+                            if (act == null || !src.isActiveInPlay()
                                     || act.optionalBoolean(Attributes.SUNRISE_SERVICE_PROMPTED, false)) {
                                 return;
                             }
@@ -256,8 +255,7 @@ public final class ActionShard8StubHelpersSunToTu {
                                 notInWindow(GameWindow.CANCEL_WINDOW),
                                 notInWindow(GameWindow.PAY_COST)))
                         .usable((game, provider, subject) -> provider != null && subject != null
-                                && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.optionalBoolean(Attributes.LOCKED, false)
                                 && provider.attachedToId().map(subject.id()::equals).orElse(false)
                                 && isReady().test(game, subject)
@@ -316,10 +314,7 @@ public final class ActionShard8StubHelpersSunToTu {
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(-1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .combatEffect(CombatEffectDefinition.builder(id + ":survivor")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(-1)
@@ -433,7 +428,7 @@ public final class ActionShard8StubHelpersSunToTu {
 
     private static boolean isReadyVampireOf(Game game, UUID playerId, View v) {
         return v != null && v.isInPlay() && !v.isAnyContested()
-                && playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && playerId.equals(v.optionalControllerId().orElse(null))
                 && isVampire().test(game, v) && isReady().test(game, v);
     }
 
@@ -469,8 +464,7 @@ public final class ActionShard8StubHelpersSunToTu {
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> game != null && provider != null
                                 && subject instanceof PlayerView player
-                                && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && !provider.isUsedThisTurn()
                                 && player.id().equals(provider.controllerId())
                                 && inPhase(Phase.MASTER).test(game, player)
@@ -490,8 +484,7 @@ public final class ActionShard8StubHelpersSunToTu {
                         .assignable(isPlayer())
                         .usable((game, provider, subject) -> {
                             if (game == null || provider == null || !(subject instanceof PlayerView player)
-                                    || !provider.isInPlay() || provider.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, provider)
+                                    || !provider.isActiveInPlay()
                                     || !player.id().equals(provider.controllerId())
                                     || !inPhase(Phase.MINION).test(game, player)
                                     || game.view().currentWindow() != GameWindow.MINION_PHASE_ACTION
@@ -563,7 +556,7 @@ public final class ActionShard8StubHelpersSunToTu {
     public static CardBuilder thanksForTheDonation(String id) {
         BiPredicate<View, View> ownContested = (actor, v) -> actor != null && v != null
                 && v.isAnyContested()
-                && Objects.equals(actor.controllerId(), v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && Objects.equals(actor.controllerId(), v.optionalControllerId().orElse(null))
                 && actor.game().hasOtherPermanentContender(v);
         return CardBuilder.create(id)
                 .name("Thanks for the Donation")
@@ -1013,8 +1006,7 @@ public final class ActionShard8StubHelpersSunToTu {
                         .subjectScope(TriggerSubjectScope.SELF)
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(src -> {
-                            if (!src.isInPlay() || src.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, src)) {
+                            if (!src.isActiveInPlay()) {
                                 return;
                             }
                             View host = src.attachedTo().orElse(null);
@@ -1072,7 +1064,7 @@ public final class ActionShard8StubHelpersSunToTu {
     public static CardBuilder trainer(String id) {
         BiPredicate<View, View> otherAnimalRetainer = (actor, v) -> actor != null && v != null
                 && v.isInPlay() && !v.isAnyContested()
-                && !Objects.equals(actor.controllerId(), v.optionalId(Attributes.CONTROLLER).orElse(null))
+                && !Objects.equals(actor.controllerId(), v.optionalControllerId().orElse(null))
                 && CardTypes.RETAINER.equalsIgnoreCase(v.get(Card.TYPE))
                 && v.optionalCard().map(c -> c.hasSubtype(CardSubtypes.ANIMAL)).orElse(false)
                 && !actor.game().wouldSelfContest(actor.controllerId(), v)
@@ -1081,28 +1073,20 @@ public final class ActionShard8StubHelpersSunToTu {
                 .name("Trainer")
                 .type(CardTypes.ACTION)
                 .disciplines("ani")
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext context) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, ctx) -> {
+                    if (source == null || ctx == null || ctx.game() == null
+                            || ctx.payingMinion() == null || !isVampire().test(ctx.game(), ctx.payingMinion())) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext ctx) {
-                        if (source == null || ctx == null || ctx.game() == null
-                                || ctx.payingMinion() == null || !isVampire().test(ctx.game(), ctx.payingMinion())) {
-                            return CostDelta.ZERO;
-                        }
-                        View host = source.attachedTo().orElse(null);
-                        if (host == null || host.id().equals(ctx.payingMinion().id())
-                                || !isTrainerHostActive(ctx.game(), host)) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean requiresAni = CardRequirements.cardRequiresDiscipline(
-                                ctx.card(), ctx.gameActionDefinition(), "ani");
-                        return requiresAni ? CostDelta.blood(1) : CostDelta.ZERO;
+                    View host = source.attachedTo().orElse(null);
+                    if (host == null || host.id().equals(ctx.payingMinion().id())
+                            || !isTrainerHostActive(ctx.game(), host)) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                })
+                    boolean requiresAni = CardRequirements.cardRequiresDiscipline(
+                            ctx.card(), ctx.gameActionDefinition(), "ani");
+                    return requiresAni ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
+                                }))
                 .combatModifier(new CombatModifier() {
                     @Override
                     public boolean suppressesPermanent(Game game, View source, View permanent) {
@@ -1187,8 +1171,8 @@ public final class ActionShard8StubHelpersSunToTu {
                                 .resolveAction((game, action) -> {
                                     UUID ctrlId = action.actingPlayerId();
                                     boolean alreadyHas = game.views().anyMatch(v -> v.isInPlay()
-                                            && ctrlId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                            && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                                            && ctrlId.equals(v.optionalControllerId().orElse(null))
+                                            && id.equals(v.optionalCardId().orElse(null)));
                                     if (!alreadyHas) {
                                         ActionCardHelpers.putActionCardInPlayOnController(game, action, null);
                                     }
@@ -1196,8 +1180,8 @@ public final class ActionShard8StubHelpersSunToTu {
                         .assignable(vampireWithTitle(Title.MAGAJI))
                         .usable(allOf(isReadyAndUnlocked(), (game, s) -> game != null && s != null
                                 && game.views().noneMatch(v -> v.isInPlay()
-                                        && s.controllerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                        && id.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))))
+                                        && s.controllerId().equals(v.optionalControllerId().orElse(null))
+                                        && id.equals(v.optionalCardId().orElse(null)))))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn")
                         .name("Travelers Obey the Tenets: Burn")
@@ -1208,15 +1192,13 @@ public final class ActionShard8StubHelpersSunToTu {
                                         .map(src -> !action.actingPlayerId().equals(src.controllerId()))
                                         .orElse(false))
                                 .resolveAction((game, action) -> action.sourceCard().ifPresent(src -> {
-                                    if (src.isInPlay() && !src.isAnyContested()
-                                            && !CombatModifier.isPermanentSuppressed(game, src)) {
+                                    if (src.isActiveInPlay()) {
                                         StandardGameActions.burnPermanentToAshHeap(game, src);
                                     }
                                 })))
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && isReadyAndUnlocked().test(game, subject)))
                 .trigger(TriggerDefinitionBuilder.create(id + ":punish_directed")
                         .name("Travelers Obey the Tenets: 1 Unpreventable Damage")
@@ -1224,8 +1206,7 @@ public final class ActionShard8StubHelpersSunToTu {
                         .subjectScope(TriggerSubjectScope.SELF)
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game).ifPresent(src -> {
-                            if (!src.isInPlay() || src.isAnyContested()
-                                    || CombatModifier.isPermanentSuppressed(game, src)
+                            if (!src.isActiveInPlay()
                                     || context.actionOutcome().orElse(null) != ActionOutcome.SUCCESSFUL) {
                                 return;
                             }
@@ -1373,8 +1354,8 @@ public final class ActionShard8StubHelpersSunToTu {
                                     }
                                     View src = action.optionalId(Attributes.TARGET_CARD)
                                             .filter(game::hasView).map(game::getView)
-                                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                                    && prey.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                            .filter(v -> v.isInRegion(Region.UNCONTROLLED)
+                                                    && prey.id().equals(v.optionalControllerId().orElse(null))
                                                     && v.optionalInteger(Attributes.BLOOD, 0) >= 1)
                                             .orElse(null);
                                     if (src == null) {
@@ -1383,8 +1364,8 @@ public final class ActionShard8StubHelpersSunToTu {
                                     View dst = action.optionalId(Attributes.TARGET_MINION)
                                             .filter(game::hasView).map(game::getView)
                                             .filter(v -> v.id().equals(ctrl.id())
-                                                    || (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                                    && ctrl.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                                    || (v.isInRegion(Region.UNCONTROLLED)
+                                                    && ctrl.id().equals(v.optionalControllerId().orElse(null))
                                                     && v.optionalCard().map(Card::isVampire).orElse(false)))
                                             .orElse(ctrl);
                                     StandardGameActions.payBlood(src, 1);
@@ -1503,15 +1484,13 @@ public final class ActionShard8StubHelpersSunToTu {
                         .action(ActionDefinition.builder(id + ":burn")
                                 .directed(false)
                                 .resolveAction((game, action) -> action.sourceCard().ifPresent(src -> {
-                                    if (src.isInPlay() && !src.isAnyContested()
-                                            && !CombatModifier.isPermanentSuppressed(game, src)) {
+                                    if (src.isActiveInPlay()) {
                                         StandardGameActions.burnPermanentToAshHeap(game, src);
                                     }
                                 })))
                         .assignable(vampireOfClan(Clan.VENTRUE))
                         .usable((game, provider, subject) -> provider != null
-                                && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && isReadyAndUnlocked().test(game, subject)));
     }
 
@@ -1634,7 +1613,7 @@ public final class ActionShard8StubHelpersSunToTu {
                                 av.optionalId(Attributes.TARGET_CARD)
                                         .filter(game::hasView)
                                         .map(game::getView)
-                                        .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                        .filter(c -> c.isInRegion(Region.HAND)
                                                 && c.optionalCard().map(Card::isDisciplineMaster).orElse(false))
                                         .ifPresent(disc -> {
                                             disc.set(Attributes.CONTROLLER, ctrl.id());

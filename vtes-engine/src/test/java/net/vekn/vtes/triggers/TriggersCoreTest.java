@@ -20,6 +20,7 @@ import net.vekn.vtes.views.View;
 import net.vekn.vtes.views.Views;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -299,5 +300,64 @@ class TriggersCoreTest {
         List<Trigger> ordered = game.view().matchingTriggers(TriggerContext.phaseBegin(Phase.MINION, alice.id()));
         assertThat(ordered).extracting(t -> t.definition().id())
                 .containsExactly("prio_before", "prio_standard", "prio_after");
+    }
+
+    @Test
+    void shouldRevalidateRegistrationAndConditionDuringFireTriggersNow() {
+        UUID gameId = UUID.randomUUID();
+        Entity gameEntity = EntityUtils.createTestGame(gameId);
+        Entity alice = EntityUtils.player("Alice", gameId);
+        Entity bob = EntityUtils.player("Bob", gameId);
+
+        Game game = new Game.Builder()
+                .environment(Environment.builder().cards(StandardCards.create()).views(Views.instance()).build())
+                .id(gameId)
+                .entity(gameEntity)
+                .entity(alice)
+                .entity(bob)
+                .build();
+        game.reconcile();
+        game.view().set(Attributes.ACTIVE_PLAYER, alice.id());
+        game.view().player(alice.id()).set(Attributes.PREY, bob.id());
+        game.view().player(bob.id()).set(Attributes.PREY, alice.id());
+
+        List<String> executed = new ArrayList<>();
+        UUID secondSourceId = UUID.randomUUID();
+        TriggerDefinition secondDef = TriggerDefinitionBuilder.create("second_unregistered")
+                .onPhaseBegin(Phase.MINION)
+                .effect((g, t, c) -> executed.add("second"))
+                .build();
+        Trigger secondTrigger = Trigger.create(secondSourceId, alice.id(), alice.id(), secondDef);
+
+        TriggerDefinition firstDef = TriggerDefinitionBuilder.create("first_invalidates")
+                .onPhaseBegin(Phase.MINION)
+                .priority(TriggerPriority.BEFORE_STANDARD)
+                .effect((g, t, c) -> {
+                    executed.add("first");
+                    g.view().removeTrigger(secondTrigger.id());
+                    g.view().set("blockThird", true);
+                })
+                .build();
+        TriggerDefinition thirdDef = TriggerDefinitionBuilder.create("third_condition_fails")
+                .onPhaseBegin(Phase.MINION)
+                .condition((g, t) -> !g.view().optionalBoolean("blockThird", false))
+                .effect((g, t, c) -> executed.add("third"))
+                .build();
+        TriggerDefinition fourthDef = TriggerDefinitionBuilder.create("fourth_filtered_out")
+                .onPhaseBegin(Phase.MINION)
+                .priority(TriggerPriority.AFTER_STANDARD)
+                .effect((g, t, c) -> executed.add("fourth"))
+                .build();
+
+        game.view().registerTrigger(Trigger.create(UUID.randomUUID(), alice.id(), alice.id(), firstDef));
+        game.view().registerTrigger(secondTrigger);
+        game.view().registerTrigger(Trigger.create(UUID.randomUUID(), alice.id(), alice.id(), thirdDef));
+        game.view().registerTrigger(Trigger.create(UUID.randomUUID(), bob.id(), bob.id(), fourthDef));
+
+        game.view().fireTriggersNow(
+                TriggerContext.phaseBegin(Phase.MINION, alice.id()),
+                t -> !bob.id().equals(t.sourceId()));
+
+        assertThat(executed).containsExactly("first");
     }
 }

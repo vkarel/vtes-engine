@@ -2,8 +2,6 @@ package net.vekn.vtes.protocol;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-import java.util.Objects;
-
 /**
  * Request sent by a {@code vtes-backend} instance to {@code vtes-registry} to extend an active
  * game lease under its current fencing epoch.
@@ -22,15 +20,8 @@ public record LeaseRenewalRequest(
      * Validates instance identity, fencing epoch, and lease TTL.
      */
     public LeaseRenewalRequest {
-        Objects.requireNonNull(backendInstanceId, "backendInstanceId is null");
-        if (backendInstanceId.isBlank()) {
-            throw new IllegalArgumentException("backendInstanceId is blank");
-        }
-        if (leaseEpoch < 1L) {
-            throw new IllegalArgumentException("leaseEpoch must be >= 1, got: " + leaseEpoch);
-        }
-        if (leaseTtlMs <= 0L) {
-            throw new IllegalArgumentException("leaseTtlMs must be > 0, got: " + leaseTtlMs);
-        }
+        ProtocolPreconditions.requireNonBlank(backendInstanceId, "backendInstanceId");
+        ProtocolPreconditions.requireAtLeast(leaseEpoch, 1L, "leaseEpoch");
+        ProtocolPreconditions.requirePositive(leaseTtlMs, "leaseTtlMs");
     }
 }

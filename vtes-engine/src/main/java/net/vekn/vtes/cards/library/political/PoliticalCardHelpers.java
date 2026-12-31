@@ -20,6 +20,7 @@ import net.vekn.vtes.enums.*;
 import net.vekn.vtes.events.Events;
 import net.vekn.vtes.triggers.TriggerDefinitionBuilder;
 import net.vekn.vtes.triggers.TriggerSubjectScope;
+import net.vekn.vtes.utils.UuidCsv;
 import net.vekn.vtes.views.*;
 
 import java.util.*;
@@ -413,20 +414,7 @@ public final class PoliticalCardHelpers {
     }
 
     static List<UUID> parseUuidCsv(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        List<UUID> result = new ArrayList<>();
-        for (String part : raw.split(",")) {
-            if (!part.isBlank()) {
-                result.add(UUID.fromString(part.trim()));
-            }
-        }
-        return result;
-    }
-
-    static List<UUID> parseUuidCsv_Wave22(String raw) {
-        return parseUuidCsv(raw);
+        return UuidCsv.parseList(raw);
     }
 
     /**

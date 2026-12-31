@@ -256,7 +256,7 @@ public final class ActionShard7StubHelpersResToRu {
                                 .withDescription("Choose an ally controlled by another Methuselah to steal"))
                         .assignable(vampireWithSuperior("dem"))
                         .usable(allOf(readyWithBlood(1),
-                                ActionCardHelpers.existsActorScopedView_Wave16(oppAlly)))
+                                ActionCardHelpers.existsActorScopedAnyView(oppAlly)))
                         .usable(StandardGameActions.handProviderUsable()))
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":unlock_pay")
                         .name("Restructure: Burn 1 Pool to Unlock Ally")
@@ -392,7 +392,7 @@ public final class ActionShard7StubHelpersResToRu {
                                         .orElse(List.of()))
                                 .build())
                         .assignable(vampireWith("val"))
-                        .usable(allOf(readyWithBlood(1), ActionCardHelpers.existsActorScopedView_Wave16(valTarget)))
+                        .usable(allOf(readyWithBlood(1), ActionCardHelpers.existsActorScopedAnyView(valTarget)))
                         .usable(StandardGameActions.handProviderUsable()))
                 // [obe]: any ash heap retainer -> employ onto acting vampire
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -435,7 +435,7 @@ public final class ActionShard7StubHelpersResToRu {
                                 .build())
                         .assignable(vampireWith("obe"))
                         .usable(allOf(readyWithBlood(1),
-                                ActionCardHelpers.existsActorScopedView_Wave16(obeRetainerTarget)))
+                                ActionCardHelpers.existsActorScopedAnyView(obeRetainerTarget)))
                         .usable(StandardGameActions.handProviderUsable()))
                 // [OBE]: any ash heap ally -> ready unlocked & able to act this turn
                 .gameAction(GameActionDefinitionBuilder.create()
@@ -479,7 +479,7 @@ public final class ActionShard7StubHelpersResToRu {
                                 .build())
                         .assignable(vampireWithSuperior("obe"))
                         .usable(allOf(readyWithBlood(1),
-                                ActionCardHelpers.existsActorScopedView_Wave16(obeAllyTarget)))
+                                ActionCardHelpers.existsActorScopedAnyView(obeAllyTarget)))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 
@@ -782,7 +782,7 @@ public final class ActionShard7StubHelpersResToRu {
                 .argument(ActionCardHelpers.actorScopedMinionArgument(preyMinion)
                         .withDescription("Choose a ready minion controlled by your prey to lock"))
                 .assignable(assignable)
-                .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.existsActorScopedView_Wave16(preyMinion)))
+                .usable(allOf(isReadyAndUnlocked(), ActionCardHelpers.existsActorScopedAnyView(preyMinion)))
                 .usable(StandardGameActions.handProviderUsable());
     }
 
@@ -1022,7 +1022,7 @@ public final class ActionShard7StubHelpersResToRu {
                         .usable(allOf(
                                 readyWithBlood(2),
                                 (game, s) -> !isAnotherRiddleInPlay(game, id),
-                                ActionCardHelpers.existsActorScopedView_Wave16(eligibleTarget)))
+                                ActionCardHelpers.existsActorScopedAnyView(eligibleTarget)))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 
@@ -1170,7 +1170,7 @@ public final class ActionShard7StubHelpersResToRu {
                                 .withDescription("Choose a younger non-titled vampire who burned your non-Red List vampire to burn"))
                         .assignable(allOf(isVampire(), isTitled()))
                         .usable(allOf(isReadyAndUnlocked(),
-                                ActionCardHelpers.existsActorScopedView_Wave16(targetFilter)))
+                                ActionCardHelpers.existsActorScopedAnyView(targetFilter)))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 }

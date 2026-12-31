@@ -78,7 +78,7 @@ public final class MasterLocationActions {
         }
         return (int) host.attachedViews().stream()
                 .filter(v -> v.isInPlay() && !v.isAnyContested())
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> cardId.equals(v.optionalCardId().orElse(null)))
                 .count();
     }
 
@@ -97,8 +97,8 @@ public final class MasterLocationActions {
         Objects.requireNonNull(cardId, "cardId is null");
         return (int) game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested())
-                .filter(v -> playerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                .filter(v -> cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(v -> playerId.equals(v.optionalControllerId().orElse(null)))
+                .filter(v -> cardId.equals(v.optionalCardId().orElse(null)))
                 .count();
     }
 
@@ -133,7 +133,7 @@ public final class MasterLocationActions {
                     UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
                     if (game.hasView(targetId)) {
                         View target = game.getView(targetId);
-                        if (target.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        if (target.isInReadyRegion()
                                 && !target.isAnyContested()
                                 && isVampire().test(game, target)) {
                             gainBloodCapped(target, 1);
@@ -158,17 +158,14 @@ public final class MasterLocationActions {
                 .usable(allOf(isPlayer(), inPhase(Phase.MASTER), inWindow(GameWindow.MASTER_PHASE),
                         isActivePlayer(), (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
                         && player.masterActions() >= 1
                         && player.pool() < 3)
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(card -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
-                    if (!card.isInPlay() || card.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, card)
+                    if (!card.isActiveInPlay()
                             || !isControlledBy(card, player.id())
                             || player.masterActions() < 1 || player.pool() >= 3) {
                         return;
@@ -205,7 +202,7 @@ public final class MasterLocationActions {
                             Game game = actionView.game();
                             UUID controllerId = actionView.controllerId();
                             return game.views()
-                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> controllerId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> validTarget.test(game, v))
                                     .map(View::id)
                                     .toList();
@@ -213,9 +210,9 @@ public final class MasterLocationActions {
                         .build())
                 .evaluate((game, actionView) -> {
                     UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
-                    View target = game.hasView(targetId) ? game.getView(targetId) : null;
+                    View target = game.optionalView(targetId).orElse(null);
                     if (target == null
-                            || !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                            || !actionView.controllerId().equals(target.optionalControllerId().orElse(null))
                             || !validTarget.test(game, target)) {
                         StandardGameActions.discardPlayedMasterCard(game, actionView);
                         return;
@@ -262,7 +259,7 @@ public final class MasterLocationActions {
                             Game game = actionView.game();
                             UUID controllerId = actionView.controllerId();
                             return game.views()
-                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> controllerId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> isVampire().test(game, v) && isReady().test(game, v)
                                             && !v.isAnyContested())
                                     .map(View::id)
@@ -282,7 +279,7 @@ public final class MasterLocationActions {
                     View target = game.getView(targetId);
                     if (!isVampire().test(game, target) || !isReady().test(game, target)
                             || target.isAnyContested()
-                            || !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                            || !actionView.controllerId().equals(target.optionalControllerId().orElse(null))) {
                         return;
                     }
                     coven.set(Attributes.LOCKED, true);
@@ -348,7 +345,7 @@ public final class MasterLocationActions {
                         .selections(0, 1)
                         .candidates(actionView -> actionView.game().views()
                                 .filter(v -> v.isInPlay() && !v.isAnyContested())
-                                .filter(v -> CARD_BLOOD_DOLL.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                .filter(v -> v.hasCardId(CARD_BLOOD_DOLL))
                                 .map(View::id)
                                 .toList())
                         .build())
@@ -377,7 +374,7 @@ public final class MasterLocationActions {
                             .filter(game::hasView)
                             .map(game::getView)
                             .filter(v -> v.isInPlay() && !v.isAnyContested())
-                            .filter(v -> CARD_BLOOD_DOLL.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                            .filter(v -> v.hasCardId(CARD_BLOOD_DOLL))
                             .ifPresent(doll -> burnPermanentToAshHeap(game, doll));
                 });
     }
@@ -399,9 +396,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> game != null
                         && game.view().currentGameAction().isEmpty()
                         && provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.isUsedThisTurn()
                         && subject != null
                         && subject.isInPlay()
@@ -409,9 +404,7 @@ public final class MasterLocationActions {
                         && provider.attachedToId().map(subject.id()::equals).orElse(false)
                         && subject.optionalInteger(Attributes.BLOOD, 0) >= 1)
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.isUsedThisTurn()) {
                         return;
                     }
@@ -451,9 +444,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> game != null
                         && game.view().currentGameAction().isEmpty()
                         && provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.isUsedThisTurn()
                         && subject != null
                         && subject.isInPlay()
@@ -464,9 +455,7 @@ public final class MasterLocationActions {
                         && subject.optionalInteger(Attributes.BLOOD, 0) < subject
                         .integerValue(Attributes.CAPACITY, 0).value())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.isUsedThisTurn()) {
                         return;
                     }
@@ -508,7 +497,7 @@ public final class MasterLocationActions {
                         && game.view().phase() == Phase.MASTER
                         && subject instanceof PlayerView player
                         && game.views().anyMatch(
-                        v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                        v -> player.id().equals(v.optionalControllerId().orElse(null))
                                 && isVampire().test(game, v)
                                 && !v.isAnyContested()
                                 && CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game, v)
@@ -524,7 +513,7 @@ public final class MasterLocationActions {
                             UUID controllerId = player.id();
                             View provider = actionView.provider().orElse(null);
                             return game.views()
-                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                    .filter(v -> controllerId.equals(v.optionalControllerId().orElse(null)))
                                     .filter(v -> isVampire().test(game, v))
                                     .filter(v -> !v.isAnyContested())
                                     .filter(v -> CardRequirements.anyOf(isReady(), inRegion(Region.TORPOR)).test(game,
@@ -592,15 +581,11 @@ public final class MasterLocationActions {
                 ? provider.optionalCard().orElse(null)
                 : (game.cards() != null ? game.cards().byId(CARD_VILLEIN) : null);
         boolean hasSecureHaven = target.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                        && "101711".equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(att -> att.isActiveInPlay()
+                        && att.hasCardId("101711"));
         int attachedVilleins = (int) target.attachedViews().stream()
-                .filter(att -> att.isInPlay()
-                        && !att.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, att)
-                        && CARD_VILLEIN.equals(att.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(att -> att.isActiveInPlay()
+                        && att.hasCardId(CARD_VILLEIN))
                 .count();
         int surcharge = (hasSecureHaven ? 1 : 0) + attachedVilleins;
         net.vekn.vtes.effects.CostModifier.CostContext ctx = new net.vekn.vtes.effects.CostModifier.CostContext(
@@ -694,17 +679,14 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> game != null
                         && game.view().currentGameAction().isEmpty()
                         && provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
                         && !player.crypt().isEmpty())
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
                     View provider = actionView.provider().orElse(null);
-                    if (provider == null || !provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (provider == null || !provider.isActiveInPlay()
                             || player.transfers() < 1 || player.crypt().isEmpty()) {
                         return;
                     }
@@ -737,9 +719,8 @@ public final class MasterLocationActions {
                         .candidates(actionView -> {
                             UUID controllerId = actionView.controllerId();
                             return actionView.game().views()
-                                    .filter(v -> controllerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                                    .filter(v -> v.optionalEnum(Attributes.REGION, Region.class,
-                                            null) == Region.UNCONTROLLED)
+                                    .filter(v -> controllerId.equals(v.optionalControllerId().orElse(null)))
+                                    .filter(v -> v.isInRegion(Region.UNCONTROLLED))
                                     .map(View::id)
                                     .toList();
                         })
@@ -749,8 +730,8 @@ public final class MasterLocationActions {
                     actionView.optionalId(Attributes.TARGET_CARD)
                             .filter(game::hasView)
                             .map(game::getView)
-                            .filter(v -> player.id().equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
-                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED)
+                            .filter(v -> player.id().equals(v.optionalControllerId().orElse(null)))
+                            .filter(v -> v.isInRegion(Region.UNCONTROLLED))
                             .ifPresent(card -> card.moveTo(Region.REMOVED));
                     player.reconcile();
                 });
@@ -772,16 +753,13 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> game != null
                         && game.view().currentGameAction().isEmpty()
                         && provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id()))
                 .evaluate((game, actionView) -> {
                     PlayerView player = actionView.controller().as(PlayerView.class);
                     View card = actionView.provider().orElse(null);
-                    if (card == null || !card.isInPlay() || card.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, card)
+                    if (card == null || !card.isActiveInPlay()
                             || player.transfers() < 4) {
                         return;
                     }
@@ -874,7 +852,7 @@ public final class MasterLocationActions {
     static boolean isControlledBy(View view, UUID playerId) {
         return view != null
                 && playerId != null
-                && view.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false);
+                && view.optionalControllerId().map(playerId::equals).orElse(false);
     }
 
     /**
@@ -921,9 +899,7 @@ public final class MasterLocationActions {
                         isActivePlayer(),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0
                         && subject instanceof PlayerView player
@@ -944,9 +920,7 @@ public final class MasterLocationActions {
                         return;
                     }
                     View provider = providerOpt.get();
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                             || !isControlledBy(provider, actionView.controllerId())
                             || provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
@@ -959,7 +933,7 @@ public final class MasterLocationActions {
                     View target = game.getView(targetId);
                     if (!isReady().test(game, target)
                             || target.isAnyContested()
-                            || !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                            || !actionView.controllerId().equals(target.optionalControllerId().orElse(null))
                             || (targetVampireRequirement != null && !targetVampireRequirement.test(game, target))
                             || target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
                         return;
@@ -997,9 +971,7 @@ public final class MasterLocationActions {
                         isActivePlayer(),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
@@ -1007,9 +979,7 @@ public final class MasterLocationActions {
                         && provider.optionalInteger(Attributes.BLOOD, 0) < 3)
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     int current = provider.optionalInteger(Attributes.BLOOD, 0);
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                             || !isControlledBy(provider, actionView.controllerId())
                             || provider.optionalBoolean(Attributes.LOCKED, false)
@@ -1042,9 +1012,7 @@ public final class MasterLocationActions {
                         isActivePlayer(),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
@@ -1067,9 +1035,7 @@ public final class MasterLocationActions {
                     }
                     View provider = providerOpt.get();
                     int stored = provider.optionalInteger(Attributes.BLOOD, 0);
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                             || !isControlledBy(provider, actionView.controllerId())
                             || provider.optionalBoolean(Attributes.LOCKED, false)
@@ -1083,7 +1049,7 @@ public final class MasterLocationActions {
                     View target = game.getView(targetId);
                     if (!isReady().test(game, target)
                             || target.isAnyContested()
-                            || !actionView.controllerId().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                            || !actionView.controllerId().equals(target.optionalControllerId().orElse(null))
                             || !isVampire().test(game, target)
                             || !laibonFilter.test(game, target)
                             || target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
@@ -1120,9 +1086,7 @@ public final class MasterLocationActions {
                         isActivePlayer(),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && subject instanceof PlayerView player
                         && isControlledBy(provider, player.id())
@@ -1146,9 +1110,7 @@ public final class MasterLocationActions {
                     View provider = providerOpt.get();
                     int used = provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0);
                     int limit = countOtherPlayersNonDerivativeHuntingGrounds(game, actionView.controllerId());
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                             || !isControlledBy(provider, actionView.controllerId())
                             || used >= limit) {
@@ -1181,7 +1143,7 @@ public final class MasterLocationActions {
         Objects.requireNonNull(player, "player is null");
         UUID playerId = player.id();
         return game.views()
-                .filter(v -> v.optionalId(Attributes.CONTROLLER).map(playerId::equals).orElse(false))
+                .filter(v -> v.optionalControllerId().map(playerId::equals).orElse(false))
                 .filter(v -> !v.isAnyContested())
                 .filter(v -> isVampire().test(game, v) && isReady().test(game, v))
                 .filter(v -> v.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) == 0)
@@ -1195,7 +1157,7 @@ public final class MasterLocationActions {
         Objects.requireNonNull(playerId, "playerId is null");
         return (int) game.views()
                 .filter(v -> v.isInPlay() && !v.isAnyContested())
-                .filter(v -> v.optionalId(Attributes.CONTROLLER).map(id -> !playerId.equals(id)).orElse(false))
+                .filter(v -> v.optionalControllerId().map(id -> !playerId.equals(id)).orElse(false))
                 .filter(v -> v.optionalCard()
                         .map(card -> card.isHuntingGround() && !"101404".equals(card.id()))
                         .orElse(false))
@@ -1253,9 +1215,7 @@ public final class MasterLocationActions {
                 .assignable(allOf(isVampire(), minionFilter))
                 .usable(allOf(isActingMinion(), canGainStealth()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && (!requireSameController || provider.controllerId().equals(subject.controllerId())))
@@ -1280,16 +1240,12 @@ public final class MasterLocationActions {
                         isActivePlayer(),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && provider.controllerId().equals(subject.id()))
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(p -> {
-                    if (!p.isInPlay()
-                            || p.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, p)
+                    if (!p.isActiveInPlay()
                             || p.optionalBoolean(Attributes.LOCKED, false)) {
                         return;
                     }
@@ -1318,9 +1274,7 @@ public final class MasterLocationActions {
                                 && game.view().currentWindow() != GameWindow.CANCEL_WINDOW
                                 && game.view().currentWindow() != GameWindow.PAY_COST))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
@@ -1328,8 +1282,7 @@ public final class MasterLocationActions {
                         && !player.prey().isOusted()
                         && !player.prey().library().isEmpty())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !(actionView.controller() instanceof PlayerView player)
                             || !provider.controllerId().equals(player.id())) {
@@ -1380,9 +1333,7 @@ public final class MasterLocationActions {
                                 .map(card -> !card.isVampire() && !card.isImbued())
                                 .orElse(false))))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id()))
@@ -1403,9 +1354,7 @@ public final class MasterLocationActions {
                 .evaluate((game, actionView) -> {
                     View provider = actionView.provider().orElse(null);
                     if (provider == null
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !(actionView.controller() instanceof PlayerView player)
                             || !provider.controllerId().equals(player.id())) {
@@ -1492,8 +1441,8 @@ public final class MasterLocationActions {
                 }
                 UUID playerId = ctx.payingPlayer() != null
                         ? ctx.payingPlayer().id()
-                        : (ctx.payingMinion() != null ? ctx.payingMinion().optionalId(Attributes.CONTROLLER).orElse(null) : null);
-                if (playerId == null || !playerId.equals(source.optionalId(Attributes.CONTROLLER).orElse(null))) {
+                        : (ctx.payingMinion() != null ? ctx.payingMinion().optionalControllerId().orElse(null) : null);
+                if (playerId == null || !playerId.equals(source.optionalControllerId().orElse(null))) {
                     return CostDelta.ZERO;
                 }
                 if (ctx.basePoolCost() + ctx.variablePoolCost() > 0) {
@@ -1573,9 +1522,7 @@ public final class MasterLocationActions {
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> {
                     if (provider == null
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.isUsedThisTurn()
                             || subject == null
                             || !provider.controllerId().equals(game.view().activePlayerId())) {
@@ -1592,9 +1539,7 @@ public final class MasterLocationActions {
                             .isPresent();
                 })
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.isUsedThisTurn()) {
                         return;
                     }
@@ -1811,7 +1756,7 @@ public final class MasterLocationActions {
                     }
                     View victim = game.getView(victimId);
                     if (!isVampire().test(game, victim)
-                            || victim.optionalEnum(Attributes.REGION, Region.class, null) != Region.TORPOR
+                            || !victim.isInTorpor()
                             || victim.isAnyContested()
                             || victim.optionalInteger(Attributes.BLOOD, 0) != 0) {
                         return;
@@ -1837,9 +1782,7 @@ public final class MasterLocationActions {
                 .usable(allOf(isPlayer(), inPhase(Phase.INFLUENCE), inWindow(GameWindow.INFLUENCE_PHASE),
                         isActivePlayer(), (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
@@ -1864,14 +1807,13 @@ public final class MasterLocationActions {
                         })
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !actionView.controllerId().equals(provider.controllerId())) {
                         return;
                     }
                     UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
-                    View target = game.hasView(targetId) ? game.getView(targetId) : null;
+                    View target = game.optionalView(targetId).orElse(null);
                     if (target == null || !inRegion(Region.UNCONTROLLED).test(game, target)
                             || !actionView.controllerId().equals(target.controllerId())
                             || !isVampire().test(game, target)
@@ -1898,15 +1840,12 @@ public final class MasterLocationActions {
                 .assignable(isMinion())
                 .usable(allOf(isBlockingMinion(), canGainIntercept()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && provider.controllerId().equals(subject.controllerId()))
                 .evaluate((game, av) -> av.provider()
-                        .filter(p -> p.isInPlay() && !p.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, p)
+                        .filter(p -> p.isActiveInPlay()
                                 && !p.optionalBoolean(Attributes.LOCKED, false))
                         .ifPresent(p -> p.set(Attributes.LOCKED, true)));
     }
@@ -1941,18 +1880,14 @@ public final class MasterLocationActions {
                                         .isPresent())
                                 .isPresent()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView owner
                         && provider.controllerId().equals(owner.id())
                         && owner.pool() >= 1)
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     if (!(actionView.controller() instanceof PlayerView owner)
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !provider.controllerId().equals(owner.id())
                             || owner.pool() < 1) {
@@ -1998,9 +1933,7 @@ public final class MasterLocationActions {
                                         && ref.impulsePlayerId().map(subject.id()::equals).orElse(false))
                                 .isPresent()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id()))
@@ -2011,8 +1944,7 @@ public final class MasterLocationActions {
                                 new ArgumentPromptSpec.OptionItem(VoteSide.AGAINST.name(), "Against")))
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !provider.controllerId().equals(actionView.controller().id())) {
                         return;
@@ -2027,7 +1959,7 @@ public final class MasterLocationActions {
                             .anyMatch(v -> v.isInPlay()
                                     && !v.isAnyContested()
                                     && CARD_VENTRUE_HEADQUARTERS
-                                    .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                                    .equals(v.optionalCardId().orElse(null)));
                     int votes = ventrueHqInPlay ? 1 : 2;
                     VoteSide side = VoteSide.valueOf(
                             actionView.mandatoryString(Attributes.VOTE_SIDE).toUpperCase());
@@ -2074,15 +2006,12 @@ public final class MasterLocationActions {
                 .assignable(isMinion())
                 .usable(allOf(isBlockingMinion(), canGainIntercept()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && provider.controllerId().equals(subject.controllerId()))
                 .evaluate((game, av) -> av.provider()
-                        .filter(p -> p.isInPlay() && !p.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, p)
+                        .filter(p -> p.isActiveInPlay()
                                 && !p.optionalBoolean(Attributes.LOCKED, false))
                         .ifPresent(p -> p.set(Attributes.LOCKED, true)));
     }
@@ -2118,17 +2047,13 @@ public final class MasterLocationActions {
                                         .isPresent())
                                 .isPresent()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView owner
                         && provider.controllerId().equals(owner.id()))
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     if (!(actionView.controller() instanceof PlayerView owner)
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !provider.controllerId().equals(owner.id())) {
                         return;
@@ -2171,11 +2096,9 @@ public final class MasterLocationActions {
                 return CostModifier.CostDelta.ZERO;
             }
             boolean active = ctx.game().views()
-                    .anyMatch(v -> v.isInPlay()
-                            && !v.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(ctx.game(), v)
+                    .anyMatch(v -> v.isActiveInPlay()
                             && CARD_CENTRALIZED_BACKGROUND_CHECK
-                            .equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                            .equals(v.optionalCardId().orElse(null)));
             return active ? CostModifier.CostDelta.pool(1) : CostModifier.CostDelta.ZERO;
         };
     }
@@ -2240,9 +2163,7 @@ public final class MasterLocationActions {
                 .assignable(actingFilter)
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null
                         && !provider.controllerId().equals(subject.controllerId())
                         && !game.wouldSelfContest(subject.controllerId(), provider));
@@ -2317,12 +2238,10 @@ public final class MasterLocationActions {
     }
 
     private static boolean hasActiveUnlockedLocation(Game game, UUID playerId, String cardId) {
-        return game.views().anyMatch(v -> v.isInPlay()
-                && !v.isAnyContested()
-                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+        return game.views().anyMatch(v -> v.isActiveInPlay()
                 && !v.optionalBoolean(Attributes.LOCKED, false)
                 && playerId.equals(v.controllerId())
-                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                && cardId.equals(v.optionalCardId().orElse(null)));
     }
 
     /**
@@ -2341,9 +2260,7 @@ public final class MasterLocationActions {
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
                 .usable((game, provider, subject) -> {
                     if (provider == null
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || subject == null
                             || !provider.controllerId().equals(subject.id())) {
@@ -2367,8 +2284,7 @@ public final class MasterLocationActions {
                             .isPresent();
                 })
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)) {
                         return;
                     }
@@ -2449,9 +2365,7 @@ public final class MasterLocationActions {
                 .assignable(isPlayer())
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST), controlsEdge()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && provider.controllerId().equals(subject.id())
@@ -2465,8 +2379,7 @@ public final class MasterLocationActions {
                         .filter(MasterLocationActions::isCardBeingPlayed)
                         .isPresent())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !controlsEdge().test(game, actionView.controller())) {
                         return;
@@ -2558,13 +2471,11 @@ public final class MasterLocationActions {
                         (game, subject) -> game.view().currentGameAction().isEmpty()
                                 && subject instanceof PlayerView pv && !pv.hand().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null
                         && provider.controllerId().equals(subject.id())
                         && game.views()
-                        .anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                        .anyMatch(v -> v.isInRegion(Region.REMOVED)
                                 && provider.id().equals(v.attachedToId().orElse(null))))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose a card from your hand to exchange with Storage Annex")
@@ -2576,8 +2487,7 @@ public final class MasterLocationActions {
                                 : List.of())
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(annex -> {
-                    if (!annex.isInPlay() || annex.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, annex)
+                    if (!annex.isActiveInPlay()
                             || !(actionView.controller() instanceof PlayerView player)
                             || !annex.controllerId().equals(player.id())) {
                         return;
@@ -2591,7 +2501,7 @@ public final class MasterLocationActions {
                         return;
                     }
                     View stored = game.views()
-                            .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                            .filter(v -> v.isInRegion(Region.REMOVED)
                                     && annex.id().equals(v.attachedToId().orElse(null)))
                             .findFirst()
                             .orElse(null);
@@ -2625,16 +2535,13 @@ public final class MasterLocationActions {
                 .usable(allOf(isPlayer(), inPhase(Phase.MASTER), inWindow(GameWindow.MASTER_PHASE), isActivePlayer(),
                         (g, s) -> g.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && provider.controllerId().equals(subject.id()))
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)) {
                         return;
                     }
@@ -2658,17 +2565,14 @@ public final class MasterLocationActions {
                 .usable(allOf(isPlayer(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer(),
                         (g, s) -> g.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.BLOOD, 0) >= 1
                         && subject != null
                         && provider.controllerId().equals(subject.id()))
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || provider.optionalInteger(Attributes.BLOOD, 0) < 1) {
                         return;
@@ -2698,9 +2602,7 @@ public final class MasterLocationActions {
                 .usable(allOf(isPlayer(), inPhase(Phase.UNLOCK), inWindow(GameWindow.UNLOCK_PHASE), isActivePlayer(),
                         (g, s) -> g.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.HUNTING_GROUND_CANCELLED, false)
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) == 0
@@ -2719,8 +2621,7 @@ public final class MasterLocationActions {
                                 null))
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || provider.optionalInteger(Attributes.BLOOD, 0) < 1
                             || provider.optionalInteger(Attributes.HUNTING_GROUND_USED, 0) != 0) {
@@ -2731,7 +2632,7 @@ public final class MasterLocationActions {
                         return;
                     }
                     View target = game.getView(targetId);
-                    if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                    if (!target.isInReadyRegion()
                             || target.isAnyContested()
                             || target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0) {
                         return;
@@ -2765,9 +2666,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> game != null
                         && game.view().currentGameAction().isEmpty()
                         && provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.isUsedThisTurn()
                         && subject != null
                         && provider.controllerId().equals(subject.id())
@@ -2794,9 +2693,7 @@ public final class MasterLocationActions {
                         })
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.isUsedThisTurn()) {
                         return;
                     }
@@ -2840,9 +2737,7 @@ public final class MasterLocationActions {
                 .assignable(allOf(isVampire(), hasClan(Clan.BANU_HAQIM)))
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayPool(1)))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null
                         && !subject.isAnyContested());
     }
@@ -2911,11 +2806,9 @@ public final class MasterLocationActions {
             }
             UUID minionId = ctx.payingMinion().id();
             boolean hasCharisma = ctx.game().views()
-                    .anyMatch(v -> v.isInPlay()
-                            && !v.isAnyContested()
-                            && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(ctx.game(), v)
+                    .anyMatch(v -> v.isActiveInPlay()
                             && minionId.equals(v.attachedToId().orElse(null))
-                            && CARD_CHARISMA.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                            && v.hasCardId(CARD_CHARISMA));
             if (!hasCharisma) {
                 return CostModifier.CostDelta.ZERO;
             }
@@ -2951,16 +2844,13 @@ public final class MasterLocationActions {
                                 && game.view().currentWindow() != GameWindow.PAY_COST
                                 && hasOpportunityForPlayerUse(game, subject)))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id()))
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     if (!(actionView.controller() instanceof PlayerView player)
-                            || !provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !provider.controllerId().equals(player.id())) {
                         return;
@@ -3053,7 +2943,7 @@ public final class MasterLocationActions {
                         .build())
                 .evaluate((game, actionView) -> {
                     UUID targetId = actionView.mandatoryId(Attributes.TARGET_MINION);
-                    View target = game.hasView(targetId) ? game.getView(targetId) : null;
+                    View target = game.optionalView(targetId).orElse(null);
                     if (target == null || !eligibleVampire.test(game, target)
                             || !(target.controller() instanceof PlayerView targetCtrl)) {
                         StandardGameActions.discardPlayedMasterCard(game, actionView);
@@ -3107,10 +2997,10 @@ public final class MasterLocationActions {
                             if (cardName != null && ownerId != null
                                     && (golcondaPlayerId == null || golcondaPlayerId.equals(ownerId))) {
                                 game.views()
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                        .filter(v -> v.isInReadyRegion()
                                                 && !v.isAnyContested()
                                                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v))
-                                        .filter(v -> ownerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null)))
+                                        .filter(v -> ownerId.equals(v.optionalControllerId().orElse(null)))
                                         .filter(v -> v.optionalString(Attributes.RECYCLE_CANCELLED_CARD_NAME)
                                                 .map(n -> n.equalsIgnoreCase(cardName))
                                                 .orElse(false))
@@ -3193,7 +3083,7 @@ public final class MasterLocationActions {
                     View target = game.getView(targetId);
                     if (!(actionView.controller() instanceof PlayerView player)
                             || !player.id().equals(donor.controllerId())
-                            || donor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY
+                            || !donor.isInReadyRegion()
                             || donor.isAnyContested()
                             || !eligibleGroomingTargets(game, player, donor).contains(target.id())) {
                         return;
@@ -3211,7 +3101,7 @@ public final class MasterLocationActions {
     private static List<UUID> eligibleGroomingDonors(Game game, PlayerView player) {
         return game.views()
                 .filter(v -> player.id().equals(v.controllerId())
-                        && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                        && v.isInReadyRegion()
                         && !v.isAnyContested()
                         && isVampire().test(game, v))
                 .filter(donor -> !eligibleGroomingTargets(game, player, donor).isEmpty())
@@ -3260,9 +3150,7 @@ public final class MasterLocationActions {
                                         .orElse(false))
                                 .count() >= 2))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose 2 master cards from your hand to discard")
@@ -3280,8 +3168,7 @@ public final class MasterLocationActions {
                         .build())
                 .evaluate((game, actionView) -> {
                     View tension = actionView.provider().orElse(null);
-                    if (tension == null || !tension.isInPlay() || tension.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, tension)
+                    if (tension == null || !tension.isActiveInPlay()
                             || !(actionView.controller() instanceof PlayerView player)) {
                         return;
                     }
@@ -3391,11 +3278,9 @@ public final class MasterLocationActions {
         }
         UUID controllerId = actor.controllerId();
         game.views()
-                .filter(v -> v.isInPlay()
-                        && !v.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, v)
+                .filter(v -> v.isActiveInPlay()
                         && controllerId.equals(v.controllerId())
-                        && CARD_FORWARD_MOMENTUM.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                        && v.hasCardId(CARD_FORWARD_MOMENTUM))
                 .forEach(fm -> {
                     if (action.definition().actionKind() == ActionKind.BLEED) {
                         boolean successfulBleed = outcome == ActionOutcome.SUCCESSFUL
@@ -3405,7 +3290,7 @@ public final class MasterLocationActions {
                         fm.set(Attributes.COUNTERS, updated > 0 ? String.valueOf(updated) : null);
                     }
                     if (actor.isInPlay() && !actor.isAnyContested()
-                            && actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY) {
+                            && actor.isInReadyRegion()) {
                         fm.set(Attributes.FORWARD_MOMENTUM_UNLOCK_TARGET, actor.id());
                     }
                 });
@@ -3426,9 +3311,7 @@ public final class MasterLocationActions {
                 .usable(allOf(isPlayer(), inPhase(Phase.MINION), inWindow(GameWindow.MINION_PHASE_ACTION),
                         isActivePlayer(), (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null
                         && provider.controllerId().equals(subject.id())
                         && provider.optionalInteger(Attributes.COUNTERS, 0) >= 2
@@ -3437,13 +3320,12 @@ public final class MasterLocationActions {
                         .map(game::getView)
                         .filter(v -> v.isInPlay()
                                 && !v.isAnyContested()
-                                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                && v.isInReadyRegion()
                                 && v.optionalBoolean(Attributes.LOCKED, false)
                                 && subject.id().equals(v.controllerId()))
                         .isPresent())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || !actionView.controllerId().equals(provider.controllerId())) {
                         return;
                     }
@@ -3456,7 +3338,7 @@ public final class MasterLocationActions {
                             .map(game::getView)
                             .filter(v -> v.isInPlay()
                                     && !v.isAnyContested()
-                                    && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                    && v.isInReadyRegion()
                                     && v.optionalBoolean(Attributes.LOCKED, false)
                                     && actionView.controllerId().equals(v.controllerId()))
                             .ifPresent(v -> {
@@ -3496,9 +3378,7 @@ public final class MasterLocationActions {
                                 && subject instanceof PlayerView player
                                 && player.pool() >= 1))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && provider.controllerId().equals(subject.id()))
@@ -3512,8 +3392,7 @@ public final class MasterLocationActions {
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     if (!(actionView.controller() instanceof PlayerView player)
-                            || !provider.isInPlay() || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)
                             || !provider.controllerId().equals(player.id())) {
                         return;
@@ -3558,18 +3437,14 @@ public final class MasterLocationActions {
                         canPayPool(1),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.isUsedThisTurn()
                         && subject != null
                         && provider.controllerId().equals(subject.id()))
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     if (!(actionView.controller() instanceof PlayerView player)
                             || player.pool() < 1
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.isUsedThisTurn()) {
                         return;
                     }
@@ -3611,12 +3486,10 @@ public final class MasterLocationActions {
                     return 0;
                 }
                 return context.game().views()
-                        .filter(v -> v.isInPlay()
-                                && !v.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(context.game(), v)
+                        .filter(v -> v.isActiveInPlay()
                                 && !v.optionalBoolean(Attributes.LOCKED, false)
                                 && context.payingPlayer().id().equals(v.controllerId())
-                                && CARD_RAVNOS_CACHE.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                && v.hasCardId(CARD_RAVNOS_CACHE))
                         .mapToInt(v -> v.optionalInteger(Attributes.COUNTERS, 0))
                         .sum();
             }
@@ -3663,9 +3536,7 @@ public final class MasterLocationActions {
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
                 .usable((game, provider, subject) -> {
                     if (provider == null
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalInteger(Attributes.COUNTERS, 0) < 1
                             || subject == null
                             || !provider.controllerId().equals(subject.id())) {
@@ -3709,9 +3580,7 @@ public final class MasterLocationActions {
                         .unit("counters")
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)) {
+                    if (!provider.isActiveInPlay()) {
                         return;
                     }
                     View pay = CardCostCalculator.findActivePayCostView(game).orElse(null);
@@ -3794,11 +3663,9 @@ public final class MasterLocationActions {
                     return 0;
                 }
                 return context.game().views()
-                        .filter(v -> v.isInPlay()
-                                && !v.isAnyContested()
-                                && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(context.game(), v)
+                        .filter(v -> v.isActiveInPlay()
                                 && context.payingPlayer().id().equals(v.controllerId())
-                                && CARD_RAVNOS_CARNIVAL.equals(v.optionalString(Attributes.CARD_ID).orElse(null)))
+                                && v.hasCardId(CARD_RAVNOS_CARNIVAL))
                         .mapToInt(v -> v.optionalInteger(Attributes.COUNTERS, 0))
                         .sum();
             }
@@ -3824,9 +3691,7 @@ public final class MasterLocationActions {
                 .assignable(isPlayer())
                 .usable(allOf(isPlayer(), inWindow(GameWindow.PAY_COST)))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1
                         && subject != null
                         && provider.controllerId().equals(subject.id())
@@ -3862,9 +3727,7 @@ public final class MasterLocationActions {
                         .unit("counters")
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)) {
+                    if (!provider.isActiveInPlay()) {
                         return;
                     }
                     int counters = provider.optionalInteger(Attributes.COUNTERS, 0);
@@ -3915,9 +3778,7 @@ public final class MasterLocationActions {
                                     v -> !v.isAnyContested() && isVampire().and(isReady()).test(game, v));
                         }))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject != null
                         && provider.controllerId().equals(subject.id()))
@@ -3932,9 +3793,7 @@ public final class MasterLocationActions {
                                 .toList())
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)) {
                         return;
                     }
@@ -3973,9 +3832,7 @@ public final class MasterLocationActions {
                                 .map(id -> id.equals(subject.id()))
                                 .orElse(false)))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null)
                 .evaluate((game, actionView) -> {
                     actionView.subject().ifPresent(v -> {
@@ -4005,9 +3862,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> game != null
                         && game.view().currentGameAction().isEmpty()
                         && provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.isUsedThisTurn()
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
@@ -4033,9 +3888,7 @@ public final class MasterLocationActions {
                         })
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.isUsedThisTurn()) {
                         return;
                     }
@@ -4077,9 +3930,7 @@ public final class MasterLocationActions {
                 .usable((game, provider, subject) -> game != null
                         && game.view().currentGameAction().isEmpty()
                         && provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && provider.optionalInteger(Attributes.COUNTERS, 0) >= 1
                         && subject instanceof PlayerView player
@@ -4099,9 +3950,7 @@ public final class MasterLocationActions {
                                 : List.of())
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
-                    if (!provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                    if (!provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)) {
                         return;
                     }
@@ -4114,7 +3963,7 @@ public final class MasterLocationActions {
                         return;
                     }
                     View target = game.getView(targetId);
-                    if (target.optionalEnum(Attributes.REGION, Region.class, null) != Region.UNCONTROLLED
+                    if (!target.isInRegion(Region.UNCONTROLLED)
                             || !provider.controllerId().equals(target.controllerId())
                             || !isVampire().and(hasClan(Clan.TREMERE)).test(game, target)) {
                         return;
@@ -4149,9 +3998,7 @@ public final class MasterLocationActions {
                 .assignable(isMinion())
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null
                         && !subject.isAnyContested());
     }
@@ -4175,9 +4022,7 @@ public final class MasterLocationActions {
                         isActivePlayer(),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
@@ -4206,9 +4051,7 @@ public final class MasterLocationActions {
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     if (!(actionView.controller() instanceof PlayerView player)
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)) {
                         return;
                     }
@@ -4248,9 +4091,7 @@ public final class MasterLocationActions {
                         canPayPool(1),
                         (game, subject) -> game != null && game.view().currentGameAction().isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && !provider.optionalBoolean(Attributes.LOCKED, false)
                         && subject instanceof PlayerView player
                         && provider.controllerId().equals(player.id())
@@ -4277,9 +4118,7 @@ public final class MasterLocationActions {
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(provider -> {
                     if (!(actionView.controller() instanceof PlayerView player)
                             || player.pool() < 1
-                            || !provider.isInPlay()
-                            || provider.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                            || !provider.isActiveInPlay()
                             || provider.optionalBoolean(Attributes.LOCKED, false)) {
                         return;
                     }
@@ -4323,9 +4162,7 @@ public final class MasterLocationActions {
                 .assignable(allOf(isVampire(), hasSect(Sect.INDEPENDENT)))
                 .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked(), canPayBlood(1)))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null
                         && !provider.controllerId().equals(subject.controllerId()));
     }
@@ -4397,9 +4234,7 @@ public final class MasterLocationActions {
                                 && subject instanceof PlayerView player
                                 && !eligibleFleshforgeCards(player).isEmpty()))
                 .usable((game, provider, subject) -> provider != null
-                        && provider.isInPlay()
-                        && !provider.isAnyContested()
-                        && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, provider)
+                        && provider.isActiveInPlay()
                         && subject != null
                         && provider.controllerId().equals(subject.id()))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -4413,8 +4248,7 @@ public final class MasterLocationActions {
                         .build())
                 .evaluate((game, actionView) -> actionView.provider().ifPresent(chamber -> {
                     if (!(actionView.controller() instanceof PlayerView player)
-                            || !chamber.isInPlay() || chamber.isAnyContested()
-                            || net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game, chamber)
+                            || !chamber.isActiveInPlay()
                             || !chamber.controllerId().equals(player.id())) {
                         return;
                     }

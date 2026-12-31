@@ -36,49 +36,51 @@ export function normalizeLanguage(value: unknown): SupportedLanguage {
     : DEFAULT_LANGUAGE;
 }
 
-function clampLockedAngle(value: number): number {
+const DEFAULT_SETTINGS: UserSettingsState = {
+  language: DEFAULT_LANGUAGE,
+  lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
+  cardScale: DEFAULT_CARD_SCALE,
+  textScale: DEFAULT_TEXT_SCALE,
+  autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
+  showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
+  sidebarWidthPx: DEFAULT_SIDEBAR_WIDTH_PX,
+};
+
+function clampNumber(
+  value: number,
+  min: number,
+  max: number,
+  fallback: number,
+  precision = 1,
+): number {
   if (!Number.isFinite(value)) {
-    return DEFAULT_LOCKED_ANGLE_DEG;
+    return fallback;
   }
-  return Math.min(MAX_LOCKED_ANGLE_DEG, Math.max(MIN_LOCKED_ANGLE_DEG, Math.round(value)));
+  const clamped = Math.min(max, Math.max(min, value));
+  return Math.round(clamped * precision) / precision;
+}
+
+function clampLockedAngle(value: number): number {
+  return clampNumber(value, MIN_LOCKED_ANGLE_DEG, MAX_LOCKED_ANGLE_DEG, DEFAULT_LOCKED_ANGLE_DEG);
 }
 
 function clampCardScale(value: number): number {
-  if (!Number.isFinite(value)) {
-    return DEFAULT_CARD_SCALE;
-  }
-  const clamped = Math.min(MAX_CARD_SCALE, Math.max(MIN_CARD_SCALE, value));
-  return Math.round(clamped * 100) / 100;
+  return clampNumber(value, MIN_CARD_SCALE, MAX_CARD_SCALE, DEFAULT_CARD_SCALE, 100);
 }
 
 function clampTextScale(value: number): number {
-  if (!Number.isFinite(value)) {
-    return DEFAULT_TEXT_SCALE;
-  }
-  const clamped = Math.min(MAX_TEXT_SCALE, Math.max(MIN_TEXT_SCALE, value));
-  return Math.round(clamped * 100) / 100;
+  return clampNumber(value, MIN_TEXT_SCALE, MAX_TEXT_SCALE, DEFAULT_TEXT_SCALE, 100);
 }
 
 export function clampSidebarWidthPx(value: number): number {
-  if (!Number.isFinite(value)) {
-    return DEFAULT_SIDEBAR_WIDTH_PX;
-  }
-  return Math.min(MAX_SIDEBAR_WIDTH_PX, Math.max(MIN_SIDEBAR_WIDTH_PX, Math.round(value)));
+  return clampNumber(value, MIN_SIDEBAR_WIDTH_PX, MAX_SIDEBAR_WIDTH_PX, DEFAULT_SIDEBAR_WIDTH_PX);
 }
 
 export function loadPersistedSettings(): UserSettingsState {
   try {
     const raw = globalThis.localStorage?.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) {
-      return {
-        language: DEFAULT_LANGUAGE,
-        lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
-        cardScale: DEFAULT_CARD_SCALE,
-        textScale: DEFAULT_TEXT_SCALE,
-        autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
-        showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
-        sidebarWidthPx: DEFAULT_SIDEBAR_WIDTH_PX,
-      };
+      return { ...DEFAULT_SETTINGS };
     }
     const parsed = JSON.parse(raw) as Partial<UserSettingsState>;
     return {
@@ -109,15 +111,7 @@ export function loadPersistedSettings(): UserSettingsState {
           : DEFAULT_SIDEBAR_WIDTH_PX,
     };
   } catch {
-    return {
-      language: DEFAULT_LANGUAGE,
-      lockedAngleDeg: DEFAULT_LOCKED_ANGLE_DEG,
-      cardScale: DEFAULT_CARD_SCALE,
-      textScale: DEFAULT_TEXT_SCALE,
-      autoPassOnlyOption: DEFAULT_AUTO_PASS_ONLY_OPTION,
-      showClientEventLog: DEFAULT_SHOW_CLIENT_EVENT_LOG,
-      sidebarWidthPx: DEFAULT_SIDEBAR_WIDTH_PX,
-    };
+    return { ...DEFAULT_SETTINGS };
   }
 }
 
@@ -164,13 +158,7 @@ const settingsSlice = createSlice({
       persistSettings(state);
     },
     resetSettings: (state) => {
-      state.language = DEFAULT_LANGUAGE;
-      state.lockedAngleDeg = DEFAULT_LOCKED_ANGLE_DEG;
-      state.cardScale = DEFAULT_CARD_SCALE;
-      state.textScale = DEFAULT_TEXT_SCALE;
-      state.autoPassOnlyOption = DEFAULT_AUTO_PASS_ONLY_OPTION;
-      state.showClientEventLog = DEFAULT_SHOW_CLIENT_EVENT_LOG;
-      state.sidebarWidthPx = DEFAULT_SIDEBAR_WIDTH_PX;
+      Object.assign(state, DEFAULT_SETTINGS);
       persistSettings(state);
     },
   },

@@ -119,7 +119,7 @@ public final class LibraryCardSupport {
      */
     public static void attachEffectCardTo(Game game, ActionEffectView eff, View host, UUID controllerId) {
         eff.optionalId(Attributes.SOURCE_CARD)
-                .flatMap(cid -> findView_ReactionWave18(game, cid))
+                .flatMap(cid -> findView(game, cid))
                 .ifPresent(card -> {
                     card.moveTo(Region.IN_PLAY);
                     card.set(Attributes.CONTROLLER, controllerId);
@@ -290,22 +290,6 @@ public final class LibraryCardSupport {
      * Shared library card helper (findView).
      */
     public static Optional<View> findView(Game game, UUID id) {
-        Objects.requireNonNull(game, "game is null");
-        return id == null ? Optional.empty() : Optional.of(game.getView(id));
-    }
-
-    /**
-     * Shared library card helper (findView_ActionWave14).
-     */
-    public static Optional<View> findView_ActionWave14(Game game, UUID id) {
-        Objects.requireNonNull(game, "game is null");
-        return id == null ? Optional.empty() : Optional.of(game.getView(id));
-    }
-
-    /**
-     * Shared library card helper (findView_ReactionWave18).
-     */
-    public static Optional<View> findView_ReactionWave18(Game game, UUID id) {
         Objects.requireNonNull(game, "game is null");
         return id == null ? Optional.empty() : Optional.of(game.getView(id));
     }
@@ -692,7 +676,7 @@ public final class LibraryCardSupport {
     public static void retrieveAshHeapLibraryCard(Game game, ActionView action) {
         UUID actingPlayerId = action.actingPlayerId();
         action.optionalId(Attributes.TARGET_CARD)
-                .flatMap(cid -> findView_ActionWave14(game, cid))
+                .flatMap(cid -> findView(game, cid))
                 .ifPresent(card -> {
                     View chosen = null;
                     if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
@@ -883,7 +867,7 @@ public final class LibraryCardSupport {
         UUID oldCtrlId = card.optionalId(Attributes.CONTROLLER).orElse(null);
         UUID newCtrlId = newHost.controllerId();
         card.optionalId(Attributes.ATTACHED_TO)
-                .flatMap(hid -> findView_ActionWave14(game, hid))
+                .flatMap(hid -> findView(game, hid))
                 .ifPresent(oldHost -> oldHost.detachView(card));
         card.set(Attributes.CONTROLLER, newCtrlId);
         card.moveTo(Region.IN_PLAY);

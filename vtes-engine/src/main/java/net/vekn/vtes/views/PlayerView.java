@@ -1347,7 +1347,8 @@ public class PlayerView extends View {
         return effects;
     }
 
-    private List<GameActionDefinition> dynamicGameActions() {
+    @Override
+    protected List<GameActionDefinition> dynamicGameActions() {
         if (game() == null || game().gameActionDefinitions() == null) {
             return List.of();
         }
@@ -1401,32 +1402,6 @@ public class PlayerView extends View {
             }
         }
         return extras != null ? extras : List.of();
-    }
-
-    @Override
-    public List<GameActionDefinition> gameActions() {
-        List<GameActionDefinition> base = super.gameActions();
-        List<GameActionDefinition> extras = dynamicGameActions();
-        if (extras.isEmpty()) {
-            return base;
-        }
-        List<GameActionDefinition> extended = new ArrayList<>(base);
-        extended.addAll(extras);
-        return Collections.unmodifiableList(extended);
-    }
-
-    @Override
-    public List<GameActionMap.GameActionEntry> gameActionEntries() {
-        List<GameActionMap.GameActionEntry> base = super.gameActionEntries();
-        List<GameActionDefinition> extras = dynamicGameActions();
-        if (extras.isEmpty()) {
-            return base;
-        }
-        List<GameActionMap.GameActionEntry> extended = new ArrayList<>(base);
-        for (GameActionDefinition def : extras) {
-            extended.add(new GameActionMap.GameActionEntry(id(), def));
-        }
-        return Collections.unmodifiableList(extended);
     }
 
     /**

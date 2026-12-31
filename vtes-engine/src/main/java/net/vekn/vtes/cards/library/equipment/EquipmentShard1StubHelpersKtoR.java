@@ -242,8 +242,8 @@ public final class EquipmentShard1StubHelpersKtoR {
                                 .resolveAction((game, action) -> action.optionalId(Attributes.TARGET_CARD)
                                         .filter(game::hasView)
                                         .map(game::getView)
-                                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.UNCONTROLLED
-                                                && action.actingPlayerId().equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
+                                        .filter(v -> v.isInRegion(Region.UNCONTROLLED)
+                                                && action.actingPlayerId().equals(v.optionalControllerId().orElse(null))
                                                 && v.optionalCard().map(Card::isVampire).orElse(false))
                                         .ifPresent(v -> LibraryCardSupport.addBlood(v, 3))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
@@ -306,33 +306,24 @@ public final class EquipmentShard1StubHelpersKtoR {
                         host -> host != null && hasSect(Sect.LAIBON).test(host.game(), host))
                 .attributeEffect(Attributes.VOTES, 2,
                         host -> host != null && hasSect(Sect.LAIBON).test(host.game(), host))
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext ctx) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, ctx) -> {
+                    if (ctx == null || ctx.game() == null || ctx.card() == null
+                            || source == null || !source.isActiveInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext ctx) {
-                        if (ctx == null || ctx.game() == null || ctx.card() == null
-                                || source == null || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(ctx.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean isReaction = ctx.actionType() == GameActionType.REACTION
-                                || LibraryCardSupport.hasCardType(ctx.card(), CardTypes.REACTION);
-                        if (!isReaction || !cardRequiresDiscipline(
-                                ctx.card(), ctx.gameActionDefinition(), Disciplines.AUSPEX, "aus")) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean actingHasMask = ctx.game().view().currentAction()
-                                .map(ActionView::actingMinion)
-                                .filter(actor -> LibraryCardSupport.isAttachedReadyBearer(ctx.game(), source, actor)
-                                        && hasSect(Sect.LAIBON).test(ctx.game(), actor))
-                                .isPresent();
-                        return actingHasMask ? CostDelta.blood(1) : CostDelta.ZERO;
+                    boolean isReaction = ctx.actionType() == GameActionType.REACTION
+                            || LibraryCardSupport.hasCardType(ctx.card(), CardTypes.REACTION);
+                    if (!isReaction || !cardRequiresDiscipline(
+                            ctx.card(), ctx.gameActionDefinition(), Disciplines.AUSPEX, "aus")) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                });
+                    boolean actingHasMask = ctx.game().view().currentAction()
+                            .map(ActionView::actingMinion)
+                            .filter(actor -> LibraryCardSupport.isAttachedReadyBearer(ctx.game(), source, actor)
+                                    && hasSect(Sect.LAIBON).test(ctx.game(), actor))
+                            .isPresent();
+                    return actingHasMask ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
+                                }));
     }
 
     /**
@@ -436,7 +427,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     }
 
     private static void restoreKerrieFromFaceDown(Game game, View kerrie) {
-        if (kerrie == null || kerrie.optionalEnum(Attributes.REGION, Region.class, null) != Region.REMOVED) {
+        if (kerrie == null || !kerrie.isInRegion(Region.REMOVED)) {
             return;
         }
         UUID hostId = kerrie.optionalId(KERRIE_SAVED_HOST_ID).orElse(null);
@@ -446,7 +437,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         if (hostId != null && game.hasView(hostId)) {
             View host = game.getView(hostId);
             if (host.isInPlay() && !cannotHoldNonLocationEquipment(host)) {
-                kerrie.set(Attributes.CONTROLLER, host.optionalId(Attributes.CONTROLLER).orElse(ctrlId));
+                kerrie.set(Attributes.CONTROLLER, host.optionalControllerId().orElse(ctrlId));
                 kerrie.moveTo(Region.IN_PLAY);
                 host.attachView(kerrie);
                 game.reconcile();
@@ -539,10 +530,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                                         EquipmentCardHelpers.BOTH_RANGES, false))
                         .weaponType(WeaponDefinition.WeaponType.RANGED)
                         .oncePerRound(false)
-                        .maneuverGrant(ManeuverGrant.builder(id + ":maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of(id + ":maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .providedGameAction(EquipmentCardHelpers.optionalSelfWeaponAdditionalStrikeAction(id));
     }
 
@@ -704,10 +692,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         CombatEffectDefinition round1Maneuver = CombatEffectDefinition.builder(id + ":maneuver")
                 .duration(CombatEffectDuration.ROUND)
                 .autoAttachInCombat(true)
-                .maneuverGrant(ManeuverGrant.builder("maneuver")
-                        .direction(CombatRangeDirection.EITHER)
-                        .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                        .build())
+                .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))
                 .build();
 
         return EquipmentCardHelpers.baseEquipBuilder(
@@ -785,7 +770,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                                 av.optionalId(Attributes.TARGET_CARD)
                                         .filter(game::hasView)
                                         .map(game::getView)
-                                        .filter(c -> c.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                                        .filter(c -> c.isInRegion(Region.ASH_HEAP)
                                                 && c.optionalCard().map(Card::isAim).orElse(false))
                                         .ifPresent(aimCard -> {
                                             removeUuidCsv(goggles, GOGGLES_ELIGIBLE_AIM_CARDS, aimCard.id());
@@ -808,11 +793,11 @@ public final class EquipmentShard1StubHelpersKtoR {
     public static boolean isPlayableFromLightIntensifyingGoggles(Game game, View provider, View subject) {
         if (game == null || provider == null || subject == null
                 || !provider.optionalBoolean(GOGGLES_STORED_AIM_FLAG, false)
-                || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.REMOVED) {
+                || !provider.isInRegion(Region.REMOVED)) {
             return false;
         }
         View goggles = provider.attachedToId().filter(game::hasView).map(game::getView)
-                .filter(g -> CARD_LIGHT_INTENSIFYING_GOGGLES.equals(g.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(g -> g.hasCardId(CARD_LIGHT_INTENSIFYING_GOGGLES))
                 .orElse(null);
         return LibraryCardSupport.isAttachedReadyBearer(game, goggles, subject)
                 && game.view().currentCombat().map(c -> !c.isEquipmentForbidden(subject.id())).orElse(true);
@@ -836,7 +821,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                 goggles.optionalString(GOGGLES_ELIGIBLE_AIM_CARDS).orElse(""))) {
             if (game.hasView(cardId)) {
                 View card = game.getView(cardId);
-                if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.ASH_HEAP
+                if (card.isInRegion(Region.ASH_HEAP)
                         && card.optionalCard().map(Card::isAim).orElse(false)
                         && !card.optionalBoolean(GOGGLES_USED_STORED_AIM, false)) {
                     result.add(cardId);
@@ -946,7 +931,7 @@ public final class EquipmentShard1StubHelpersKtoR {
      */
     public static boolean isCleaveBurnImmune(View weapon) {
         return weapon != null
-                && CARD_LIVING_WOOD_STAFF.equals(weapon.optionalString(Attributes.CARD_ID).orElse(null));
+                && weapon.hasCardId(CARD_LIVING_WOOD_STAFF);
     }
 
     /**
@@ -1043,7 +1028,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     static CardBuilder martinellisRing(String id) {
         Objects.requireNonNull(id, "Card id is null");
         BiConsumer<Game, View> cleanup = (game, ring) -> {
-            if (ring.isInPlay() && !ring.isAnyContested() && !CombatModifier.isPermanentSuppressed(game, ring)) {
+            if (ring.isActiveInPlay()) {
                 ring.attachedTo()
                         .filter(b -> !b.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value())
                         .ifPresent(b -> burnForbiddenMartinelliAttachments(game, b));
@@ -1153,7 +1138,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         }
         for (View att : List.copyOf(bearer.attachedViews())) {
             if (att.isInPlay()
-                    && !CARD_MARTINELLIS_RING.equals(att.optionalString(Attributes.CARD_ID).orElse(null))
+                    && !att.hasCardId(CARD_MARTINELLIS_RING)
                     && att.optionalCard().map(EquipmentShard1StubHelpersKtoR::isForbiddenByMartinellisRing).orElse(false)) {
                 StandardGameActions.burnPermanentToAshHeap(game, att);
             }
@@ -1174,10 +1159,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                         .duration(CombatEffectDuration.ROUND)
                         .initialUses(1)
                         .autoAttachInCombat(false)
-                        .pressGrant(PressGrant.builder("press")
-                                .direction(PressDirection.CONTINUE)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .pressGrant(PressGrant.of("press", PressDirection.CONTINUE, CombatGrantUsage.SINGLE_USE)))
                 .weapon(WeaponDefinition.builder(
                                 StrikeDefinition.builder(id + ":strike", StrikeKind.WEAPON_STRIKE)
                                         .allowedRanges(CombatRange.CLOSE)
@@ -1355,11 +1337,11 @@ public final class EquipmentShard1StubHelpersKtoR {
     public static boolean isPlayableFromMokoleBlood(Game game, View provider, View subject) {
         if (game == null || provider == null || subject == null
                 || !provider.optionalBoolean(MOKOLE_BLOOD_STORED_FLAG, false)
-                || provider.optionalEnum(Attributes.REGION, Region.class, null) != Region.REMOVED) {
+                || !provider.isInRegion(Region.REMOVED)) {
             return false;
         }
         View mokole = provider.attachedToId().filter(game::hasView).map(game::getView)
-                .filter(m -> CARD_MOKOLE_BLOOD.equals(m.optionalString(Attributes.CARD_ID).orElse(null)))
+                .filter(m -> m.hasCardId(CARD_MOKOLE_BLOOD))
                 .orElse(null);
         return LibraryCardSupport.isAttachedReadyBearer(game, mokole, subject)
                 && hasClan(Clan.MINISTRY).test(game, subject)
@@ -1476,7 +1458,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                                 && existsViewMatching(anyReadyVampire).test(game, subject))
                         .evaluate((game, av) -> {
                             av.optionalId(Attributes.TARGET_MINION)
-                                    .flatMap(tid -> LibraryCardSupport.findView_ActionWave14(game, tid))
+                                    .flatMap(tid -> LibraryCardSupport.findView(game, tid))
                                     .ifPresent(target -> {
                                         target.set(Attributes.LOCKED, true);
                                         target.set(Attributes.SKIP_NEXT_UNLOCK, true);
@@ -1606,13 +1588,13 @@ public final class EquipmentShard1StubHelpersKtoR {
                             av.optionalId(Attributes.TARGET_CARD).filter(game::hasView).map(game::getView)
                                     .filter(c -> {
                                         Region r = c.optionalEnum(Attributes.REGION, Region.class, null);
-                                        String cid = c.optionalString(Attributes.CARD_ID).orElse(null);
+                                        String cid = c.optionalCardId().orElse(null);
                                         return (r == Region.LIBRARY || r == Region.ASH_HEAP)
                                                 && player.id().equals(c.ownerId())
                                                 && (WellKnownCards.AYE.equals(cid) || WellKnownCards.ORUN.equals(cid));
                                     })
                                     .ifPresent(chosen -> {
-                                        boolean fromLib = chosen.optionalEnum(Attributes.REGION, Region.class, null) == Region.LIBRARY;
+                                        boolean fromLib = chosen.isInRegion(Region.LIBRARY);
                                         chosen.set(Attributes.CONTROLLER, player.id());
                                         chosen.moveTo(Region.IN_PLAY);
                                         bearer.attachView(chosen);
@@ -1634,7 +1616,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         List<UUID> result = new ArrayList<>();
         for (List<CardView> zone : List.of(player.library(), player.ashHeap())) {
             zone.stream().filter(c -> {
-                String cid = c.optionalString(Attributes.CARD_ID).orElse(null);
+                String cid = c.optionalCardId().orElse(null);
                 return WellKnownCards.AYE.equals(cid) || WellKnownCards.ORUN.equals(cid);
             }).map(View::id).forEach(result::add);
         }
@@ -1701,36 +1683,27 @@ public final class EquipmentShard1StubHelpersKtoR {
                                 : Optional.empty();
                     }
                 })
-                .costModifier(new CostModifier() {
-                    @Override
-                    public CostDelta delta(CostContext ctx) {
-                        return CostDelta.ZERO;
+                .costModifier(CostModifier.of((source, ctx) -> {
+                    if (ctx == null || ctx.game() == null || ctx.card() == null
+                            || source == null || !source.isActiveInPlay()) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-
-                    @Override
-                    public CostDelta delta(View source, CostContext ctx) {
-                        if (ctx == null || ctx.game() == null || ctx.card() == null
-                                || source == null || !source.isInPlay() || source.isAnyContested()
-                                || CombatModifier.isPermanentSuppressed(ctx.game(), source)) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean isReaction = ctx.actionType() == GameActionType.REACTION
-                                || LibraryCardSupport.hasCardType(ctx.card(), CardTypes.REACTION);
-                        boolean requiresOrb = ORB_DISCIPLINES.stream().anyMatch(d -> ctx.card().get(d) != null)
-                                || (ctx.gameActionDefinition() != null
-                                && ctx.gameActionDefinition().requiredDisciplines().stream()
-                                .map(s -> s.toLowerCase(Locale.ROOT)).anyMatch(ORB_DISCIPLINE_CODES::contains));
-                        if (!isReaction || !requiresOrb) {
-                            return CostDelta.ZERO;
-                        }
-                        boolean actingAllyHasOrb = ctx.game().view().currentAction()
-                                .map(ActionView::actingMinion)
-                                .filter(actor -> LibraryCardSupport.isAttachedReadyBearer(ctx.game(), source, actor)
-                                        && isAlly().test(ctx.game(), actor))
-                                .isPresent();
-                        return actingAllyHasOrb ? CostDelta.blood(1) : CostDelta.ZERO;
+                    boolean isReaction = ctx.actionType() == GameActionType.REACTION
+                            || LibraryCardSupport.hasCardType(ctx.card(), CardTypes.REACTION);
+                    boolean requiresOrb = ORB_DISCIPLINES.stream().anyMatch(d -> ctx.card().get(d) != null)
+                            || (ctx.gameActionDefinition() != null
+                            && ctx.gameActionDefinition().requiredDisciplines().stream()
+                            .map(s -> s.toLowerCase(Locale.ROOT)).anyMatch(ORB_DISCIPLINE_CODES::contains));
+                    if (!isReaction || !requiresOrb) {
+                        return CostModifier.CostDelta.ZERO;
                     }
-                });
+                    boolean actingAllyHasOrb = ctx.game().view().currentAction()
+                            .map(ActionView::actingMinion)
+                            .filter(actor -> LibraryCardSupport.isAttachedReadyBearer(ctx.game(), source, actor)
+                                    && isAlly().test(ctx.game(), actor))
+                            .isPresent();
+                    return actingAllyHasOrb ? CostModifier.CostDelta.blood(1) : CostModifier.CostDelta.ZERO;
+                                }));
     }
 
     /**
@@ -1808,16 +1781,12 @@ public final class EquipmentShard1StubHelpersKtoR {
                         .matchSubject(false)
                         .effect((game, trigger, context) -> trigger.source(game)
                                 .ifPresent(pmd -> pmd.set(PHASED_MOTION_TRIGGERED_ACTION_ID, (UUID) null))))
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int blockerInterceptDelta(
-                            Game game, ActionView action, View source, View actor, View blocker) {
-                        return action != null && LibraryCardSupport.isAttachedReadyBearer(game, source, blocker)
-                                && action.id().equals(source.optionalId(PHASED_MOTION_TRIGGERED_ACTION_ID).orElse(null))
-                                ? 1
-                                : 0;
-                    }
-                });
+                .actionModifier(ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
+                    return action != null && LibraryCardSupport.isAttachedReadyBearer(game, source, blocker)
+                            && action.id().equals(source.optionalId(PHASED_MOTION_TRIGGERED_ACTION_ID).orElse(null))
+                            ? 1
+                            : 0;
+                                }));
     }
 
     /**
@@ -1896,7 +1865,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         if (game == null || bearer == null || cannotHoldNonLocationEquipment(bearer)) {
             return List.of();
         }
-        UUID ctrlId = bearer.optionalId(Attributes.CONTROLLER).orElse(null);
+        UUID ctrlId = bearer.optionalControllerId().orElse(null);
         if (ctrlId == null || !game.hasView(ctrlId)) {
             return List.of();
         }
@@ -1905,7 +1874,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     }
 
     private static boolean isEligiblePier13EquipmentCard(Game game, View bearer, PlayerView player, View cardView) {
-        if (cardView.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
+        if (!cardView.isInRegion(Region.HAND)) {
             return false;
         }
         Card card = cardView.optionalCard().orElse(null);
@@ -1989,7 +1958,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         }
         View weapon = game.getView(packet.weaponEntityId());
         if (weapon.isInPlay()
-                && CARD_POKER.equals(weapon.optionalString(Attributes.CARD_ID).orElse(null))
+                && weapon.hasCardId(CARD_POKER)
                 && combat.id().equals(weapon.optionalId(POKER_STRIKE_COMBAT_ID).orElse(null))
                 && packet.packetId() == weapon.optionalInteger(POKER_STRIKE_PACKET_ID, -1)) {
             weapon.set(POKER_FORTITUDE_PREVENTED_AMOUNT,
@@ -2010,7 +1979,7 @@ public final class EquipmentShard1StubHelpersKtoR {
             return;
         }
         for (View v : game.views().toList()) {
-            if (!v.isInPlay() || !CARD_POKER.equals(v.optionalString(Attributes.CARD_ID).orElse(null))
+            if (!v.isInPlay() || !v.hasCardId(CARD_POKER)
                     || !combat.id().equals(v.optionalId(POKER_STRIKE_COMBAT_ID).orElse(null))) {
                 continue;
             }
@@ -2071,8 +2040,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                                 .build())
                         .assignable(isVampire())
                         .usable((game, provider, subject) -> game != null && provider != null && subject != null
-                                && provider.isInPlay() && !provider.isAnyContested()
-                                && !CombatModifier.isPermanentSuppressed(game, provider)
+                                && provider.isActiveInPlay()
                                 && provider.attachedToId().map(subject.id()::equals).orElse(false)
                                 && game.view().phase() == Phase.UNLOCK
                                 && game.view().currentWindow() == GameWindow.UNLOCK_PHASE
@@ -2601,11 +2569,11 @@ public final class EquipmentShard1StubHelpersKtoR {
                                     av.optionalString(Attributes.TARGET_CARD_2).orElse(""))) {
                                 if (game.hasView(cardId)) {
                                     View card = game.getView(cardId);
-                                    if (card.optionalEnum(Attributes.REGION, Region.class, null) == Region.HAND
+                                    if (card.isInRegion(Region.HAND)
                                             && ctrl.id().equals(card.controllerId())) {
                                         card.moveTo(Region.ASH_HEAP);
                                         ctrl.enqueueDrawContext(DrawContext.discardReplacement(
-                                                card.id(), card.optionalString(Attributes.CARD_ID).orElse(null)));
+                                                card.id(), card.optionalCardId().orElse(null)));
                                         discarded++;
                                     }
                                 }
@@ -2642,10 +2610,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                         .weaponType(WeaponDefinition.WeaponType.MELEE)
                         .oncePerRound(false)
                         .pressRequiresStrike(true)
-                        .pressGrant(PressGrant.builder(id + ":press")
-                                .direction(PressDirection.CONTINUE)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()));
+                        .pressGrant(PressGrant.of(id + ":press", PressDirection.CONTINUE, CombatGrantUsage.ONCE_PER_COMBAT)));
     }
 
     /**
@@ -2880,10 +2845,7 @@ public final class EquipmentShard1StubHelpersKtoR {
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(1)
                         .autoAttachInCombat(false)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .build())
                 .providedGameAction(GameActionDefinitionBuilder.create(id + ":burn_for_maneuvers")
                         .name("Ruins of Villers Abbey: Burn X Blood for X Optional Maneuvers")
@@ -3024,8 +2986,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     }
 
     private static boolean isOpposingCloseStrikeUsable(Game game, View provider, View subject) {
-        return provider != null && provider.isInPlay() && !provider.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, provider)
+        return provider != null && provider.isActiveInPlay()
                 && subject != null
                 && game.view().currentCombat()
                 .filter(c -> c.step() == CombatStep.CHOOSE_STRIKES
@@ -3039,8 +3000,7 @@ public final class EquipmentShard1StubHelpersKtoR {
     private static boolean isControllerPhaseWindowReady(
             Game game, View provider, View subject, Phase phase, GameWindow requiredWindow) {
         return game != null && provider != null
-                && provider.isInPlay() && !provider.isAnyContested()
-                && !CombatModifier.isPermanentSuppressed(game, provider)
+                && provider.isActiveInPlay()
                 && subject instanceof PlayerView player
                 && player.id().equals(provider.controllerId())
                 && player.id().equals(game.view().activePlayerId())
@@ -3097,7 +3057,7 @@ public final class EquipmentShard1StubHelpersKtoR {
         return minion == null
                 || minion.booleanValue(Attributes.CANNOT_HAVE_EQUIPMENT_OR_RETAINERS, false).value()
                 || minion.booleanValue(Attributes.CANNOT_HAVE_OR_USE_EQUIPMENT, false).value()
-                || WellKnownCards.GRAVEBOUND_DRONE.equals(minion.optionalString(Attributes.CARD_ID).orElse(null));
+                || minion.hasCardId(WellKnownCards.GRAVEBOUND_DRONE);
     }
 
     private static boolean hasAttachedHaven(View minion) {
@@ -3112,9 +3072,8 @@ public final class EquipmentShard1StubHelpersKtoR {
             return false;
         }
         return host.attachedViews().stream()
-                .anyMatch(att -> att.isInPlay() && !att.isAnyContested()
-                        && !CombatModifier.isPermanentSuppressed(game, att)
-                        && cardId.equals(att.optionalString(Attributes.CARD_ID).orElse(null)));
+                .anyMatch(att -> att.isActiveInPlay()
+                        && cardId.equals(att.optionalCardId().orElse(null)));
     }
 
     private static boolean cardRequiresDiscipline(Card card, GameActionDefinition gaDef, String fullDisc, String code) {
@@ -3170,7 +3129,7 @@ public final class EquipmentShard1StubHelpersKtoR {
 
     private static long countStoredCards(Game game, View hostEquipment, String flagAttr) {
         return game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                .filter(v -> v.isInRegion(Region.REMOVED)
                         && v.optionalBoolean(flagAttr, false)
                         && hostEquipment.id().equals(v.attachedToId().orElse(null)))
                 .count();
@@ -3178,7 +3137,7 @@ public final class EquipmentShard1StubHelpersKtoR {
 
     private static void burnStoredCards(Game game, View hostEquipment, String flagAttr) {
         List<View> stored = game.views()
-                .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.REMOVED
+                .filter(v -> v.isInRegion(Region.REMOVED)
                         && v.optionalBoolean(flagAttr, false)
                         && hostEquipment.id().equals(v.attachedToId().orElse(null)))
                 .toList();

@@ -595,6 +595,57 @@ public final class TriggerDefinitionBuilder {
     }
 
     /**
+     * Conjoins an additional live condition predicate onto the currently configured condition.
+     *
+     * @param extraCondition additional predicate, must not be null
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder andCondition(BiPredicate<Game, Trigger> extraCondition) {
+        Objects.requireNonNull(extraCondition, "Trigger condition is null");
+        this.condition = this.condition.and(extraCondition);
+        return this;
+    }
+
+    /**
+     * Requires the trigger's source view to be present and active in play
+     * ({@link net.vekn.vtes.views.View#isActiveInPlay()}) for the trigger to match and execute.
+     *
+     * @return this builder
+     */
+    public TriggerDefinitionBuilder onlyWhenSourceActive() {
+        return andCondition((game, trigger) -> trigger.source(game)
+                .filter(net.vekn.vtes.views.View::isActiveInPlay)
+                .isPresent());
+    }
+
+    /**
+     * Creates a phase-end cleanup trigger builder that clears all specified attributes on the
+     * trigger's source entity when {@code phase} ends.
+     *
+     * @param id         unique trigger definition ID, must not be null
+     * @param phase      turn phase at whose end attributes are cleared, must not be null
+     * @param scope      subject scope (e.g., {@link TriggerSubjectScope#CONTROLLER} or {@link TriggerSubjectScope#ANY_PLAYER})
+     * @param attributes attribute keys to clear (set to {@code null}), must not be empty
+     * @return configured builder ready for further customization or {@link #build()}
+     */
+    public static TriggerDefinitionBuilder clearAttributesAtPhaseEnd(
+            String id, Phase phase, TriggerSubjectScope scope, String... attributes) {
+        Objects.requireNonNull(attributes, "attributes is null");
+        if (attributes.length == 0) {
+            throw new IllegalArgumentException("attributes must not be empty");
+        }
+        String[] keys = attributes.clone();
+        return create(id)
+                .onPhaseEnd(phase)
+                .subjectScope(Objects.requireNonNull(scope, "scope is null"))
+                .effect((game, trigger, ctx) -> trigger.source(game).ifPresent(src -> {
+                    for (String key : keys) {
+                        src.set(key, (String) null);
+                    }
+                }));
+    }
+
+    /**
      * Sets the execution function invoked when the trigger fires and its condition holds.
      *
      * @param effect trigger execution function, must not be null

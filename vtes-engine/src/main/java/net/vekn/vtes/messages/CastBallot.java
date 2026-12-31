@@ -15,9 +15,7 @@ import java.util.UUID;
  * {@link net.vekn.vtes.enums.ReferendumState#POLLING}.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
-public class CastBallot implements InboundGameMessage {
-    private final UUID gameId;
-    private final UUID playerId;
+public class CastBallot extends AbstractInboundGameMessage {
     private final UUID minionId;
     private final VoteSide side;
 
@@ -27,8 +25,7 @@ public class CastBallot implements InboundGameMessage {
             @JsonProperty("playerId") UUID playerId,
             @JsonProperty("minionId") UUID minionId,
             @JsonProperty("side") VoteSide side) {
-        this.gameId = Objects.requireNonNull(gameId, "GameId is null");
-        this.playerId = Objects.requireNonNull(playerId, "PlayerId is null");
+        super(gameId, playerId);
         this.minionId = Objects.requireNonNull(minionId, "MinionId is null");
         this.side = Objects.requireNonNull(side, "VoteSide is null");
     }
@@ -40,18 +37,6 @@ public class CastBallot implements InboundGameMessage {
      */
     public static Builder builder() {
         return new Builder();
-    }
-
-    @Override
-    @JsonGetter("gameId")
-    public UUID gameId() {
-        return gameId;
-    }
-
-    @Override
-    @JsonGetter("playerId")
-    public UUID playerId() {
-        return playerId;
     }
 
     /**

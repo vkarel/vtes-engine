@@ -298,13 +298,10 @@ public class GameLobbyManager {
                 : null;
 
         UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.hostExternalId().toString());
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
+                gameId, request.hostExternalId())) {
             if (lobbies.containsKey(gameId)) {
                 throw new LobbyConflictException("Lobby " + gameId + " already exists");
             }
@@ -334,8 +331,6 @@ public class GameLobbyManager {
             return lobby.toState();
         } finally {
             lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -396,45 +391,42 @@ public class GameLobbyManager {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(request, "request is null");
 
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
-        ReentrantLock lock = lockFor(gameId);
-        DeckValidatorType validatorType;
-        lock.lock();
-        try {
-            validatorType = requireOpenLobby(gameId).deckValidator;
-        } finally {
-            lock.unlock();
-        }
-        VdbDeckResolver.ResolvedDeck deck = request.deckUrl() != null
-                ? resolveDeck(request.deckUrl(), validatorType)
-                : null;
-        lock.lock();
-        try {
-            ManagedLobby lobby = requireOpenLobby(gameId);
-            LobbySeat existing = lobby.findSeat(request.playerExternalId());
-            if (existing != null) {
-                existing.name = request.name().trim();
-                if (deck != null) {
-                    existing.deck = deck;
-                }
-            } else {
-                if (lobby.seats.size() >= lobby.maxPlayers) {
-                    throw new LobbyConflictException("Lobby " + gameId + " is full (" + lobby.maxPlayers + " players)");
-                }
-                lobby.seats.add(new LobbySeat(request.playerExternalId(), request.name().trim(), false, deck));
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
+                gameId, request.playerExternalId())) {
+            ReentrantLock lock = lockFor(gameId);
+            DeckValidatorType validatorType;
+            lock.lock();
+            try {
+                validatorType = requireOpenLobby(gameId).deckValidator;
+            } finally {
+                lock.unlock();
             }
-            lobby.lastActivityMs = clock.millis();
-            renewLeaseSafe(lobby);
-            LOG.info("Player joined lobby game={} player={} seats={}/{}",
-                    gameId, request.playerExternalId(), lobby.seats.size(), lobby.maxPlayers);
-            return lobby.toState();
-        } finally {
-            lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
+            VdbDeckResolver.ResolvedDeck deck = request.deckUrl() != null
+                    ? resolveDeck(request.deckUrl(), validatorType)
+                    : null;
+            lock.lock();
+            try {
+                ManagedLobby lobby = requireOpenLobby(gameId);
+                LobbySeat existing = lobby.findSeat(request.playerExternalId());
+                if (existing != null) {
+                    existing.name = request.name().trim();
+                    if (deck != null) {
+                        existing.deck = deck;
+                    }
+                } else {
+                    if (lobby.seats.size() >= lobby.maxPlayers) {
+                        throw new LobbyConflictException("Lobby " + gameId + " is full (" + lobby.maxPlayers + " players)");
+                    }
+                    lobby.seats.add(new LobbySeat(request.playerExternalId(), request.name().trim(), false, deck));
+                }
+                lobby.lastActivityMs = clock.millis();
+                renewLeaseSafe(lobby);
+                LOG.info("Player joined lobby game={} player={} seats={}/{}",
+                        gameId, request.playerExternalId(), lobby.seats.size(), lobby.maxPlayers);
+                return lobby.toState();
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
@@ -449,37 +441,34 @@ public class GameLobbyManager {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(request, "request is null");
 
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
-        ReentrantLock lock = lockFor(gameId);
-        DeckValidatorType validatorType;
-        lock.lock();
-        try {
-            validatorType = requireOpenLobby(gameId).deckValidator;
-        } finally {
-            lock.unlock();
-        }
-        VdbDeckResolver.ResolvedDeck deck = resolveDeck(request.deckUrl(), validatorType);
-        lock.lock();
-        try {
-            ManagedLobby lobby = requireOpenLobby(gameId);
-            LobbySeat seat = lobby.findSeat(request.playerExternalId());
-            if (seat == null) {
-                throw new IllegalArgumentException(
-                        "Player " + request.playerExternalId() + " is not seated in lobby " + gameId);
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
+                gameId, request.playerExternalId())) {
+            ReentrantLock lock = lockFor(gameId);
+            DeckValidatorType validatorType;
+            lock.lock();
+            try {
+                validatorType = requireOpenLobby(gameId).deckValidator;
+            } finally {
+                lock.unlock();
             }
-            seat.deck = deck;
-            lobby.lastActivityMs = clock.millis();
-            renewLeaseSafe(lobby);
-            LOG.info("Selected deck in lobby game={} player={} deckName={} crypt={} library={}",
-                    gameId, request.playerExternalId(), deck.name(), deck.cryptCount(), deck.libraryCount());
-            return lobby.toState();
-        } finally {
-            lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
+            VdbDeckResolver.ResolvedDeck deck = resolveDeck(request.deckUrl(), validatorType);
+            lock.lock();
+            try {
+                ManagedLobby lobby = requireOpenLobby(gameId);
+                LobbySeat seat = lobby.findSeat(request.playerExternalId());
+                if (seat == null) {
+                    throw new IllegalArgumentException(
+                            "Player " + request.playerExternalId() + " is not seated in lobby " + gameId);
+                }
+                seat.deck = deck;
+                lobby.lastActivityMs = clock.millis();
+                renewLeaseSafe(lobby);
+                LOG.info("Selected deck in lobby game={} player={} deckName={} crypt={} library={}",
+                        gameId, request.playerExternalId(), deck.name(), deck.cryptCount(), deck.libraryCount());
+                return lobby.toState();
+            } finally {
+                lock.unlock();
+            }
         }
     }
 
@@ -496,13 +485,10 @@ public class GameLobbyManager {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(request, "request is null");
 
-        String prevGame = MDC.get(TraceHeaders.MDC_GAME_ID);
-        String prevPlayer = MDC.get(TraceHeaders.MDC_PLAYER_ID);
-        MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.hostExternalId().toString());
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
-        try {
+        try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
+                gameId, request.hostExternalId())) {
             ManagedLobby lobby = requireOpenLobby(gameId);
             if (!lobby.hostExternalId.equals(request.hostExternalId())) {
                 throw new LobbyForbiddenException("Only the lobby host can start lobby " + gameId);
@@ -534,8 +520,6 @@ public class GameLobbyManager {
             return lobby.toState();
         } finally {
             lock.unlock();
-            restoreMdc(TraceHeaders.MDC_GAME_ID, prevGame);
-            restoreMdc(TraceHeaders.MDC_PLAYER_ID, prevPlayer);
         }
     }
 
@@ -586,11 +570,7 @@ public class GameLobbyManager {
     }
 
     private static DeckValidator resolveValidator(DeckValidatorType validatorType) {
-        return switch (validatorType) {
-            case STANDARD -> StandardDeckValidator.standard();
-            case TEACHING -> StandardDeckValidator.teaching();
-            case TWO_PLAYER -> StandardDeckValidator.twoPlayer();
-        };
+        return PreconstructedDeckCatalog.validatorFor(validatorType);
     }
 
     private static net.vekn.vtes.enums.GameMode mapGameMode(GameMode gameMode) {
@@ -659,13 +639,5 @@ public class GameLobbyManager {
 
     private ReentrantLock lockFor(UUID gameId) {
         return lobbyLocks.computeIfAbsent(gameId, ignored -> new ReentrantLock());
-    }
-
-    private static void restoreMdc(String key, String previousValue) {
-        if (previousValue == null) {
-            MDC.remove(key);
-        } else {
-            MDC.put(key, previousValue);
-        }
     }
 }

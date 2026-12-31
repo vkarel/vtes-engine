@@ -16,10 +16,8 @@ import java.util.function.ToIntFunction;
  * player or minion entities (e.g., Kine Resources Contested, Parity Shift, Amici Noctis) and
  * validates client-submitted allocation maps against those rules.
  */
-public final class AllocationArgument implements GameActionArgument {
+public final class AllocationArgument extends AbstractPromptArgument<ArgumentPromptSpec.AllocationSpec> {
 
-    private final String name;
-    private final String description;
     private final List<EntityType> targetEntityTypes;
     private final Function<GameActionView, List<UUID>> candidatesSupplier;
     private final ToIntFunction<GameActionView> minTotalSupplier;
@@ -30,12 +28,10 @@ public final class AllocationArgument implements GameActionArgument {
     private final Integer maxPerTarget;
     private final Function<GameActionView, Map<UUID, Integer>> perTargetMaxSupplier;
     private final String unit;
-    private final Function<GameActionView, UUID> promptedPlayerSupplier;
     private final BiPredicate<GameActionView, Map<UUID, Integer>> extraValidator;
 
     private AllocationArgument(Builder builder) {
-        this.name = Objects.requireNonNull(builder.name, "Argument name is null");
-        this.description = builder.description;
+        super(builder.name, builder.description, builder.promptedPlayerSupplier);
         Objects.requireNonNull(builder.targetEntityTypes, "targetEntityTypes is null");
         this.targetEntityTypes = List.copyOf(builder.targetEntityTypes);
         if (this.targetEntityTypes.isEmpty()) {
@@ -62,7 +58,6 @@ public final class AllocationArgument implements GameActionArgument {
         this.maxPerTarget = builder.maxPerTarget;
         this.perTargetMaxSupplier = builder.perTargetMaxSupplier;
         this.unit = builder.unit;
-        this.promptedPlayerSupplier = builder.promptedPlayerSupplier;
         this.extraValidator = builder.extraValidator;
     }
 
@@ -77,15 +72,7 @@ public final class AllocationArgument implements GameActionArgument {
     }
 
     @Override
-    public String name() {
-        return name;
-    }
-
-    @Override
-    public String description() {
-        if (description != null && !description.isBlank()) {
-            return description;
-        }
+    protected String defaultDescription() {
         String resource = (unit != null && !unit.isBlank()) ? unit.trim() : "points";
         if (targetEntityTypes.equals(List.of(EntityType.PLAYER))) {
             return "Allocate " + resource + " among Methuselahs";
@@ -94,18 +81,6 @@ public final class AllocationArgument implements GameActionArgument {
             return "Allocate " + resource + " among minions";
         }
         return "Allocate " + resource;
-    }
-
-    @Override
-    public void evaluate(GameActionView actionView) {
-        Objects.requireNonNull(actionView, "actionView is null");
-        ArgumentPromptSpec.AllocationSpec spec = computeSpec(actionView);
-        if (spec == null) {
-            actionView.clearArgumentPrompt();
-            return;
-        }
-        UUID promptedPlayer = promptedPlayerSupplier != null ? promptedPlayerSupplier.apply(actionView) : null;
-        actionView.setArgumentPrompt(spec, promptedPlayer);
     }
 
     @Override
@@ -177,7 +152,8 @@ public final class AllocationArgument implements GameActionArgument {
         return extraValidator == null || extraValidator.test(actionView, allocations);
     }
 
-    private ArgumentPromptSpec.AllocationSpec computeSpec(GameActionView actionView) {
+    @Override
+    protected ArgumentPromptSpec.AllocationSpec computeSpec(GameActionView actionView) {
         List<UUID> raw = candidatesSupplier.apply(actionView);
         List<UUID> deduplicated = raw != null
                 ? List.copyOf(new LinkedHashSet<>(raw))

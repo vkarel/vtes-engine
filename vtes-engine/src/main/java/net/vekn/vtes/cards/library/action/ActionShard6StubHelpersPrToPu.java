@@ -433,7 +433,7 @@ public final class ActionShard6StubHelpersPrToPu {
                         .assignable(allOf(isVampire(), hasNotSect(Sect.ANARCH), not(isRedList())))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
-                                ActionCardHelpers.existsActorScopedView_Wave16(targetFilter)))
+                                ActionCardHelpers.existsActorScopedAnyView(targetFilter)))
                         .usable(StandardGameActions.handProviderUsable()));
     }
 

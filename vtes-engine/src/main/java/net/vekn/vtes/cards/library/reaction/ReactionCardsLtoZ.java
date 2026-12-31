@@ -107,7 +107,7 @@ public final class ReactionCardsLtoZ {
                                 && game.view().currentAction()
                                 .flatMap(ActionView::targetPlayerId)
                                 .flatMap(tp -> provider.attachedTo()
-                                        .flatMap(att -> att.optionalId(Attributes.CONTROLLER))
+                                        .flatMap(att -> att.optionalControllerId())
                                         .map(tp::equals))
                                 .orElse(false))));
 
@@ -284,7 +284,7 @@ public final class ReactionCardsLtoZ {
                         .assignable(vampireWithTitle(Title.BARON))
                         .usable(allOf(
                                 isReady(),
-                                (game, subject) -> subject.optionalId(Attributes.CONTROLLER)
+                                (game, subject) -> subject.optionalControllerId()
                                         .map(ctrlId -> controlsMinionMatching(allOf(
                                                 hasSect(Sect.ANARCH),
                                                 StandardGameActions::canMinionAttemptUnlockBlock))
@@ -433,10 +433,7 @@ public final class ReactionCardsLtoZ {
                 .combatEffect(CombatEffectDefinition.builder("101547:press")
                         .duration(CombatEffectDuration.UNTIL_USED)
                         .initialUses(1)
-                        .pressGrant(PressGrant.builder("press")
-                                .direction(PressDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .pressGrant(PressGrant.of("press", PressDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .onAttach((game, action, effect) -> effect.subject()
@@ -652,10 +649,7 @@ public final class ReactionCardsLtoZ {
                 .combatEffect(CombatEffectDefinition.builder("101850:maneuver")
                         .duration(CombatEffectDuration.UNTIL_USED)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Spirit's Touch"))
@@ -1207,7 +1201,7 @@ public final class ReactionCardsLtoZ {
                                     UUID subjectId = eff.subjectId().orElse(null);
                                     if (subjectId != null && !action.hasMinionBlocked(subjectId)) {
                                         eff.subject()
-                                                .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                                .filter(s -> s.isInReadyRegion())
                                                 .ifPresent(s -> s.set(Attributes.LOCKED, true));
                                     }
                                 }))
@@ -1373,10 +1367,7 @@ public final class ReactionCardsLtoZ {
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -1514,7 +1505,7 @@ public final class ReactionCardsLtoZ {
                                     action.continueAsIfUnblocked();
                                 })
                                 .onResolution((game, action, eff) -> eff.subject()
-                                        .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                        .filter(s -> s.isInReadyRegion())
                                         .ifPresent(s -> s.set(Attributes.LOCKED, false))))
                         .assignable(vampireWith("obe"))
                         .usable(allOf(isReadyToReact(), isBlockingMinion(), isDirectedAtController())))
@@ -1531,7 +1522,7 @@ public final class ReactionCardsLtoZ {
                                     action.continueAsIfUnblocked();
                                 })
                                 .onResolution((game, action, eff) -> eff.subject()
-                                        .filter(s -> s.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                        .filter(s -> s.isInReadyRegion())
                                         .ifPresent(s -> s.set(Attributes.LOCKED, false))))
                         .assignable(vampireWithSuperior("obe"))
                         .usable(allOf(isReadyToReact(), isBlockingMinion(), isDirectedAtController())));
@@ -1788,10 +1779,7 @@ public final class ReactionCardsLtoZ {
         return ReactionCardHelpers.reactionCard(id, "Quicken Sight", "aus cel", 0)
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build()))
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
                                 .delta(Attributes.INTERCEPT, 1, "+1 intercept from Quicken Sight")
@@ -1862,11 +1850,11 @@ public final class ReactionCardsLtoZ {
         View acting = game.hasView(combat.actingMinionId()) ? game.getView(combat.actingMinionId()) : null;
         View defending = game.hasView(combat.defendingMinionId()) ? game.getView(combat.defendingMinionId()) : null;
         if (acting != null && defending != null) {
-            if (myCtrl.equals(acting.optionalId(Attributes.CONTROLLER).orElse(null))
+            if (myCtrl.equals(acting.optionalControllerId().orElse(null))
                     && !hasDiscipline("fli").test(game, defending)) {
                 return Optional.of(defending.id());
             }
-            if (myCtrl.equals(defending.optionalId(Attributes.CONTROLLER).orElse(null))
+            if (myCtrl.equals(defending.optionalControllerId().orElse(null))
                     && !hasDiscipline("fli").test(game, acting)) {
                 return Optional.of(acting.id());
             }
@@ -2100,10 +2088,7 @@ public final class ReactionCardsLtoZ {
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2253,7 +2238,7 @@ public final class ReactionCardsLtoZ {
                                     StandardGameActions.payBlood(action.actingMinion(), 1);
                                     action.optionalId(Attributes.PROVIDER)
                                             .or(() -> action.optionalId(Attributes.SOURCE_CARD))
-                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                             .ifPresent(c -> StandardGameActions.burnPermanentToAshHeap(game, c));
                                 }))
                         .assignable(isVampire())
@@ -2286,10 +2271,7 @@ public final class ReactionCardsLtoZ {
                 .combatEffect(CombatEffectDefinition.builder(id + ":maneuver")
                         .duration(CombatEffectDuration.ROUND)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.SINGLE_USE)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.SINGLE_USE))
                         .build())
                 .gameAction(GameActionDefinitionBuilder.create()
                         .reaction(ActionEffectDefinition.reaction()
@@ -2376,7 +2358,7 @@ public final class ReactionCardsLtoZ {
                                         LibraryCardSupport.attachEffectCardTo(game, eff, actor,
                                                 eff.effectPlayerId().orElse(eff.controllerId()));
                                         eff.optionalId(Attributes.SOURCE_CARD)
-                                                .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                                .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                                 .ifPresent(c -> eff.subjectId()
                                                         .ifPresent(sid -> c.set(Attributes.OPTION, sid.toString())));
                                     }
@@ -2390,7 +2372,7 @@ public final class ReactionCardsLtoZ {
                                 .directed(true)
                                 .resolveAction((game, action) -> action.optionalId(Attributes.PROVIDER)
                                         .or(() -> action.optionalId(Attributes.SOURCE_CARD))
-                                        .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                        .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                         .ifPresent(c -> StandardGameActions.burnPermanentToAshHeap(game, c))))
                         .assignable(isVampire())
                         .usable(allOf(inPhase(Phase.MINION), isReadyAndUnlocked()))
@@ -2644,10 +2626,7 @@ public final class ReactionCardsLtoZ {
                 .combatEffect(CombatEffectDefinition.builder(id + ":combat_maneuver")
                         .duration(CombatEffectDuration.COMBAT)
                         .initialUses(1)
-                        .maneuverGrant(ManeuverGrant.builder("maneuver")
-                                .direction(CombatRangeDirection.EITHER)
-                                .usage(CombatGrantUsage.ONCE_PER_COMBAT)
-                                .build())
+                        .maneuverGrant(ManeuverGrant.of("maneuver", CombatRangeDirection.EITHER, CombatGrantUsage.ONCE_PER_COMBAT))
                         .build())
                 .trigger(TriggerDefinitionBuilder.create(id + ":grant_maneuver")
                         .name("Taking the Skin: Vulture: Combat Maneuver")
@@ -3103,7 +3082,7 @@ public final class ReactionCardsLtoZ {
                                         return;
                                     }
                                     View target = striker != null
-                                            ? LibraryCardSupport.findView_ReactionWave18(game, combat.opposingMinionId(striker.id())).orElse(null)
+                                            ? LibraryCardSupport.findView(game, combat.opposingMinionId(striker.id())).orElse(null)
                                             : null;
                                     if (target != null && striker != null) {
                                         stealOneBloodOrLife(game, striker, target);
@@ -3216,7 +3195,7 @@ public final class ReactionCardsLtoZ {
                                 .resolveAction((game, action) -> {
                                     View card = action.optionalId(Attributes.PROVIDER)
                                             .or(() -> action.optionalId(Attributes.SOURCE_CARD))
-                                            .flatMap(cid -> LibraryCardSupport.findView_ReactionWave18(game, cid))
+                                            .flatMap(cid -> LibraryCardSupport.findView(game, cid))
                                             .orElse(null);
                                     UUID hostId = card != null ? card.optionalId(Attributes.ATTACHED_TO).orElse(null) : null;
                                     if (hostId != null) {
@@ -3231,7 +3210,7 @@ public final class ReactionCardsLtoZ {
                                 && !provider.isContested()
                                 && subject != null
                                 && provider.optionalId(Attributes.ATTACHED_TO)
-                                .flatMap(hid -> LibraryCardSupport.findView_ReactionWave18(game, hid))
+                                .flatMap(hid -> LibraryCardSupport.findView(game, hid))
                                 .map(host -> isReady().test(game, host)
                                         && !host.controllerId().equals(subject.controllerId()))
                                 .orElse(false))

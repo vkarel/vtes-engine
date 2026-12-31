@@ -44,7 +44,7 @@ public final class CombatContinuationActions {
                 && !v.isContested()
                 && playerId.equals(v.controllerId())
                 && CardRequirements.isVampire().test(game, v)
-                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                && cardId.equals(v.optionalCardId().orElse(null)));
     }
 
     /**
@@ -59,11 +59,11 @@ public final class CombatContinuationActions {
         Objects.requireNonNull(game, "game is null");
         Objects.requireNonNull(playerId, "playerId is null");
         Objects.requireNonNull(cardId, "cardId is null");
-        return game.views().anyMatch(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+        return game.views().anyMatch(v -> v.isInReadyRegion()
                 && !v.isContested()
                 && playerId.equals(v.controllerId())
                 && CardRequirements.isVampire().test(game, v)
-                && cardId.equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                && cardId.equals(v.optionalCardId().orElse(null)));
     }
 
     /**
@@ -80,9 +80,9 @@ public final class CombatContinuationActions {
             return;
         }
         boolean hasReadyGnaeus = game.views().anyMatch(v -> !v.isContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && v.isInReadyRegion()
                 && active.id().equals(v.controllerId())
-                && "201712".equals(v.optionalString(Attributes.CARD_ID).orElse(null)));
+                && v.hasCardId("201712"));
         if (!hasReadyGnaeus) {
             return;
         }
@@ -94,7 +94,7 @@ public final class CombatContinuationActions {
             return;
         }
         boolean preyHasReadyMinion = game.views().anyMatch(v -> !v.isContested()
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                && v.isInReadyRegion()
                 && prey.id().equals(v.controllerId())
                 && CardRequirements.isMinion().test(game, v));
         if (!preyHasReadyMinion) {
@@ -122,7 +122,7 @@ public final class CombatContinuationActions {
                             UUID ctrlId = actionView.controllerId();
                             return actionView.game().views()
                                     .filter(v -> !v.isContested()
-                                            && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
+                                            && v.isInReadyRegion()
                                             && ctrlId.equals(v.controllerId())
                                             && CardRequirements.isMinion().test(actionView.game(), v))
                                     .map(View::id)
@@ -131,7 +131,7 @@ public final class CombatContinuationActions {
                         .build())
                 .evaluate((game, actionView) -> actionView.optionalId(Attributes.TARGET_MINION)
                         .map(game::getView)
-                        .filter(v -> v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                        .filter(v -> v.isInReadyRegion())
                         .ifPresent(minion -> {
                             View gnaeus = actionView.provider().orElse(null);
                             MinionActionResolvers.inflictNonCombatDamage(game, gnaeus, minion, 1, false);
@@ -312,15 +312,15 @@ public final class CombatContinuationActions {
         }
         View actor = action.actingMinion();
         Optional<PlayerView> targetOpt = action.targetPlayer().filter(p -> !p.isOusted());
-        if (actor.optionalEnum(Attributes.REGION, Region.class, null) != Region.READY || targetOpt.isEmpty()) {
+        if (!actor.isInReadyRegion() || targetOpt.isEmpty()) {
             return;
         }
         UUID actingPlayerId = action.actingPlayerId();
         UUID targetPlayerId = targetOpt.get().id();
         boolean hasEligibleTarget = game.views()
-                .anyMatch(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                        && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                        || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                .anyMatch(v -> targetPlayerId.equals(v.optionalControllerId().orElse(null))
+                        && (v.isInReadyRegion()
+                        || v.isInTorpor())
                         && !v.isContested()
                         && isMinion().test(game, v)
                         && corruptionCounters(v, actingPlayerId) >= 2);
@@ -348,9 +348,9 @@ public final class CombatContinuationActions {
                             }
                             UUID actingPlayerId = actionView.controllerId();
                             return actionView.game().views()
-                                    .filter(v -> targetPlayerId.equals(v.optionalId(Attributes.CONTROLLER).orElse(null))
-                                            && (v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                                            || v.optionalEnum(Attributes.REGION, Region.class, null) == Region.TORPOR)
+                                    .filter(v -> targetPlayerId.equals(v.optionalControllerId().orElse(null))
+                                            && (v.isInReadyRegion()
+                                            || v.isInTorpor())
                                             && !v.isContested()
                                             && isMinion().test(actionView.game(), v)
                                             && corruptionCounters(v, actingPlayerId) >= 2)
@@ -436,12 +436,60 @@ public final class CombatContinuationActions {
     }
 
     /**
-     * Launches a queued combat belonging to {@code action} if present and both
-     * combatants are still ready and uncontested, leaving {@code action} in
-     * {@link ActionState#IN_COMBAT}.
+     * Pair of validated ready, uncontested combatants eligible to enter a queued combat.
      *
-     * @param game   the current game instance, may be {@code null}
-     * @param action the suspended parent action view, may be {@code null}
+     * @param actingId    acting minion UUID
+     * @param defendingId defending minion UUID
+     */
+    public record QueuedCombatants(UUID actingId, UUID defendingId) {
+    }
+
+    /**
+     * Consumes the queued-combat attributes from {@code game.view()} and validates that both
+     * combatants are still ready, uncontested, not restricted from combat this turn
+     * ({@code Hostile Takeover}, {@code 100907}), and not prevented by two or more oath counters
+     * between them.
+     *
+     * @param game the current game instance
+     * @return validated combatants pair if a queued combat may begin, or empty otherwise
+     */
+    public static Optional<QueuedCombatants> consumeValidatedQueuedCombatants(Game game) {
+        Objects.requireNonNull(game, "game is null");
+        UUID actingId = game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).orElse(null);
+        UUID defendingId = game.view().optionalId(Attributes.QUEUED_COMBAT_DEFENDING).orElse(null);
+        game.view().set(Attributes.QUEUED_COMBAT_ACTING, (UUID) null);
+        game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, (UUID) null);
+        game.view().set(Attributes.QUEUED_COMBAT_PARENT_ACTION, (UUID) null);
+        game.view().set(Attributes.QUEUED_COMBAT_NOT_FROM_BLOCK, (String) null);
+        game.view().set("queuedCombatAfterAction", (String) null);
+        if (actingId == null || defendingId == null) {
+            return Optional.empty();
+        }
+        if (!isReadyForQueuedCombat(game, actingId) || !isReadyForQueuedCombat(game, defendingId)) {
+            return Optional.empty();
+        }
+        View actingView = game.getView(actingId);
+        if (net.vekn.vtes.cards.library.LibraryCardSupport.oathCountersFrom(actingView, defendingId) >= 2) {
+            return Optional.empty();
+        }
+        return Optional.of(new QueuedCombatants(actingId, defendingId));
+    }
+
+    private static boolean isReadyForQueuedCombat(Game game, UUID minionId) {
+        if (!game.hasView(minionId)) {
+            return false;
+        }
+        View view = game.getView(minionId);
+        return view.isInReadyRegion()
+                && !view.isContested()
+                && !view.isUsedThisTurn("100907:restricted");
+    }
+
+    /**
+     * Launches a queued combat bound to {@code action} if present and both combatants are eligible.
+     *
+     * @param game   the current game instance
+     * @param action the parent action view
      * @return {@code true} if a new combat was launched for {@code action}
      */
     public static boolean launchQueuedCombatForActionIfPresent(Game game, ActionView action) {
@@ -454,36 +502,16 @@ public final class CombatContinuationActions {
         if (!action.id().equals(parentId)) {
             return false;
         }
-        UUID actingId = game.view().optionalId(Attributes.QUEUED_COMBAT_ACTING).orElse(null);
-        UUID defendingId = game.view().optionalId(Attributes.QUEUED_COMBAT_DEFENDING).orElse(null);
-        boolean notFromBlock = game.view().optionalBoolean(Attributes.QUEUED_COMBAT_NOT_FROM_BLOCK, false);
-        game.view().set(Attributes.QUEUED_COMBAT_ACTING, (UUID) null);
-        game.view().set(Attributes.QUEUED_COMBAT_DEFENDING, (UUID) null);
-        game.view().set(Attributes.QUEUED_COMBAT_PARENT_ACTION, (UUID) null);
-        game.view().set(Attributes.QUEUED_COMBAT_NOT_FROM_BLOCK, (String) null);
-        if (actingId == null || defendingId == null) {
+        Optional<QueuedCombatants> combatants = consumeValidatedQueuedCombatants(game);
+        if (combatants.isEmpty()) {
             return false;
         }
-        boolean actingReady = game.views().anyMatch(v -> actingId.equals(v.id())
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !v.isContested()
-                && !v.isUsedThisTurn("100907:restricted"));
-        boolean defendingReady = game.views().anyMatch(v -> defendingId.equals(v.id())
-                && v.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY
-                && !v.isContested()
-                && !v.isUsedThisTurn("100907:restricted"));
-        if (actingReady && defendingReady) {
-            View actingView = game.getView(actingId);
-            if (net.vekn.vtes.cards.library.LibraryCardSupport.oathCountersFrom(actingView, defendingId) >= 2) {
-                return false;
-            }
-            // [LSJ 20010814]: A queued combat launched after a previous combat ends (e.g., Psyche!,
-            // Pocket Out of Time, Dog Pack) is not a combat resulting from a block.
-            CombatView combat = CombatView.createFromAction(game, action, actingId, defendingId, false);
-            ActionModifierReactionHelpers.attachQueuedCombatEffects(game, combat);
-            return true;
-        }
-        return false;
+        // [LSJ 20010814]: A queued combat launched after a previous combat ends (e.g., Psyche!,
+        // Pocket Out of Time, Dog Pack) is not a combat resulting from a block.
+        CombatView combat = CombatView.createFromAction(
+                game, action, combatants.get().actingId(), combatants.get().defendingId(), false);
+        ActionModifierReactionHelpers.attachQueuedCombatEffects(game, combat);
+        return true;
     }
 
     static CombatEffectDefinition pocketOutOfTimeQueueCombatEffect() {
@@ -586,7 +614,7 @@ public final class CombatContinuationActions {
                                         && c.isCombatant(subject.id())
                                         && !c.isUsedInCombat("101772"))
                                 .flatMap(CombatView::parentAction)
-                                .filter(a -> "101772".equals(a.optionalString(Attributes.CARD_ID).orElse(null))
+                                .filter(a -> a.hasCardId("101772")
                                         && subject.id().equals(a.actingMinionId())
                                         && (superior ? "101772_2" : "101772").equals(a.definition().id()))
                                 .isPresent()))
@@ -615,7 +643,7 @@ public final class CombatContinuationActions {
                                     press.set(Attributes.LOCKED, true);
                                     actionView.optionalId(Attributes.TARGET_MINION)
                                             .map(game::getView)
-                                            .filter(actor -> actor.optionalEnum(Attributes.REGION, Region.class, null) == Region.READY)
+                                            .filter(actor -> actor.isInReadyRegion())
                                             .ifPresent(actor -> actor.set(Attributes.BLOOD,
                                                     actor.optionalInteger(Attributes.BLOOD, 0) + 1));
                                 });
@@ -713,7 +741,7 @@ public final class CombatContinuationActions {
                         View target = game.getView(targetId);
                         if (!isReady().test(game, target)
                                 || target.isAnyContested()
-                                || !player.id().equals(target.optionalId(Attributes.CONTROLLER).orElse(null))
+                                || !player.id().equals(target.optionalControllerId().orElse(null))
                                 || !hasSect(Sect.ANARCH).test(game, target)
                                 || target.optionalInteger(Attributes.HUNTING_GROUND_BLOOD_GAINED, 0) != 0
                                 || !fed.add(targetId)) {
@@ -784,7 +812,7 @@ public final class CombatContinuationActions {
                 continue;
             }
             if (card.isUnique() && game.views().anyMatch(v -> v.isInPlay()
-                    && card.id().equals(v.optionalString(Attributes.CARD_ID).orElse(null)))) {
+                    && card.id().equals(v.optionalCardId().orElse(null)))) {
                 continue;
             }
             int poolCost = CardCostCalculator.parsePrintedCost(card, Card.POOL_COST);
@@ -814,7 +842,7 @@ public final class CombatContinuationActions {
             return;
         }
         View retainer = game.getView(targetCardId);
-        if (retainer.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
+        if (!retainer.isInRegion(Region.HAND)) {
             return;
         }
         Card card = retainer.optionalCard().orElse(null);
@@ -990,7 +1018,7 @@ public final class CombatContinuationActions {
         Objects.requireNonNull(cardId, "cardId is null");
         PlayerView player = game.view().player(playerId);
         View card = game.getView(cardId);
-        if (card.optionalEnum(Attributes.REGION, Region.class, null) != Region.HAND) {
+        if (!card.isInRegion(Region.HAND)) {
             return;
         }
         card.set(Attributes.INDEX, player.ashHeap().size());

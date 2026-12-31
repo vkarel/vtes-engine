@@ -24,11 +24,7 @@ public record ClaimGameRequest(
      */
     public ClaimGameRequest {
         Objects.requireNonNull(gameId, "gameId is null");
-        preferredBackendId = preferredBackendId != null && !preferredBackendId.isBlank()
-                ? preferredBackendId
-                : null;
-        if (leaseTtlMs < 0L) {
-            throw new IllegalArgumentException("leaseTtlMs must be >= 0, got: " + leaseTtlMs);
-        }
+        preferredBackendId = ProtocolPreconditions.blankToNull(preferredBackendId);
+        ProtocolPreconditions.requireAtLeast(leaseTtlMs, 0L, "leaseTtlMs");
     }
 }
