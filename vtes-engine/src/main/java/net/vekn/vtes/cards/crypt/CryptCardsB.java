@@ -235,7 +235,7 @@ public final class CryptCardsB {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus cel PRE")
-                .actionModifier(barthNeighborSmallVampireStealthPenalty()));
+                .attributeEffect(barthNeighborSmallVampireStealthPenalty()));
 
         add(cards, CardBuilder.create("200172")
                 .name("Bartholomew (G2)")
@@ -1408,28 +1408,33 @@ public final class CryptCardsB {
                 }));
     }
 
-    private static ActionModifier barthNeighborSmallVampireStealthPenalty() {
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            if (!source.isInReadyRegion()
-                    || source.optionalBoolean(Attributes.LOCKED, false)) {
-                return 0;
-            }
-            if (!CardRequirements.isVampire().test(game, actingMinion)
-                    || actingMinion.integerValue(Attributes.CAPACITY, 0).value() > 3) {
-                return 0;
-            }
-            UUID actorCtrl = actingMinion.optionalControllerId().orElse(null);
-            UUID barthCtrl = source.optionalControllerId().orElse(null);
-            if (actorCtrl == null || barthCtrl == null || barthCtrl.equals(actorCtrl)) {
-                return 0;
-            }
-            PlayerView bp = game.view().player(barthCtrl);
-            if (bp == null || bp.isOusted()) {
-                return 0;
-            }
-            boolean isPrey = bp.prey() != null && actorCtrl.equals(bp.prey().id());
-            boolean isPred = bp.predator() != null && actorCtrl.equals(bp.predator().id());
-            return (isPrey || isPred) ? -1 : 0;
+    private static AttributeEffect barthNeighborSmallVampireStealthPenalty() {
+        return AttributeEffect.globalNumericDelta(
+                Attributes.STEALTH,
+                -1,
+                "-1 from Barth",
+                (provider, host) -> {
+                    Game game = provider.game();
+                    if (game == null || !provider.isInReadyRegion()
+                            || provider.optionalBoolean(Attributes.LOCKED, false)) {
+                        return false;
+                    }
+                    if (!CardRequirements.isVampire().test(game, host)
+                            || host.integerValue(Attributes.CAPACITY, 0).value() > 3) {
+                        return false;
+                    }
+                    UUID actorCtrl = host.optionalControllerId().orElse(null);
+                    UUID barthCtrl = provider.optionalControllerId().orElse(null);
+                    if (actorCtrl == null || barthCtrl == null || barthCtrl.equals(actorCtrl)) {
+                        return false;
+                    }
+                    PlayerView bp = game.view().player(barthCtrl);
+                    if (bp == null || bp.isOusted()) {
+                        return false;
+                    }
+                    boolean isPrey = bp.prey() != null && actorCtrl.equals(bp.prey().id());
+                    boolean isPred = bp.predator() != null && actorCtrl.equals(bp.predator().id());
+                    return isPrey || isPred;
                 });
     }
 

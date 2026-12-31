@@ -406,8 +406,10 @@ class VampireWave12CTest {
         assertThat(unre.optionalInteger(CryptCardsUtoV.UNRE_TRAP_COUNTERS, 0)).isEqualTo(1);
         unreCombat.enterEndOfCombat();
         t.finishCombat();
-        ActionView dummyAct = t.declareBleed(alice, blackwood); // unused vampire for intercept delta check
-        assertThat(ActionModifier.blockerInterceptDelta(t.game(), dummyAct, blackwood, unre)).isEqualTo(1);
+        ActionView dummyAct = t.declareBleed(alice, blackwood); // unused vampire for intercept check
+        assertThat(unre.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
+        assertThat(unre.integerValue(Attributes.INTERCEPT, 0).descriptions())
+                .contains("+1 from Unre, Keeper of Golgotha");
         t.resolveCurrentActionUnblocked();
 
         // Yong-Sun (ADV) (201489): +X bleed where X = vampires in target Methuselah's ash heap

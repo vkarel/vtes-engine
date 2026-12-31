@@ -519,7 +519,7 @@ public final class CryptCardsMaToMar {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("dom for nec pot pre")
-                .actionModifier(margaretFrancisBleedBonus())
+                .attributeEffect(margaretFrancisBleedBonus())
                 .costModifier(CryptCardHelpers.selfDisciplineBloodDelta("200917", Disciplines.FORTITUDE, 1)));
 
         add(cards, CardBuilder.create("200918")
@@ -924,7 +924,7 @@ public final class CryptCardsMaToMar {
                 .title(Title.JUSTICAR)
                 .disciplines("ani pot AUS DOM FOR PRE")
                 .gameAction(maryAnneAddUncontrolledBlood())
-                .actionModifier(maryAnneInnerCircleBleedAura()));
+                .attributeEffect(maryAnneInnerCircleBleedAura()));
 
         add(cards, CardBuilder.create("200947")
                 .name("Mary Johnson (G4)")
@@ -1421,18 +1421,20 @@ public final class CryptCardsMaToMar {
         };
     }
 
-    private static ActionModifier margaretFrancisBleedBonus() {
-        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-            if (!source.id().equals(actingMinion.id())
-                    || !source.isInReadyRegion()
-                    || source.isAnyContested()) {
-                return 0;
-            }
-            boolean francisReady = game.views().anyMatch(v ->
-                    v.isInReadyRegion()
-                            && !v.isAnyContested()
-                            && v.hasCardId("200475"));
-            return francisReady ? 1 : 0;
+    private static AttributeEffect margaretFrancisBleedBonus() {
+        return AttributeEffect.numericDelta(
+                Attributes.BLEED_AMOUNT,
+                1,
+                "+1 from Margaret Milliner",
+                (provider, host) -> {
+                    Game game = host.game();
+                    if (game == null || !host.isInReadyRegion() || host.isAnyContested()) {
+                        return false;
+                    }
+                    return game.views().anyMatch(v ->
+                            v.isInReadyRegion()
+                                    && !v.isAnyContested()
+                                    && v.hasCardId("200475"));
                 });
     }
 
@@ -2773,15 +2775,15 @@ public final class CryptCardsMaToMar {
                                 .anyMatch(v -> isVampire().test(game, v))));
     }
 
-    private static ActionModifier maryAnneInnerCircleBleedAura() {
-        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-            return source.isInReadyRegion()
-                    && CardRequirements.isVampire().test(game, actingMinion)
-                    && !actingMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                    && actingMinion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.INNER_CIRCLE
-                    ? -2
-                    : 0;
-                });
+    private static AttributeEffect maryAnneInnerCircleBleedAura() {
+        return AttributeEffect.globalNumericDelta(
+                Attributes.BLEED_AMOUNT,
+                -2,
+                "-2 from Mary Anne Blaire",
+                (provider, host) -> provider.isInReadyRegion()
+                        && CardRequirements.isVampire().test(provider.game(), host)
+                        && !host.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                        && host.enumValue(Attributes.TITLE, Title.class, null).value() == Title.INNER_CIRCLE);
     }
 
 }

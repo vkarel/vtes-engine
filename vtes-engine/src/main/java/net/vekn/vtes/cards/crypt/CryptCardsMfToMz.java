@@ -428,7 +428,7 @@ public final class CryptCardsMfToMz {
                 .disciplines("ANI OBF POT PRO")
                 .strength(2)
                 .referendumModifier(mollyPreyNonCamarillaBonus())
-                .actionModifier(mollyPreyNonCamarillaBleed()));
+                .attributeEffect(mollyPreyNonCamarillaBleed()));
 
         add(cards, CardBuilder.create("201003")
                 .name("Monica Chang (G5)")
@@ -656,7 +656,8 @@ public final class CryptCardsMfToMz {
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus dom for THA")
                 .cannotCallBloodHunt()
-                .actionModifier(CryptCardHelpers.flatStealth(1)));
+                .attributeEffect(CryptCardHelpers.flatStealthEffect(
+                        1, "+1 from Muaziz, Archon of Ulugh Beg")));
 
         add(cards, CardBuilder.create("201018")
                 .name("Mugur Sabau (G4)")
@@ -1459,24 +1460,27 @@ public final class CryptCardsMfToMz {
                         })));
     }
 
-    private static ActionModifier mollyPreyNonCamarillaBleed() {
-        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-            if (!source.id().equals(actingMinion.id()) || actingMinion.controllerId() == null) {
-                return 0;
-            }
-            PlayerView ctrl = game.view().player(actingMinion.controllerId());
-            UUID preyId = ctrl != null ? ctrl.preyId() : null;
-            if (preyId == null) {
-                return 0;
-            }
-            boolean preyHasNonCam = game.views().anyMatch(v ->
-                    (v.isInReadyRegion()
-                            || v.isInTorpor())
-                            && !v.isContested()
-                            && preyId.equals(v.optionalControllerId().orElse(null))
-                            && CardRequirements.isVampire().test(game, v)
-                            && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA);
-            return preyHasNonCam ? 1 : 0;
+    private static AttributeEffect mollyPreyNonCamarillaBleed() {
+        return AttributeEffect.numericDelta(
+                Attributes.BLEED_AMOUNT,
+                1,
+                "+1 from Molly MacDonald",
+                (provider, host) -> {
+                    Game game = host.game();
+                    if (game == null || host.isAnyContested() || host.controllerId() == null) {
+                        return false;
+                    }
+                    PlayerView ctrl = game.view().player(host.controllerId());
+                    UUID preyId = ctrl != null ? ctrl.preyId() : null;
+                    if (preyId == null) {
+                        return false;
+                    }
+                    return game.views().anyMatch(v ->
+                            (v.isInReadyRegion() || v.isInTorpor())
+                                    && !v.isContested()
+                                    && preyId.equals(v.optionalControllerId().orElse(null))
+                                    && CardRequirements.isVampire().test(game, v)
+                                    && v.enumValue(Attributes.SECT, Sect.class, null).value() != Sect.CAMARILLA);
                 });
     }
 

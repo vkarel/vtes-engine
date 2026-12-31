@@ -48,12 +48,14 @@ public final class LibraryActionModifiers {
                 });
     }
 
-    public static ActionModifier globalClanStealth(String clan, int delta) {
+    public static AttributeEffect globalClanStealthEffect(String clan, int delta, String description) {
         Clan requiredClan = Clan.fromName(clan)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown clan: " + clan));
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            return CardRequirements.hasClan(requiredClan).test(game, actingMinion) ? delta : 0;
-                });
+        return AttributeEffect.globalNumericDelta(
+                Attributes.STEALTH,
+                delta,
+                description,
+                (provider, host) -> CardRequirements.hasClan(requiredClan).test(provider.game(), host));
     }
 
     public static ActionModifier khabarCommunityStealth() {

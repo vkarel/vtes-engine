@@ -345,7 +345,8 @@ public final class CryptCardsR {
                 .sect(Sect.CAMARILLA)
                 .disciplines("pot AUS PRE THA")
                 .actionModifier(CryptCardHelpers.bleedVsTargetWithReadyClan("Malkavian", 1))
-                .actionModifier(CryptCardHelpers.flatStealth(1)));
+                .attributeEffect(CryptCardHelpers.flatStealthEffect(
+                        1, "+1 from Rebekka, Chantry Elder of Munich")));
 
         add(cards, CardBuilder.create("201172")
                 .name("Redbone McCray (G4)")

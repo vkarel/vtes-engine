@@ -666,9 +666,8 @@ public final class EquipmentShard1StubHelpersAtoC {
 
         return EquipmentCardHelpers.baseEquipBuilder(id, "Banshee Ironwail", 2, true, isMinion(), false, null)
                 .weapon(WeaponDefinition.builder(strike).weaponType(WeaponDefinition.WeaponType.MELEE))
-                .actionModifier(ActionModifier.stealth((game, action, source, actingMinion) -> {
-                    return isAttachedUsableEquipment(source, actingMinion) ? -1 : 0;
-                                }))
+                .attributeEffect(AttributeEffect.numericDelta(
+                        Attributes.STEALTH, -1, "-1 from Banshee Ironwail", null))
                 .trigger(TriggerDefinitionBuilder.create(id + ":block_burn")
                         .name("Banshee Ironwail: Acting Minion Burns 1 Blood or Life on Block")
                         .onBlockSucceeded()

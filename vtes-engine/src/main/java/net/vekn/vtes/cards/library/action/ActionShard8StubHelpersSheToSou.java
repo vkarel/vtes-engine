@@ -9,6 +9,7 @@ import net.vekn.vtes.cards.CardTypes;
 import net.vekn.vtes.cards.library.LibraryCardSupport;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionModifier;
+import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.ReferendumModifier;
@@ -1144,9 +1145,11 @@ public final class ActionShard8StubHelpersSheToSou {
                 .unique()
                 .clan("Kiasyd")
                 .poolCost(1)
-                .actionModifier(ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-                    return isKiasydOrChangeling(game, actingMinion) ? 1 : 0;
-                                }))
+                .attributeEffect(AttributeEffect.globalNumericDelta(
+                        Attributes.BLEED_AMOUNT,
+                        1,
+                        "+1 from Song of Pan",
+                        (provider, host) -> isKiasydOrChangeling(provider.game(), host)))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .action(ActionDefinition.builder()
                                 .baseStealth(1)

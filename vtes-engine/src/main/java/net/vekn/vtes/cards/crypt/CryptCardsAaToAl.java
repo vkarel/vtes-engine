@@ -631,7 +631,7 @@ public final class CryptCardsAaToAl {
                 .allowsFirstRoundBloodSorceryStrike()
                 .attributeEffect(CryptCardHelpers.mergedTitleEffect(
                         Title.INNER_CIRCLE, "Al-Ashrad (MERGED: Banu Haqim Inner Circle)"))
-                .actionModifier(mergedFlatBleed(1)));
+                .attributeEffect(mergedFlatBleedEffect(1, "+1 from Al-Ashrad, Amr of Alamut (Merged)")));
 
         add(cards, CardBuilder.create("200037")
                 .name("Al-Muntaquim, The Avenger (G4)")
@@ -3063,13 +3063,13 @@ public final class CryptCardsAaToAl {
                 .orElse(false);
     }
 
-    private static ActionModifier mergedFlatBleed(int delta) {
-        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-            return source.id().equals(actingMinion.id())
-                    && actingMinion.optionalBoolean(Attributes.MERGED, false)
-                    ? delta
-                    : 0;
-                });
+    private static AttributeEffect mergedFlatBleedEffect(int delta, String description) {
+        return AttributeEffect.numericDelta(
+                Attributes.BLEED_AMOUNT,
+                delta,
+                description,
+                (provider, host) -> !host.isAnyContested()
+                        && host.optionalBoolean(Attributes.MERGED, false));
     }
 
     private static void moveToTopOfLibrary(PlayerView ctrl, CardView card) {

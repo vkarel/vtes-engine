@@ -646,7 +646,7 @@ public final class CryptCardsShToSz {
                 .city("Cairo")
                 .disciplines("pot ser FOR OBF")
                 .bleed(2)
-                .actionModifier(suhailahPreyPrinceOrJusticarStealth()));
+                .attributeEffect(suhailahPreyPrinceOrJusticarStealth()));
 
         add(cards, CardBuilder.create("201323")
                 .name("Sukainah (G5)")
@@ -1894,25 +1894,29 @@ public final class CryptCardsShToSz {
                         }));
     }
 
-    private static ActionModifier suhailahPreyPrinceOrJusticarStealth() {
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            if (!source.id().equals(actingMinion.id())) {
-                return 0;
-            }
-            PlayerView ctrl = actingMinion.optionalControllerId()
-                    .map(game.view()::player)
-                    .orElse(null);
-            PlayerView prey = ctrl != null ? ctrl.prey() : null;
-            if (prey == null || prey.isOusted()) {
-                return 0;
-            }
-            boolean preyHasHighTitle = game.views().anyMatch(v ->
-                    v.isInReadyRegion()
-                            && !v.isAnyContested()
-                            && prey.id().equals(v.optionalControllerId().orElse(null))
-                            && CardRequirements.isVampire().test(game, v)
-                            && CardRequirements.hasAnyTitle(Title.PRINCE, Title.JUSTICAR).test(game, v));
-            return preyHasHighTitle ? 1 : 0;
+    private static AttributeEffect suhailahPreyPrinceOrJusticarStealth() {
+        return AttributeEffect.numericDelta(
+                Attributes.STEALTH,
+                1,
+                "+1 from Suhailah",
+                (provider, host) -> {
+                    Game game = host.game();
+                    if (game == null || host.isAnyContested()) {
+                        return false;
+                    }
+                    PlayerView ctrl = host.optionalControllerId()
+                            .map(game.view()::player)
+                            .orElse(null);
+                    PlayerView prey = ctrl != null ? ctrl.prey() : null;
+                    if (prey == null || prey.isOusted()) {
+                        return false;
+                    }
+                    return game.views().anyMatch(v ->
+                            v.isInReadyRegion()
+                                    && !v.isAnyContested()
+                                    && prey.id().equals(v.optionalControllerId().orElse(null))
+                                    && CardRequirements.isVampire().test(game, v)
+                                    && CardRequirements.hasAnyTitle(Title.PRINCE, Title.JUSTICAR).test(game, v));
                 });
     }
 

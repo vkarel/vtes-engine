@@ -2349,12 +2349,15 @@ public final class CryptCardHelpers {
     }
 
     /**
-     * Shared crypt card helper (flatStealth).
+     * Shared crypt card helper creating a self-scoped persistent stealth {@link AttributeEffect}.
+     *
+     * @param delta       stealth delta
+     * @param description explanation shown on evaluated {@code STEALTH}
+     * @return configured {@link AttributeEffect}
      */
-    public static ActionModifier flatStealth(int delta) {
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            return source.id().equals(actingMinion.id()) ? delta : 0;
-                });
+    public static AttributeEffect flatStealthEffect(int delta, String description) {
+        return AttributeEffect.numericDelta(
+                Attributes.STEALTH, delta, description, (provider, host) -> !host.isAnyContested());
     }
 
     /**

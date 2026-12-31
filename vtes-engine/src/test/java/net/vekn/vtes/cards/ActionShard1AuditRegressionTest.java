@@ -286,6 +286,12 @@ class ActionShard1AuditRegressionTest {
         t5.enterMinionPhase(t5.alice());
         t5.playCardAction(t5.alice(), ag, 1, ausVamp, CardTestHarness.Arg.of(Attributes.TARGET_MINION, otherVamp));
         t5.resolveCurrentActionUnblocked();
+        assertThat(otherVamp.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(2);
+        assertThat(otherVamp.integerValue(Attributes.INTERCEPT, 0).descriptions())
+                .contains("+2 from Anima Gathering");
+        assertThat(otherVamp.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2);
+        assertThat(otherVamp.integerValue(Attributes.BLEED_AMOUNT, 1).descriptions())
+                .contains("+1 from Anima Gathering");
         ActionView bleed = t5.declareBleed(t5.alice(), otherVamp);
         assertThat(bleed.bleedAmount()).isEqualTo(2);
         t5.resolveCurrentActionUnblocked();
@@ -297,6 +303,8 @@ class ActionShard1AuditRegressionTest {
         t5.passCancelWindow();
         assertThat(ausVamp.optionalBoolean(Attributes.LOCKED, false)).isFalse();
         assertThat(ag.region()).isEqualTo(Region.ASH_HEAP);
+        assertThat(otherVamp.integerValue(Attributes.INTERCEPT, 0).value()).isZero();
+        assertThat(otherVamp.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1);
     }
 
     @Test

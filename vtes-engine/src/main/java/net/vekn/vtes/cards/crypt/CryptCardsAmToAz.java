@@ -101,7 +101,7 @@ public final class CryptCardsAmToAz {
                 .redList()
                 .bleed(2)
                 .providedGameAction(ambroginoAdvUnlockRemoveAsh())
-                .actionModifier(mergedFlatStealth(1)));
+                .attributeEffect(mergedFlatStealthEffect(1, "+1 from Ambrogino Giovanni (Merged)")));
 
         add(cards, CardBuilder.create("200070")
                 .name("Ambrosio Luis Mon\u00e7ada, Plenipotentiary (G2)")
@@ -644,7 +644,7 @@ public final class CryptCardsAmToAz {
                 .disciplines("dom for AUS CEL PRE")
                 .attributeEffect(CryptCardHelpers.passiveAbilityMarker(
                         "annabelleLockedToreadorStealth", "While locked, other controlled Toreador get +1 stealth"))
-                .actionModifier(annabelleG6LockedToreadorStealthAura()));
+                .attributeEffect(annabelleG6LockedToreadorStealthAura()));
 
         add(cards, CardBuilder.create("200104")
                 .name("Annazir (G5)")
@@ -1215,7 +1215,7 @@ public final class CryptCardsAmToAz {
                 .group(4)
                 .sect(Sect.LAIBON)
                 .disciplines("POT")
-                .actionModifier(arrietteNoOrunPenalty()));
+                .attributeEffect(arrietteNoOrunPenalty()));
 
         add(cards, CardBuilder.create("200142")
                 .name("Art Morgan (G5)")
@@ -2380,15 +2380,15 @@ public final class CryptCardsAmToAz {
                         }));
     }
 
-    private static ActionModifier annabelleG6LockedToreadorStealthAura() {
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            return !source.id().equals(actingMinion.id())
-                    && source.optionalBoolean(Attributes.LOCKED, false)
-                    && Objects.equals(actingMinion.controllerId(), source.optionalControllerId().orElse(null))
-                    && CardRequirements.hasClan(Clan.TOREADOR).test(game, actingMinion)
-                    ? 1
-                    : 0;
-                });
+    private static AttributeEffect annabelleG6LockedToreadorStealthAura() {
+        return AttributeEffect.globalNumericDelta(
+                Attributes.STEALTH,
+                1,
+                "+1 from Annabelle Triabell",
+                (provider, host) -> !provider.id().equals(host.id())
+                        && provider.optionalBoolean(Attributes.LOCKED, false)
+                        && Objects.equals(host.controllerId(), provider.optionalControllerId().orElse(null))
+                        && CardRequirements.hasClan(Clan.TOREADOR).test(provider.game(), host));
     }
 
     /**
@@ -3124,17 +3124,14 @@ public final class CryptCardsAmToAz {
                         }));
     }
 
-    private static ActionModifier arrietteNoOrunPenalty() {
-        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-            if (!source.id().equals(actingMinion.id())) {
-                return 0;
-            }
-            boolean hasOrun = actingMinion.attachedViews().stream()
-                    .anyMatch(att -> att.isInPlay()
-                            && WellKnownCards.ORUN.equals(
-                            att.optionalCardId().orElse(null)));
-            return hasOrun ? 0 : -1;
-                });
+    private static AttributeEffect arrietteNoOrunPenalty() {
+        return AttributeEffect.numericDelta(
+                Attributes.BLEED_AMOUNT,
+                -1,
+                "-1 from Arriette Sylla (no Orun)",
+                (provider, host) -> !host.isAnyContested()
+                        && host.attachedViews().stream().noneMatch(att -> att.isInPlay()
+                                && att.hasCardId(WellKnownCards.ORUN)));
     }
 
     /**
@@ -4024,13 +4021,13 @@ public final class CryptCardsAmToAz {
                 && CryptCardHelpers.isWerewolf(v);
     }
 
-    private static ActionModifier mergedFlatStealth(int delta) {
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            return source.id().equals(actingMinion.id())
-                    && actingMinion.optionalBoolean(Attributes.MERGED, false)
-                    ? delta
-                    : 0;
-                });
+    private static AttributeEffect mergedFlatStealthEffect(int delta, String description) {
+        return AttributeEffect.numericDelta(
+                Attributes.STEALTH,
+                delta,
+                description,
+                (provider, host) -> !host.isAnyContested()
+                        && host.optionalBoolean(Attributes.MERGED, false));
     }
 
     /**

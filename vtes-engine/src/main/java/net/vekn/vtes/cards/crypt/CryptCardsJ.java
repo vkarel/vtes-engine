@@ -164,7 +164,7 @@ public final class CryptCardsJ {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("ani tha PRO")
-                .actionModifier(jacobFermorWerewolfBleedBonus())
+                .attributeEffect(jacobFermorWerewolfBleedBonus())
                 .combatEffect(jacobFermorOptionalPress()));
 
         add(cards, CardBuilder.create("200661")
@@ -2859,20 +2859,16 @@ public final class CryptCardsJ {
      * Builds the {@code +1} bleed modifier for controlled werewolves of {@code Jacob Fermor}
      * ({@code 200663}) while Jacob is ready.
      *
-     * @return configured {@link ActionModifier}
+     * @return configured {@link AttributeEffect}
      */
-    private static ActionModifier jacobFermorWerewolfBleedBonus() {
-        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-            if (source == null
-                    || !source.isInReadyRegion()
-                    || source.isContested()
-                    || actingMinion == null
-                    || !Objects.equals(source.controllerId(), actingMinion.controllerId())
-                    || !CryptCardHelpers.isWerewolf(actingMinion)) {
-                return 0;
-            }
-            return 1;
-                });
+    private static AttributeEffect jacobFermorWerewolfBleedBonus() {
+        return AttributeEffect.globalNumericDelta(
+                Attributes.BLEED_AMOUNT,
+                1,
+                "+1 from Jacob Fermor",
+                (provider, host) -> provider.isInReadyRegion()
+                        && Objects.equals(provider.controllerId(), host.controllerId())
+                        && CryptCardHelpers.isWerewolf(host));
     }
 
     /**

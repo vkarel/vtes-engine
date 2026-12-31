@@ -106,7 +106,7 @@ public final class CryptCardsHtoI {
                 .group(4)
                 .sect(Sect.INDEPENDENT)
                 .disciplines("obf tha DOM SER")
-                .actionModifier(halimMummyStealthModifier()));
+                .attributeEffect(halimMummyStealthModifier()));
 
         add(cards, CardBuilder.create("200562")
                 .name("Hamid Mansour (G5)")
@@ -3251,15 +3251,14 @@ public final class CryptCardsHtoI {
         };
     }
 
-    private static ActionModifier halimMummyStealthModifier() {
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            if (source == null || actingMinion == null || source.isContested()
-                    || !source.isInReadyRegion()
-                    || !Objects.equals(source.controllerId(), actingMinion.controllerId())) {
-                return 0;
-            }
-            return CryptCardHelpers.isSubtype(actingMinion, "Mummy") ? 1 : 0;
-                });
+    private static AttributeEffect halimMummyStealthModifier() {
+        return AttributeEffect.globalNumericDelta(
+                Attributes.STEALTH,
+                1,
+                "+1 from Halim Bey",
+                (provider, host) -> provider.isInReadyRegion()
+                        && Objects.equals(provider.controllerId(), host.controllerId())
+                        && CryptCardHelpers.isSubtype(host, "Mummy"));
     }
 
     private static ActionModifier hazimelAnnouncementBloodCostModifier() {

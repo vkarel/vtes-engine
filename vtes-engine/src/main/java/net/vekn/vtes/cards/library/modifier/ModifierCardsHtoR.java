@@ -342,7 +342,7 @@ public final class ModifierCardsHtoR {
                 .name("Loup")
                 .type("Action Modifier")
                 .clan("Toreador")
-                .actionModifier(LibraryActionModifiers.globalClanStealth("Toreador", 1))
+                .attributeEffect(LibraryActionModifiers.globalClanStealthEffect("Toreador", 1, "+1 from Loup"))
                 .gameAction(GameActionDefinitionBuilder.create()
                         .modifier(ActionEffectDefinition.modifier()
                                 .onAttach(StandardGameActions::applyLoup))

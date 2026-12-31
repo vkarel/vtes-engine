@@ -678,7 +678,7 @@ public final class CryptCardsL {
                 .group(4)
                 .sect(Sect.CAMARILLA)
                 .disciplines("aus cel pre tha")
-                .actionModifier(linJunTorporPredatorThaBleed()));
+                .attributeEffect(linJunTorporPredatorThaBleed()));
 
         add(cards, CardBuilder.create("200838")
                 .name("Lindsay Yates (G5)")
@@ -2233,19 +2233,22 @@ public final class CryptCardsL {
                 }));
     }
 
-    private static ActionModifier linJunTorporPredatorThaBleed() {
-        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-            if (source == null || actingMinion == null
-                    || source.isContested()
-                    || !source.isInTorpor()) {
-                return 0;
-            }
-            PlayerView ctrl = game.view().player(source.controllerId());
-            PlayerView pred = ctrl != null ? ctrl.predator() : null;
-            if (pred == null || pred.isOusted() || !pred.id().equals(actingMinion.controllerId())) {
-                return 0;
-            }
-            return CardRequirements.vampireWith("tha").test(game, actingMinion) ? 1 : 0;
+    private static AttributeEffect linJunTorporPredatorThaBleed() {
+        return AttributeEffect.globalNumericDelta(
+                Attributes.BLEED_AMOUNT,
+                1,
+                "+1 from Lin Jun",
+                (provider, host) -> {
+                    Game game = provider.game();
+                    if (game == null || !provider.isInTorpor()) {
+                        return false;
+                    }
+                    PlayerView ctrl = game.view().player(provider.controllerId());
+                    PlayerView pred = ctrl != null ? ctrl.predator() : null;
+                    if (pred == null || pred.isOusted() || !pred.id().equals(host.controllerId())) {
+                        return false;
+                    }
+                    return CardRequirements.vampireWith("tha").test(game, host);
                 });
     }
 

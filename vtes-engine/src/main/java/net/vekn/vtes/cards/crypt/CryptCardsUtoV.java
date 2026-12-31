@@ -10,6 +10,7 @@ import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.cards.crypt.CryptCardHelpers.UsageLimit;
 import net.vekn.vtes.client.ArgumentPromptSpec;
 import net.vekn.vtes.effects.ActionModifier;
+import net.vekn.vtes.effects.AttributeEffect;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CombatModifier;
 import net.vekn.vtes.effects.CostModifier;
@@ -205,7 +206,7 @@ public final class CryptCardsUtoV {
                 .title(Title.BISHOP)
                 .disciplines("dom ser thn AUS FOR NEC")
                 .bleed(2)
-                .actionModifier(unreTrapCounterIntercept())
+                .attributeEffect(unreTrapCounterIntercept())
                 .trigger(CryptCardHelpers.unreCombatBurnCounterTrigger()));
 
         add(cards, CardBuilder.create("201413")
@@ -286,7 +287,7 @@ public final class CryptCardsUtoV {
                 .sect(Sect.SABBAT)
                 .title(Title.BISHOP)
                 .disciplines("pre ANI CEL POT")
-                .actionModifier(urracaEdgeBleedBonus()));
+                .attributeEffect(urracaEdgeBleedBonus()));
 
         add(cards, CardBuilder.create("201418")
                 .name("Uta Kovacs (G4)")
@@ -1812,12 +1813,37 @@ public final class CryptCardsUtoV {
                 }));
     }
 
-    private static ActionModifier unreTrapCounterIntercept() {
-        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
-            return source.id().equals(blocker.id())
-                    ? blocker.optionalInteger(UNRE_TRAP_COUNTERS, 0)
-                    : 0;
-                });
+    private static AttributeEffect unreTrapCounterIntercept() {
+        return new AttributeEffect() {
+            @Override
+            public String attribute() {
+                return Attributes.INTERCEPT;
+            }
+
+            @Override
+            public boolean test(View provider, View host) {
+                return host != null && !host.isAnyContested()
+                        && host.optionalInteger(UNRE_TRAP_COUNTERS, 0) > 0;
+            }
+
+            @Override
+            public Value<String> alter(View host, Value<String> current) {
+                int counters = host != null ? host.optionalInteger(UNRE_TRAP_COUNTERS, 0) : 0;
+                if (counters <= 0) {
+                    return current;
+                }
+                int base = current != null && current.value() != null && !current.value().isBlank()
+                        ? Integer.parseInt(current.value())
+                        : 0;
+                return (current != null ? current : Value.of(Integer.toString(base)))
+                        .alter(Integer.toString(base + counters), "+" + counters + " from Unre, Keeper of Golgotha");
+            }
+
+            @Override
+            public Value<String> alter(Value<String> current) {
+                return current;
+            }
+        };
     }
 
     /**
@@ -1899,16 +1925,18 @@ public final class CryptCardsUtoV {
                 .build();
     }
 
-    private static ActionModifier urracaEdgeBleedBonus() {
-        return ActionModifier.bleed((game, action, source, actingMinion, targetPlayer) -> {
-            if (!source.id().equals(actingMinion.id())
-                    || !source.isInReadyRegion()
-                    || source.isAnyContested()
-                    || CombatModifier.isPermanentSuppressed(game, source)) {
-                return 0;
-            }
-            UUID edgeHolder = game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null);
-            return source.controllerId().equals(edgeHolder) ? 1 : 0;
+    private static AttributeEffect urracaEdgeBleedBonus() {
+        return AttributeEffect.numericDelta(
+                Attributes.BLEED_AMOUNT,
+                1,
+                "+1 from Urraca",
+                (provider, host) -> {
+                    Game game = host.game();
+                    if (game == null || !host.isInReadyRegion() || host.isAnyContested()) {
+                        return false;
+                    }
+                    UUID edgeHolder = game.view().optionalId(Attributes.EDGE_HOLDER).orElse(null);
+                    return host.controllerId().equals(edgeHolder);
                 });
     }
 

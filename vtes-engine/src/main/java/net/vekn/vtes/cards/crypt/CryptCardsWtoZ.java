@@ -112,7 +112,7 @@ public final class CryptCardsWtoZ {
                 .group(3)
                 .sect(Sect.CAMARILLA)
                 .disciplines("cel DOM FOR PRE")
-                .actionModifier(weirichControlledPrimogenStealthAura()));
+                .attributeEffect(weirichControlledPrimogenStealthAura()));
 
         add(cards, CardBuilder.create("201466")
                 .name("Wendy Wade (G2)")
@@ -1116,16 +1116,16 @@ public final class CryptCardsWtoZ {
                 }));
     }
 
-    private static ActionModifier weirichControlledPrimogenStealthAura() {
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            return source.isInReadyRegion()
-                    && Objects.equals(actingMinion.controllerId(), source.optionalControllerId().orElse(null))
-                    && CardRequirements.isVampire().test(game, actingMinion)
-                    && !actingMinion.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                    && actingMinion.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN
-                    ? 1
-                    : 0;
-                });
+    private static AttributeEffect weirichControlledPrimogenStealthAura() {
+        return AttributeEffect.globalNumericDelta(
+                Attributes.STEALTH,
+                1,
+                "+1 from Weirich Waldburg",
+                (provider, host) -> provider.isInReadyRegion()
+                        && Objects.equals(host.controllerId(), provider.optionalControllerId().orElse(null))
+                        && CardRequirements.isVampire().test(provider.game(), host)
+                        && !host.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                        && host.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRIMOGEN);
     }
 
     private static boolean meetsDirectEquipOrDeployRequirements(Game game, View minion, Card card) {

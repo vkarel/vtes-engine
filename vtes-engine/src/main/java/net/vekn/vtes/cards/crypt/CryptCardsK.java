@@ -443,7 +443,7 @@ public final class CryptCardsK {
                 .advanced()
                 .attributeEffect(karshAdvMergedImperatorTitle())
                 .actionModifier(cannotBlockInfernalVampires())
-                .actionModifier(mergedFlatIntercept(1))
+                .attributeEffect(mergedFlatInterceptEffect(1, "+1 from Karsh (Merged)"))
                 .referendumModifier(karshAdvVoteBonus())
                 .gameAction(karshAdvPlayBloodHunt()));
 
@@ -529,7 +529,7 @@ public final class CryptCardsK {
                 .sect(Sect.CAMARILLA)
                 .title(Title.PRIMOGEN)
                 .disciplines("ani DOM FOR PRE")
-                .actionModifier(katarinaOtherReadyPrinceStealth()));
+                .attributeEffect(katarinaOtherReadyPrinceStealth()));
 
         add(cards, CardBuilder.create("200763")
                 .name("Kateline Nadasdy (G4)")
@@ -1772,21 +1772,25 @@ public final class CryptCardsK {
                 }));
     }
 
-    private static ActionModifier katarinaOtherReadyPrinceStealth() {
-        return ActionModifier.stealth((game, action, source, actingMinion) -> {
-            if (!source.id().equals(actingMinion.id())) {
-                return 0;
-            }
-            UUID ctrlId = actingMinion.controllerId();
-            boolean hasOtherPrince = game.views().anyMatch(v ->
-                    v.isInReadyRegion()
-                            && !v.isContested()
-                            && !v.id().equals(actingMinion.id())
-                            && ctrlId.equals(v.optionalControllerId().orElse(null))
-                            && CardRequirements.isVampire().test(game, v)
-                            && !v.optionalBoolean(Attributes.CONTESTED_TITLE, false)
-                            && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE);
-            return hasOtherPrince ? 1 : 0;
+    private static AttributeEffect katarinaOtherReadyPrinceStealth() {
+        return AttributeEffect.numericDelta(
+                Attributes.STEALTH,
+                1,
+                "+1 from Katarina Kornfeld",
+                (provider, host) -> {
+                    Game game = host.game();
+                    if (game == null || host.isAnyContested()) {
+                        return false;
+                    }
+                    UUID ctrlId = host.controllerId();
+                    return game.views().anyMatch(v ->
+                            v.isInReadyRegion()
+                                    && !v.isContested()
+                                    && !v.id().equals(host.id())
+                                    && ctrlId.equals(v.optionalControllerId().orElse(null))
+                                    && CardRequirements.isVampire().test(game, v)
+                                    && !v.optionalBoolean(Attributes.CONTESTED_TITLE, false)
+                                    && v.enumValue(Attributes.TITLE, Title.class, null).value() == Title.PRINCE);
                 });
     }
 
@@ -2486,12 +2490,13 @@ public final class CryptCardsK {
                 .mandatory((game, actor) -> actor != null && actor.optionalInteger(Attributes.BLOOD, 0) <= 0);
     }
 
-    private static ActionModifier mergedFlatIntercept(int delta) {
-        return ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
-            return source.id().equals(blocker.id()) && blocker.optionalBoolean(Attributes.MERGED, false)
-                    ? delta
-                    : 0;
-                });
+    private static AttributeEffect mergedFlatInterceptEffect(int delta, String description) {
+        return AttributeEffect.numericDelta(
+                Attributes.INTERCEPT,
+                delta,
+                description,
+                (provider, host) -> !host.isAnyContested()
+                        && host.optionalBoolean(Attributes.MERGED, false));
     }
 
     private static List<UUID> otherReadyBlackHandVampires(Game game, UUID selfId) {

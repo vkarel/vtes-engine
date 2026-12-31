@@ -497,32 +497,20 @@ public final class ActionShard1StubHelpers {
                 .disciplines("aus")
                 .attributeEffect(booleanTrueEffect(
                         Attributes.SKIP_NORMAL_UNLOCK, "Anima Gathering (optional unlock choice)"))
-                .actionModifier(new ActionModifier() {
-                    @Override
-                    public int blockerInterceptDelta(
-                            Game game, ActionView action, View source, View actor, View blocker) {
-                        if (source == null || blocker == null) {
-                            return 0;
-                        }
-                        return Optional.of(blocker.id()).equals(source.optionalId(Attributes.ANIMA_GATHERING_TARGET))
-                                ? 2
-                                : 0;
-                    }
-
-                    @Override
-                    public int bleedDelta(
-                            Game game, ActionView action, View source, View actingMinion, PlayerView targetPlayer) {
-                        if (source == null || actingMinion == null) {
-                            return 0;
-                        }
-                        boolean isSup = Attributes.EFFECT_LEVEL_SUPERIOR.equalsIgnoreCase(
-                                source.effectLevel().orElse(null));
-                        return isSup && Optional.of(actingMinion.id())
-                                .equals(source.optionalId(Attributes.ANIMA_GATHERING_TARGET))
-                                ? 1
-                                : 0;
-                    }
-                })
+                .attributeEffect(AttributeEffect.globalNumericDelta(
+                        Attributes.INTERCEPT,
+                        2,
+                        "+2 from Anima Gathering",
+                        (provider, host) -> Optional.of(host.id())
+                                .equals(provider.optionalId(Attributes.ANIMA_GATHERING_TARGET))))
+                .attributeEffect(AttributeEffect.globalNumericDelta(
+                        Attributes.BLEED_AMOUNT,
+                        1,
+                        "+1 from Anima Gathering",
+                        (provider, host) -> Attributes.EFFECT_LEVEL_SUPERIOR.equalsIgnoreCase(
+                                        provider.effectLevel().orElse(null))
+                                && Optional.of(host.id())
+                                        .equals(provider.optionalId(Attributes.ANIMA_GATHERING_TARGET))))
                 .gameAction(animaGatheringPlayAction(Attributes.EFFECT_LEVEL_INFERIOR, vampireWith("aus")))
                 .gameAction(animaGatheringPlayAction(Attributes.EFFECT_LEVEL_SUPERIOR, vampireWithSuperior("aus")))
                 .providedGameAction(GameActionDefinitionBuilder.create(unlockChoiceId)
@@ -2236,16 +2224,13 @@ public final class ActionShard1StubHelpers {
                 .type(CardTypes.ACTION)
                 .clan("Salubri antitribu")
                 .bloodCost(1)
-                .actionModifier(ActionModifier.blockerIntercept((game, action, source, actor, blocker) -> {
-                    if (source == null || blocker == null) {
-                        return 0;
-                    }
-                    return csvContainsId(
-                            source.optionalString(Attributes.BLESSING_OF_THE_NAME_MINIONS).orElse(null),
-                            blocker.id())
-                            ? 1
-                            : 0;
-                                }))
+                .attributeEffect(AttributeEffect.globalNumericDelta(
+                        Attributes.INTERCEPT,
+                        1,
+                        "+1 from Blessing of the Name",
+                        (provider, host) -> csvContainsId(
+                                provider.optionalString(Attributes.BLESSING_OF_THE_NAME_MINIONS).orElse(null),
+                                host.id())))
                 .combatModifier(CombatModifier.weaponDamage((game, combat, source, striker, weaponView, weapon) -> {
                     if (source == null || striker == null || weapon == null
                             || weapon.weaponType() != WeaponDefinition.WeaponType.MELEE) {

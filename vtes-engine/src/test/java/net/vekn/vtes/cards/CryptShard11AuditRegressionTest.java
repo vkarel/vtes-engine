@@ -331,10 +331,13 @@ class CryptShard11AuditRegressionTest {
         CardView aliceNoTha = t12.spawnVampire(t12.alice(), VAMP_CAP3, 3);
         t12.enterMinionPhase(t12.alice());
         ActionView b12 = t12.declareBleed(t12.alice(), aliceTha);
-        assertThat(ActionModifier.bleedDelta(t12.game(), b12, aliceTha, t12.bob())).isZero(); // ready -> 0
+        assertThat(aliceTha.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1); // ready -> 0 bonus
+        assertThat(b12.bleedAmount()).isEqualTo(1);
         linJun.moveTo(Region.TORPOR);
-        assertThat(ActionModifier.bleedDelta(t12.game(), b12, aliceTha, t12.bob())).isEqualTo(1); // torpor -> +1
-        assertThat(ActionModifier.bleedDelta(t12.game(), b12, aliceNoTha, t12.bob())).isZero(); // no [tha] -> 0
+        assertThat(aliceTha.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(2); // torpor -> +1
+        assertThat(aliceTha.integerValue(Attributes.BLEED_AMOUNT, 1).descriptions()).contains("+1 from Lin Jun");
+        assertThat(b12.bleedAmount()).isEqualTo(2);
+        assertThat(aliceNoTha.integerValue(Attributes.BLEED_AMOUNT, 1).value()).isEqualTo(1); // no [tha] -> 0 bonus
 
         // #58 Lizette (200847): 1-damage prevention + pre-resolution bleed burn-1-blood (+1 bleed)
         CardTestHarness t13 = CardTestHarness.twoPlayer();
