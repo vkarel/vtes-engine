@@ -742,6 +742,7 @@ export interface LobbySeatState {
 
 export interface LobbyState {
   gameId: string;
+  gameName?: string | null;
   status: LobbyStatus;
   hostExternalId?: string | null;
   gameMode: GameMode;
@@ -756,6 +757,7 @@ export interface LobbyState {
 
 export interface CreateLobbyPayload {
   gameId?: string;
+  gameName?: string;
   hostExternalId: string;
   hostName: string;
   hostDeckUrl?: string;

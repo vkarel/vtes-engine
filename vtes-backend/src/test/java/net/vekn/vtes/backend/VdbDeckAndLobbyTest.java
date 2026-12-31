@@ -226,8 +226,10 @@ class VdbDeckAndLobbyTest {
         cluster.registerPlayerRoute(bobExt);
 
         GameLobby.LobbyState created = lobbyManager.createLobby(
-                new GameLobby.CreateLobbyRequest(null, aliceExt, "Alice", null, null, null));
+                new GameLobby.CreateLobbyRequest(
+                        null, "  Prague Casual Table  ", aliceExt, "Alice", null, null, null));
         UUID gameId = created.gameId();
+        assertThat(created.gameName()).isEqualTo("Prague Casual Table");
         assertThat(created.status()).isEqualTo(GameLobby.LobbyStatus.OPEN);
         assertThat(created.gameMode()).isEqualTo(GameLobby.GameMode.NORMAL);
         assertThat(created.deckValidator()).isEqualTo(GameLobby.DeckValidatorType.STANDARD);
@@ -270,6 +272,8 @@ class VdbDeckAndLobbyTest {
         GameStateMessage aliceSnapshot = (GameStateMessage) MAPPER.readValue(
                 cluster.delivered.get(0).payloadJson(), GameMessage.class);
         assertThat(aliceSnapshot.state().mode()).isEqualTo(ClientSerializationMode.ALL);
+        assertThat(aliceSnapshot.state().game().attributes().get("gameName"))
+                .isEqualTo("Prague Casual Table");
         assertThat(aliceSnapshot.state().players())
                 .allSatisfy(p -> {
                     assertThat(p.attributes().get("pool")).isEqualTo("30");
@@ -531,12 +535,12 @@ class VdbDeckAndLobbyTest {
                 null, bob, "Bob", null, GameLobby.GameMode.NORMAL,
                 GameLobby.DeckValidatorType.STANDARD));
 
-        // Cap reached -> 3rd lobby rejected
+        // Cap reached -> 3rd game rejected
         assertThatThrownBy(() -> lobbyManager.createLobby(new GameLobby.CreateLobbyRequest(
                 null, alice, "Alice", null, GameLobby.GameMode.NORMAL,
                 GameLobby.DeckValidatorType.STANDARD)))
                 .isInstanceOf(GameLobbyManager.LobbyConflictException.class)
-                .hasMessageContaining("Maximum number of open lobbies");
+                .hasMessageContaining("Maximum number of open games");
 
         // Refresh second lobby at +3s, then advance past +5s -> first expires, second stays
         nowMs.addAndGet(3_000L);

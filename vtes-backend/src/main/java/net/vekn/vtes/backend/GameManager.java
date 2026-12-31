@@ -425,6 +425,7 @@ public class GameManager {
 
     CreateGameResponse createGameFromLobby(
             UUID gameId,
+            String gameName,
             long leaseEpoch,
             String ownerBackendId,
             String ownerBackendUrl,
@@ -444,7 +445,7 @@ public class GameManager {
         ReentrantLock lock = lockFor(gameId);
         lock.lock();
         try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGame(gameId)) {
-            Game game = buildNewGame(gameId, preparedSeats, true, gameMode, deckValidator);
+            Game game = buildNewGame(gameId, gameName, preparedSeats, true, gameMode, deckValidator);
             return persistAndCacheGame(gameId, leaseEpoch, ownerBackendId, ownerBackendUrl, preparedSeats.size(), game);
         } finally {
             lock.unlock();
@@ -829,6 +830,16 @@ public class GameManager {
             boolean initialize,
             GameMode gameMode,
             DeckValidator deckValidator) {
+        return buildNewGame(gameId, null, seats, initialize, gameMode, deckValidator);
+    }
+
+    private Game buildNewGame(
+            UUID gameId,
+            String gameName,
+            List<PreparedSeat> seats,
+            boolean initialize,
+            GameMode gameMode,
+            DeckValidator deckValidator) {
         Environment env = environment();
         Game.Builder builder = new Game.Builder()
                 .environment(env)
@@ -839,7 +850,7 @@ public class GameManager {
             seatEntityIds.add(UUID.randomUUID());
         }
 
-        builder.entity(Entity.builder()
+        Entity.Builder gameEntity = Entity.builder()
                 .id(gameId)
                 .type(EntityType.GAME)
                 .attribute(Attributes.OWNER, gameId)
@@ -848,8 +859,11 @@ public class GameManager {
                 .attribute(Attributes.ROUND, 1)
                 .attribute(Attributes.PHASE, Phase.UNLOCK)
                 .attribute(Attributes.GAME_WINDOW, GameWindow.UNLOCK_PHASE)
-                .attribute(Attributes.ACTIVE_PLAYER, seatEntityIds.getFirst())
-                .build());
+                .attribute(Attributes.ACTIVE_PLAYER, seatEntityIds.getFirst());
+        if (gameName != null && !gameName.isBlank()) {
+            gameEntity.attribute(Attributes.GAME_NAME, gameName.trim());
+        }
+        builder.entity(gameEntity.build());
 
         int count = seats.size();
         for (int i = 0; i < count; i++) {

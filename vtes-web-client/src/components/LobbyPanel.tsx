@@ -18,9 +18,20 @@ import {
   startLobby,
 } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
-import type { DeckValidatorType, GameMode } from '../types/protocol';
+import type { DeckValidatorType, GameMode, LobbyState } from '../types/protocol';
 import { DismissibleAlert } from './DismissibleAlert';
 import { groupPreconsBySet, PreconDeckSelect } from './PreconDeckSelect';
+
+function formatGameTitle(lobby: LobbyState, t: TFunction): string {
+  const customName = lobby.gameName?.trim();
+  if (customName) {
+    return customName;
+  }
+  const hostSeat = lobby.seats.find((s) => s.host) ?? lobby.seats[0];
+  return t('lobby.hostTable', {
+    host: hostSeat?.name ?? t('lobby.hostFallback'),
+  });
+}
 
 function formatGameMode(mode: GameMode, t: TFunction): string {
   return mode === 'TWO_PLAYER' ? t('lobby.gameModeTwoPlayer') : t('lobby.gameModeNormal');
@@ -53,6 +64,7 @@ export function LobbyPanel() {
     error,
   } = useAppSelector((state) => state.lobby);
 
+  const [createGameName, setCreateGameName] = useState('');
   const [gameMode, setGameMode] = useState<GameMode>('NORMAL');
   const [deckValidator, setDeckValidator] = useState<'STANDARD' | 'TEACHING'>('STANDARD');
   const [createDeckUrl, setCreateDeckUrl] = useState('');
@@ -141,6 +153,7 @@ export function LobbyPanel() {
     }
     void dispatch(
       createLobby({
+        gameName: createGameName.trim() || undefined,
         hostExternalId: playerExternalId.trim(),
         hostName: playerName.trim(),
         hostDeckUrl: createDeckUrl.trim() || undefined,
@@ -260,6 +273,17 @@ export function LobbyPanel() {
           <form className="lobby-card" onSubmit={handleCreateLobby}>
             <h3>{t('lobby.createTitle')}</h3>
             <div className="field-group">
+              <label htmlFor="create-game-name">{t('lobby.gameName')}</label>
+              <input
+                id="create-game-name"
+                type="text"
+                maxLength={100}
+                value={createGameName}
+                onChange={(e) => setCreateGameName(e.target.value)}
+                placeholder={t('lobby.gameNamePlaceholder')}
+              />
+            </div>
+            <div className="field-group">
               <label htmlFor="create-game-mode">{t('lobby.gameMode')}</label>
               <select
                 id="create-game-mode"
@@ -352,15 +376,12 @@ export function LobbyPanel() {
                 {openLobbies.map((lobby) => {
                   const hostSeat = lobby.seats.find((s) => s.host) ?? lobby.seats[0];
                   const isFull = lobby.seats.length >= lobby.maxPlayers;
+                  const hasCustomName = Boolean(lobby.gameName?.trim());
                   return (
                     <div key={lobby.gameId} className="seat-row">
                       <div>
                         <div className="seat-title">
-                          <strong>
-                            {t('lobby.hostTable', {
-                              host: hostSeat?.name ?? t('lobby.hostFallback'),
-                            })}
-                          </strong>
+                          <strong>{formatGameTitle(lobby, t)}</strong>
                           <span className="pill pill-connecting">
                             {formatGameMode(lobby.gameMode, t)}
                           </span>
@@ -369,6 +390,9 @@ export function LobbyPanel() {
                           </span>
                         </div>
                         <div className="seat-meta">
+                          {hasCustomName && hostSeat
+                            ? `${t('lobby.hostBy', { host: hostSeat.name })} `
+                            : ''}
                           {t('lobby.playersCount', {
                             count: lobby.seats.length,
                             max: lobby.maxPlayers,
@@ -420,7 +444,7 @@ export function LobbyPanel() {
         <div className="lobby-card">
           <div className="lobby-header">
             <div>
-              <h3>{t('lobby.tableLobby')}</h3>
+              <h3>{formatGameTitle(activeLobby, t)}</h3>
               <div className="meta">
                 {t('lobby.gameIdSeats', {
                   gameId: activeLobby.gameId,

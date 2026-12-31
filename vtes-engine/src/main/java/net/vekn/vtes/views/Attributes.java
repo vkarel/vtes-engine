@@ -159,6 +159,10 @@ public interface Attributes {
      * Attribute key for the {@code GameMode} ruleset variant of the match.
      */
     String GAME_MODE = "gameMode";
+    /**
+     * Attribute key for the optional human-readable name assigned to a match.
+     */
+    String GAME_NAME = "gameName";
 
     // GameAction attributes
     /**

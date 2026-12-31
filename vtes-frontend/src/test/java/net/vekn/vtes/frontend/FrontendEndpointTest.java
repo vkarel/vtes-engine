@@ -424,6 +424,7 @@ class FrontendEndpointTest {
 
         clusterClient.setStubLobbyState(new GameLobby.LobbyState(
                 gameId,
+                "Friday Night VTES",
                 GameLobby.LobbyStatus.OPEN,
                 hostId,
                 GameLobby.GameMode.NORMAL,
@@ -452,6 +453,7 @@ class FrontendEndpointTest {
                 .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-list")
                 .body("size()", is(1))
                 .body("[0].gameId", is(gameId.toString()))
+                .body("[0].gameName", is("Friday Night VTES"))
                 .body("[0].gameMode", is("NORMAL"))
                 .body("[0].deckValidator", is("STANDARD"));
 
@@ -474,6 +476,7 @@ class FrontendEndpointTest {
                 .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-create")
                 .body(new GameLobby.CreateLobbyRequest(
                         gameId,
+                        "Friday Night VTES",
                         hostId,
                         "Alice",
                         "https://vdb.im/decks/11906",
@@ -484,6 +487,7 @@ class FrontendEndpointTest {
                 .statusCode(201)
                 .header(TraceHeaders.X_CORRELATION_ID, "corr-lobby-create")
                 .body("gameId", is(gameId.toString()))
+                .body("gameName", is("Friday Night VTES"))
                 .body("status", is("OPEN"));
 
         given()

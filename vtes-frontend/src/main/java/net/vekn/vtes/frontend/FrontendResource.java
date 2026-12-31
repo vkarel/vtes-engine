@@ -244,13 +244,14 @@ public class FrontendResource {
             return errorResponse(
                     Response.Status.SERVICE_UNAVAILABLE,
                     "NO_HEALTHY_BACKEND",
-                    "No healthy backend available for lobby " + gameId,
+                    "No healthy backend available for game " + gameId,
                     gameId);
         }
         GameLobby.CreateLobbyRequest normalized = request.gameId() != null
                 ? request
                 : new GameLobby.CreateLobbyRequest(
                 gameId,
+                request.gameName(),
                 request.hostExternalId(),
                 request.hostName(),
                 request.hostDeckUrl(),
@@ -286,7 +287,7 @@ public class FrontendResource {
             return errorResponse(
                     Response.Status.NOT_FOUND,
                     "LOBBY_NOT_FOUND",
-                    "Lobby " + gameId + " was not found",
+                    "Game " + gameId + " was not found",
                     gameId);
         }
         return proxyRedactedLobbyResponse(
@@ -320,7 +321,7 @@ public class FrontendResource {
             return errorResponse(
                     Response.Status.NOT_FOUND,
                     "LOBBY_NOT_FOUND",
-                    "Lobby " + gameId + " was not found",
+                    "Game " + gameId + " was not found",
                     gameId);
         }
         return proxyRedactedLobbyResponse(
@@ -354,7 +355,7 @@ public class FrontendResource {
             return errorResponse(
                     Response.Status.NOT_FOUND,
                     "LOBBY_NOT_FOUND",
-                    "Lobby " + gameId + " was not found",
+                    "Game " + gameId + " was not found",
                     gameId);
         }
         return proxyRedactedLobbyResponse(
@@ -388,7 +389,7 @@ public class FrontendResource {
             return errorResponse(
                     Response.Status.NOT_FOUND,
                     "LOBBY_NOT_FOUND",
-                    "Lobby " + gameId + " was not found",
+                    "Game " + gameId + " was not found",
                     gameId);
         }
         return proxyRedactedLobbyResponse(

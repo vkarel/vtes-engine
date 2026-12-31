@@ -153,6 +153,11 @@ export function ConnectionBar() {
       : game.impulsePlayerId.slice(0, 8)
     : '-';
   const round = game?.attributes.ROUND ?? game?.attributes.round ?? '-';
+  const activeGameName =
+    game?.attributes.gameName?.trim() ||
+    game?.attributes.GAME_NAME?.trim() ||
+    activeLobby?.gameName?.trim() ||
+    '';
 
   return (
     <header className="connection-bar">
@@ -254,6 +259,7 @@ export function ConnectionBar() {
             defaultValue: connectionStatus.toUpperCase(),
           })}
         </span>
+        {activeGameName && <span className="meta"><strong>{activeGameName}</strong></span>}
         <span
           className={`phase-indicator${
             game?.attributes.phase ? ` is-phase-${game.attributes.phase.toLowerCase()}` : ''

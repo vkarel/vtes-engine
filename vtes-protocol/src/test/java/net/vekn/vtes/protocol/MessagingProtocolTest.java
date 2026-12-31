@@ -92,13 +92,18 @@ class MessagingProtocolTest {
                 .isEqualTo(vdbCreate);
 
         GameLobby.CreateLobbyRequest createLobby = new GameLobby.CreateLobbyRequest(
-                null, playerId, "Alice", " https://vdb.im/decks/11906 ", null, null);
+                null, "  Friday Night VTES  ", playerId, "Alice", " https://vdb.im/decks/11906 ", null, null);
+        assertThat(createLobby.gameName()).isEqualTo("Friday Night VTES");
         assertThat(createLobby.gameMode()).isEqualTo(GameLobby.GameMode.NORMAL);
         assertThat(createLobby.deckValidator()).isEqualTo(GameLobby.DeckValidatorType.STANDARD);
         assertThat(createLobby.maxPlayers()).isEqualTo(5);
         assertThat(createLobby.hostDeckUrl()).isEqualTo("https://vdb.im/decks/11906");
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(createLobby), GameLobby.CreateLobbyRequest.class))
                 .isEqualTo(createLobby);
+
+        GameLobby.CreateLobbyRequest blankNameLobby = new GameLobby.CreateLobbyRequest(
+                null, "   ", playerId, "Alice", null, null, null);
+        assertThat(blankNameLobby.gameName()).isNull();
 
         GameLobby.CreateLobbyRequest twoPlayerLobby = new GameLobby.CreateLobbyRequest(
                 null, playerId, "Alice", null, GameLobby.GameMode.TWO_PLAYER, null);
@@ -132,6 +137,7 @@ class MessagingProtocolTest {
                 true);
         GameLobby.LobbyState lobbyState = new GameLobby.LobbyState(
                 gameId,
+                "Friday Night VTES",
                 GameLobby.LobbyStatus.OPEN,
                 playerId,
                 GameLobby.GameMode.NORMAL,
@@ -142,6 +148,7 @@ class MessagingProtocolTest {
                 1L,
                 List.of(seatState),
                 false);
+        assertThat(lobbyState.gameName()).isEqualTo("Friday Night VTES");
         assertThat(MAPPER.readValue(MAPPER.writeValueAsString(lobbyState), GameLobby.LobbyState.class))
                 .isEqualTo(lobbyState);
     }
@@ -217,6 +224,9 @@ class MessagingProtocolTest {
                 .isInstanceOf(IllegalArgumentException.class);
 
         assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(null, playerId, " ", null, null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(
+                null, "x".repeat(GameLobby.MAX_GAME_NAME_LENGTH + 1), playerId, "Alice", null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new GameLobby.CreateLobbyRequest(null, playerId, "Alice", "  ", null, null))
                 .isInstanceOf(IllegalArgumentException.class);

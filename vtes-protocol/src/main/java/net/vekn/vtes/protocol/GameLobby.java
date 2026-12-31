@@ -12,6 +12,11 @@ import java.util.UUID;
  */
 public final class GameLobby {
 
+    /**
+     * Maximum allowed length for a user-supplied game name.
+     */
+    public static final int MAX_GAME_NAME_LENGTH = 100;
+
     private static final int MIN_PLAYERS = 2;
     private static final int NORMAL_MAX_PLAYERS = 5;
     private static final int TWO_PLAYER_MAX_PLAYERS = 2;
@@ -66,10 +71,11 @@ public final class GameLobby {
     }
 
     /**
-     * Request to open a new pre-game setup lobby hosted on {@code vtes-backend}.
+     * Request to open a new pre-game setup room hosted on {@code vtes-backend}.
      *
      * @param gameId         optional pre-allocated game UUID, or {@code null} to generate one
-     * @param hostExternalId external UUID of the host player creating the lobby
+     * @param gameName       optional human-readable name for the game (trimmed; blank normalized to {@code null})
+     * @param hostExternalId external UUID of the host player creating the game
      * @param hostName       display name of the host player
      * @param hostDeckUrl    optional initial {@code vdb.im} deck URL for the host
      * @param gameMode       match rule-set variant, defaulting to {@link GameMode#NORMAL} when {@code null}
@@ -80,6 +86,7 @@ public final class GameLobby {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record CreateLobbyRequest(
             UUID gameId,
+            String gameName,
             UUID hostExternalId,
             String hostName,
             String hostDeckUrl,
@@ -87,9 +94,11 @@ public final class GameLobby {
             DeckValidatorType deckValidator) {
 
         /**
-         * Validates host identity, optional deck URL, game mode, and deck validator compatibility.
+         * Validates optional game name, host identity, optional deck URL, game mode, and deck
+         * validator compatibility.
          */
         public CreateLobbyRequest {
+            gameName = normalizeGameName(gameName);
             Objects.requireNonNull(hostExternalId, "hostExternalId is null");
             Objects.requireNonNull(hostName, "hostName is null");
             if (hostName.isBlank()) {
@@ -117,6 +126,26 @@ public final class GameLobby {
                             "NORMAL gameMode cannot use TWO_PLAYER deckValidator");
                 }
             }
+        }
+
+        /**
+         * Convenience constructor for creating an unnamed game request.
+         *
+         * @param gameId         optional pre-allocated game UUID, or {@code null} to generate one
+         * @param hostExternalId external UUID of the host player creating the game
+         * @param hostName       display name of the host player
+         * @param hostDeckUrl    optional initial {@code vdb.im} deck URL for the host
+         * @param gameMode       match rule-set variant, defaulting to {@link GameMode#NORMAL} when {@code null}
+         * @param deckValidator  deck validator variant
+         */
+        public CreateLobbyRequest(
+                UUID gameId,
+                UUID hostExternalId,
+                String hostName,
+                String hostDeckUrl,
+                GameMode gameMode,
+                DeckValidatorType deckValidator) {
+            this(gameId, null, hostExternalId, hostName, hostDeckUrl, gameMode, deckValidator);
         }
 
         /**
@@ -244,13 +273,14 @@ public final class GameLobby {
     }
 
     /**
-     * Complete lobby snapshot returned by lobby management endpoints.
+     * Complete pre-game snapshot returned by game setup endpoints.
      *
-     * @param gameId            unique match/lobby UUID
+     * @param gameId            unique match UUID
+     * @param gameName          optional human-readable name for the game, or {@code null} if unnamed
      * @param status            current lifecycle state ({@link LobbyStatus#OPEN} or {@link LobbyStatus#STARTED})
-     * @param hostExternalId    external UUID of the lobby host
+     * @param hostExternalId    external UUID of the game host
      * @param gameMode          match rule-set variant
-     * @param deckValidator     deck validation rule-set enforced by this lobby
+     * @param deckValidator     deck validation rule-set enforced by this game
      * @param maxPlayers        maximum seated players allowed ({@code [2, 5]})
      * @param backendInstanceId owning {@code vtes-backend} instance ID
      * @param backendBaseUrl    reachable HTTP base URL of the owning {@code vtes-backend}
@@ -261,6 +291,7 @@ public final class GameLobby {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record LobbyState(
             UUID gameId,
+            String gameName,
             LobbyStatus status,
             UUID hostExternalId,
             GameMode gameMode,
@@ -273,10 +304,11 @@ public final class GameLobby {
             boolean canStart) {
 
         /**
-         * Validates invariants and defensively copies the seats list.
+         * Validates invariants, normalizes optional game name, and defensively copies the seats list.
          */
         public LobbyState {
             Objects.requireNonNull(gameId, "gameId is null");
+            gameName = normalizeGameName(gameName);
             Objects.requireNonNull(status, "status is null");
             Objects.requireNonNull(hostExternalId, "hostExternalId is null");
             Objects.requireNonNull(gameMode, "gameMode is null");
@@ -298,6 +330,63 @@ public final class GameLobby {
             Objects.requireNonNull(seats, "seats is null");
             seats = List.copyOf(seats);
         }
+
+        /**
+         * Convenience constructor for an unnamed game state snapshot.
+         *
+         * @param gameId            unique match UUID
+         * @param status            current lifecycle state
+         * @param hostExternalId    external UUID of the game host
+         * @param gameMode          match rule-set variant
+         * @param deckValidator     deck validation rule-set
+         * @param maxPlayers        maximum seated players allowed ({@code [2, 5]})
+         * @param backendInstanceId owning {@code vtes-backend} instance ID
+         * @param backendBaseUrl    reachable HTTP base URL of the owning {@code vtes-backend}
+         * @param leaseEpoch        registry lease epoch assigned to this game
+         * @param seats             ordered list of currently seated players
+         * @param canStart          whether at least 2 players are seated and all seats are ready
+         */
+        public LobbyState(
+                UUID gameId,
+                LobbyStatus status,
+                UUID hostExternalId,
+                GameMode gameMode,
+                DeckValidatorType deckValidator,
+                int maxPlayers,
+                String backendInstanceId,
+                String backendBaseUrl,
+                long leaseEpoch,
+                List<SeatState> seats,
+                boolean canStart) {
+            this(
+                    gameId,
+                    null,
+                    status,
+                    hostExternalId,
+                    gameMode,
+                    deckValidator,
+                    maxPlayers,
+                    backendInstanceId,
+                    backendBaseUrl,
+                    leaseEpoch,
+                    seats,
+                    canStart);
+        }
+    }
+
+    private static String normalizeGameName(String gameName) {
+        if (gameName == null) {
+            return null;
+        }
+        String trimmed = gameName.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.length() > MAX_GAME_NAME_LENGTH) {
+            throw new IllegalArgumentException(
+                    "gameName must be at most " + MAX_GAME_NAME_LENGTH + " characters");
+        }
+        return trimmed;
     }
 
     /**

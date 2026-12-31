@@ -41,6 +41,7 @@ public final class ClientSerializationProfile {
 
     private static ClientSerializationProfile createStandardProfile() {
         Builder builder = builder()
+                .gameAttribute(Attributes.GAME_NAME)
                 .gameAttribute(Attributes.ROUND)
                 .gameAttribute(Attributes.ACTIVE_PLAYER)
                 .gameAttribute(Attributes.PHASE)

@@ -43,7 +43,7 @@ public class GameLobbyManager {
          * @param gameId target lobby UUID
          */
         public LobbyNotFoundException(UUID gameId) {
-            super("Lobby " + gameId + " was not found");
+            super("Game " + gameId + " was not found");
         }
     }
 
@@ -106,6 +106,7 @@ public class GameLobbyManager {
 
     private static final class ManagedLobby {
         private final UUID gameId;
+        private final String gameName;
         private final UUID hostExternalId;
         private final GameMode gameMode;
         private final DeckValidatorType deckValidator;
@@ -119,6 +120,7 @@ public class GameLobbyManager {
 
         private ManagedLobby(
                 UUID gameId,
+                String gameName,
                 UUID hostExternalId,
                 GameMode gameMode,
                 DeckValidatorType deckValidator,
@@ -128,6 +130,7 @@ public class GameLobbyManager {
                 long leaseEpoch,
                 long createdAtMs) {
             this.gameId = gameId;
+            this.gameName = gameName;
             this.hostExternalId = hostExternalId;
             this.gameMode = gameMode;
             this.deckValidator = deckValidator;
@@ -154,6 +157,7 @@ public class GameLobbyManager {
                     && seatStates.stream().allMatch(SeatState::ready);
             return new LobbyState(
                     gameId,
+                    gameName,
                     status,
                     hostExternalId,
                     gameMode,
@@ -303,17 +307,18 @@ public class GameLobbyManager {
         try (net.vekn.vtes.service.MdcScope ignored = net.vekn.vtes.service.MdcScope.withGameAndPlayer(
                 gameId, request.hostExternalId())) {
             if (lobbies.containsKey(gameId)) {
-                throw new LobbyConflictException("Lobby " + gameId + " already exists");
+                throw new LobbyConflictException("Game " + gameId + " already exists");
             }
             if (activeLobbyCount() >= maxOpenLobbies) {
                 throw new LobbyConflictException(
-                        "Maximum number of open lobbies (" + maxOpenLobbies + ") reached");
+                        "Maximum number of open games (" + maxOpenLobbies + ") reached");
             }
             GameRoute route = clusterClient.claimGame(gameId, instanceId, leaseTtlMs)
-                    .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for lobby " + gameId));
+                    .orElseThrow(() -> new IllegalStateException("Failed to claim registry lease for game " + gameId));
 
             ManagedLobby lobby = new ManagedLobby(
                     gameId,
+                    request.gameName(),
                     request.hostExternalId(),
                     request.gameMode(),
                     request.deckValidator(),
@@ -325,9 +330,9 @@ public class GameLobbyManager {
             lobby.seats.add(new LobbySeat(request.hostExternalId(), request.hostName().trim(), true, hostDeck));
             lobbies.put(gameId, lobby);
             lobbiesCreatedCounter.increment();
-            LOG.info("Created lobby game={} host={} mode={} validator={} maxPlayers={} leaseEpoch={}",
-                    gameId, request.hostExternalId(), request.gameMode(), request.deckValidator(),
-                    request.maxPlayers(), route.leaseEpoch());
+            LOG.info("Created open game game={} name={} host={} mode={} validator={} maxPlayers={} leaseEpoch={}",
+                    gameId, request.gameName(), request.hostExternalId(), request.gameMode(),
+                    request.deckValidator(), request.maxPlayers(), route.leaseEpoch());
             return lobby.toState();
         } finally {
             lock.unlock();
@@ -415,7 +420,7 @@ public class GameLobbyManager {
                     }
                 } else {
                     if (lobby.seats.size() >= lobby.maxPlayers) {
-                        throw new LobbyConflictException("Lobby " + gameId + " is full (" + lobby.maxPlayers + " players)");
+                        throw new LobbyConflictException("Game " + gameId + " is full (" + lobby.maxPlayers + " players)");
                     }
                     lobby.seats.add(new LobbySeat(request.playerExternalId(), request.name().trim(), false, deck));
                 }
@@ -458,7 +463,7 @@ public class GameLobbyManager {
                 LobbySeat seat = lobby.findSeat(request.playerExternalId());
                 if (seat == null) {
                     throw new IllegalArgumentException(
-                            "Player " + request.playerExternalId() + " is not seated in lobby " + gameId);
+                            "Player " + request.playerExternalId() + " is not seated in game " + gameId);
                 }
                 seat.deck = deck;
                 lobby.lastActivityMs = clock.millis();
@@ -491,7 +496,7 @@ public class GameLobbyManager {
                 gameId, request.hostExternalId())) {
             ManagedLobby lobby = requireOpenLobby(gameId);
             if (!lobby.hostExternalId.equals(request.hostExternalId())) {
-                throw new LobbyForbiddenException("Only the lobby host can start lobby " + gameId);
+                throw new LobbyForbiddenException("Only the host can start game " + gameId);
             }
             if (lobby.seats.size() < 2) {
                 throw new IllegalArgumentException("At least 2 players are required to start a game");
@@ -507,6 +512,7 @@ public class GameLobbyManager {
 
             gameManager.createGameFromLobby(
                     lobby.gameId,
+                    lobby.gameName,
                     lobby.leaseEpoch,
                     lobby.backendInstanceId,
                     lobby.backendBaseUrl,
@@ -632,7 +638,7 @@ public class GameLobbyManager {
     private ManagedLobby requireOpenLobby(UUID gameId) {
         ManagedLobby lobby = requireLobby(gameId);
         if (lobby.status != LobbyStatus.OPEN) {
-            throw new LobbyConflictException("Lobby " + gameId + " has already started");
+            throw new LobbyConflictException("Game " + gameId + " has already started");
         }
         return lobby;
     }

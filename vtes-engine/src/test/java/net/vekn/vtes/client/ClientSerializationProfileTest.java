@@ -25,6 +25,7 @@ class ClientSerializationProfileTest {
         ClientSerializationProfile standard = ClientSerializationProfile.standard();
 
         assertThat(standard.gameAttributes()).containsExactly(
+                Attributes.GAME_NAME,
                 Attributes.ROUND,
                 Attributes.ACTIVE_PLAYER,
                 Attributes.PHASE,

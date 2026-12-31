@@ -36,6 +36,7 @@ describe('lobbySlice & ws URL resolution', () => {
 
     const openState: LobbyState = {
       gameId,
+      gameName: 'Friday Night VTES',
       status: 'OPEN',
       hostExternalId: hostId,
       gameMode: 'NORMAL',
@@ -114,6 +115,7 @@ describe('lobbySlice & ws URL resolution', () => {
     await store.dispatch(
       createLobby({
         apiBaseUrl: 'http://localhost:8080',
+        gameName: '  Friday Night VTES  ',
         hostExternalId: hostId,
         hostName: 'Alice',
         gameMode: 'NORMAL',
@@ -121,7 +123,13 @@ describe('lobbySlice & ws URL resolution', () => {
       }),
     );
     expect(store.getState().lobby.activeLobby?.gameId).toBe(gameId);
+    expect(store.getState().lobby.activeLobby?.gameName).toBe('Friday Night VTES');
     expect(store.getState().lobby.activeLobby?.canStart).toBe(false);
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toMatchObject({
+      gameName: 'Friday Night VTES',
+      hostExternalId: hostId,
+      hostName: 'Alice',
+    });
 
     await store.dispatch(
       joinLobby({

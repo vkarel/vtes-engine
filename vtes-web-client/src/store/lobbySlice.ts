@@ -116,6 +116,7 @@ export const createLobby = createAsyncThunk<
   const body: CreateLobbyPayload = {
     hostExternalId: payload.hostExternalId,
     hostName: payload.hostName,
+    ...(payload.gameName?.trim() ? { gameName: payload.gameName.trim() } : {}),
     ...(payload.gameMode ? { gameMode: payload.gameMode } : {}),
     ...(payload.deckValidator ? { deckValidator: payload.deckValidator } : {}),
     ...(payload.gameId?.trim() ? { gameId: payload.gameId.trim() } : {}),
@@ -247,7 +248,7 @@ const lobbySlice = createSlice({
         })
         .addCase(thunk.rejected, (state, action) => {
           state.busy = false;
-          state.error = action.error.message ?? 'Lobby request failed';
+          state.error = action.error.message ?? 'Game request failed';
         });
     }
 
@@ -257,7 +258,7 @@ const lobbySlice = createSlice({
         state.error = null;
       })
       .addCase(refreshLobby.rejected, (state, action) => {
-        state.error = action.error.message ?? 'Failed to refresh lobby';
+        state.error = action.error.message ?? 'Failed to refresh game';
       })
       .addCase(fetchOpenLobbies.pending, (state) => {
         state.loadingLobbies = true;
