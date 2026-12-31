@@ -1236,6 +1236,7 @@ public final class ActionCardsHtoL {
                         .usable(StandardGameActions.handProviderUsable())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose an uncontrolled Blood Brother of the same circle")
+                                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(3))
                                 .entityTypes(EntityType.CARD, EntityType.MINION)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> av.subject()
@@ -1564,6 +1565,7 @@ public final class ActionCardsHtoL {
                                 }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose a younger Banu Haqim in your uncontrolled region")
+                                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(2))
                                 .entityTypes(EntityType.CARD)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> LibraryCardSupport.youngerUncontrolledClanIds(

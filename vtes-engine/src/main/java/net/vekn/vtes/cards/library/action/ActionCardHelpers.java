@@ -211,6 +211,7 @@ public final class ActionCardHelpers {
                         }))
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose an eligible vampire in your uncontrolled region")
+                        .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(bloodAmount))
                         .entityTypes(EntityType.MINION, EntityType.CARD)
                         .regions(Region.UNCONTROLLED)
                         .candidates(av -> {

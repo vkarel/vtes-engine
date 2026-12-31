@@ -1660,6 +1660,7 @@ public final class MinionActionResolvers {
                 .usable((game, subject) -> false)
                 .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                         .description("Choose an uncontrolled Salubri vampire to add 2 blood")
+                        .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(2))
                         .entityTypes(EntityType.CARD)
                         .regions(Region.UNCONTROLLED)
                         .candidates(actionView -> {
@@ -2133,7 +2134,8 @@ public final class MinionActionResolvers {
                 .assignable(isPlayer())
                 .usable((game, subject) -> false)
                 .argument(StandardGameActions.uncontrolledVampireTargetArgument(
-                        Attributes.TARGET_CARD, (g, v) -> true))
+                        Attributes.TARGET_CARD, (g, v) -> true)
+                        .withTargetActionLabel(StandardGameActions.addBloodTargetActionLabel(1)))
                 .evaluate((game, actionView) -> {
                     View target = game.getView(actionView.mandatoryId(Attributes.TARGET_CARD));
                     target.set(Attributes.BLOOD, target.optionalInteger(Attributes.BLOOD, 0) + 1);

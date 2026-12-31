@@ -7,6 +7,7 @@ import net.vekn.vtes.cards.CardTestHarness;
 import net.vekn.vtes.cards.Cards;
 import net.vekn.vtes.cards.StandardCards;
 import net.vekn.vtes.client.*;
+import net.vekn.vtes.effects.definitions.GameActionDefinition;
 import net.vekn.vtes.effects.standard.StandardGameActions;
 import net.vekn.vtes.enums.*;
 import net.vekn.vtes.exceptions.EngineInvalidArgumentException;
@@ -578,6 +579,58 @@ class TypedGameActionArgumentsTest {
                 (ArgumentPromptSpec.EntityChoiceSpec) customGa.argumentPromptSpec().orElseThrow();
         assertThat(customSpec.targetActionLabel()).isEqualTo("Gain 1 blood");
         assertThat(customSpec.targetActionLabelI18n()).isNull();
+    }
+
+    @Test
+    void uncontrolledAddBloodActionsSerializeDescriptiveTargetActionLabels() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        CardView elder = t.spawnVampire(t.alice(), "200848", 9); // Lucian (DOM PRE)
+        CardView youngerUnc = t.spawnUncontrolled(t.alice(), "200080", 0); // Andre LeRoux (cap 3)
+        CardView govern = t.spawnHandCard(t.alice(), "100845"); // Govern the Unaligned
+        CardView enchant = t.spawnHandCard(t.alice(), "100640"); // Enchant Kindred
+        t.game().reconcile();
+
+        t.enterMinionPhase(t.alice());
+        GameActionDefinition governSup = t.game().cards().byId("100845").gameActions(t.game()).toList().get(1);
+        t.chooseAction(t.alice(), governSup.id(), elder, govern);
+
+        ClientArgumentPrompt governPrompt = ClientStateSerializer.builder().build()
+                .project(t.game(), t.alice(), ClientSerializationMode.ALL)
+                .prompts()
+                .argumentPrompt();
+        assertThat(governPrompt).isNotNull();
+        ArgumentPromptSpec.EntityChoiceSpec governSpec =
+                (ArgumentPromptSpec.EntityChoiceSpec) governPrompt.spec();
+        assertThat(governSpec.candidateIds()).containsExactly(youngerUnc.id());
+        assertThat(governSpec.targetActionLabel()).isEqualTo("Add 3 blood to this vampire");
+        assertThat(governSpec.targetActionLabelI18n()).isEqualTo(
+                net.vekn.vtes.client.ClientLocalizedText.of(
+                        "targetAction.addBloodToVampire",
+                        java.util.Map.of("amount", 3),
+                        "Add 3 blood to this vampire"));
+
+        GameActionDefinition enchantSup = t.game().cards().byId("100640").gameActions(t.game()).toList().get(1);
+        assertThat(enchantSup.arguments().getFirst().targetActionLabel())
+                .isEqualTo("Add 2 blood to this vampire");
+        assertThat(enchantSup.arguments().getFirst().targetActionLabelI18n()).isEqualTo(
+                net.vekn.vtes.client.ClientLocalizedText.of(
+                        "targetAction.addBloodToVampire",
+                        java.util.Map.of("amount", 2),
+                        "Add 2 blood to this vampire"));
+
+        GameActionDefinition scoutingSup = t.game().cards().byId("101698").gameActions(t.game()).toList().get(1);
+        assertThat(scoutingSup.arguments().getFirst().targetActionLabel())
+                .isEqualTo("Add 2 blood to this vampire");
+
+        GameActionDefinition fourthTrad = t.game().cards().byId("100782").gameActions(t.game()).findFirst().orElseThrow();
+        assertThat(fourthTrad.arguments().getFirst().targetActionLabel())
+                .isEqualTo("Add 3 blood to this vampire");
+
+        GameActionDefinition thing = t.game().cards().byId("101972").gameActions(t.game()).findFirst().orElseThrow();
+        assertThat(thing.arguments().getFirst().targetActionLabel())
+                .isEqualTo("Add 2 blood to this vampire");
+
+        assertThat(enchant.region()).isEqualTo(Region.HAND);
     }
 
     @Test

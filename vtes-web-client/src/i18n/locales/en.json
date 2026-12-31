@@ -753,6 +753,8 @@
     "equip": "Equip",
     "employ": "Employ",
     "recruit": "Recruit",
-    "keep": "Keep"
+    "keep": "Keep",
+    "addBloodToVampire": "Add {{amount}} blood to this vampire",
+    "addBloodToVampireGeneric": "Add blood to this vampire"
   }
 }

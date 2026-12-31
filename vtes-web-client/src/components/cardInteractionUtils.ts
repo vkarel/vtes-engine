@@ -599,7 +599,7 @@ function isGenericActionDescription(text: string | null | undefined, t: TFunctio
     return true;
   }
   const normalized = text.trim().toLowerCase();
-  if (!normalized) {
+  if (!normalized || DISCIPLINE_ONLY_RE.test(normalized)) {
     return true;
   }
   for (const key of GENERIC_ACTION_DESC_KEYS) {
@@ -1184,6 +1184,7 @@ const VAGUE_TARGET_DESC_KEYS = [
 ] as const;
 
 const TRAILING_STEALTH_RE = /\s*\(\+\d+\s+[^)]+\)\s*$/;
+const DISCIPLINE_ONLY_RE = /^(?:\[[a-z]{3}(?:\s+[a-z]{3})*\]\s*)+$/i;
 const ARG_DESC_TO_VERB_RE = /^(?:choose|select)\b.+?\bto\s+([a-z][^.()]+?)(?:\s*\([^)]*\))?\.?$/i;
 
 function capitalizeFirst(text: string): string {
@@ -1198,7 +1199,7 @@ function isVagueTargetDescription(text: string | null | undefined, t: TFunction)
     return true;
   }
   const normalized = text.trim().toLowerCase();
-  if (!normalized) {
+  if (!normalized || DISCIPLINE_ONLY_RE.test(normalized)) {
     return true;
   }
   for (const key of VAGUE_TARGET_DESC_KEYS) {

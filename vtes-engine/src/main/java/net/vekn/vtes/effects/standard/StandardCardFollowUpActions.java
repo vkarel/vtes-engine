@@ -5,6 +5,7 @@ import net.vekn.vtes.cards.Card;
 import net.vekn.vtes.cards.CardRequirements;
 import net.vekn.vtes.cards.Disciplines;
 import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.arguments.*;
 import net.vekn.vtes.effects.definitions.*;
@@ -2674,6 +2675,32 @@ public final class StandardCardFollowUpActions {
     public static ActionContextCondition currentBlockAttemptActive() {
         return (game, action, effectView) -> action.blockAttempt() == effectView.blockAttempt()
                 && action.blockingMinionId().isPresent();
+    }
+
+    /**
+     * Builds a localized target-menu label for actions that add a fixed amount of blood to a
+     * chosen vampire (e.g., {@code "Add 3 blood to this vampire"}).
+     *
+     * @param amount positive number of blood counters added
+     * @return localized target-action label
+     */
+    public static ClientLocalizedText addBloodTargetActionLabel(int amount) {
+        return ClientLocalizedText.of(
+                "targetAction.addBloodToVampire",
+                Map.of("amount", amount),
+                "Add " + amount + " blood to this vampire");
+    }
+
+    /**
+     * Builds a localized target-menu label for actions that add a variable amount of blood to a
+     * chosen vampire ({@code "Add blood to this vampire"}).
+     *
+     * @return localized target-action label
+     */
+    public static ClientLocalizedText addBloodTargetActionLabel() {
+        return ClientLocalizedText.of(
+                "targetAction.addBloodToVampireGeneric",
+                "Add blood to this vampire");
     }
 
     /**

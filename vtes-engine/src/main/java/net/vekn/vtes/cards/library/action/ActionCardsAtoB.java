@@ -1371,6 +1371,7 @@ public final class ActionCardsAtoB {
                                 .build())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose a younger Laibon in your uncontrolled region")
+                                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel())
                                 .entityTypes(EntityType.CARD, EntityType.MINION)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> av.subject()

@@ -88,7 +88,8 @@ public final class ActionCardsStoT {
                                             "Added 2 blood to younger uncontrolled vampire");
                                 }))
                         .argument(StandardGameActions.youngerUncontrolledVampireTargetArgument(
-                                Attributes.TARGET_CARD))
+                                Attributes.TARGET_CARD)
+                                .withTargetActionLabel(StandardGameActions.addBloodTargetActionLabel(2)))
                         .assignable(vampireWithSuperior("dom"))
                         .usable(allOf(isReadyAndUnlocked(), hasYoungerUncontrolledVampire()))
                         .usable(StandardGameActions.handProviderUsable())));
@@ -228,7 +229,8 @@ public final class ActionCardsStoT {
                                 }))
                         .argument(StandardGameActions.uncontrolledVampireTargetArgument(
                                 Attributes.TARGET_CARD,
-                                allOf(isVampire(), hasClan(Clan.GANGREL))))
+                                allOf(isVampire(), hasClan(Clan.GANGREL)))
+                                .withTargetActionLabel(StandardGameActions.addBloodTargetActionLabel(2)))
                         .assignable(vampireOfClan(Clan.GANGREL))
                         .usable(allOf(
                                 isReadyAndUnlocked(),

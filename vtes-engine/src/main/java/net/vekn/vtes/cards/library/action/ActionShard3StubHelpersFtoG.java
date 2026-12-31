@@ -578,6 +578,7 @@ public final class ActionShard3StubHelpersFtoG {
                                 }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose a younger Laibon in your uncontrolled region")
+                                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(4))
                                 .entityTypes(EntityType.CARD)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> av.subject()

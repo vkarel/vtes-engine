@@ -133,7 +133,8 @@ public final class ActionCardsEtoG {
                                                 action) -> addBloodToUncontrolledTarget(
                                         action, 2)))
                         .argument(StandardGameActions.youngerUncontrolledVampireTargetArgument(
-                                Attributes.TARGET_CARD))
+                                Attributes.TARGET_CARD)
+                                .withTargetActionLabel(StandardGameActions.addBloodTargetActionLabel(2)))
                         .assignable(vampireWithSuperior("pre"))
                         .usable(allOf(
                                 isReadyAndUnlocked(),
@@ -362,6 +363,7 @@ public final class ActionCardsEtoG {
                                 }))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                                 .description("Choose a younger vampire you control or in your uncontrolled region")
+                                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(2))
                                 .entityTypes(EntityType.CARD, EntityType.MINION)
                                 .regions(Region.READY, Region.TORPOR, Region.UNCONTROLLED)
                                 .candidates(av -> {
@@ -629,7 +631,8 @@ public final class ActionCardsEtoG {
                                                 action) -> addBloodToUncontrolledTarget(
                                         action, 3)))
                         .argument(StandardGameActions.youngerUncontrolledVampireTargetArgument(
-                                Attributes.TARGET_CARD))
+                                Attributes.TARGET_CARD)
+                                .withTargetActionLabel(StandardGameActions.addBloodTargetActionLabel(3)))
                         .assignable(vampireWithTitle(Title.JUSTICAR, Title.PRINCE))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(allOf(readyWithBlood(1), hasYoungerUncontrolledVampire()))));
@@ -864,7 +867,8 @@ public final class ActionCardsEtoG {
                                     addBloodToUncontrolledTarget(action, 3);
                                 }))
                         .argument(StandardGameActions.youngerUncontrolledVampireTargetArgument(
-                                Attributes.TARGET_CARD))
+                                Attributes.TARGET_CARD)
+                                .withTargetActionLabel(StandardGameActions.addBloodTargetActionLabel(3)))
                         .assignable(vampireWithSuperior("dom"))
                         .usable(StandardGameActions.handProviderUsable())
                         .usable(allOf(readyWithBlood(1), hasYoungerUncontrolledVampire()))));

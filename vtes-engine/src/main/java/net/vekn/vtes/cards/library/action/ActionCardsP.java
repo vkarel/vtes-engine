@@ -1335,7 +1335,8 @@ public final class ActionCardsP {
                                     }
                                 }))
                         .argument(StandardGameActions.uncontrolledVampireTargetArgument(
-                                Attributes.TARGET_CARD, isVampire()))
+                                Attributes.TARGET_CARD, isVampire())
+                                .withTargetActionLabel(StandardGameActions.addBloodTargetActionLabel(1)))
                         .assignable(vampireWithSuperior("pre"))
                         .usable(allOf(readyWithBlood(1), hasUncontrolledVampireMatching(isVampire())))
                         .usable(StandardGameActions.handProviderUsable()));

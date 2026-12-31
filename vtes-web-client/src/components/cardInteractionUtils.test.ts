@@ -1596,6 +1596,45 @@ describe('cardInteractionUtils', () => {
     );
     expect(engineI18nOverride).toEqual({ label: 'Discard', isSpecific: true });
 
+    // 2b. Parameterized localized targetActionLabelI18n ("Add 3 blood to this vampire")
+    const addBloodOverride = resolveTargetMenuVerb(
+      {
+        gameActionId: 'ga-2b',
+        gameActionDefinitionId: '100845:1',
+        argumentName: 'targetCard',
+        remainingArgumentNames: ['targetCard'],
+        actionDescription: '[DOM] (+1 stealth)',
+        spec: {
+          kind: 'ENTITY_CHOICE',
+          entityTypes: ['CARD'],
+          candidateIds: ['u1'],
+          minSelections: 1,
+          maxSelections: 1,
+          targetActionLabel: 'Add 3 blood to this vampire',
+          targetActionLabelI18n: {
+            key: 'targetAction.addBloodToVampire',
+            params: { amount: 3 },
+            fallback: 'Add 3 blood to this vampire',
+          },
+        },
+      },
+      cardsById,
+    );
+    expect(addBloodOverride).toEqual({ label: 'Add 3 blood to this vampire', isSpecific: true });
+
+    // 2c. Bare discipline-only actionDescription ("[PRE] (+1 stealth)") is rejected as non-descriptive
+    const bareDisciplineOnly = resolveTargetMenuVerb(
+      {
+        gameActionId: 'ga-2c',
+        gameActionDefinitionId: 'custom_disc',
+        argumentName: 'targetCard',
+        remainingArgumentNames: ['targetCard'],
+        actionDescription: '[PRE] (+1 stealth)',
+      },
+      cardsById,
+    );
+    expect(bareDisciplineOnly).toEqual({ label: 'Target', isSpecific: false });
+
     // 3. Action description i18n ("Enter combat (+1 stealth)") resolves cleanly to "Enter combat"
     const enterCombat = resolveTargetMenuVerb(
       {

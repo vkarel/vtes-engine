@@ -1158,6 +1158,7 @@ public final class ActionCardsCtoD {
                                         .ifPresent(unc -> unc.set(Attributes.BLOOD,
                                                 unc.optionalInteger(Attributes.BLOOD, 0) + 2))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(2))
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> youngerUncontrolledIds(av.game(), av.subject().orElse(null), null))
@@ -2024,6 +2025,7 @@ public final class ActionCardsCtoD {
                                         .ifPresent(unc -> unc.set(Attributes.BLOOD,
                                                 unc.optionalInteger(Attributes.BLOOD, 0) + 2))))
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_CARD)
+                                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(2))
                                 .entityTypes(EntityType.MINION, EntityType.CARD)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> youngerUncontrolledIds(

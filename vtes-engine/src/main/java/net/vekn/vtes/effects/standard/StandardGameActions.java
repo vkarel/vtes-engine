@@ -3,6 +3,7 @@ package net.vekn.vtes.effects.standard;
 import net.vekn.vtes.Game;
 import net.vekn.vtes.cards.*;
 import net.vekn.vtes.client.ArgumentPromptSpec;
+import net.vekn.vtes.client.ClientLocalizedText;
 import net.vekn.vtes.effects.*;
 import net.vekn.vtes.effects.arguments.*;
 import net.vekn.vtes.effects.combat.CombatEffectDefinition;
@@ -3594,6 +3595,25 @@ public final class StandardGameActions {
      */
     public static void addBloodToUncontrolledTarget(ActionView action, int amount) {
         StandardCardFollowUpActions.addBloodToUncontrolledTarget(action, amount);
+    }
+
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#addBloodTargetActionLabel(int)}.
+     *
+     * @param amount positive number of blood counters added
+     * @return localized target-action label
+     */
+    public static ClientLocalizedText addBloodTargetActionLabel(int amount) {
+        return StandardCardFollowUpActions.addBloodTargetActionLabel(amount);
+    }
+
+    /**
+     * Delegates to {@link StandardCardFollowUpActions#addBloodTargetActionLabel()}.
+     *
+     * @return localized target-action label
+     */
+    public static ClientLocalizedText addBloodTargetActionLabel() {
+        return StandardCardFollowUpActions.addBloodTargetActionLabel();
     }
 
     /**

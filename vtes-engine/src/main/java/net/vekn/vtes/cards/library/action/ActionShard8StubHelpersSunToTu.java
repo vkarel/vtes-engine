@@ -1395,6 +1395,7 @@ public final class ActionShard8StubHelpersSunToTu {
                                 .build())
                         .argument(EntityChoiceArgument.builder(Attributes.TARGET_MINION)
                                 .description("Choose your pool or an uncontrolled vampire you control to receive 1 blood")
+                                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(1))
                                 .entityTypes(EntityType.PLAYER, EntityType.MINION, EntityType.CARD)
                                 .regions(Region.UNCONTROLLED)
                                 .candidates(av -> {

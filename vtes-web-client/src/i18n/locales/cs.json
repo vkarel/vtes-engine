@@ -753,6 +753,8 @@
     "equip": "Vybavit",
     "employ": "Najmout",
     "recruit": "Naverbovat",
-    "keep": "Ponechat"
+    "keep": "Ponechat",
+    "addBloodToVampire": "Přidat {{amount}} krve tomuto upírovi",
+    "addBloodToVampireGeneric": "Přidat krev tomuto upírovi"
   }
 }

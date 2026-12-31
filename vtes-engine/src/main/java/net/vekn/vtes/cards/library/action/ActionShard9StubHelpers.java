@@ -548,6 +548,7 @@ final class ActionShard9StubHelpers {
     private static EntityChoiceArgument ownUncontrolledVampireArg() {
         return EntityChoiceArgument.builder(Attributes.TARGET_CARD)
                 .description("Choose a vampire in your uncontrolled region")
+                .targetActionLabel(StandardGameActions.addBloodTargetActionLabel(1))
                 .entityTypes(EntityType.MINION, EntityType.CARD)
                 .regions(Region.UNCONTROLLED)
                 .candidates(av -> ownUncontrolledVampires(av.game(), av.controllerId()).stream()
