@@ -19,6 +19,7 @@ import {
 } from '../store/lobbySlice';
 import { connectWs } from '../store/wsMiddleware';
 import type { DeckValidatorType, GameMode, LobbyState } from '../types/protocol';
+import { AuthPanel } from './AuthPanel';
 import { DismissibleAlert } from './DismissibleAlert';
 import { groupPreconsBySet, PreconDeckSelect } from './PreconDeckSelect';
 
@@ -63,6 +64,14 @@ export function LobbyPanel() {
     busy,
     error,
   } = useAppSelector((state) => state.lobby);
+  const authUser = useAppSelector((state) => state.auth.user);
+  const guestDevEnabled = useAppSelector((state) => state.auth.providers.guestDevEnabled);
+
+  const effectivePlayerId = authUser?.playerId ?? playerExternalId.trim();
+  const effectivePlayerName = authUser?.displayName ?? playerName.trim();
+  const canActAsPlayer = Boolean(
+    authUser || (guestDevEnabled && effectivePlayerId && effectivePlayerName),
+  );
 
   const [createGameName, setCreateGameName] = useState('');
   const [gameMode, setGameMode] = useState<GameMode>('NORMAL');
@@ -100,10 +109,21 @@ export function LobbyPanel() {
   }, [activeValidator, preconsByValidator, dispatch]);
 
   useEffect(() => {
-    if (!playerExternalId) {
+    if (authUser) {
+      if (playerExternalId !== authUser.playerId || playerName !== authUser.displayName) {
+        dispatch(
+          setLobbyIdentity({
+            playerExternalId: authUser.playerId,
+            playerName: authUser.displayName,
+          }),
+        );
+      }
+      return;
+    }
+    if (guestDevEnabled && !playerExternalId) {
       dispatch(setLobbyIdentity({ playerExternalId: globalThis.crypto.randomUUID() }));
     }
-  }, [dispatch, playerExternalId]);
+  }, [authUser, dispatch, guestDevEnabled, playerExternalId, playerName]);
 
   useEffect(() => {
     if (activeLobby) {
@@ -148,14 +168,14 @@ export function LobbyPanel() {
 
   const handleCreateLobby = (event: FormEvent) => {
     event.preventDefault();
-    if (!playerExternalId.trim() || !playerName.trim()) {
+    if (!canActAsPlayer) {
       return;
     }
     void dispatch(
       createLobby({
         gameName: createGameName.trim() || undefined,
-        hostExternalId: playerExternalId.trim(),
-        hostName: playerName.trim(),
+        hostExternalId: effectivePlayerId,
+        hostName: effectivePlayerName,
         hostDeckUrl: createDeckUrl.trim() || undefined,
         gameMode,
         deckValidator: gameMode === 'TWO_PLAYER' ? 'TWO_PLAYER' : deckValidator,
@@ -164,14 +184,14 @@ export function LobbyPanel() {
   };
 
   const handleJoinLobbyById = (gameId: string) => {
-    if (!gameId.trim() || !playerExternalId.trim() || !playerName.trim()) {
+    if (!gameId.trim() || !canActAsPlayer) {
       return;
     }
     void dispatch(
       joinLobby({
         gameId: gameId.trim(),
-        playerExternalId: playerExternalId.trim(),
-        name: playerName.trim(),
+        playerExternalId: effectivePlayerId,
+        name: effectivePlayerName,
         deckUrl: joinDeckUrl.trim() || undefined,
       }),
     );
@@ -225,40 +245,7 @@ export function LobbyPanel() {
 
   return (
     <main className="lobby-shell">
-      <div className="lobby-card identity-bar">
-        <h3>{t('lobby.playerIdentity')}</h3>
-        <div className="field-row">
-          <div className="field-group">
-            <label htmlFor="lobby-player-name">{t('lobby.displayName')}</label>
-            <input
-              id="lobby-player-name"
-              type="text"
-              value={playerName}
-              onChange={(e) => dispatch(setLobbyIdentity({ playerName: e.target.value }))}
-              placeholder={t('lobby.displayNamePlaceholder')}
-            />
-          </div>
-          <div className="field-group field-grow">
-            <label htmlFor="lobby-player-uuid">{t('lobby.playerUuid')}</label>
-            <input
-              id="lobby-player-uuid"
-              type="text"
-              value={playerExternalId}
-              onChange={(e) => dispatch(setLobbyIdentity({ playerExternalId: e.target.value }))}
-              placeholder={t('lobby.playerUuid')}
-            />
-          </div>
-          <button
-            type="button"
-            className="secondary-btn"
-            onClick={() =>
-              dispatch(setLobbyIdentity({ playerExternalId: globalThis.crypto.randomUUID() }))
-            }
-          >
-            {t('lobby.newUuid')}
-          </button>
-        </div>
-      </div>
+      <AuthPanel />
 
       {error && (
         <DismissibleAlert
@@ -341,7 +328,7 @@ export function LobbyPanel() {
                 placeholder="https://vdb.im/decks/11906"
               />
             </div>
-            <button type="submit" disabled={busy || !playerName.trim() || !playerExternalId.trim()}>
+            <button type="submit" disabled={busy || !canActAsPlayer}>
               {busy ? t('lobby.creating') : t('lobby.createLobby')}
             </button>
           </form>
@@ -402,9 +389,7 @@ export function LobbyPanel() {
                       </div>
                       <button
                         type="button"
-                        disabled={
-                          busy || isFull || !playerName.trim() || !playerExternalId.trim()
-                        }
+                        disabled={busy || isFull || !canActAsPlayer}
                         onClick={() => handleJoinLobbyById(lobby.gameId)}
                       >
                         {isFull ? t('lobby.full') : t('lobby.join')}
@@ -430,9 +415,7 @@ export function LobbyPanel() {
                 <button
                   type="submit"
                   className="secondary-btn"
-                  disabled={
-                    busy || !joinGameId.trim() || !playerName.trim() || !playerExternalId.trim()
-                  }
+                  disabled={busy || !joinGameId.trim() || !canActAsPlayer}
                 >
                   {t('lobby.joinById')}
                 </button>

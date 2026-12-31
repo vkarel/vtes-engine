@@ -1,6 +1,7 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { useDispatch, useSelector } from 'react-redux';
 
+import authReducer from './authSlice';
 import cardsReducer from './cardsSlice';
 import gameReducer from './gameSlice';
 import lobbyReducer from './lobbySlice';
@@ -10,6 +11,7 @@ import { createWsMiddleware, type WebSocketFactory } from './wsMiddleware';
 export function createAppStore(wsFactory?: WebSocketFactory) {
   return configureStore({
     reducer: {
+      auth: authReducer,
       cards: cardsReducer,
       game: gameReducer,
       lobby: lobbyReducer,

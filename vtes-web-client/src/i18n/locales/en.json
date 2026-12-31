@@ -480,6 +480,35 @@
       "contestedTitle": "Contested Title"
     }
   },
+  "auth": {
+    "accountTitle": "Player Account",
+    "signInOrRegister": "Player Account",
+    "signIn": "Sign In",
+    "createAccount": "Create Account",
+    "signOut": "Sign Out",
+    "signedInAs": "Signed in: {{name}}",
+    "username": "Username",
+    "usernamePlaceholder": "e.g. alice_vtes",
+    "password": "Password",
+    "passwordPlaceholder": "8+ characters",
+    "displayNameOptional": "Display Name (optional)",
+    "emailOptional": "Email (optional)",
+    "emailPlaceholder": "you@example.com",
+    "submitting": "Submitting...",
+    "orContinueWith": "Or continue with:",
+    "guestMode": "Local Guest / Dev ID",
+    "hideGuestMode": "Hide Guest ID",
+    "signInRequiredHint": "Sign in or create an account to create or join games.",
+    "oauthError": "Single sign-on failed ({{code}}).",
+    "provider": {
+      "google": "Google",
+      "discord": "Discord"
+    },
+    "continueWith": {
+      "google": "Continue with Google",
+      "discord": "Continue with Discord"
+    }
+  },
   "lobby": {
     "playerIdentity": "Player Identity",
     "displayName": "Display Name",

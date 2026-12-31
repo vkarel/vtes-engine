@@ -590,6 +590,79 @@ class FrontendEndpointTest {
         assertThat(guestRedacted).doesNotContain("http://vtes-backend-1:8080");
     }
 
+    @Test
+    void shouldExposeAuthProvidersAndEnforceSessionIdentityWhenAuthenticated() {
+        given()
+                .when().get("/api/v1/frontend/auth/providers")
+                .then()
+                .statusCode(200)
+                .body("passwordEnabled", is(true))
+                .body("guestDevEnabled", is(true))
+                .body("oauthProviders.size()", is(0));
+
+        // Direct unit verification of strict (guestDevEnabled = false) enforcement
+        UUID verifiedPlayerId = UUID.randomUUID();
+        UUID spoofedId = UUID.randomUUID();
+        PlayerAuth.PlayerProfile verifiedProfile = new PlayerAuth.PlayerProfile(
+                verifiedPlayerId, "alice", "Alice", null, List.of());
+        java.util.concurrent.atomic.AtomicReference<GameLobby.CreateLobbyRequest> captured =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        FrontendClusterClient strictStub = new FrontendClusterClient() {
+            @Override
+            public Optional<PlayerAuth.PlayerProfile> lookupSession(String sessionToken) {
+                return "valid-cookie".equals(sessionToken) ? Optional.of(verifiedProfile) : Optional.empty();
+            }
+
+            @Override
+            public Optional<GameRoute> claimGame(UUID gameId) {
+                return Optional.of(new GameRoute(gameId, "backend-1", "http://backend-1:8082", 1L, Long.MAX_VALUE));
+            }
+
+            @Override
+            public ProxyHttpResponse createLobby(String backendBaseUrl, GameLobby.CreateLobbyRequest request) {
+                captured.set(request);
+                return new ProxyHttpResponse(201, "{}");
+            }
+
+            @Override public void registerFrontend(FrontendInstanceRegistration r) {}
+            @Override public void unregisterFrontend(String id) {}
+            @Override public PlayerRegistrationResponse registerPlayer(PlayerRegistrationRequest r) { throw new UnsupportedOperationException(); }
+            @Override public void unregisterPlayer(UUID p, long e) {}
+            @Override public Optional<GameRoute> findGame(UUID g) { return Optional.empty(); }
+            @Override public void supersedeRemoteSession(String u, UUID p, long e, String k) {}
+            @Override public BackendCallResult subscribeGame(String u, SubscribeGameRequest r) { return BackendCallResult.ok(); }
+            @Override public void unsubscribeGame(String u, UUID g, UUID p) {}
+            @Override public BackendCallResult sendInboundMessage(String u, InboundMessageEnvelope e) { return BackendCallResult.ok(); }
+            @Override public List<BackendInstanceRegistration> listBackends() { return List.of(); }
+            @Override public List<GameLobby.LobbyState> listOpenLobbies(String u) { return List.of(); }
+            @Override public ProxyHttpResponse listPreconstructedDecks(String u, GameLobby.DeckValidatorType v) { return new ProxyHttpResponse(200, "[]"); }
+            @Override public ProxyHttpResponse createScenario(String u, CreateScenarioRequest r) { return new ProxyHttpResponse(201, "{}"); }
+            @Override public ProxyHttpResponse getLobby(String u, UUID g) { return new ProxyHttpResponse(200, "{}"); }
+            @Override public ProxyHttpResponse joinLobby(String u, UUID g, GameLobby.JoinLobbyRequest r) { return new ProxyHttpResponse(200, "{}"); }
+            @Override public ProxyHttpResponse selectLobbyDeck(String u, UUID g, GameLobby.SelectDeckRequest r) { return new ProxyHttpResponse(200, "{}"); }
+            @Override public ProxyHttpResponse startLobby(String u, UUID g, GameLobby.StartLobbyRequest r) { return new ProxyHttpResponse(200, "{}"); }
+        };
+        FrontendAuthConfig strictConfig = new FrontendAuthConfig(
+                true, false, false, "", "", false, "", "", "", true, 3600, "sec", java.time.Clock.systemUTC());
+        FrontendResource strictResource = new FrontendResource(
+                new FrontendSessionManager(
+                        strictStub, objectMapper, "fe-1", "http://fe-1:8080", 60_000L, java.time.Clock.systemUTC()),
+                strictStub,
+                strictConfig,
+                objectMapper,
+                "dev",
+                Optional.empty());
+
+        GameLobby.CreateLobbyRequest spoofedReq = new GameLobby.CreateLobbyRequest(
+                null, "My Game", spoofedId, "SpoofedName", null, null, null);
+        // Unauthenticated rejected with 401
+        assertThat(strictResource.createLobby(null, spoofedReq).getStatus()).isEqualTo(401);
+        // Authenticated overrides spoofed hostId and hostName from verified session
+        assertThat(strictResource.createLobby("valid-cookie", spoofedReq).getStatus()).isEqualTo(201);
+        assertThat(captured.get().hostExternalId()).isEqualTo(verifiedPlayerId);
+        assertThat(captured.get().hostName()).isEqualTo("Alice");
+    }
+
     private static void waitUntil(java.util.function.BooleanSupplier condition) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 5_000L;
         while (!condition.getAsBoolean()) {

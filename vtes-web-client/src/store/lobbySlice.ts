@@ -68,6 +68,7 @@ async function lobbyApiRequest<T>(
   const response = await fetch(url, {
     method: options.method,
     headers,
+    credentials: 'include',
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   });
 

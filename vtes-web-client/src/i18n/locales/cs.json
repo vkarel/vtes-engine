@@ -480,6 +480,35 @@
       "contestedTitle": "Sporný titul"
     }
   },
+  "auth": {
+    "accountTitle": "Účet hráče",
+    "signInOrRegister": "Účet hráče",
+    "signIn": "Přihlásit se",
+    "createAccount": "Vytvořit účet",
+    "signOut": "Odhlásit se",
+    "signedInAs": "Přihlášen: {{name}}",
+    "username": "Uživatelské jméno",
+    "usernamePlaceholder": "např. alice_vtes",
+    "password": "Heslo",
+    "passwordPlaceholder": "alespoň 8 znaků",
+    "displayNameOptional": "Zobrazované jméno (volitelné)",
+    "emailOptional": "E-mail (volitelné)",
+    "emailPlaceholder": "vas@email.cz",
+    "submitting": "Odesílání...",
+    "orContinueWith": "Nebo pokračujte přes:",
+    "guestMode": "Lokální host / Dev ID",
+    "hideGuestMode": "Skrýt Dev ID",
+    "signInRequiredHint": "Pro vytvoření nebo připojení ke hře se přihlaste nebo si vytvořte účet.",
+    "oauthError": "Přihlášení přes SSO selhalo ({{code}}).",
+    "provider": {
+      "google": "Google",
+      "discord": "Discord"
+    },
+    "continueWith": {
+      "google": "Pokračovat přes Google",
+      "discord": "Pokračovat přes Discord"
+    }
+  },
   "lobby": {
     "playerIdentity": "Identita hráče",
     "displayName": "Zobrazované jméno",

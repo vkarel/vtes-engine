@@ -9,6 +9,7 @@ import {
 import { useServerVersions } from '../hooks/useServerVersions';
 import { translatePhase } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
+import { fetchAuthProviders, fetchCurrentUser, logoutAccount } from '../store/authSlice';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
 import { setLobbyIdentity, setViewMode } from '../store/lobbySlice';
 import { connectWs, disconnectWs, subscribeGame } from '../store/wsMiddleware';
@@ -60,8 +61,14 @@ export function ConnectionBar() {
   const viewMode = useAppSelector((state) => state.lobby.viewMode);
   const activeLobby = useAppSelector((state) => state.lobby.activeLobby);
   const lobbyPlayerId = useAppSelector((state) => state.lobby.playerExternalId);
+  const authUser = useAppSelector((state) => state.auth.user);
   const scenarioGameId = useAppSelector((state) => state.lobby.scenarioGameId);
   const scenarioSeats = useAppSelector((state) => state.lobby.scenarioSeats);
+
+  useEffect(() => {
+    void dispatch(fetchAuthProviders());
+    void dispatch(fetchCurrentUser());
+  }, [dispatch]);
 
   const [wsUrl, setWsUrl] = useState(DEFAULT_WS_URL);
   const [playerExternalId, setPlayerExternalId] = useState('');
@@ -289,8 +296,7 @@ export function ConnectionBar() {
               : t('connectionBar.krcgStatus', { status: cardsStatus })}
           </span>
         )}
-        <span
-          className="meta version-badge"
+        <span className="meta version-badge"
           title={t('connectionBar.versionTooltip', {
             webClient: FRONTEND_VERSION,
             frontend: serverVersions.gateway ?? t('connectionBar.versionUnavailable'),
@@ -301,6 +307,20 @@ export function ConnectionBar() {
             version: FRONTEND_VERSION,
           })}
         </span>
+        {authUser && (
+          <>
+            <span className="meta" title={authUser.username ? `@${authUser.username}` : authUser.displayName}>
+              {t('auth.signedInAs', { name: authUser.displayName })}
+            </span>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => void dispatch(logoutAccount())}
+            >
+              {t('auth.signOut')}
+            </button>
+          </>
+        )}
         <button
           type="button"
           className={showSettings ? '' : 'secondary-btn'}

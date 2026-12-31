@@ -330,4 +330,54 @@ public interface FrontendClusterClient {
     default ProxyHttpResponse fetchBackendHealth(String backendBaseUrl) {
         return new ProxyHttpResponse(503, "{}");
     }
+
+    /**
+     * Registers a new local username + password account in {@code vtes-registry}.
+     *
+     * @param request registration payload, must not be null
+     * @return raw HTTP status and JSON body returned by {@code vtes-registry}
+     */
+    default ProxyHttpResponse registerAccount(PlayerAuth.RegisterRequest request) {
+        return new ProxyHttpResponse(503, "{\"code\":\"AUTH_UNAVAILABLE\",\"message\":\"Auth service unavailable\"}");
+    }
+
+    /**
+     * Authenticates a local username + password account in {@code vtes-registry}.
+     *
+     * @param request login credentials, must not be null
+     * @return raw HTTP status and JSON body returned by {@code vtes-registry}
+     */
+    default ProxyHttpResponse loginAccount(PlayerAuth.LoginRequest request) {
+        return new ProxyHttpResponse(503, "{\"code\":\"AUTH_UNAVAILABLE\",\"message\":\"Auth service unavailable\"}");
+    }
+
+    /**
+     * Resolves or creates a player account for a verified OAuth2/OIDC identity in
+     * {@code vtes-registry}.
+     *
+     * @param request verified OAuth login payload, must not be null
+     * @return raw HTTP status and JSON body returned by {@code vtes-registry}
+     */
+    default ProxyHttpResponse loginWithOAuth(PlayerAuth.OAuthLoginRequest request) {
+        return new ProxyHttpResponse(503, "{\"code\":\"AUTH_UNAVAILABLE\",\"message\":\"Auth service unavailable\"}");
+    }
+
+    /**
+     * Resolves an opaque session cookie token via {@code vtes-registry}.
+     *
+     * @param sessionToken opaque session token, must not be null
+     * @return authenticated player profile, or empty if invalid/expired/unreachable
+     */
+    default Optional<PlayerAuth.PlayerProfile> lookupSession(String sessionToken) {
+        return Optional.empty();
+    }
+
+    /**
+     * Revokes an opaque session token via {@code vtes-registry}.
+     *
+     * @param sessionToken opaque session token, must not be null
+     */
+    default void logoutSession(String sessionToken) {
+        // Default no-op for test stubs
+    }
 }

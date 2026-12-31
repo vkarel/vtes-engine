@@ -255,6 +255,16 @@ sequenceDiagram
 - Each `ManagedGame` maintains `Set<UUID> spectatorExternalIds` (in-memory subscriber state per active backend session; re-populated automatically on reconnect via `POST /subscribe?spectator=true`).
 - Whenever `game.sendGameState(ClientSerializationMode.DIRTY, spectators)` runs after an action/event drain, registered spectators receive redacted updates sharing the exact same monotonic `sequence`.
 
+### 5.5 Player Accounts, Sessions & Pluggable SSO
+
+- **Persistence (`vtes-registry` + Liquibase `002-create-player-accounts.xml`)**: `players` (`player_id` = canonical `playerExternalId`), `player_identities` (`(provider, provider_subject)` → `player_id`), and `player_sessions` (SHA-256 hash of 256-bit random opaque cookie tokens).
+- **Local & Cloud Providers (`vtes-frontend`)**:
+  - `GET /api/v1/frontend/auth/providers` advertises only enabled & configured methods so cloud SSO stays hidden locally.
+  - Local username + password (`PBKDF2WithHmacSHA256`, optional email): `POST /api/v1/frontend/auth/register`, `/login`, `/logout`, `GET /me`.
+  - Pluggable OAuth2/OIDC with PKCE (`S256`) and HMAC-signed stateless `vtes_oauth_state` cookies (safe across multiple `vtes-frontend` replicas): `GET /api/v1/frontend/auth/oauth/{google|discord}/start` and `/callback`.
+  - Controlled via `VTES_AUTH_PASSWORD_ENABLED`, `VTES_AUTH_GUEST_DEV_ENABLED` (`true` locally for Scenario Builder/UUID switching, `false` in production), `VTES_AUTH_GOOGLE_ENABLED`, and `VTES_AUTH_DISCORD_ENABLED`.
+- **Enforcement**: When authenticated via the `HttpOnly` `vtes_session` cookie, `vtes-frontend` derives `playerExternalId` and `displayName` server-side for game creation/joining/deck/start and `/ws` connections. When `VTES_AUTH_GUEST_DEV_ENABLED=false`, unauthenticated requests are rejected with `401 UNAUTHENTICATED`.
+
 ---
 
 ## 6. Pluggable Storage Abstractions

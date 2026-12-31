@@ -365,6 +365,68 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
         }
     }
 
+    @Override
+    public ProxyHttpResponse registerAccount(PlayerAuth.RegisterRequest request) {
+        Objects.requireNonNull(request, "request is null");
+        return proxyToBackend("POST", registryBaseUrl + "/api/v1/registry/auth/register", request, null);
+    }
+
+    @Override
+    public ProxyHttpResponse loginAccount(PlayerAuth.LoginRequest request) {
+        Objects.requireNonNull(request, "request is null");
+        return proxyToBackend("POST", registryBaseUrl + "/api/v1/registry/auth/login", request, null);
+    }
+
+    @Override
+    public ProxyHttpResponse loginWithOAuth(PlayerAuth.OAuthLoginRequest request) {
+        Objects.requireNonNull(request, "request is null");
+        return proxyToBackend("POST", registryBaseUrl + "/api/v1/registry/auth/oauth", request, null);
+    }
+
+    @Override
+    public Optional<PlayerAuth.PlayerProfile> lookupSession(String sessionToken) {
+        Objects.requireNonNull(sessionToken, "sessionToken is null");
+        if (sessionToken.isBlank()) {
+            return Optional.empty();
+        }
+        String url = registryBaseUrl + "/api/v1/registry/auth/session";
+        try {
+            String json = objectMapper.writeValueAsString(new PlayerAuth.SessionTokenRequest(sessionToken));
+            HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(3))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json)));
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                return Optional.of(readJson(response.body(), PlayerAuth.PlayerProfile.class));
+            }
+            return Optional.empty();
+        } catch (IOException | InterruptedException | JacksonException e) {
+            restoreInterrupt(e);
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public void logoutSession(String sessionToken) {
+        Objects.requireNonNull(sessionToken, "sessionToken is null");
+        if (sessionToken.isBlank()) {
+            return;
+        }
+        String url = registryBaseUrl + "/api/v1/registry/auth/logout";
+        try {
+            String json = objectMapper.writeValueAsString(new PlayerAuth.SessionTokenRequest(sessionToken));
+            HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(3))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json)));
+            httpClient.send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (IOException | InterruptedException | JacksonException e) {
+            restoreInterrupt(e);
+        }
+    }
+
     private BackendCallResult postToBackend(String url, Object body) {
         try {
             String json = objectMapper.writeValueAsString(body);

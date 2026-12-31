@@ -838,3 +838,29 @@ export interface ScenarioSeatIdentity {
   name: string;
   playerExternalId: string;
 }
+
+export interface AuthProvidersResponse {
+  passwordEnabled: boolean;
+  guestDevEnabled: boolean;
+  oauthProviders: string[];
+}
+
+export interface PlayerProfile {
+  playerId: string;
+  username?: string | null;
+  displayName: string;
+  email?: string | null;
+  linkedProviders: string[];
+}
+
+export interface RegisterAccountPayload {
+  username: string;
+  password: string;
+  displayName?: string;
+  email?: string;
+}
+
+export interface LoginAccountPayload {
+  username: string;
+  password: string;
+}

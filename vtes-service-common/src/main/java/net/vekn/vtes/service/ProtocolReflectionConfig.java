@@ -39,6 +39,14 @@ import net.vekn.vtes.protocol.*;
         GameSnapshot.CreateRequest.class,
         GameSnapshot.SaveRequest.class,
         GameSnapshot.Summary.class,
+        PlayerAuth.AuthProvider.class,
+        PlayerAuth.AuthProvidersResponse.class,
+        PlayerAuth.PlayerProfile.class,
+        PlayerAuth.RegisterRequest.class,
+        PlayerAuth.LoginRequest.class,
+        PlayerAuth.OAuthLoginRequest.class,
+        PlayerAuth.SessionTokenRequest.class,
+        PlayerAuth.AuthSessionResponse.class,
         ErrorResponse.class
 })
 public final class ProtocolReflectionConfig {

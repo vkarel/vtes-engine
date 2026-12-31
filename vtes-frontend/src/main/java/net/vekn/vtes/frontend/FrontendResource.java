@@ -27,6 +27,7 @@ public class FrontendResource {
 
     private final FrontendSessionManager sessionManager;
     private final FrontendClusterClient clusterClient;
+    private final FrontendAuthConfig authConfig;
     private final ObjectMapper objectMapper;
     private final String version;
 
@@ -35,6 +36,7 @@ public class FrontendResource {
      *
      * @param sessionManager active WebSocket session manager, must not be null
      * @param clusterClient  registry and backend HTTP cluster client, must not be null
+     * @param authConfig     runtime authentication feature flags, must not be null
      * @param objectMapper   Jackson mapper for redacting sensitive lobby fields, must not be null
      * @param serviceVersion base frontend service version string
      * @param buildNumber    optional CI build number
@@ -43,23 +45,34 @@ public class FrontendResource {
     public FrontendResource(
             FrontendSessionManager sessionManager,
             FrontendClusterClient clusterClient,
+            FrontendAuthConfig authConfig,
             ObjectMapper objectMapper,
             @ConfigProperty(name = "vtes.service.version", defaultValue = "dev") String serviceVersion,
             @ConfigProperty(name = "vtes.build.number") Optional<String> buildNumber) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager is null");
         this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
+        this.authConfig = Objects.requireNonNull(authConfig, "authConfig is null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper is null");
         this.version = ServiceVersion.format(serviceVersion, buildNumber);
     }
 
     /**
-     * Constructs the frontend REST resource with a default {@link ObjectMapper} (intended for unit tests).
+     * Constructs the frontend REST resource with default local auth settings and {@link ObjectMapper}
+     * (intended for unit tests).
      *
      * @param sessionManager active WebSocket session manager, must not be null
      * @param clusterClient  registry and backend HTTP cluster client, must not be null
      */
     public FrontendResource(FrontendSessionManager sessionManager, FrontendClusterClient clusterClient) {
-        this(sessionManager, clusterClient, JsonMapper.builder().build(), "dev", Optional.empty());
+        this(
+                sessionManager,
+                clusterClient,
+                new FrontendAuthConfig(
+                        true, true, false, "", "", false, "", "", "", false, 604800, "",
+                        java.time.Clock.systemUTC()),
+                JsonMapper.builder().build(),
+                "dev",
+                Optional.empty());
     }
 
     /**
@@ -228,7 +241,9 @@ public class FrontendResource {
      */
     @POST
     @Path("/lobbies")
-    public Response createLobby(GameLobby.CreateLobbyRequest request) {
+    public Response createLobby(
+            @CookieParam(FrontendAuthResource.SESSION_COOKIE) String sessionCookie,
+            GameLobby.CreateLobbyRequest request) {
         if (request == null) {
             return errorResponse(
                     Response.Status.BAD_REQUEST,
@@ -236,9 +251,22 @@ public class FrontendResource {
                     "Request body must not be null",
                     null);
         }
+        Optional<PlayerAuth.PlayerProfile> sessionProfile = resolveSessionProfile(sessionCookie);
+        if (sessionProfile.isEmpty() && !authConfig.guestDevEnabled()) {
+            return errorResponse(
+                    Response.Status.UNAUTHORIZED,
+                    "UNAUTHENTICATED",
+                    "Sign in to create a game",
+                    request.gameId());
+        }
+        UUID effectiveHostId = sessionProfile.map(PlayerAuth.PlayerProfile::playerId)
+                .orElse(request.hostExternalId());
+        String effectiveHostName = sessionProfile.map(PlayerAuth.PlayerProfile::displayName)
+                .orElse(request.hostName());
+
         UUID gameId = request.gameId() != null ? request.gameId() : UUID.randomUUID();
         MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.hostExternalId().toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, effectiveHostId.toString());
         Optional<GameRoute> route = clusterClient.claimGame(gameId);
         if (route.isEmpty()) {
             return errorResponse(
@@ -247,33 +275,33 @@ public class FrontendResource {
                     "No healthy backend available for game " + gameId,
                     gameId);
         }
-        GameLobby.CreateLobbyRequest normalized = request.gameId() != null
-                ? request
-                : new GameLobby.CreateLobbyRequest(
+        GameLobby.CreateLobbyRequest normalized = new GameLobby.CreateLobbyRequest(
                 gameId,
                 request.gameName(),
-                request.hostExternalId(),
-                request.hostName(),
+                effectiveHostId,
+                effectiveHostName,
                 request.hostDeckUrl(),
                 request.gameMode(),
                 request.deckValidator());
         return proxyRedactedLobbyResponse(
                 clusterClient.createLobby(route.get().backendBaseUrl(), normalized),
-                request.hostExternalId());
+                effectiveHostId);
     }
 
     /**
      * Retrieves the current state snapshot of a pre-game lobby from its owning backend.
      *
-     * @param gameId      target lobby UUID
-     * @param rawViewerId optional {@code X-Player-Id} header identifying the requesting player
+     * @param gameId        target lobby UUID
+     * @param rawViewerId   optional {@code X-Player-Id} header identifying the requesting player
+     * @param sessionCookie optional {@code vtes_session} cookie
      * @return backend response containing {@link GameLobby.LobbyState} or {@code 404 LOBBY_NOT_FOUND}
      */
     @GET
     @Path("/lobbies/{gameId}")
     public Response getLobby(
             @PathParam("gameId") UUID gameId,
-            @HeaderParam("X-Player-Id") String rawViewerId) {
+            @HeaderParam("X-Player-Id") String rawViewerId,
+            @CookieParam(FrontendAuthResource.SESSION_COOKIE) String sessionCookie) {
         if (gameId == null) {
             return errorResponse(
                     Response.Status.BAD_REQUEST,
@@ -290,22 +318,27 @@ public class FrontendResource {
                     "Game " + gameId + " was not found",
                     gameId);
         }
+        UUID viewerId = resolveSessionProfile(sessionCookie)
+                .map(PlayerAuth.PlayerProfile::playerId)
+                .orElseGet(() -> parseOptionalUuid(rawViewerId));
         return proxyRedactedLobbyResponse(
                 clusterClient.getLobby(route.get().backendBaseUrl(), gameId),
-                parseOptionalUuid(rawViewerId));
+                viewerId);
     }
 
     /**
      * Joins a player into an open pre-game lobby on its owning backend.
      *
-     * @param gameId  target lobby UUID
-     * @param request join request payload
+     * @param gameId        target lobby UUID
+     * @param sessionCookie optional {@code vtes_session} cookie
+     * @param request       join request payload
      * @return backend response containing updated {@link GameLobby.LobbyState} or structured error JSON
      */
     @POST
     @Path("/lobbies/{gameId}/join")
     public Response joinLobby(
             @PathParam("gameId") UUID gameId,
+            @CookieParam(FrontendAuthResource.SESSION_COOKIE) String sessionCookie,
             GameLobby.JoinLobbyRequest request) {
         if (gameId == null || request == null) {
             return errorResponse(
@@ -314,8 +347,22 @@ public class FrontendResource {
                     "gameId path param and request body are required",
                     gameId);
         }
+        Optional<PlayerAuth.PlayerProfile> sessionProfile = resolveSessionProfile(sessionCookie);
+        if (sessionProfile.isEmpty() && !authConfig.guestDevEnabled()) {
+            return errorResponse(
+                    Response.Status.UNAUTHORIZED,
+                    "UNAUTHENTICATED",
+                    "Sign in to join a game",
+                    gameId);
+        }
+        UUID effectivePlayerId = sessionProfile.map(PlayerAuth.PlayerProfile::playerId)
+                .orElse(request.playerExternalId());
+        String effectiveName = sessionProfile.map(PlayerAuth.PlayerProfile::displayName)
+                .orElse(request.name());
+        GameLobby.JoinLobbyRequest normalized = new GameLobby.JoinLobbyRequest(
+                effectivePlayerId, effectiveName, request.deckUrl());
         MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, effectivePlayerId.toString());
         Optional<GameRoute> route = clusterClient.findGame(gameId);
         if (route.isEmpty()) {
             return errorResponse(
@@ -325,21 +372,23 @@ public class FrontendResource {
                     gameId);
         }
         return proxyRedactedLobbyResponse(
-                clusterClient.joinLobby(route.get().backendBaseUrl(), gameId, request),
-                request.playerExternalId());
+                clusterClient.joinLobby(route.get().backendBaseUrl(), gameId, normalized),
+                effectivePlayerId);
     }
 
     /**
      * Submits and validates a {@code vdb.im} deck link for a seated player in an open lobby.
      *
-     * @param gameId  target lobby UUID
-     * @param request deck selection payload
+     * @param gameId        target lobby UUID
+     * @param sessionCookie optional {@code vtes_session} cookie
+     * @param request       deck selection payload
      * @return backend response containing updated {@link GameLobby.LobbyState} or structured error JSON
      */
     @PUT
     @Path("/lobbies/{gameId}/deck")
     public Response selectDeck(
             @PathParam("gameId") UUID gameId,
+            @CookieParam(FrontendAuthResource.SESSION_COOKIE) String sessionCookie,
             GameLobby.SelectDeckRequest request) {
         if (gameId == null || request == null) {
             return errorResponse(
@@ -348,8 +397,20 @@ public class FrontendResource {
                     "gameId path param and request body are required",
                     gameId);
         }
+        Optional<PlayerAuth.PlayerProfile> sessionProfile = resolveSessionProfile(sessionCookie);
+        if (sessionProfile.isEmpty() && !authConfig.guestDevEnabled()) {
+            return errorResponse(
+                    Response.Status.UNAUTHORIZED,
+                    "UNAUTHENTICATED",
+                    "Sign in to select a deck",
+                    gameId);
+        }
+        UUID effectivePlayerId = sessionProfile.map(PlayerAuth.PlayerProfile::playerId)
+                .orElse(request.playerExternalId());
+        GameLobby.SelectDeckRequest normalized = new GameLobby.SelectDeckRequest(
+                effectivePlayerId, request.deckUrl());
         MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.playerExternalId().toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, effectivePlayerId.toString());
         Optional<GameRoute> route = clusterClient.findGame(gameId);
         if (route.isEmpty()) {
             return errorResponse(
@@ -359,21 +420,23 @@ public class FrontendResource {
                     gameId);
         }
         return proxyRedactedLobbyResponse(
-                clusterClient.selectLobbyDeck(route.get().backendBaseUrl(), gameId, request),
-                request.playerExternalId());
+                clusterClient.selectLobbyDeck(route.get().backendBaseUrl(), gameId, normalized),
+                effectivePlayerId);
     }
 
     /**
      * Starts an open pre-game lobby on its owning backend once all seated players have valid decks.
      *
-     * @param gameId  target lobby UUID
-     * @param request host start request payload
+     * @param gameId        target lobby UUID
+     * @param sessionCookie optional {@code vtes_session} cookie
+     * @param request       host start request payload
      * @return backend response containing started {@link GameLobby.LobbyState} or structured error JSON
      */
     @POST
     @Path("/lobbies/{gameId}/start")
     public Response startLobby(
             @PathParam("gameId") UUID gameId,
+            @CookieParam(FrontendAuthResource.SESSION_COOKIE) String sessionCookie,
             GameLobby.StartLobbyRequest request) {
         if (gameId == null || request == null) {
             return errorResponse(
@@ -382,8 +445,19 @@ public class FrontendResource {
                     "gameId path param and request body are required",
                     gameId);
         }
+        Optional<PlayerAuth.PlayerProfile> sessionProfile = resolveSessionProfile(sessionCookie);
+        if (sessionProfile.isEmpty() && !authConfig.guestDevEnabled()) {
+            return errorResponse(
+                    Response.Status.UNAUTHORIZED,
+                    "UNAUTHENTICATED",
+                    "Sign in to start a game",
+                    gameId);
+        }
+        UUID effectiveHostId = sessionProfile.map(PlayerAuth.PlayerProfile::playerId)
+                .orElse(request.hostExternalId());
+        GameLobby.StartLobbyRequest normalized = new GameLobby.StartLobbyRequest(effectiveHostId);
         MDC.put(TraceHeaders.MDC_GAME_ID, gameId.toString());
-        MDC.put(TraceHeaders.MDC_PLAYER_ID, request.hostExternalId().toString());
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, effectiveHostId.toString());
         Optional<GameRoute> route = clusterClient.findGame(gameId);
         if (route.isEmpty()) {
             return errorResponse(
@@ -393,8 +467,15 @@ public class FrontendResource {
                     gameId);
         }
         return proxyRedactedLobbyResponse(
-                clusterClient.startLobby(route.get().backendBaseUrl(), gameId, request),
-                request.hostExternalId());
+                clusterClient.startLobby(route.get().backendBaseUrl(), gameId, normalized),
+                effectiveHostId);
+    }
+
+    private Optional<PlayerAuth.PlayerProfile> resolveSessionProfile(String sessionCookie) {
+        if (sessionCookie == null || sessionCookie.isBlank()) {
+            return Optional.empty();
+        }
+        return clusterClient.lookupSession(sessionCookie);
     }
 
     /**
