@@ -231,7 +231,7 @@ class ActionMultiPlayerBlockingTest {
     void shouldEnforceDirectedPermanentAndUndirectedFixedOrderWithDeclineFinalityAndBounceReset() {
         FourPlayerTable t = createFourPlayerTable();
         View actor = addVampire(t.game(), t.alice(), "201557", Region.READY, 6, false);
-        View charlesTorpor = addVampire(t.game(), t.charles(), "200001", Region.TORPOR, 2, true);
+        View charlesTorpor = addVampire(t.game(), t.charles(), "201047", Region.TORPOR, 2, true);
         View bobBlocker1 = addVampire(t.game(), t.bob(), "200002", Region.READY, 4, false);
         View bobDeflector = addVampire(t.game(), t.bob(), "201663", Region.READY, 4, false);
         View charlesBlocker = addVampire(t.game(), t.charles(), "201663", Region.READY, 7, false);
@@ -359,7 +359,7 @@ class ActionMultiPlayerBlockingTest {
     void shouldStartBlockAttemptWithBlockingPlayerAndAllowNonInvolvedWakePlusTourettesVoice() {
         FourPlayerTable t = createFourPlayerTable();
         View actor = addVampire(t.game(), t.alice(), "201557", Region.READY, 6, false);
-        View bobBlocker = addVampire(t.game(), t.bob(), "200001", Region.READY, 4, false);
+        View bobBlocker = addVampire(t.game(), t.bob(), "201047", Region.READY, 4, false);
         View bobMelVampire = addVampire(t.game(), t.bob(), "200091", Region.READY, 5, false); // MEL
         View charlesLockedMel = addVampire(t.game(), t.charles(), "200091", Region.READY, 5, true); // locked MEL
 
@@ -460,7 +460,7 @@ class ActionMultiPlayerBlockingTest {
         View charlesAusLocked = addVampire(t.game(), t.charles(), "201663", Region.READY, 6, true); // AUS locked
         View daveSpiUnlocked = addVampire(t.game(), t.dave(), "200306", Region.READY, 6, false); // ani SPI
         View daveAniHelper = addVampire(t.game(), t.dave(), "200306", Region.READY, 6, false); // ani SPI
-        View charlesForcedLocked = addVampire(t.game(), t.charles(), "200001", Region.READY, 5, true);
+        View charlesForcedLocked = addVampire(t.game(), t.charles(), "201047", Region.READY, 5, true);
 
         Entity eagleBob = addCardToHand(t.game(), t.bob(), "100598", 0);
         Entity wakeCharles = addCardToHand(t.game(), t.charles(), "102137", 0);
@@ -609,7 +609,7 @@ class ActionMultiPlayerBlockingTest {
         assertThat(t.bob().pool()).isEqualTo(19);
 
         // Bob bleeds his prey Charles: charlesForcedLocked wakes with Forced Awakening and blocks -> burns 0 blood!
-        View bobAttacker = addVampire(t.game(), t.bob(), "200001", Region.READY, 4, false);
+        View bobAttacker = addVampire(t.game(), t.bob(), "201047", Region.READY, 4, false);
         t.game().view().setActivePlayer(t.bob().id());
         t.game().input().receive(t.bobExtId(), ChooseGameAction.builder()
                 .gameId(t.game().id()).playerId(t.bob().id())

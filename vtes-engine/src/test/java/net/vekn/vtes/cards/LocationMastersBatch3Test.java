@@ -146,7 +146,7 @@ class LocationMastersBatch3Test {
 
     @Test
     void centralizedBackgroundCheckIncreasesWeaponCostByOnePoolUnlessContested() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View cbc = addLocationInPlay(f.game(), f.alice(), "100315");
         Card magnum = f.game().cards().byId("100001");
 
@@ -160,7 +160,7 @@ class LocationMastersBatch3Test {
 
     @Test
     void circulatorySystemOutletFeedsZeroBloodVampireAndCanBeStolen() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View cso = addLocationInPlay(f.game(), f.alice(), "102374");
         f.aliceVamp().set(Attributes.BLOOD, 0);
 
@@ -210,7 +210,7 @@ class LocationMastersBatch3Test {
 
     @Test
     void communalHavenTempleLimitOneAndGrantsPlusOneInterceptForOwnSabbatTarget() {
-        TwoPlayerFixture f = createFixture("200001", "200002"); // 200002 is Sabbat
+        TwoPlayerFixture f = createFixture("201047", "200002"); // 200002 is Sabbat
         addLocationInPlay(f.game(), f.bob(), "100386");
         View secondTemple = addCardToHand(f.game(), f.bob(), "100386", 0);
         f.game().view().setActivePlayer(f.bob().id());
@@ -247,7 +247,7 @@ class LocationMastersBatch3Test {
 
     @Test
     void theLineReducesActionCardBloodCostDuringPayCost() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View line = addLocationInPlay(f.game(), f.alice(), "101110");
         Card govern = f.game().cards().byId("100845"); // Action, 1 blood cost
         View governCard = addCardToHand(f.game(), f.alice(), "100845", 0);
@@ -317,7 +317,7 @@ class LocationMastersBatch3Test {
 
     @Test
     void theShardLondonReducesPoolCostByTwoWhenControllingEdge() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View shard = addLocationInPlay(f.game(), f.alice(), "102244");
         View parthenon = addCardToHand(f.game(), f.alice(), "101355", 0); // 2 pool
 
@@ -363,7 +363,7 @@ class LocationMastersBatch3Test {
 
     @Test
     void storageAnnexStoresCardOutOfPlayAndExchangesWithHand() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View annex = addCardToHand(f.game(), f.alice(), "101877", 0);
         View cardA = addCardToHand(f.game(), f.alice(), "101104", 1);
         View cardB = addCardToHand(f.game(), f.alice(), "101355", 2);
@@ -405,7 +405,7 @@ class LocationMastersBatch3Test {
 
     @Test
     void threestarCabCompanyAddsBloodInMasterAndMovesToPoolOrVampireInUnlock() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         f.aliceVamp().set(Attributes.BLOOD, 1);
         View cab = addLocationInPlay(f.game(), f.alice(), "101980");
 

@@ -66,7 +66,7 @@ class ActionViewTest {
 
         Cards standardCards = StandardCards.create();
         Map<String, net.vekn.vtes.cards.Card> cardMap = new java.util.HashMap<>();
-        for (String id : List.of("200001", "200002", "200003", "200004")) {
+        for (String id : List.of("201047", "200002", "200003", "200004")) {
             cardMap.put(id, standardCards.byId(id));
         }
         cardMap.put("990845", CardBuilder.create("990845").name("Govern Test").type("Action").build());
@@ -99,7 +99,7 @@ class ActionViewTest {
         charlesE.set(Attributes.PREY, aliceE.id().toString());
         aliceE.set(Attributes.PREDATOR, charlesE.id().toString());
 
-        Entity actorE = EntityUtils.card("200001", Region.READY, aliceE.id());
+        Entity actorE = EntityUtils.card("201047", Region.READY, aliceE.id());
         Entity b1E = EntityUtils.card("200002", Region.READY, bobE.id());
         Entity b2E = EntityUtils.card("200003", Region.READY, bobE.id());
         Entity c1E = EntityUtils.card("200004", Region.READY, charlesE.id());

@@ -49,6 +49,7 @@ public final class CryptCardsAaToAl {
                 .sect(Sect.INDEPENDENT)
                 .disciplines("for pre ser")
                 .nonUnique()
+                .actionModifier(aabbtKindredDirectedRequiresNefertiti())
                 .combatEffect(CryptCardHelpers.preventOneDamageEachCombat("200001")));
 
         add(cards, CardBuilder.create("201733")
@@ -2971,6 +2972,39 @@ public final class CryptCardsAaToAl {
                     && action != null
                     && !action.isDirected();
                 });
+    }
+
+    private static ActionModifier aabbtKindredDirectedRequiresNefertiti() {
+        String reason = "Aabbt Kindred cannot perform directed actions unless Nefertiti is ready";
+        return new ActionModifier() {
+            @Override
+            public Optional<String> actionDefinitionProhibitionReason(
+                    Game game, View source, View actingMinion, String actionDefId) {
+                if (!source.id().equals(actingMinion.id()) || isNefertitiReady(game)) {
+                    return Optional.empty();
+                }
+                var actionDef = game.actionDefinitions().findById(actionDefId).orElse(null);
+                return actionDef != null && actionDef.isDirected(game, null)
+                        ? Optional.of(reason)
+                        : Optional.empty();
+            }
+
+            @Override
+            public Optional<String> validateActionAnnouncement(
+                    Game game, ActionView action, View source, View actingMinion, UUID actingPlayerId) {
+                if (!source.id().equals(actingMinion.id()) || !action.isDirected() || isNefertitiReady(game)) {
+                    return Optional.empty();
+                }
+                return Optional.of(reason);
+            }
+        };
+    }
+
+    private static boolean isNefertitiReady(Game game) {
+        return game.views().anyMatch(v ->
+                v.isInReadyRegion()
+                        && !v.isAnyContested()
+                        && (v.hasCardId("201042") || v.hasCardId("201520")));
     }
 
     private static List<View> controlledCaitiffVampires(Game game, UUID ctrlId) {

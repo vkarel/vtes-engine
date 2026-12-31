@@ -58,7 +58,7 @@ class VampireWave13CTest {
         // 3. Carolina Vález (200249): immune to damage from allies and retainers (combat & non-combat)
         CardView carolina = t.spawnVampire(alice, "200249", 9);
         CardView bobAlly = t.spawnAlly(bob, CARD_ALLY_BRIGITTE, 3);
-        CardView bobVamp = t.spawnVampire(bob, "200001", 4);
+        CardView bobVamp = t.spawnVampire(bob, "201047", 4);
         CardView bobRetainer = t.attachInPlayCard(bob, bobVamp, CARD_RETAINER_RAVEN);
         t.game().reconcile();
 
@@ -156,7 +156,7 @@ class VampireWave13CTest {
 
         // 6. Afifa, The Herald (200018): discard obligation if no Gehenna played; Gehenna -> prey burns 1 pool
         CardView afifa = t.spawnVampire(alice, "200018", 1);
-        CardView helperVamp = t.spawnVampire(alice, "200001", 4);
+        CardView helperVamp = t.spawnVampire(alice, "201047", 4);
         t.game().reconcile();
 
         t.enterDiscardPhase(alice);
@@ -199,7 +199,7 @@ class VampireWave13CTest {
         // 8. Aksinya Daclau (200034): once/turn after blocks declined on bleed, discard Master to redirect
         CardView aksinya = t.spawnVampire(bob, "200034", 9);
         CardView bobMaster = t.spawnHandCard(bob, CARD_BLOOD_DOLL);
-        CardView aliceBleeder = t.spawnVampire(alice, "200001", 4);
+        CardView aliceBleeder = t.spawnVampire(alice, "201047", 4);
         t.enterMinionPhase(alice);
         ActionView bleedAct = t.declareBleed(alice, aliceBleeder);
         t.advanceActionTo(ActionState.BLOCKS_DECLINED);
@@ -261,7 +261,7 @@ class VampireWave13CTest {
 
         // 11. Alicia Cortez (201575): post-action after successful directed action -> discard PA to lock younger target vampire
         CardView aliciaC = t.spawnVampire(alice, "201575", 8);
-        CardView bobYoung = t.spawnVampire(bob, "200001", 4);
+        CardView bobYoung = t.spawnVampire(bob, "201047", 4);
         CardView polCard = t.spawnHandCard(alice, CARD_KINE_RESOURCES);
         t.enterMinionPhase(alice);
         ActionView dirAct = t.declareBleed(alice, aliciaC);

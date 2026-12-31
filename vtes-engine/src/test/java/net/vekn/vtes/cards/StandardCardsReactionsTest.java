@@ -78,7 +78,7 @@ class StandardCardsReactionsTest {
         GameActionDefinitions defs = t.env().gameActionDefinitions();
 
         // Actors
-        CardView aabbt = t.spawnVampire(t.alice(), "200001", 5); // Independent, untitled, no cel
+        CardView aabbt = t.spawnVampire(t.alice(), "201047", 5); // Independent, untitled, no cel
         CardView aisling = t.spawnVampire(t.alice(), "201788", 5); // Camarilla Primogen (titled), cel
         CardView adana = t.spawnVampire(t.alice(), "200011", 6); // Camarilla Inner Circle, CEL
 
@@ -246,7 +246,7 @@ class StandardCardsReactionsTest {
         GameActionDefinitions defs = t.env().gameActionDefinitions();
 
         CardView adana = t.spawnVampire(t.alice(), "200011", 6); // Camarilla, +2 bleed (base 3)
-        CardView aabbt = t.spawnVampire(t.alice(), "200001", 4); // Independent, base 1
+        CardView aabbt = t.spawnVampire(t.alice(), "201047", 4); // Independent, base 1
         CardView appius = t.spawnVampire(t.alice(), "200124", 5); // Sabbat Black Hand, base 1
 
         CardView abaddon = t.spawnVampire(t.bob(), "201663", 5); // Independent, AUS FOR
@@ -299,7 +299,7 @@ class StandardCardsReactionsTest {
 
         // Alice controls Lucian (cap 11, +3 bleed -> 4) & Aabbt (cap 4, base bleed 1)
         CardView lucian = t.spawnVampire(t.alice(), "200871", 6);
-        CardView aabbt = t.spawnVampire(t.alice(), "200001", 4);
+        CardView aabbt = t.spawnVampire(t.alice(), "201047", 4);
         // Bob controls Abaddon (cap 8, AUS DOM)
         CardView abaddon = t.spawnVampire(t.bob(), "201663", 8);
 

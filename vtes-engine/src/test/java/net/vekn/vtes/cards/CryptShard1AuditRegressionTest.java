@@ -2,6 +2,7 @@ package net.vekn.vtes.cards;
 
 import net.vekn.vtes.cards.CardTestHarness.Arg;
 import net.vekn.vtes.cards.crypt.CryptCardHelpers;
+import net.vekn.vtes.effects.ActionModifier;
 import net.vekn.vtes.effects.CardCostCalculator;
 import net.vekn.vtes.effects.CostModifier;
 import net.vekn.vtes.effects.DrawContext;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Regression test suite verifying all systemic, P0, P1, P2, stub, and coverage fixes from
@@ -281,6 +283,56 @@ class CryptShard1AuditRegressionTest {
                 .isTrue();
         aabbtCombat.enterEndOfCombat();
         t.finishCombat();
+    }
+
+    @Test
+    void aabbtKindredCannotPerformDirectedActionsUnlessNefertitiIsReady() {
+        CardTestHarness t = CardTestHarness.twoPlayer();
+        CardView aabbt = t.spawnVampire(t.alice(), "200001", 3);
+        CardView aliceTorpor = t.spawnTorporVampire(t.alice(), VAMP_VANILLA_CAP4, 0);
+        CardView bobTorpor = t.spawnTorporVampire(t.bob(), VAMP_VANILLA_CAP4, 2);
+        CardView nefertitiTorpor = t.spawnTorporVampire(t.bob(), "201042", 4);
+        t.enterMinionPhase(t.alice());
+
+        // Without ready Nefertiti (even with Nefertiti in torpor): bleed is prohibited and hidden from usability
+        assertThat(t.usableActionIds(aabbt)).doesNotContain(StandardGameActions.BLEED);
+        assertThat(ActionModifier.actionDefinitionProhibitionReason(t.game(), aabbt, StandardGameActions.BLEED))
+                .isPresent();
+        // Undirected hunt is still allowed
+        assertThat(t.usableActionIds(aabbt)).contains(StandardGameActions.HUNT);
+        // Dynamically-directed rescue of opponent's torpor vampire is rejected on announcement
+        assertThatThrownBy(() -> t.playAction(t.alice(), StandardGameActions.RESCUE, aabbt, aabbt,
+                Arg.of(Attributes.TARGET_MINION, bobTorpor)))
+                .hasMessageContaining("Nefertiti");
+        // Undirected rescue of own torpor vampire is allowed
+        t.playAction(t.alice(), StandardGameActions.RESCUE, aabbt, aabbt,
+                Arg.of(Attributes.TARGET_MINION, aliceTorpor));
+        t.resolveCurrentActionUnblocked();
+        assertThat(aliceTorpor.region()).isEqualTo(Region.READY);
+
+        // Moving base Nefertiti (201042) to ready (even under Bob's control) unlocks directed actions
+        aabbt.set(Attributes.LOCKED, false);
+        nefertitiTorpor.moveTo(Region.READY);
+        nefertitiTorpor.set(Attributes.LOCKED, false);
+        t.game().reconcile();
+        assertThat(t.usableActionIds(aabbt)).contains(StandardGameActions.BLEED);
+        int bobPoolBefore = t.bob().pool();
+        t.declareBleed(t.alice(), aabbt);
+        t.resolveCurrentActionUnblocked();
+        assertThat(t.bob().pool()).isEqualTo(bobPoolBefore - 1);
+
+        // Contested Nefertiti does NOT count as ready
+        aabbt.set(Attributes.LOCKED, false);
+        nefertitiTorpor.set(Attributes.CONTESTED, true);
+        t.game().reconcile();
+        assertThat(t.usableActionIds(aabbt)).doesNotContain(StandardGameActions.BLEED);
+
+        // Ready Nefertiti (ADV) (201520) also unlocks directed actions
+        nefertitiTorpor.moveTo(Region.ASH_HEAP);
+        nefertitiTorpor.set(Attributes.CONTESTED, false);
+        t.spawnVampire(t.alice(), "201520", 10);
+        t.game().reconcile();
+        assertThat(t.usableActionIds(aabbt)).contains(StandardGameActions.BLEED);
     }
 
     @Test

@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class RetainerWave25Test {
 
-    private static final String VAMPIRE_IND = "200001";
+    private static final String VAMPIRE_IND = "201047";
     private static final String VAMPIRE_ANARCH = "200024";
     private static final String WEAPON_MAGNUM = "100001"; // .44 Magnum (2R ranged weapon)
 

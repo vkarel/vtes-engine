@@ -37,7 +37,7 @@ class TwoPlayerCombatBatchC1Test {
     private static CardView addVampire(
             CardTestHarness t, PlayerView controller, int capacity, int blood,
             String clan, Map<String, DisciplineLevel> disciplines) {
-        CardView vamp = t.spawnVampire(controller, "200001", blood);
+        CardView vamp = t.spawnVampire(controller, "201047", blood);
         vamp.set(Attributes.CAPACITY, capacity);
         if (clan != null) {
             vamp.set(Attributes.CLAN, clan);

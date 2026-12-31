@@ -53,7 +53,7 @@ class StandardCardsActionModifiersTest {
         CardView adrino = t.spawnVampire(t.alice(), "201664", 5); // PRO, DOM
         CardView appius = t.spawnVampire(t.alice(), "200124", 5); // OBT, DOM, +1 stealth
         CardView abraham = t.spawnVampire(t.alice(), "201634", 5); // OBF, DOM
-        CardView flier = t.spawnVampire(t.alice(), "200001", 4);
+        CardView flier = t.spawnVampire(t.alice(), "201047", 4);
         flier.set(Disciplines.FLIGHT, DisciplineLevel.INFERIOR.name());
         CardView bobBlocker = t.spawnVampire(t.bob(), "200002", 4);
 
@@ -121,7 +121,7 @@ class StandardCardsActionModifiersTest {
         GameActionDefinitions defs = t.env().gameActionDefinitions();
         CardView appius = t.spawnVampire(t.alice(), "200124", 5); // OBT, +1 stealth
         CardView abraham = t.spawnVampire(t.alice(), "201634", 5); // OBF
-        CardView flier = t.spawnVampire(t.alice(), "200001", 4);
+        CardView flier = t.spawnVampire(t.alice(), "201047", 4);
         flier.set(Disciplines.FLIGHT, DisciplineLevel.INFERIOR.name());
         CardView bobBlocker = t.spawnVampire(t.bob(), "200002", 4);
 
@@ -188,7 +188,7 @@ class StandardCardsActionModifiersTest {
         CardView aaradhya = t.spawnVampire(t.alice(), "201733", 5); // cap 10, DOM FOR POT PRE
         CardView agaitas = t.spawnVampire(t.alice(), "200019", 5); // Harbinger of Skulls, cap 6
 
-        CardView bobYounger = t.spawnVampire(t.bob(), "200001", 4); // cap 4
+        CardView bobYounger = t.spawnVampire(t.bob(), "201047", 4); // cap 4
         CardView bobObt = t.spawnVampire(t.bob(), "200003", 4); // cap 2, obt
         CardView bobCap8 = t.spawnVampire(t.bob(), "200030", 6); // cap 9
 

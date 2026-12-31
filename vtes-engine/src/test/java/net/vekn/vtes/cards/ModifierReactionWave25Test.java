@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class ModifierReactionWave25Test {
 
-    private static final String VAMPIRE_IND = "200001";
+    private static final String VAMPIRE_IND = "201047";
     private static final String VAMPIRE_ANARCH = "200024";
     private static final String ALLY_CARLTON = "100298"; // Carlton Van Wyk (ally)
 

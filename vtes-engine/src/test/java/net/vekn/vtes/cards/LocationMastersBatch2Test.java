@@ -154,8 +154,8 @@ class LocationMastersBatch2Test {
 
     @Test
     void channel10NotUsableOnFirstActionAndGivesPlusTwoInterceptOnSecondAction() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
-        Entity aliceVamp2 = EntityUtils.card("200001", Region.READY, f.alice().id());
+        TwoPlayerFixture f = createFixture("201047", "200002");
+        Entity aliceVamp2 = EntityUtils.card("201047", Region.READY, f.alice().id());
         aliceVamp2.set(Attributes.BLOOD, "4");
         f.game().registerEntity(aliceVamp2);
         f.game().reconcile();
@@ -197,7 +197,7 @@ class LocationMastersBatch2Test {
 
     @Test
     void cityGangrelConnectionsGrantsControllerOneAdditionalVoteUnlessContested() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View cgc = addLocationInPlay(f.game(), f.alice(), "100351");
         f.alice().attachView(cgc);
         f.game().reconcile();
@@ -225,7 +225,7 @@ class LocationMastersBatch2Test {
 
     @Test
     void clubZombieGrantsBloodOnlyIfUnlockedAtTurnStartAndLocksForIntercept() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         f.aliceVamp().set(Attributes.BLOOD, 2);
         View clubZombie = addLocationInPlay(f.game(), f.alice(), "100367");
         clubZombie.set(Attributes.LOCKED, true);
@@ -292,7 +292,7 @@ class LocationMastersBatch2Test {
 
     @Test
     void creepshowCasinoGrantsStealthOnUndirectedActionWithoutBlocker() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View casino = addLocationInPlay(f.game(), f.alice(), "100444");
         f.game().view().setPhase(Phase.MINION);
         drain(f.game());
@@ -338,7 +338,7 @@ class LocationMastersBatch2Test {
 
     @Test
     void crematoriumBurnsEmptyVampireInTorporDuringUnlockPhase() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View crematorium = addLocationInPlay(f.game(), f.alice(), "100445");
         f.bobVamp().set(Attributes.REGION, Region.TORPOR);
         f.bobVamp().set(Attributes.BLOOD, 0);
@@ -367,11 +367,11 @@ class LocationMastersBatch2Test {
 
     @Test
     void ecoterroristsAddsOneBloodToUncontrolledGangrelInInfluencePhase() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View ecoterrorists = addLocationInPlay(f.game(), f.alice(), "100609");
         // 200008 is a Gangrel; let's check or use 200001 and set clan attribute to Gangrel?
         // Card clan comes from Card definition, so let's register a Gangrel vampire in repo or check an existing Gangrel ID
-        Entity uncGangrel = EntityUtils.card("200001", Region.UNCONTROLLED, f.alice().id());
+        Entity uncGangrel = EntityUtils.card("201047", Region.UNCONTROLLED, f.alice().id());
         uncGangrel.set(Attributes.BLOOD, "1");
         // 200001 is Aabbt Kindred (Follower of Set); let's check if CardRequirements.hasClan checks card.clan()
         f.game().registerEntity(uncGangrel);
@@ -387,7 +387,7 @@ class LocationMastersBatch2Test {
     @Test
     void hungryCoyoteGivesSabbatVampiresPlusOneHunt() {
         // 200002 is Aaron Bathurst (G4), Sabbat; 200001 is Aabbt Kindred, Independent
-        TwoPlayerFixture f = createFixture("200002", "200001");
+        TwoPlayerFixture f = createFixture("200002", "201047");
         addLocationInPlay(f.game(), f.alice(), "100945"); // The Hungry Coyote
         f.game().view().setPhase(Phase.MINION);
         drain(f.game());
@@ -421,7 +421,7 @@ class LocationMastersBatch2Test {
 
     @Test
     void krcgNewsRadioGivesFreeInterceptToOwnMinionOrBurnsPoolForOtherMethuselah() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View krcg = addLocationInPlay(f.game(), f.alice(), "101067");
         f.aliceVamp().set(Attributes.STEALTH, 1);
         f.game().view().setPhase(Phase.MINION);
@@ -453,7 +453,7 @@ class LocationMastersBatch2Test {
 
     @Test
     void mausoleumVeniceCastsTwoVotesOrOneWhenVentrueHqInPlay() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View mausoleum = addLocationInPlay(f.game(), f.alice(), "101187");
 
         Entity refEntity = Entity.builder()
@@ -499,7 +499,7 @@ class LocationMastersBatch2Test {
 
     @Test
     void wmrhTalkRadioBurnsOnePoolIfBlockingMinionFailsToBlock() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View wmrh = addLocationInPlay(f.game(), f.bob(), "102189");
         f.aliceVamp().set(Attributes.STEALTH, 1);
         f.game().view().setPhase(Phase.MINION);

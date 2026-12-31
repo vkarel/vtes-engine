@@ -42,7 +42,7 @@ class P2CardsBatch1Test {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, owner.id())
                 .attribute(Attributes.CONTROLLER, owner.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, region)
                 .attribute(Attributes.BLOOD, blood)
                 .attribute(Attributes.CAPACITY, capacity)

@@ -55,7 +55,7 @@ class TwoPlayerMastersBatchBTest {
                 "102313", // Cursed Abattoir
                 "102354", // Fleshforge Chamber
                 "102360", // Szlachta Assistant (Ghoul Retainer)
-                "200001",
+                "201047",
                 "200002",
                 "200015", // Ravnos
                 "201623", // Tremere
@@ -334,7 +334,7 @@ class TwoPlayerMastersBatchBTest {
 
     @Test
     void rumorMillLocksToChooseVampireWhoBurnsOneBloodForIntercept() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View rumorMill = addPermanentInPlay(f.game(), f.bob(), "101662");
         f.game().view().setPhase(Phase.MINION);
         f.game().view().setWindow(GameWindow.MINION_PHASE_ACTION);
@@ -497,7 +497,7 @@ class TwoPlayerMastersBatchBTest {
 
     @Test
     void cursedAbattoirGainsCounterWhenZombieBurnsAndBoostsZombieBleed() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View abattoir = addPermanentInPlay(f.game(), f.alice(), "102313");
 
         Entity zombie1 = EntityUtils.card("102293", Region.READY, f.alice().id());
@@ -562,7 +562,7 @@ class TwoPlayerMastersBatchBTest {
         GameActionDefinition szlachtaDef = f.game().cards().byId("102360").gameActions(f.game()).findFirst().orElseThrow();
         assertThat(szlachtaDef.isUsable(f.game(), szlachta, f.aliceVamp())).isTrue();
 
-        Entity nonTzimisce = EntityUtils.card("200001", Region.READY, f.alice().id());
+        Entity nonTzimisce = EntityUtils.card("201047", Region.READY, f.alice().id());
         f.game().registerEntity(nonTzimisce);
         assertThat(szlachtaDef.isUsable(f.game(), szlachta, f.game().getView(nonTzimisce.id()))).isFalse();
     }

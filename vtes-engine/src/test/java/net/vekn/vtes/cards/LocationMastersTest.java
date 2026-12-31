@@ -186,7 +186,7 @@ class LocationMastersTest {
 
     @Test
     void parthenonLocksForExtraMasterPhaseAction() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         f.aliceVamp().set(Attributes.BLOOD, 2);
         View parthenon = addCardToHand(f.game(), f.alice(), "101355", 0);
         View lifeInCity = addCardToHand(f.game(), f.alice(), "101104", 1);
@@ -234,7 +234,7 @@ class LocationMastersTest {
 
     @Test
     void therboldRealtyReducesLocationCostForControllerUnlessContested() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         addLocationInPlay(f.game(), f.alice(), "101968"); // Therbold Realty
         View parthenon = addCardToHand(f.game(), f.alice(), "101355", 0); // 2-pool location
 
@@ -281,7 +281,7 @@ class LocationMastersTest {
 
     @Test
     void wasteManagementOperationMovesAshHeapCardToBottomOfLibrary() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View wmo = addLocationInPlay(f.game(), f.alice(), "102153");
         View topLib = addCardToLibrary(f.game(), f.alice(), "101104", 0);
 
@@ -320,7 +320,7 @@ class LocationMastersTest {
 
     @Test
     void dummyCorporationBurnsToReduceBleedByTwo() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         View dummyCorp = addLocationInPlay(f.game(), f.bob(), "100594");
         f.aliceVamp().set(Attributes.BLEED_AMOUNT, 3);
 
@@ -366,7 +366,7 @@ class LocationMastersTest {
 
     @Test
     void stealthLocationsGrantPlusOneStealthToMatchingVampires() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         f.aliceVamp().set(Attributes.SECT, Sect.ANARCH);
         View railroad = addLocationInPlay(f.game(), f.alice(), "100054");
         addLocationInPlay(f.game(), f.alice(), "100126"); // Backways
@@ -428,7 +428,7 @@ class LocationMastersTest {
 
     @Test
     void rackChoosesVampireGrantsTwoBloodInUnlockAndCanBeStolen() {
-        TwoPlayerFixture f = createFixture("200001", "200002");
+        TwoPlayerFixture f = createFixture("201047", "200002");
         f.aliceVamp().set(Attributes.BLOOD, 1);
         View rack = addCardToHand(f.game(), f.alice(), "101536", 0);
 

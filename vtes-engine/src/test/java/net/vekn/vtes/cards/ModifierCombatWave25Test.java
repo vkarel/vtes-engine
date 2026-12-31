@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ModifierCombatWave25Test {
 
     private static final String VAMPIRE_ANARCH = "200024"; // Anarch vampire
-    private static final String VAMPIRE_IND = "200001";    // Generic vampire
+    private static final String VAMPIRE_IND = "201047";    // Generic vampire
 
     @Test
     void shouldRegisterAllNineActionModifierCombatCardsAsImplemented() {

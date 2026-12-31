@@ -19,7 +19,7 @@ class ReactionShard1AuditRegressionTest {
 
     // Crypt cards with real disciplines/clans/sects
     private static final String VAMP_TOR = "200011";         // Adana de Sforza (-1 blood cost to cards)
-    private static final String VAMP_IND_CAP4 = "200001";    // Aabbt Kindred (cap 4)
+    private static final String VAMP_IND_CAP4 = "201047";    // Aabbt Kindred (cap 4)
     private static final String VAMP_VENTRUE = "200135";     // Arika (Ventrue, cap 11)
     private static final String VAMP_BB_ILSE = "200628";     // Ilse Reinegger (Blood Brother, Torrance Circle)
     private static final String VAMP_BB_JACK = "200652";     // Jack Dawson (Blood Brother, Torrance Circle)

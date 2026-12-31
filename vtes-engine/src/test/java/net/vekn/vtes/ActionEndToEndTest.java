@@ -43,7 +43,7 @@ class ActionEndToEndTest {
     private TableFixture createThreePlayerFixture(List<String> effectLog) {
         Cards standard = StandardCards.create();
         Map<String, Card> cardMap = new HashMap<>();
-        for (String id : List.of("100001", "200001", "200002", "200003")) {
+        for (String id : List.of("100001", "201047", "200002", "200003")) {
             cardMap.put(id, standard.byId(id));
         }
 
@@ -315,7 +315,7 @@ class ActionEndToEndTest {
         charlesE.set(Attributes.PREDATOR, bobE.id().toString());
         charlesE.set(Attributes.PREY, aliceE.id().toString());
 
-        Entity actorE = EntityUtils.card("200001", Region.READY, aliceE.id());
+        Entity actorE = EntityUtils.card("201047", Region.READY, aliceE.id());
         actorE.set(Attributes.BLOOD, "2");
         actorE.set(Attributes.CAPACITY, "4");
         Entity b1E = EntityUtils.card("200002", Region.READY, bobE.id());

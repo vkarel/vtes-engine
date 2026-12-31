@@ -40,8 +40,8 @@ class P1CardsTest {
             String clan,
             Region region) {
         CardView vamp = region == Region.TORPOR
-                ? t.spawnTorporVampire(owner, "200001", blood)
-                : t.spawnVampire(owner, "200001", blood);
+                ? t.spawnTorporVampire(owner, "201047", blood)
+                : t.spawnVampire(owner, "201047", blood);
         vamp.set(Attributes.CAPACITY, capacity);
         vamp.set(Attributes.STRENGTH, 1);
         vamp.set(Attributes.BLEED_AMOUNT, 1);
@@ -511,7 +511,7 @@ class P1CardsTest {
         // 5. Standard vampire without explicit entity STRENGTH attribute + combat strength bonus (Torn Signpost +2):
         // effectiveStrength (1 base + 2 Torn Signpost) + 1 stick = 4 damage -> 4 counters removed (5 -> 1) even if prevented
         CardTestHarness t3 = createTable();
-        CardView defaultStrVamp = t3.spawnVampire(t3.alice(), "200001", 6);
+        CardView defaultStrVamp = t3.spawnVampire(t3.alice(), "201047", 6);
         defaultStrVamp.set(Disciplines.POTENCE, DisciplineLevel.SUPERIOR);
         CardView defender3 = addVampire(t3, t3.bob(), 5, 6,
                 Map.of(Disciplines.FORTITUDE, DisciplineLevel.SUPERIOR), "Ventrue", Region.READY);

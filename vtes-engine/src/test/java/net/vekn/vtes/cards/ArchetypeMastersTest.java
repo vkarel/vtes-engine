@@ -60,7 +60,7 @@ class ArchetypeMastersTest {
             cardMap.put(id, standard.byId(id));
         }
         // Standard vampires and test action/reaction cards
-        cardMap.put("200001", standard.byId("200001")); // Aabbt Kindred (cap 4)
+        cardMap.put("201047", standard.byId("201047")); // Aabbt Kindred (cap 4)
         cardMap.put("200002", standard.byId("200002"));
         cardMap.put("990400", CardBuilder.create("990400")
                 .name("Test Prince")
@@ -188,7 +188,7 @@ class ArchetypeMastersTest {
         bob.set(Attributes.PREY, alice.id());
         bob.set(Attributes.PREDATOR, alice.id());
 
-        Entity avE = EntityUtils.card("200001", Region.READY, alice.id());
+        Entity avE = EntityUtils.card("201047", Region.READY, alice.id());
         avE.set(Attributes.BLOOD, "2");
         Entity bvE = EntityUtils.card("990400", Region.READY, bob.id());
         bvE.set(Attributes.BLOOD, "4");
@@ -566,7 +566,7 @@ class ArchetypeMastersTest {
         assertThat(f.game().getView(capFail.id()).usableGameActions()).isEmpty();
 
         // Give Alice a Sabbat vampire
-        Entity sabbatVampE = EntityUtils.card("200001", Region.READY, f.alice().id());
+        Entity sabbatVampE = EntityUtils.card("201047", Region.READY, f.alice().id());
         sabbatVampE.set(Attributes.SECT, net.vekn.vtes.enums.Sect.SABBAT.name());
         sabbatVampE.set(Attributes.BLOOD, "2");
         sabbatVampE.set(Attributes.CAPACITY, "4");
@@ -863,7 +863,7 @@ class ArchetypeMastersTest {
                 .type(net.vekn.vtes.enums.EntityType.MINION)
                 .attribute(Attributes.OWNER, f.bob().id())
                 .attribute(Attributes.CONTROLLER, f.bob().id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.BLOOD, 2)
                 .build());
@@ -938,7 +938,7 @@ class ArchetypeMastersTest {
         // Next turn: a second minion also attempts an action -> Loner does NOT trigger
         f.game().queue().push(Events.switchPhase(Phase.UNLOCK));
         drain(f.game());
-        Entity otherVamp = EntityUtils.card("200001", Region.READY, f.alice().id());
+        Entity otherVamp = EntityUtils.card("201047", Region.READY, f.alice().id());
         otherVamp.set(Attributes.BLOOD, "2");
         otherVamp.set(Attributes.CAPACITY, "4");
         otherVamp.set(Attributes.ATTEMPTED_ACTION_THIS_TURN, "true");
@@ -1025,7 +1025,7 @@ class ArchetypeMastersTest {
         assertThat(f.game().getView(fistFail.id()).usableGameActions()).isEmpty();
 
         // Give Alice a Salubri vampire and Bob a Tremere vampire
-        Entity salubriE = EntityUtils.card("200001", Region.READY, f.alice().id());
+        Entity salubriE = EntityUtils.card("201047", Region.READY, f.alice().id());
         salubriE.set(Attributes.CLAN, "Salubri");
         salubriE.set(Attributes.BLOOD, "3");
         salubriE.set(Attributes.CAPACITY, "5");
@@ -1068,7 +1068,7 @@ class ArchetypeMastersTest {
     void saulotsGuidingWisdomGrantsTitleAbstainAndEndCombatBeforeRange() {
         TwoPlayerFixture f = createFixture();
         // Camarilla Salubri cannot receive Guiding Wisdom (requires Independent Salubri)
-        Entity salubriE = EntityUtils.card("200001", Region.READY, f.alice().id());
+        Entity salubriE = EntityUtils.card("201047", Region.READY, f.alice().id());
         salubriE.set(Attributes.CLAN, "Salubri");
         salubriE.set(Attributes.SECT, net.vekn.vtes.enums.Sect.INDEPENDENT.name());
         salubriE.set(Attributes.BLOOD, "3");
@@ -1150,7 +1150,7 @@ class ArchetypeMastersTest {
     @Test
     void saulotsHealingTouchReducesRescueCostGrantsBloodAndHealsOtherMinion() {
         TwoPlayerFixture f = createFixture();
-        Entity salubriE = EntityUtils.card("200001", Region.READY, f.alice().id());
+        Entity salubriE = EntityUtils.card("201047", Region.READY, f.alice().id());
         salubriE.set(Attributes.CLAN, "Salubri");
         salubriE.set(Attributes.BLOOD, "1");
         salubriE.set(Attributes.CAPACITY, "5");

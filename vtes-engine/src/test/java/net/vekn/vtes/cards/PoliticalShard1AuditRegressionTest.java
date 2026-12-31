@@ -30,7 +30,7 @@ class PoliticalShard1AuditRegressionTest {
     private static final String VAMP_PANDER_1 = "200090";     // Angela Decker (Sabbat Pander, cap 1, untitled)
     private static final String VAMP_SABBAT_4 = "200002";     // Aaron Bathurst (Sabbat, cap 4)
     private static final String VAMP_CAM_8 = "201623";        // Abraham DuSable (Camarilla, cap 8)
-    private static final String VAMP_MINISTRY_4 = "200001";   // Aabbt Kindred (Ministry, cap 4)
+    private static final String VAMP_MINISTRY_4 = "201047";   // Aabbt Kindred (Ministry, cap 4)
 
     // Verified KRCG library card IDs
     private static final String CARD_BLOOD_DOLL = "100199";

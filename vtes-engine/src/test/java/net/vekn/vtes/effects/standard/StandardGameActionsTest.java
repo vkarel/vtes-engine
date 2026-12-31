@@ -1659,7 +1659,7 @@ class StandardGameActionsTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, playerEntity.id())
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.BLOOD, 1)
                 .build();
@@ -1965,7 +1965,7 @@ class StandardGameActionsTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, playerEntity.id())
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.BLOOD, 1)
                 .build();
@@ -2176,7 +2176,7 @@ class StandardGameActionsTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, playerEntity.id())
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .build();
         Entity p2CardEntity = Entity.builder()
@@ -2240,7 +2240,7 @@ class StandardGameActionsTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, playerEntity.id())
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.BLOOD, 0)
                 .build();
@@ -2248,7 +2248,7 @@ class StandardGameActionsTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, playerEntity.id())
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.BLOOD, 2)
                 .build();
@@ -2256,7 +2256,7 @@ class StandardGameActionsTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, bobEntity.id())
                 .attribute(Attributes.CONTROLLER, bobEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.BLOOD, 0)
                 .build();

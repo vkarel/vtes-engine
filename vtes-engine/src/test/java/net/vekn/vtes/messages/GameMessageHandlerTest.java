@@ -272,7 +272,7 @@ class GameMessageHandlerTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, playerEntity.id())
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.BLOOD, 1)
                 .build();
@@ -312,7 +312,7 @@ class GameMessageHandlerTest {
                 .type(EntityType.MINION)
                 .attribute(Attributes.OWNER, playerEntity.id())
                 .attribute(Attributes.CONTROLLER, playerEntity.id())
-                .attribute(Attributes.CARD_ID, "200001")
+                .attribute(Attributes.CARD_ID, "201047")
                 .attribute(Attributes.REGION, Region.READY)
                 .attribute(Attributes.BLOOD, 1)
                 .build();
