@@ -123,11 +123,11 @@ class VampireWave10ITest {
         t.enterMinionPhase(t.bob());
         bobSabbat.set(Attributes.LOCKED, false);
         t.declareBleed(t.bob(), bobSabbat);
-        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, karshAdv))
-                .isZero();
+        assertThat(karshAdv.integerValue(Attributes.INTERCEPT, 0).value()).isZero();
         karshAdv.set(Attributes.MERGED, true);
-        assertThat(ActionModifier.blockerInterceptDelta(t.game(), t.currentAction(), bobSabbat, karshAdv))
-                .isEqualTo(1);
+        assertThat(karshAdv.integerValue(Attributes.INTERCEPT, 0).value()).isEqualTo(1);
+        assertThat(karshAdv.integerValue(Attributes.INTERCEPT, 0).descriptions())
+                .contains("+1 from Karsh (Merged)");
         t.resolveCurrentActionUnblocked();
 
         // Khalu (200779): burn 5 blood reflex to cancel a minion card played by predator/prey (no cost paid)
