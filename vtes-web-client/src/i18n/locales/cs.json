@@ -26,6 +26,8 @@
     "krcgCards": "KRCG: {{count}} karet",
     "krcgStatus": "KRCG: {{status}}",
     "settings": "Nastavení",
+    "versionBadge": "FE {{frontend}} · BE {{backend}}",
+    "versionTooltip": "Frontend: {{frontend}}\nBackend: {{backend}}\nBrána: {{gateway}}",
     "controlPlayer": "Ovládat hráče:",
     "autoFollowImpulse": "Automaticky sledovat impulz",
     "status": {
@@ -45,7 +47,11 @@
     "showClientEventLog": "Zobrazit klientský protokol událostí",
     "reset": "Obnovit",
     "close": "Zavřít",
-    "closeAria": "Zavřít okno nastavení"
+    "closeAria": "Zavřít okno nastavení",
+    "versionFrontend": "Frontend: {{version}}",
+    "versionBackend": "Backend: {{version}}",
+    "versionGateway": "Brána: {{version}}",
+    "versionUnavailable": "nedostupná"
   },
   "workspace": {
     "resizeSidebar": "Změnit šířku postranního panelu",

@@ -1698,6 +1698,24 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   border-top: 1px solid #2b2238;
 }
 
+.version-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78em;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+.settings-version-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-top: 8px;
+  border-top: 1px solid #2b2238;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8em;
+  color: #a99bb8;
+}
+
 .context-overlay {
   position: absolute;
   top: 14px;

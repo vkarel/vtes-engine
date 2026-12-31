@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { DEFAULT_WS_URL, KRCG_DATA_URL as DEFAULT_KRCG_URL } from '../config';
+import {
+  DEFAULT_WS_URL,
+  FRONTEND_VERSION,
+  KRCG_DATA_URL as DEFAULT_KRCG_URL,
+} from '../config';
+import { useServerVersions } from '../hooks/useServerVersions';
 import { translatePhase } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import { loadKrcgCards, selectCardsError } from '../store/cardsSlice';
@@ -65,6 +70,7 @@ export function ConnectionBar() {
   const [showSettings, setShowSettings] = useState(false);
   const [autoFollowImpulse, setAutoFollowImpulse] = useState(true);
   const lastAutoSwitchKeyRef = useRef<string | null>(null);
+  const serverVersions = useServerVersions(connectionStatus);
 
   const effectivePlayerId = playerExternalId.trim() || lobbyPlayerId.trim();
   const effectiveGameId = gameId.trim() || activeLobby?.gameId || scenarioGameId || '';
@@ -277,6 +283,19 @@ export function ConnectionBar() {
               : t('connectionBar.krcgStatus', { status: cardsStatus })}
           </span>
         )}
+        <span
+          className="meta version-badge"
+          title={t('connectionBar.versionTooltip', {
+            frontend: FRONTEND_VERSION,
+            backend: serverVersions.backend ?? t('settings.versionUnavailable'),
+            gateway: serverVersions.gateway ?? t('settings.versionUnavailable'),
+          })}
+        >
+          {t('connectionBar.versionBadge', {
+            frontend: FRONTEND_VERSION,
+            backend: serverVersions.backend ?? '—',
+          })}
+        </span>
         <button
           type="button"
           className={showSettings ? '' : 'secondary-btn'}
@@ -286,7 +305,12 @@ export function ConnectionBar() {
         </button>
       </div>
 
-      <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
+      <SettingsModal
+        open={showSettings}
+        onClose={() => setShowSettings(false)}
+        backendVersion={serverVersions.backend}
+        gatewayVersion={serverVersions.gateway}
+      />
 
       {scenarioGameId && scenarioSeats.length > 0 && (
         <div className="scenario-switcher">

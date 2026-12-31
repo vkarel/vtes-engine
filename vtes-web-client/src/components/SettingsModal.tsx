@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 
+import { FRONTEND_VERSION } from '../config';
 import { useAppDispatch, useAppSelector } from '../store';
 import { Modal } from './Modal';
 import {
@@ -23,13 +24,20 @@ import {
 export interface SettingsModalProps {
   open: boolean;
   onClose: () => void;
+  backendVersion?: string | null;
+  gatewayVersion?: string | null;
 }
 
 /**
  * Modal overlay presenting persisted user configuration controls (language, text size,
  * card size, locked rotation angle, and auto-pass preference).
  */
-export function SettingsModal({ open, onClose }: SettingsModalProps) {
+export function SettingsModal({
+  open,
+  onClose,
+  backendVersion,
+  gatewayVersion,
+}: SettingsModalProps) {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const language = useAppSelector((state) => state.settings.language);
@@ -127,6 +135,20 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
             />
             <span>{t('settings.showClientEventLog')}</span>
           </label>
+
+          <div className="settings-version-info">
+            <span>
+              {t('settings.versionFrontend', { version: FRONTEND_VERSION })}
+            </span>
+            <span>
+              {t('settings.versionBackend', {
+                version: backendVersion ?? t('settings.versionUnavailable'),
+              })}
+            </span>
+            {gatewayVersion && gatewayVersion !== backendVersion && (
+              <span>{t('settings.versionGateway', { version: gatewayVersion })}</span>
+            )}
+          </div>
         </div>
 
         <div className="settings-modal-footer">

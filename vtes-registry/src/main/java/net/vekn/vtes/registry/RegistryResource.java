@@ -33,6 +33,7 @@ public class RegistryResource {
     private final Counter claimsNoBackendCounter;
     private final Counter playerRegistrationsCounter;
     private final Counter leaseConflictsCounter;
+    private final String version;
 
     /**
      * Constructs the registry REST resource.
@@ -40,30 +41,35 @@ public class RegistryResource {
      * @param store                 backing registry store, must not be null
      * @param meterRegistry         Micrometer meter registry, must not be null
      * @param defaultGameLeaseTtlMs default game lease duration in milliseconds
+     * @param serviceVersion        base registry version string
+     * @param buildNumber           optional CI build number
      */
     @Inject
     public RegistryResource(
             RegistryStore store,
             MeterRegistry meterRegistry,
             @ConfigProperty(name = "vtes.registry.default-game-lease-ttl-ms", defaultValue = "30000")
-            long defaultGameLeaseTtlMs) {
+            long defaultGameLeaseTtlMs,
+            @ConfigProperty(name = "vtes.service.version", defaultValue = "dev") String serviceVersion,
+            @ConfigProperty(name = "vtes.build.number") Optional<String> buildNumber) {
         this.store = store;
         this.defaultGameLeaseTtlMs = defaultGameLeaseTtlMs;
         this.claimsAssignedCounter = meterRegistry.counter("vtes.registry.claims", "outcome", "assigned");
         this.claimsNoBackendCounter = meterRegistry.counter("vtes.registry.claims", "outcome", "no_backend");
         this.playerRegistrationsCounter = meterRegistry.counter("vtes.registry.player.registrations");
         this.leaseConflictsCounter = meterRegistry.counter("vtes.registry.lease.conflicts");
+        this.version = net.vekn.vtes.service.ServiceVersion.format(serviceVersion, buildNumber);
     }
 
     /**
-     * Lightweight liveness endpoint returning service status.
+     * Lightweight liveness endpoint returning service status and version.
      *
-     * @return {@code 200 OK} with {@code {"status":"UP"}}
+     * @return {@code 200 OK} with {@code status} and {@code version}
      */
     @GET
     @Path("/health")
     public Map<String, String> health() {
-        return Map.of("status", "UP");
+        return Map.of("status", "UP", "version", version);
     }
 
     /**

@@ -121,4 +121,15 @@ class ServiceCommonTest {
         assertThat(MDC.get(TraceHeaders.MDC_GAME_ID)).isNull();
         assertThat(MDC.get(TraceHeaders.MDC_PLAYER_ID)).isNull();
     }
+
+    @Test
+    void serviceVersionFormatsBaseAndOptionalBuildNumber() {
+        assertThat(ServiceVersion.format("1.2.0", "42")).isEqualTo("1.2.0+42");
+        assertThat(ServiceVersion.format("1.2.0", java.util.Optional.of("108"))).isEqualTo("1.2.0+108");
+        assertThat(ServiceVersion.format("1.2.0", "")).isEqualTo("1.2.0");
+        assertThat(ServiceVersion.format("1.2.0", (String) null)).isEqualTo("1.2.0");
+        assertThat(ServiceVersion.format("1.2.0", "@vtes.build.number@")).isEqualTo("1.2.0");
+        assertThat(ServiceVersion.format("@vtes.backend.version@", "7")).isEqualTo("dev+7");
+        assertThat(ServiceVersion.format("  ", "  ")).isEqualTo("dev");
+    }
 }

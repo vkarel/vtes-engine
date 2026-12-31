@@ -320,4 +320,14 @@ public interface FrontendClusterClient {
      * @return raw HTTP status and JSON body returned by the backend
      */
     ProxyHttpResponse startLobby(String backendBaseUrl, UUID gameId, GameLobby.StartLobbyRequest request);
+
+    /**
+     * Fetches the health/version payload from a {@code vtes-backend} instance.
+     *
+     * @param backendBaseUrl reachable HTTP base URL of the target backend, must not be null
+     * @return raw HTTP status and JSON body returned by the backend
+     */
+    default ProxyHttpResponse fetchBackendHealth(String backendBaseUrl) {
+        return new ProxyHttpResponse(503, "{}");
+    }
 }

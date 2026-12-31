@@ -26,6 +26,8 @@
     "krcgCards": "KRCG: {{count}} cards",
     "krcgStatus": "KRCG: {{status}}",
     "settings": "Settings",
+    "versionBadge": "FE {{frontend}} · BE {{backend}}",
+    "versionTooltip": "Frontend: {{frontend}}\nBackend: {{backend}}\nGateway: {{gateway}}",
     "controlPlayer": "Control Player:",
     "autoFollowImpulse": "Auto-follow impulse",
     "status": {
@@ -45,7 +47,11 @@
     "showClientEventLog": "Show Client Event Log",
     "reset": "Reset",
     "close": "Close",
-    "closeAria": "Close settings modal"
+    "closeAria": "Close settings modal",
+    "versionFrontend": "Frontend: {{version}}",
+    "versionBackend": "Backend: {{version}}",
+    "versionGateway": "Gateway: {{version}}",
+    "versionUnavailable": "unavailable"
   },
   "workspace": {
     "resizeSidebar": "Resize sidebar",

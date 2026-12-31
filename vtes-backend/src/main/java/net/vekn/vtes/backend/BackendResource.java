@@ -24,6 +24,7 @@ public class BackendResource {
     private final GameManager gameManager;
     private final GameLobbyManager lobbyManager;
     private final boolean scenariosEnabled;
+    private final String version;
 
     /**
      * Constructs the backend REST resource.
@@ -31,15 +32,31 @@ public class BackendResource {
      * @param gameManager      coordinator managing live games, leases, and snapshots, must not be null
      * @param lobbyManager     coordinator managing pre-game setup lobbies, must not be null
      * @param scenariosEnabled whether {@code POST /api/v1/backend/scenarios} is enabled
+     * @param serviceVersion   base backend version string
+     * @param buildNumber      optional CI build number
      */
     @Inject
     public BackendResource(
             GameManager gameManager,
             GameLobbyManager lobbyManager,
-            @ConfigProperty(name = "vtes.backend.scenarios-enabled", defaultValue = "true") boolean scenariosEnabled) {
+            @ConfigProperty(name = "vtes.backend.scenarios-enabled", defaultValue = "true") boolean scenariosEnabled,
+            @ConfigProperty(name = "vtes.service.version", defaultValue = "dev") String serviceVersion,
+            @ConfigProperty(name = "vtes.build.number") Optional<String> buildNumber) {
         this.gameManager = Objects.requireNonNull(gameManager, "gameManager is null");
         this.lobbyManager = Objects.requireNonNull(lobbyManager, "lobbyManager is null");
         this.scenariosEnabled = scenariosEnabled;
+        this.version = net.vekn.vtes.service.ServiceVersion.format(serviceVersion, buildNumber);
+    }
+
+    /**
+     * Constructs the backend REST resource with default version (intended for unit tests).
+     *
+     * @param gameManager      coordinator managing live games, leases, and snapshots, must not be null
+     * @param lobbyManager     coordinator managing pre-game setup lobbies, must not be null
+     * @param scenariosEnabled whether {@code POST /api/v1/backend/scenarios} is enabled
+     */
+    public BackendResource(GameManager gameManager, GameLobbyManager lobbyManager, boolean scenariosEnabled) {
+        this(gameManager, lobbyManager, scenariosEnabled, "dev", Optional.empty());
     }
 
     /**
@@ -49,19 +66,20 @@ public class BackendResource {
      * @param lobbyManager coordinator managing pre-game setup lobbies, must not be null
      */
     public BackendResource(GameManager gameManager, GameLobbyManager lobbyManager) {
-        this(gameManager, lobbyManager, true);
+        this(gameManager, lobbyManager, true, "dev", Optional.empty());
     }
 
     /**
-     * Lightweight liveness endpoint returning backend instance status and loaded game count.
+     * Lightweight liveness endpoint returning backend instance status, version, and loaded game count.
      *
-     * @return map containing {@code status}, {@code instanceId}, and {@code activeGames}
+     * @return map containing {@code status}, {@code version}, {@code instanceId}, and {@code activeGames}
      */
     @GET
     @Path("/health")
     public Map<String, Object> health() {
         return Map.of(
                 "status", "UP",
+                "version", version,
                 "instanceId", gameManager.instanceId(),
                 "activeGames", gameManager.activeGameCount());
     }

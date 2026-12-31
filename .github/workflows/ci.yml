@@ -70,7 +70,9 @@ jobs:
 
       - name: Verify all Maven modules
         run: >-
-          mvn --batch-mode --errors --fail-at-end --show-version --no-transfer-progress verify
+          mvn --batch-mode --errors --fail-at-end --show-version --no-transfer-progress
+          -Dvtes.build.number=${{ github.run_number }}
+          verify
 
       - name: Upload JUnit test reports
         if: always()
@@ -98,6 +100,8 @@ jobs:
           cache-dependency-path: vtes-web-client/package-lock.json
 
       - name: Install, test, and build web client
+        env:
+          VITE_BUILD_NUMBER: ${{ github.run_number }}
         run: |
           npm --prefix vtes-web-client ci
           npm --prefix vtes-web-client test

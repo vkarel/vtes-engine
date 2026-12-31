@@ -29,9 +29,11 @@ COPY vtes-frontend/src vtes-frontend/src
 
 ARG SERVICE_MODULE=vtes-registry
 ARG NATIVE_MARCH=compatibility
+ARG BUILD_NUMBER=""
 
 RUN --mount=type=cache,id=vtes-m2,target=/root/.m2,sharing=locked \
     mvn -B --no-transfer-progress -pl "${SERVICE_MODULE}" -am package -Pnative -DskipTests \
+    -Dvtes.build.number="${BUILD_NUMBER}" \
     -Dquarkus.native.additional-build-args="-march=${NATIVE_MARCH}" \
     && cp "${SERVICE_MODULE}"/target/*-runner /build/application
 

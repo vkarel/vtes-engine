@@ -5,6 +5,8 @@ import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import net.vekn.vtes.protocol.*;
+import net.vekn.vtes.service.ServiceVersion;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.slf4j.MDC;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -26,6 +28,7 @@ public class FrontendResource {
     private final FrontendSessionManager sessionManager;
     private final FrontendClusterClient clusterClient;
     private final ObjectMapper objectMapper;
+    private final String version;
 
     /**
      * Constructs the frontend REST resource.
@@ -33,15 +36,20 @@ public class FrontendResource {
      * @param sessionManager active WebSocket session manager, must not be null
      * @param clusterClient  registry and backend HTTP cluster client, must not be null
      * @param objectMapper   Jackson mapper for redacting sensitive lobby fields, must not be null
+     * @param serviceVersion base frontend service version string
+     * @param buildNumber    optional CI build number
      */
     @Inject
     public FrontendResource(
             FrontendSessionManager sessionManager,
             FrontendClusterClient clusterClient,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            @ConfigProperty(name = "vtes.service.version", defaultValue = "dev") String serviceVersion,
+            @ConfigProperty(name = "vtes.build.number") Optional<String> buildNumber) {
         this.sessionManager = Objects.requireNonNull(sessionManager, "sessionManager is null");
         this.clusterClient = Objects.requireNonNull(clusterClient, "clusterClient is null");
         this.objectMapper = Objects.requireNonNull(objectMapper, "objectMapper is null");
+        this.version = ServiceVersion.format(serviceVersion, buildNumber);
     }
 
     /**
@@ -51,21 +59,59 @@ public class FrontendResource {
      * @param clusterClient  registry and backend HTTP cluster client, must not be null
      */
     public FrontendResource(FrontendSessionManager sessionManager, FrontendClusterClient clusterClient) {
-        this(sessionManager, clusterClient, JsonMapper.builder().build());
+        this(sessionManager, clusterClient, JsonMapper.builder().build(), "dev", Optional.empty());
     }
 
     /**
-     * Lightweight liveness endpoint returning frontend instance status and open session count.
+     * Lightweight liveness endpoint returning frontend instance status, version, and open session count.
      *
-     * @return map containing {@code status}, {@code instanceId}, and {@code activeSessions}
+     * @return map containing {@code status}, {@code version}, {@code instanceId}, and {@code activeSessions}
      */
     @GET
     @Path("/health")
     public Map<String, Object> health() {
         return Map.of(
                 "status", "UP",
+                "version", version,
                 "instanceId", sessionManager.instanceId(),
                 "activeSessions", sessionManager.activeSessionCount());
+    }
+
+    /**
+     * Returns the running {@code vtes-frontend} gateway version together with the live
+     * {@code vtes-backend} version discovered from a healthy backend instance (or {@code null}
+     * if no backend is currently reachable).
+     *
+     * @return map containing {@code frontend} and optional {@code backend} version strings
+     */
+    @GET
+    @Path("/version")
+    public Map<String, Object> version() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("frontend", version);
+        result.put("backend", resolveBackendVersion());
+        return result;
+    }
+
+    private String resolveBackendVersion() {
+        try {
+            List<BackendInstanceRegistration> backends = clusterClient.listBackends();
+            if (backends == null || backends.isEmpty()) {
+                return null;
+            }
+            FrontendClusterClient.ProxyHttpResponse resp =
+                    clusterClient.fetchBackendHealth(backends.getFirst().baseUrl());
+            if (resp == null || resp.statusCode() < 200 || resp.statusCode() >= 300) {
+                return null;
+            }
+            JsonNode root = objectMapper.readTree(resp.bodyJson());
+            JsonNode versionNode = root != null ? root.get("version") : null;
+            return versionNode != null && versionNode.isString() && !versionNode.asString().isBlank()
+                    ? versionNode.asString()
+                    : null;
+        } catch (RuntimeException ignored) {
+            return null;
+        }
     }
 
     /**

@@ -201,6 +201,7 @@ jobs:
           build-args: |
             SERVICE_MODULE=${{ matrix.service }}
             NATIVE_MARCH=${{ env.NATIVE_MARCH }}
+            BUILD_NUMBER=${{ github.run_number }}
           cache-from: type=gha,scope=native-${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=native-${{ matrix.service }}
 
@@ -248,6 +249,7 @@ jobs:
           build-args: |
             VITE_WS_URL=/ws
             VITE_KRCG_DATA_URL=https://static.krcg.org/data/vtes.json
+            VITE_BUILD_NUMBER=${{ github.run_number }}
           cache-from: type=gha,scope=web-client
           cache-to: type=gha,mode=max,scope=web-client
 
@@ -268,6 +270,7 @@ jobs:
       - name: Package Quarkus JVM artifacts
         run: >-
           mvn --batch-mode --no-transfer-progress package -DskipTests
+          -Dvtes.build.number=${{ github.run_number }}
           -pl vtes-registry,vtes-backend,vtes-frontend -am
 
       - uses: docker/setup-buildx-action@v4

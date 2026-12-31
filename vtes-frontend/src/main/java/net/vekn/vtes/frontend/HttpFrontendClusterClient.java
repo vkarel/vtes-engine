@@ -322,6 +322,13 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
         return proxyToBackend("POST", url, request, gameId);
     }
 
+    @Override
+    public ProxyHttpResponse fetchBackendHealth(String backendBaseUrl) {
+        Objects.requireNonNull(backendBaseUrl, "backendBaseUrl is null");
+        String url = trimTrailingSlash(backendBaseUrl) + "/api/v1/backend/health";
+        return proxyToBackend("GET", url, null, null);
+    }
+
     private ProxyHttpResponse proxyToBackend(String method, String url, Object body, UUID gameId) {
         try {
             HttpRequest.BodyPublisher publisher = body == null

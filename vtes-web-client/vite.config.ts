@@ -1,8 +1,13 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
+import packageJson from './package.json' with { type: 'json' };
+
 export default defineConfig({
   plugins: [react()],
+  define: {
+    __APP_BASE_VERSION__: JSON.stringify(packageJson.version ?? '0.0.0'),
+  },
   build: {
     rolldownOptions: {
       output: {
