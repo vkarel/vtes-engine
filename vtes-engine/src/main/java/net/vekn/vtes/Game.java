@@ -1017,6 +1017,28 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
                     return false;
                 }
             }
+            // Rise of the Nephtali (101639): if Liaison would be contested with a younger vampire,
+            // the younger vampire immediately yields instead of contesting.
+            if (title == Title.LIAISON && holders.size() >= 2) {
+                int maxCap = holders.stream()
+                        .mapToInt(h -> h.integerValue(Attributes.CAPACITY, 0).value())
+                        .max()
+                        .orElse(0);
+                boolean yieldedYounger = false;
+                for (View holder : List.copyOf(holders)) {
+                    if (holder.integerValue(Attributes.CAPACITY, 0).value() < maxCap) {
+                        holder.set(Attributes.TITLE, "");
+                        holder.set(Attributes.CONTESTED_TITLE, false);
+                        yieldedYounger = true;
+                    }
+                }
+                if (yieldedYounger) {
+                    holders = titleHolders(title, city, clan);
+                    if (holders.size() < 2) {
+                        return false;
+                    }
+                }
+            }
             for (View holder : holders) {
                 if (!holder.optionalBoolean(Attributes.CONTESTED_TITLE, false)) {
                     holder.set(Attributes.CONTESTED_TITLE, true);

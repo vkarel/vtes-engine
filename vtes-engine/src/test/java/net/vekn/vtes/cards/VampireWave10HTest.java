@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class VampireWave10HTest {
 
     private static final String CARD_MAGNUM = "100001";             // .44 Magnum (Equipment, 2 pool)
-    private static final String CARD_GEHENNA_EVENT = "100011";      // Absimiliard's Army (Gehenna Event)
+    private static final String CARD_GEHENNA_EVENT = "100215";      // Blood Trade (Gehenna Event)
     private static final String CARD_ANCILLA_EMP = "100065";        // Ancilla Empowerment (Political Action)
     private static final String CARD_BARRENS = "100135";            // The Barrens (Location)
     private static final String CARD_BLOOD_DOLL = "100199";         // Blood Doll (Master)

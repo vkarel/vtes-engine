@@ -153,6 +153,21 @@ public interface ReferendumModifier {
         return false;
     }
 
+    /**
+     * Computes table-wide bonus votes directly added to {@code side} of {@code referendum}
+     * independent of any casting minion (e.g., {@code Urban Jungle} {@code 102085} adding
+     * {@code +2} votes against blood hunt referendums).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param source     uncontested in-play entity providing this modifier
+     * @param side       vote side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST})
+     * @return signed vote delta for {@code side}
+     */
+    default int referendumVoteDelta(Game game, ReferendumView referendum, View source, VoteSide side) {
+        return 0;
+    }
+
     // =========================================================================
     // Functional Static Factories
     // =========================================================================
@@ -487,5 +502,25 @@ public interface ReferendumModifier {
                 source -> source.isInPlay() && !source.isAnyContested(),
                 Card::referendumModifiers,
                 (source, mod) -> mod.forbidsOtherVoteMultipliers(game, referendum, source, minion));
+    }
+
+    /**
+     * Sums table-wide referendum vote deltas contributed to {@code side} across all active
+     * uncontested in-play {@link ReferendumModifier}s (e.g., {@code Urban Jungle} {@code 102085}).
+     *
+     * @param game       current game instance
+     * @param referendum active referendum view
+     * @param side       vote side ({@link VoteSide#FOR} or {@link VoteSide#AGAINST})
+     * @return cumulative vote delta for {@code side}
+     */
+    static int referendumVoteDelta(Game game, ReferendumView referendum, VoteSide side) {
+        Objects.requireNonNull(game, "game is null");
+        Objects.requireNonNull(referendum, "referendum is null");
+        Objects.requireNonNull(side, "side is null");
+        return ActiveModifiers.sumInt(
+                game,
+                source -> source.isInPlay() && !source.isAnyContested(),
+                Card::referendumModifiers,
+                (source, mod) -> mod.referendumVoteDelta(game, referendum, source, side));
     }
 }

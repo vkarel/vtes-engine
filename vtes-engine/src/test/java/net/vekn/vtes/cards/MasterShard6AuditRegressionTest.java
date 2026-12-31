@@ -72,7 +72,7 @@ class MasterShard6AuditRegressionTest {
 
     // Verified KRCG library card IDs
     private static final String CARD_AGENT_OF_POWER = "100025";        // Agent of Power (Master: Discipline)
-    private static final String CARD_GEHENNA_EVENT = "100011";         // Absimiliard's Army (Event: Gehenna)
+    private static final String CARD_GEHENNA_EVENT = "100215";         // Blood Trade (Event: Gehenna)
     private static final String CARD_AYE = "100120";                   // Aye (Master: trifle)
     private static final String CARD_ORUN = "101331";                  // Orun (Master: trifle)
     private static final String CARD_MAGNUM = "100001";                // .44 Magnum (Equipment, 2 pool)

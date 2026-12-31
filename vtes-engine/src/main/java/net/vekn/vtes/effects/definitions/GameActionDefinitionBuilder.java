@@ -69,6 +69,7 @@ public class GameActionDefinitionBuilder {
     private boolean usableInPayCost;
     private boolean allowOutOfPlayProvider;
     private Phase delayedReplacementUntil;
+    private String delayedReplacementCondition;
     private boolean delayReplacementAfterAction;
     private boolean delayReplacementAfterCombat;
     private boolean delayReplacementUntilEndOfTurn;
@@ -826,6 +827,21 @@ public class GameActionDefinitionBuilder {
     }
 
     /**
+     * Configures a condition key until which replacing this card from hand is delayed
+     * (e.g., {@code "WHILE_IN_PLAY"}, {@code "DIABLERIE"}, {@code "TORPOR_TO_READY"}).
+     *
+     * @param conditionKey non-blank release condition key, must not be null or blank
+     * @return this builder
+     */
+    public GameActionDefinitionBuilder delayedReplacementUntilCondition(String conditionKey) {
+        if (conditionKey == null || conditionKey.isBlank()) {
+            throw new IllegalArgumentException("conditionKey must not be null or blank");
+        }
+        this.delayedReplacementCondition = conditionKey.trim();
+        return this;
+    }
+
+    /**
      * Marks this action so hand replacement is delayed until after the current action finishes.
      *
      * @return this builder
@@ -1307,6 +1323,7 @@ public class GameActionDefinitionBuilder {
                 this.drawReplacementSelfDeclinable,
                 this.drawCauses,
                 this.delayedReplacementUntil,
+                this.delayedReplacementCondition,
                 this.delayReplacementAfterAction,
                 this.delayReplacementAfterCombat,
                 this.delayReplacementUntilEndOfTurn,

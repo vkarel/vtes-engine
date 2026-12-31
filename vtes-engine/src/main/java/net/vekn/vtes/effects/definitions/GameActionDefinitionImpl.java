@@ -107,6 +107,11 @@ final class GameActionDefinitionImpl implements GameActionDefinition {
     }
 
     @Override
+    public String delayedReplacementCondition() {
+        return config.delayedReplacementCondition();
+    }
+
+    @Override
     public boolean delayReplacementAfterAction() {
         return config.delayReplacementAfterAction();
     }

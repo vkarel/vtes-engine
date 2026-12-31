@@ -45,9 +45,9 @@ public enum Title {
      */
     REGENT("Regent", 4, 0, TitleUniqueness.UNIQUE, Sect.SABBAT),
     /**
-     * Independent Liaison (5 votes, unique).
+     * Independent Liaison (4 votes, unique — per {@code Rise of the Nephtali} {@code 101639}).
      */
-    LIAISON("Liaison", 5, 0, TitleUniqueness.UNIQUE, Sect.INDEPENDENT),
+    LIAISON("Liaison", 4, 0, TitleUniqueness.UNIQUE, Sect.INDEPENDENT),
     /**
      * Sabbat Priscus (0 votes, 1 ballot).
      */

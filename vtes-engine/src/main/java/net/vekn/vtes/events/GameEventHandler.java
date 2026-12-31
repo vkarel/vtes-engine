@@ -832,6 +832,8 @@ public class GameEventHandler {
         }
         if (permanent.isInPlay()) {
             dispatchTriggersNow(game, TriggerContext.of(TriggerType.CARD_LEAVE_PLAY, permanent.id()));
+            net.vekn.vtes.cards.library.event.EventCardHelpers.releaseConditionalReplacementForAllPlayers(
+                    game, "WHILE_IN_PLAY:" + permanent.id());
         }
 
         List<Trigger> selfBurnTriggers = burnContext == null ? List.of()
@@ -1197,7 +1199,12 @@ public class GameEventHandler {
                                 .ifPresent(cid -> StandardGameActions.recordEventPlayedThisGame(game, cid));
                         if (eventCard.isInRegion(Region.AS_IS_PLAYED)) {
                             eventCard.moveTo(Region.IN_PLAY);
-                            player.reconcile();
+                            eventCard.registerTriggers();
+                            eventCard.syncProvidedGameActions();
+                            game.reconcile();
+                        }
+                        if (eventCard.optionalCard().map(Card::isGehenna).orElse(false)) {
+                            net.vekn.vtes.cards.library.event.EventCardHelpers.onGehennaEventPlayed(game, eventCard);
                         }
                         enqueueDrawToHandSize(game, player.id());
                     }
@@ -1443,6 +1450,12 @@ public class GameEventHandler {
                         cancelledPlayer.removeDelayedReplacement(delayPhase, playedCardId);
                         cardDelayCanceled = true;
                     }
+                }
+                String cancelledCondKey = actionView
+                        .optionalString(Attributes.DELAYED_CONDITION_REPLACEMENT_KEY).orElse(null);
+                if (cancelledCondKey != null && !cancelledCondKey.isBlank()) {
+                    cancelledPlayer.removeDelayedConditionReplacement(cancelledCondKey, playedCardId);
+                    cardDelayCanceled = true;
                 }
                 if (actionView.optionalBoolean(Attributes.DELAYED_ACTION_REPLACEMENT_ADDED, false)
                         && (actionView.definition().delayReplacementAfterAction()
@@ -2323,10 +2336,12 @@ public class GameEventHandler {
      */
     public void handleEndOfTurn(Game game, EndOfTurnEvent event) {
         game.views()
-                .filter(v -> v.optionalBoolean(Attributes.GHOUL_MESSENGER_UNLOCK_EOT, false))
+                .filter(v -> v.optionalBoolean(Attributes.GHOUL_MESSENGER_UNLOCK_EOT, false)
+                        || v.optionalBoolean(Attributes.NRA_PAC_UNLOCK_EOT, false))
                 .toList()
                 .forEach(v -> {
                     v.set(Attributes.GHOUL_MESSENGER_UNLOCK_EOT, (String) null);
+                    v.set(Attributes.NRA_PAC_UNLOCK_EOT, (String) null);
                     if (v.isInReadyRegion()) {
                         v.set(Attributes.LOCKED, false);
                     }
@@ -2728,6 +2743,8 @@ public class GameEventHandler {
                     if (!action.optionalBoolean("successfulArchetypesApplied", false)) {
                         action.set("successfulArchetypesApplied", true);
                         StandardGameActions.applySuccessfulActionArchetypes(game, action, effects);
+                        net.vekn.vtes.cards.library.event.EventCardHelpers
+                                .markEdgeExplosionConvictionEligible(game, action);
                         if (game.view().currentGameAction().isPresent()) {
                             // Optional archetype prompt opened (e.g. Perfectionist [ANK 20210309-3]);
                             // pause before POST_ACTION so [ANK 20190113] holds after prompt resolves.
@@ -2745,6 +2762,11 @@ public class GameEventHandler {
                             // [RBK action-card-or-card-in-play]: special hunt action cards are non-repeatable.
                             recordProhibitedActionThisTurn(action);
                         }
+                    }
+                    if (action.actionKind() == ActionKind.EQUIP
+                            && net.vekn.vtes.cards.library.event.EventCardHelpers.isNraPacInPlay(game)) {
+                        // NRA PAC (101305) [LSJ 20061218] [LSJ 20080619]
+                        action.actingMinion().set(Attributes.NRA_PAC_UNLOCK_EOT, true);
                     }
                     StandardGameActions.burnLoupOnSuccessfulToreadorAction(game, action);
                     if (StandardGameActions.maybePromptFeverPitchAttach(game, action, effects)) {
@@ -2903,7 +2925,9 @@ public class GameEventHandler {
             ActionView.burnUnlicensedTaxicabIfBlockedByPrinceOrArchbishop(game, action, blocker);
             ActionView.applyAchingBeautyIfBlocked(game, action, blocker);
             boolean millicentBurned = action.optionalBoolean("millicentBurned", false)
-                    || ActionView.applyMillicentSmithIfBlocked(game, action);
+                    || ActionView.applyMillicentSmithIfBlocked(game, action)
+                    || net.vekn.vtes.cards.library.event.EventCardHelpers
+                            .applyDrMarisaFletcherIfBlocked(game, action);
             // [ANK 20220116] [LSJ 20091125]: Action-level "if blocked" effects (e.g., Swarm,
             // Ghoul Messenger) apply before the ACTION_BLOCKED modifier/use window opens.
             if (!millicentBurned && !action.optionalBoolean("actionDefOnBlockedDone", false)) {
@@ -3707,6 +3731,8 @@ public class GameEventHandler {
         }
 
         boolean legacyOfPowerTorpor = combat.optionalBoolean(Attributes.LEGACY_OF_POWER_TORPOR, false);
+        boolean fbiSadTriggered = combat.optionalBoolean(Attributes.FBI_SAD_TRIGGERED, false);
+        UUID fbiSadSourceId = combat.optionalId(Attributes.FBI_SAD_SOURCE_ID).orElse(null);
         for (CombatEffectView effectView : List.copyOf(combat.attachedEffects())) {
             if (game.hasView(effectView.id())) {
                 game.removeEntity(effectView.id());
@@ -3759,6 +3785,25 @@ public class GameEventHandler {
 
         boolean hasQueuedCombat = gameView.optionalId(Attributes.QUEUED_COMBAT_ACTING).isPresent()
                 && gameView.optionalId(Attributes.QUEUED_COMBAT_DEFENDING).isPresent();
+        // FBI Special Affairs Division (100709): inflict 2 unpreventable environmental damage on
+        // the acting vampire after combat ends.
+        if (fbiSadTriggered && actingMinionId != null && game.hasView(actingMinionId)) {
+            View actingVamp = game.getView(actingMinionId);
+            if (actingVamp.isInReadyRegion() && CardRequirements.isVampire().test(game, actingVamp)) {
+                View fbiSource = fbiSadSourceId != null && game.hasView(fbiSadSourceId)
+                        ? game.getView(fbiSadSourceId)
+                        : null;
+                net.vekn.vtes.effects.standard.MinionActionResolvers.inflictNonCombatDamage(
+                        game, fbiSource, actingVamp, 2, false);
+                String vampName = actingVamp.optionalCard().map(Card::name).orElse("Vampire");
+                game.view().recordActionStatusLog(
+                        actingVamp.controllerId(),
+                        actingVamp.id(),
+                        "100709:post_combat_damage",
+                        "FBI Special Affairs Division",
+                        vampName + " took 2 unpreventable environmental damage");
+            }
+        }
         // Legacy of Power (101088) [RTR 20020501] [LSJ 20021126]: send still-ready vampire
         // combatants to torpor only when combat finishes without a follow-up combat (e.g. Psyche!).
         if (legacyOfPowerTorpor && !hasQueuedCombat) {

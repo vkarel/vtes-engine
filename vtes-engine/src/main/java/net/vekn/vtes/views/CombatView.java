@@ -149,6 +149,13 @@ public class CombatView extends View {
         if (fromBlock && action.optionalBoolean(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, false)) {
             combat.set(Attributes.ALL_VAMPIRE_DAMAGE_AGGRAVATED, true);
         }
+        if (fromBlock
+                && !game.view().optionalBoolean(Attributes.NSA_TRIO_FIRST_COMBAT_USED, false)
+                && net.vekn.vtes.cards.CardRequirements.isVampire().test(game, game.getView(actingMinionId))
+                && net.vekn.vtes.cards.CardRequirements.isVampire().test(game, game.getView(defendingMinionId))) {
+            game.view().set(Attributes.NSA_TRIO_FIRST_COMBAT_USED, true);
+            combat.set(Attributes.FIRST_BLOCK_VAMPIRE_COMBAT_THIS_TURN, true);
+        }
         if (fromBlock && action.optionalBoolean(Attributes.GANG_TACTICS_CLOSE_RANGE, false)) {
             combat.set(Attributes.GANG_TACTICS_CLOSE_RANGE, true);
         }
@@ -2689,6 +2696,12 @@ public class CombatView extends View {
             if (oppId != null && hasAttachedInPlayCard(oppId, "102040")) {
                 return Optional.of("Infernal minions cannot strike a minion with True Faith");
             }
+        }
+        if (candidate.kind() == StrikeKind.COMBAT_ENDS
+                && round() == 1
+                && optionalBoolean(Attributes.FIRST_BLOCK_VAMPIRE_COMBAT_THIS_TURN, false)
+                && net.vekn.vtes.cards.library.event.EventCardHelpers.isNsaTrioInPlay(game())) {
+            return Optional.of("NSA Trio forbids Strike: Combat Ends during round 1 of the first blocked vampire combat this turn");
         }
         if (candidate.kind() != StrikeKind.NONE
                 && isOssianRoundOneAuspexLocked(strikerId)) {

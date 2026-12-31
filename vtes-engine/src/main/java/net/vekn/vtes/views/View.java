@@ -120,6 +120,18 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
                 .argument("attribute", attribute)
                 .requireNonNull(attribute, "attribute is null");
         String current = get(attribute);
+        if (this instanceof PlayerView pv && Attributes.POOL.equals(attribute)
+                && current != null && value != null) {
+            try {
+                if (Integer.parseInt(value) > Integer.parseInt(current)
+                        && net.vekn.vtes.cards.library.event.EventCardHelpers
+                                .isPoolGainBlockedByTheRising(game, pv)) {
+                    return;
+                }
+            } catch (NumberFormatException ignored) {
+                // Non-numeric pool value falls through
+            }
+        }
         if (Attributes.LIFE.equals(attribute) && current != null && value != null
                 && isInPlay() && !isAnyContested()
                 && !net.vekn.vtes.effects.CombatModifier.isPermanentSuppressed(game(), this)
@@ -316,6 +328,20 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         if (currentRegion == Region.TORPOR && region != Region.TORPOR
                 && optionalInteger(Attributes.NO_UNLOCK_IN_TORPOR, 0) > 0) {
             set(Attributes.NO_UNLOCK_IN_TORPOR, (String) null);
+        }
+        if (currentRegion == Region.TORPOR && region == Region.READY
+                && game() != null
+                && optionalCard().map(Card::isVampire).orElse(false)) {
+            net.vekn.vtes.cards.library.event.EventCardHelpers.releaseConditionalReplacementForAllPlayers(
+                    game(), net.vekn.vtes.cards.library.event.EventCardHelpers.COND_TORPOR_TO_READY);
+        }
+        if (currentRegion != null && currentRegion != Region.TORPOR && region == Region.TORPOR
+                && game() != null
+                && optionalCard().map(Card::isVampire).orElse(false)
+                && net.vekn.vtes.cards.CardRequirements.isTitled().test(game(), this)) {
+            // The New Inquisition (101279) [LSJ 20100527]: replaced before any other effect (e.g. Fame).
+            net.vekn.vtes.cards.library.event.EventCardHelpers.releaseConditionalReplacementForAllPlayers(
+                    game(), net.vekn.vtes.cards.library.event.EventCardHelpers.COND_TITLED_TO_TORPOR);
         }
         if (currentRegion == Region.HAND && region != Region.HAND
                 && optionalBoolean("agaitasFaceUp", false)) {

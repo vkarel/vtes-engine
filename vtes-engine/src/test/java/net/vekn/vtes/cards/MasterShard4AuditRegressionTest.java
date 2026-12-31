@@ -68,7 +68,7 @@ class MasterShard4AuditRegressionTest {
     private static final String CARD_GOVERN = "100845";                  // Govern the Unaligned (Action, [dom]/[DOM])
     private static final String CARD_ENTRANCEMENT = "100652";            // Entrancement (Action, [pre]/[PRE])
     private static final String CARD_KINDRED_SEGREGATION = "101053";     // Kindred Segregation (Political Action)
-    private static final String CARD_BECOMING_ENNOIA = "100148";         // Becoming of Ennoia (Event: Gehenna)
+    private static final String CARD_BECOMING_ENNOIA = "100215";         // Blood Trade (unconditional Event: Gehenna)
     private static final String CARD_MAGNUM = "100001";                  // .44 Magnum (Equipment: Weapon, 2 pool, 2R)
     private static final String CARD_ASSAULT_RIFLE = "100107";           // Assault Rifle (Equipment: Weapon, 5 pool)
     private static final String CARD_BANG_NAKH = "100130";               // Bang Nakh (Equipment: Melee weapon, str+2)

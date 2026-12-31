@@ -192,6 +192,18 @@ public interface GameActionDefinition {
     }
 
     /**
+     * Optional condition key until which hand replacement is delayed when a card using this
+     * definition is played from hand (e.g., {@code "WHILE_IN_PLAY"}, {@code "DIABLERIE"},
+     * {@code "TORPOR_TO_READY"}, {@code "OUST"}, {@code "PREY_OUST"}, {@code "TITLED_TO_TORPOR"},
+     * {@code "HUNT"}, {@code "LIAISON"}), or {@code null} when not conditionally delayed.
+     *
+     * @return the release condition key, or {@code null}
+     */
+    default String delayedReplacementCondition() {
+        return null;
+    }
+
+    /**
      * Returns {@code true} if hand replacement for a card played with this definition is delayed
      * until after the current minion action ends (e.g. {@code Baseball Bat}).
      *

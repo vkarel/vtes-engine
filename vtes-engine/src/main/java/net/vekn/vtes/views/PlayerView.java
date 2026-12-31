@@ -331,6 +331,15 @@ public class PlayerView extends View {
                 optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0),
                 formatDelayedReplacementTimeframe("HAGAR"),
                 contextsByBucket);
+        for (Map.Entry<String, Integer> entry : parseDelayedConditionReplacements().entrySet()) {
+            String bucket = "COND:" + entry.getKey();
+            appendBucketReplacementExplanations(
+                    explanations,
+                    bucket,
+                    entry.getValue(),
+                    formatDelayedReplacementTimeframe(bucket),
+                    contextsByBucket);
+        }
     }
 
     private void appendBucketReplacementExplanations(
@@ -401,6 +410,22 @@ public class PlayerView extends View {
     }
 
     private static String formatDelayedReplacementTimeframe(String bucket) {
+        if (bucket != null && bucket.startsWith("COND:")) {
+            String cond = bucket.substring("COND:".length());
+            if (cond.startsWith("WHILE_IN_PLAY:")) {
+                return "while in play";
+            }
+            return switch (cond) {
+                case "DIABLERIE" -> "until a vampire commits diablerie";
+                case "TORPOR_TO_READY" -> "until a vampire leaves torpor";
+                case "OUST" -> "until a Methuselah is ousted";
+                case "PREY_OUST" -> "until your prey is ousted";
+                case "TITLED_TO_TORPOR" -> "until a titled vampire goes to torpor";
+                case "HUNT" -> "until a vampire successfully hunts";
+                case "LIAISON" -> "until a vampire becomes a liaison";
+                default -> "delayed";
+            };
+        }
         return switch (bucket) {
             case "PHASE:UNLOCK" -> "until next unlock phase";
             case "PHASE:MASTER" -> "until next master phase";
@@ -575,7 +600,114 @@ public class PlayerView extends View {
         int combatCount = optionalInteger(Attributes.DELAYED_COMBAT_REPLACEMENTS, 0);
         int endOfTurnCount = optionalInteger(Attributes.DELAYED_END_OF_TURN_REPLACEMENTS, 0);
         int hagarCount = optionalInteger(Attributes.DELAYED_HAGAR_REPLACEMENTS, 0);
-        return phaseCount + actionCount + combatCount + endOfTurnCount + hagarCount;
+        int condCount = parseDelayedConditionReplacements().values().stream().mapToInt(Integer::intValue).sum();
+        return phaseCount + actionCount + combatCount + endOfTurnCount + hagarCount + condCount;
+    }
+
+    /**
+     * Records one card whose replacement is delayed until {@code conditionKey} is met
+     * (e.g. {@code "DIABLERIE"}, {@code "TORPOR_TO_READY"}, {@code "WHILE_IN_PLAY:<uuid>"}).
+     *
+     * @param conditionKey non-blank release condition key
+     * @param context      optional draw context to promote on release
+     */
+    public void addDelayedConditionReplacement(String conditionKey, DrawContext context) {
+        if (conditionKey == null || conditionKey.isBlank()) {
+            return;
+        }
+        String key = conditionKey.trim();
+        Map<String, Integer> counts = parseDelayedConditionReplacements();
+        counts.merge(key, 1, Integer::sum);
+        writeDelayedConditionReplacements(counts);
+        if (context != null) {
+            addDelayedDrawContext("COND:" + key, context);
+        }
+    }
+
+    /**
+     * Removes one pending condition-gated delayed replacement (e.g., when a card is canceled as played).
+     *
+     * @param conditionKey release condition key
+     * @param sourceCardId optional card entity UUID whose delayed context should be removed
+     */
+    public void removeDelayedConditionReplacement(String conditionKey, UUID sourceCardId) {
+        if (conditionKey == null || conditionKey.isBlank()) {
+            return;
+        }
+        String key = conditionKey.trim();
+        Map<String, Integer> counts = parseDelayedConditionReplacements();
+        Integer current = counts.get(key);
+        if (current == null || current <= 0) {
+            return;
+        }
+        if (current == 1) {
+            counts.remove(key);
+        } else {
+            counts.put(key, current - 1);
+        }
+        writeDelayedConditionReplacements(counts);
+        if (sourceCardId != null) {
+            removeDelayedDrawContext("COND:" + key, sourceCardId);
+        }
+    }
+
+    /**
+     * Releases all pending delayed replacements matching {@code conditionKey}, promoting any
+     * associated delayed {@link DrawContext} entries into the pending draw queue.
+     *
+     * @param conditionKey release condition key
+     * @return number of delayed replacements released
+     */
+    public int releaseDelayedConditionReplacements(String conditionKey) {
+        if (conditionKey == null || conditionKey.isBlank()) {
+            return 0;
+        }
+        String key = conditionKey.trim();
+        Map<String, Integer> counts = parseDelayedConditionReplacements();
+        Integer released = counts.remove(key);
+        if (released == null || released <= 0) {
+            return 0;
+        }
+        writeDelayedConditionReplacements(counts);
+        promoteDelayedDrawContexts("COND:" + key);
+        return released;
+    }
+
+    private Map<String, Integer> parseDelayedConditionReplacements() {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        String raw = optionalString(Attributes.DELAYED_CONDITION_REPLACEMENTS).orElse("");
+        if (raw.isBlank()) {
+            return result;
+        }
+        for (String entry : raw.split(",")) {
+            int sep = entry.lastIndexOf('=');
+            if (sep <= 0 || sep >= entry.length() - 1) {
+                continue;
+            }
+            String key = entry.substring(0, sep).trim();
+            try {
+                int count = Integer.parseInt(entry.substring(sep + 1).trim());
+                if (!key.isBlank() && count > 0) {
+                    result.merge(key, count, Integer::sum);
+                }
+            } catch (NumberFormatException ignored) {
+                // ignore malformed entry
+            }
+        }
+        return result;
+    }
+
+    private void writeDelayedConditionReplacements(Map<String, Integer> counts) {
+        if (counts.isEmpty()) {
+            set(Attributes.DELAYED_CONDITION_REPLACEMENTS, (String) null);
+            return;
+        }
+        String joined = counts.entrySet().stream()
+                .filter(e -> e.getValue() > 0)
+                .map(e -> e.getKey() + "=" + e.getValue())
+                .reduce((a, b) -> a + "," + b)
+                .orElse("");
+        set(Attributes.DELAYED_CONDITION_REPLACEMENTS, joined.isEmpty() ? null : joined);
     }
 
     /**

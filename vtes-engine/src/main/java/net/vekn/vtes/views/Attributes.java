@@ -1224,6 +1224,18 @@ public interface Attributes {
      */
     String DELAYED_REPLACEMENTS = "delayedReplacements";
     /**
+     * Attribute key on {@code PlayerView} storing condition-gated delayed card replacement counts
+     * encoded as comma-separated {@code conditionKey=count} pairs (e.g., {@code DIABLERIE=1},
+     * {@code WHILE_IN_PLAY:<uuid>=1}).
+     */
+    String DELAYED_CONDITION_REPLACEMENTS = "delayedConditionReplacements";
+    /**
+     * Boolean/marker attribute on a vampire recording that it committed diablerie and therefore
+     * ignores Gehenna effects such as {@code The Slow Withering} and {@code Blood Weakens} until
+     * another Gehenna event is played.
+     */
+    String DIABLERIE_GEHENNA_IMMUNE = "diablerieGehennaImmune";
+    /**
      * Attribute key on {@code ActionView} storing comma-separated block-attempt cost specs (e.g. {@code BLOOD_NO_OBL:1}).
      */
     String BLOCK_ATTEMPT_COSTS = "blockAttemptCosts";
@@ -1447,6 +1459,11 @@ public interface Attributes {
      * Boolean flag on {@code GameActionView} tracking whether a delayed replacement was added on init.
      */
     String DELAYED_REPLACEMENT_ADDED = "delayedReplacementAdded";
+    /**
+     * String attribute on {@code GameActionView} storing the resolved conditional delayed-replacement
+     * bucket key added on init (e.g., {@code DIABLERIE} or {@code WHILE_IN_PLAY:<uuid>}).
+     */
+    String DELAYED_CONDITION_REPLACEMENT_KEY = "delayedConditionReplacementKey";
     /**
      * Boolean flag on {@code ActionView} delaying replacement of reaction cards until action end ({@code Consign to Oblivion}).
      */
@@ -5336,4 +5353,69 @@ public interface Attributes {
      * ({@code 102056}) on an attached minion (used during the host's unlock-phase upkeep).
      */
     String UNBURDENING_CASTER_ID = "unburdeningCasterId";
+
+    /**
+     * Turn-scoped boolean flag on a vampire marking that it attempted a hunt action during the
+     * current turn's minion phase (for {@code Thirst} {@code 101974} per {@code [LSJ 20050727]}).
+     */
+    String HUNTED_THIS_TURN = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("huntedThisTurn");
+
+    /**
+     * Permanent boolean flag on a {@link PlayerView} marking that the Methuselah burned a capacity
+     * 6+ vampire to {@code Recalled to the Founder} ({@code 101566}) and ignores its effect for
+     * the rest of the game.
+     */
+    String RECALLED_TO_FOUNDER_IMMUNE = "recalledToFounderImmune";
+
+    /**
+     * Comma-separated queue of remaining entity UUIDs for sequential Event follow-up prompts
+     * (e.g., {@code Nightmares upon Nightmares} {@code 101285}, {@code Waiting Game} {@code 102136}).
+     */
+    String EVENT_FOLLOWUP_QUEUE = "eventFollowupQueue";
+
+    /**
+     * Boolean flag on a {@link CombatView} recording that {@code FBI Special Affairs Division}
+     * ({@code 100709}) triggered because a defending ally was burned in combat with an acting vampire.
+     */
+    String FBI_SAD_TRIGGERED = "fbiSadTriggered";
+
+    /**
+     * Source card UUID of {@code FBI Special Affairs Division} ({@code 100709}) stored on a
+     * {@link CombatView} for post-combat environmental damage attribution.
+     */
+    String FBI_SAD_SOURCE_ID = "fbiSadSourceId";
+
+    /**
+     * Boolean flag on a minion marking that it successfully performed an equip action while
+     * {@code NRA PAC} ({@code 101305}) was in play and unlocks at the end of the turn
+     * ({@code [LSJ 20080619]}).
+     */
+    String NRA_PAC_UNLOCK_EOT = "nraPacUnlockEot";
+
+    /**
+     * Turn-scoped boolean flag on {@link GameView} recording that the first combat between an
+     * acting vampire and a blocking vampire has already occurred this turn ({@code NSA Trio}
+     * {@code 101306}, {@code [LSJ 20050215]}).
+     */
+    String NSA_TRIO_FIRST_COMBAT_USED = MarkerLifetime.DISCARD_PHASE_END_GLOBAL.key("nsaTrioFirstCombatUsed");
+
+    /**
+     * Boolean flag on a {@link CombatView} marking it as the first combat between an acting
+     * vampire and a blocking vampire this turn (for {@code NSA Trio} {@code 101306}).
+     */
+    String FIRST_BLOCK_VAMPIRE_COMBAT_THIS_TURN = "firstBlockVampireCombatThisTurn";
+
+    /**
+     * Boolean flag on a face-up library card put in play as a nameless, textless 2-life /
+     * 2-strength / 1-bleed ghoul ally by {@code Absimiliard's Army} ({@code 100011}).
+     */
+    String ABSIMILIARD_GHOUL = "absimiliardGhoul";
+
+    /**
+     * Turn-scoped boolean flag on an imbued who performed a successful action while
+     * {@code Edge Explosion} ({@code 100612}) was in play, allowing them to gain 1 conviction
+     * from their ash heap once this turn.
+     */
+    String EDGE_EXPLOSION_CONVICTION_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL
+            .key("edgeExplosionConvictionReady");
 }

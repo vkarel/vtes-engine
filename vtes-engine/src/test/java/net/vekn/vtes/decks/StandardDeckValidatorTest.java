@@ -245,26 +245,28 @@ class StandardDeckValidatorTest {
         assertThat(standardCards.byId("100114").isImplemented()).isTrue(); // Auspex
         assertThat(standardCards.byId("100256").isImplemented()).isTrue(); // Brother in Arms
         assertThat(standardCards.byId("100265").isImplemented()).isTrue(); // Bujo
-        assertThat(standardCards.byId("100011").isImplemented()).isFalse(); // Absimiliard's Army (Event stub)
-        assertThat(standardCards.byId("100148").isImplemented()).isFalse(); // Becoming of Ennoia (Event stub)
+        assertThat(standardCards.byId("100011").isImplemented()).isTrue();  // Absimiliard's Army (Event)
+        assertThat(standardCards.byId("100217").isImplemented()).isTrue();  // Blood Weakens (Event)
+        assertThat(standardCards.byId("100007").isImplemented()).isFalse(); // Abjure (Imbued Power stub)
+        assertThat(standardCards.byId("100322").isImplemented()).isFalse(); // Champion (Imbued Power stub)
 
         Deck deckWithStub = Deck.builder()
                 .card("200016", 12)
                 .card("100845", 50)
-                .card("100011", 10)
+                .card("100007", 10)
                 .build();
 
         StandardDeckValidator strictValidator = StandardDeckValidator.standard().withRequireImplementedCards(true);
         assertThat(strictValidator.requiresImplementedCards()).isTrue();
         assertThat(strictValidator.findUnimplementedCards(deckWithStub, standardCards))
                 .extracting(Card::id)
-                .containsExactly("100011");
+                .containsExactly("100007");
         assertThat(strictValidator.validateWithReason(deckWithStub, standardCards))
                 .isPresent()
                 .get()
                 .asString()
                 .contains("unimplemented card")
-                .contains("Absimiliard's Army");
+                .contains("Abjure");
 
         Deck implementedDeck = Deck.builder()
                 .card("200016", 12)

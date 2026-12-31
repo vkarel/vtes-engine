@@ -56,7 +56,7 @@ class MasterShard7AuditRegressionTest {
     // Verified KRCG library card IDs
     private static final String CARD_MAGNUM = "100001";                // .44 Magnum (Equipment, 2 pool)
     private static final String CARD_GEHENNA_EVENT_1 = "100011";       // Absimiliard's Army (Event: Gehenna)
-    private static final String CARD_GEHENNA_EVENT_2 = "100148";       // Becoming of Ennoia (Event: Gehenna)
+    private static final String CARD_GEHENNA_EVENT_2 = "100215";       // Blood Trade (unconditional Event: Gehenna)
     private static final String CARD_BLOOD_DOLL = "100199";            // Blood Doll (Master)
     private static final String CARD_BRINKSMANSHIP = "100255";         // Brinksmanship (Political Action, 1 pool)
     private static final String CARD_BUMS_RUSH = "100266";             // Bum's Rush (Action, directed)

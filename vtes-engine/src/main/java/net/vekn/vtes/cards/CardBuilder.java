@@ -1987,6 +1987,13 @@ public final class CardBuilder {
                 || !definedCombatEffectDefinitions.isEmpty()
                 || weaponDefinition != null
                 || !attributeEffects.isEmpty()
+                || !costModifiers.isEmpty()
+                || !alternateCostSources.isEmpty()
+                || !titleContestCostModifiers.isEmpty()
+                || !rescueCostModifiers.isEmpty()
+                || !combatModifiers.isEmpty()
+                || !referendumModifiers.isEmpty()
+                || !actionModifiers.isEmpty()
                 || !crossTableBlockPredicates.isEmpty()
                 || !definedTriggers.isEmpty()
                 || !pendingTriggers.isEmpty()

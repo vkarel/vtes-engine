@@ -332,8 +332,14 @@ public final class StandardMinionLifecycleActions {
                         }
                     }
                     player.discardCard(cardId);
-                    player.enqueueDrawContext(DrawContext.discardReplacement(cardId, discardedDefId));
-                    GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                    if (net.vekn.vtes.cards.library.event.EventCardHelpers.isPortAuthorityInPlay(game)) {
+                        // Port Authority (101420) [ANK 20200629-2]: replace at next unlock phase before unlocking.
+                        player.addDelayedReplacement(
+                                Phase.UNLOCK, DrawContext.discardReplacement(cardId, discardedDefId));
+                    } else {
+                        player.enqueueDrawContext(DrawContext.discardReplacement(cardId, discardedDefId));
+                        GameEventHandler.enqueueDrawToHandSize(game, player.id());
+                    }
                 })
                 .build();
     }
@@ -1934,6 +1940,9 @@ public final class StandardMinionLifecycleActions {
                 if (CardRequirements.isVampire().test(game, actor)) {
                     game.view().set(Attributes.XTC_HUNT_WINDOW_VAMP, actor.id());
                     GameView.recordRecentSuccessfulHunt(game, actor.id());
+                    // Restricted Vitae (101614): replace once a vampire successfully hunts.
+                    net.vekn.vtes.cards.library.event.EventCardHelpers.releaseConditionalReplacementForAllPlayers(
+                            game, net.vekn.vtes.cards.library.event.EventCardHelpers.COND_HUNT);
                 }
                 game.view().fireTriggersNow(net.vekn.vtes.triggers.TriggerContext.huntBloodGained(
                         actor.id(), action.id(), gained));
@@ -2230,6 +2239,10 @@ public final class StandardMinionLifecycleActions {
         Objects.requireNonNull(diablerist, "Diablerist is null");
         Objects.requireNonNull(callingPlayerId, "CallingPlayerId is null");
         if (diablerist.booleanValue(Attributes.CANNOT_CALL_BLOOD_HUNT, false).value()) {
+            return null;
+        }
+        if (net.vekn.vtes.cards.library.event.EventCardHelpers
+                .isBloodHuntBlockedByFueledByHeartsBlood(game, diablerist, victim)) {
             return null;
         }
         ReferendumView referendum = ReferendumView.builder(game)
@@ -2557,6 +2570,9 @@ public final class StandardMinionLifecycleActions {
             }
         }
         GameView.recordRecentDiablerie(game, diablerist.id());
+        diablerist.set(Attributes.DIABLERIE_GEHENNA_IMMUNE, true);
+        net.vekn.vtes.cards.library.event.EventCardHelpers.releaseConditionalReplacementForAllPlayers(
+                game, net.vekn.vtes.cards.library.event.EventCardHelpers.COND_DIABLERIE);
         CardRequirements.evaluatedClan(victim)
                 .ifPresent(c -> GameView.recordRecentDiablerieClan(game, diablerist.id(), c.displayName()));
         UUID victimPrevCtrlId = victim.controllerId();

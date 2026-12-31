@@ -38,7 +38,7 @@ class VampireWave13BTest {
     private static final String CARD_WEREWOLF = "102174";       // Werewolf Pack (Werewolf Ally)
     private static final String CARD_BASTARD_SWORD = "100139";  // Bastard Sword (Melee weapon, 3 dmg)
     private static final String CARD_LOCATION = "100037";       // Alamut (Master Location)
-    private static final String CARD_GEHENNA = "100011";        // Absimiliard's Army (Gehenna Event)
+    private static final String CARD_GEHENNA = "100215";        // Blood Trade (Gehenna Event)
     private static final String CARD_THEFT_VITAE = "101966";    // Theft of Vitae ([tha] Combat)
     private static final String CARD_REACTION = "102137";       // Wake with Evening's Freshness (Reaction)
     private static final String CARD_POLITICAL = "100059";      // Anarchist Uprising (Political Action)

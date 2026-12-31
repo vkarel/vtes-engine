@@ -16,7 +16,7 @@ class ReferendumEnumsTest {
         assertThat(Title.BARON.votes()).isEqualTo(2);
         assertThat(Title.JUSTICAR.votes()).isEqualTo(3);
         assertThat(Title.INNER_CIRCLE.votes()).isEqualTo(4);
-        assertThat(Title.LIAISON.votes()).isEqualTo(5);
+        assertThat(Title.LIAISON.votes()).isEqualTo(4);
         assertThat(Title.LIAISON.displayName()).isEqualTo("Liaison");
         assertThat(Title.PRISCUS.votes()).isZero();
         assertThat(Title.PRISCUS.ballots()).isEqualTo(1);

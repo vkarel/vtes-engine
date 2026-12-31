@@ -228,6 +228,15 @@ public class GameActionView extends View {
                             set(Attributes.DELAYED_REPLACEMENT_ADDED, true);
                             delayed = true;
                         }
+                        String condDelay = this.definition.delayedReplacementCondition();
+                        if (condDelay != null && !condDelay.isBlank() && !delayed) {
+                            String resolvedKey = "WHILE_IN_PLAY".equals(condDelay)
+                                    ? "WHILE_IN_PLAY:" + card.id()
+                                    : condDelay;
+                            player.addDelayedConditionReplacement(resolvedKey, drawCtx);
+                            set(Attributes.DELAYED_CONDITION_REPLACEMENT_KEY, resolvedKey);
+                            delayed = true;
+                        }
                         if (this.definition.delayReplacementUntilEndOfTurn() && !delayed) {
                             player.addDelayedEndOfTurnReplacement(drawCtx);
                             set(Attributes.DELAYED_END_OF_TURN_REPLACEMENT_ADDED, true);
@@ -277,9 +286,19 @@ public class GameActionView extends View {
                             set(Attributes.MINOR_CURSE_DISCARD_DELAY, true);
                             delayed = true;
                         }
+                        boolean handNowEmpty = player.hand().stream()
+                                .noneMatch(c -> !c.id().equals(card.id()));
+                        boolean bloodWeakensDelay = net.vekn.vtes.cards.library.event.EventCardHelpers
+                                .isDelayedByBloodWeakens(game(), this, playingSubject);
+                        if (handNowEmpty
+                                && net.vekn.vtes.cards.library.event.EventCardHelpers.isBloodWeakensInPlay(game())
+                                && player.optionalInteger(Attributes.DELAYED_ACTION_REPLACEMENTS, 0) > 0) {
+                            player.releaseDelayedActionReplacements();
+                        }
                         if (this.definition.delayReplacementAfterAction()
                                 || skidmarkDelay
                                 || minorCurseInferior
+                                || (bloodWeakensDelay && !handNowEmpty)
                                 || (actionType() == GameActionType.REACTION
                                 && game().view().currentAction()
                                 .map(a -> a.optionalBoolean(Attributes.DELAY_REACTION_REPLACEMENT, false))
@@ -345,6 +364,27 @@ public class GameActionView extends View {
                 player.set(Attributes.MASTER_ACTIONS, Math.max(0, player.masterActions() - 1));
                 set(Attributes.MASTER_ACTION_SPENT, true);
             }
+        }
+        // Veil of Darkness (102095) [LSJ 20100728] [LSJ 20090323]: reveal top library card
+        // before replacement draw and before cancel window opens.
+        if (net.vekn.vtes.cards.library.event.EventCardHelpers
+                .applyVeilOfDarknessIfApplicable(game(), this)) {
+            optionalId(Attributes.PLAYED_FROM_HAND_CARD)
+                    .filter(game()::hasView)
+                    .map(game()::getView)
+                    .filter(c -> c.isInRegion(Region.AS_IS_PLAYED))
+                    .ifPresent(c -> c.moveTo(Region.ASH_HEAP));
+            UUID ctrlId = optionalControllerId().orElse(null);
+            if (ctrlId != null && game().hasView(ctrlId) && game().getView(ctrlId) instanceof PlayerView pv) {
+                pv.reconcile();
+                if (pv.hand().size() < pv.effectiveHandSize() && !pv.library().isEmpty()) {
+                    game().queue().push(net.vekn.vtes.events.Events.drawToHandsize(pv.id()));
+                }
+            }
+            setState(GameActionState.CANCELLED);
+            game().removeGameAction(this);
+            context.leave();
+            return;
         }
         set(Attributes.CURRENT_ARGUMENT_INDEX, 0);
         setState(GameActionState.GATHERING_ARGUMENTS);
@@ -715,6 +755,11 @@ public class GameActionView extends View {
                     player.removeDelayedReplacement(until, playedCardId);
                     hadDelayed = true;
                 }
+            }
+            String condKey = optionalString(Attributes.DELAYED_CONDITION_REPLACEMENT_KEY).orElse(null);
+            if (condKey != null && !condKey.isBlank()) {
+                player.removeDelayedConditionReplacement(condKey, playedCardId);
+                hadDelayed = true;
             }
             if (optionalBoolean(Attributes.DELAYED_END_OF_TURN_REPLACEMENT_ADDED, false)) {
                 player.removeDelayedEndOfTurnReplacement(playedCardId);

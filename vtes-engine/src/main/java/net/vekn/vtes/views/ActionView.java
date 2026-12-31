@@ -424,6 +424,7 @@ public class ActionView extends View {
         }
         actionView.setUuidCsv(Attributes.BLOCKING_ORDER, order);
         game.view().set(Attributes.CURRENT_ACTION, actionView.id());
+        net.vekn.vtes.cards.library.event.EventCardHelpers.onMinionActionStarted(game, actingMinion, actionView);
         // Lock (101118): monster host burns 1 blood or life when attempting an action.
         applyLockMonsterAttemptBurn(game, actingMinion);
         // Seeds of Corruption (101713): attached vampire burns 1/2/3 blood when attempting an action.
@@ -1675,19 +1676,13 @@ public class ActionView extends View {
                 && v.hasCardId("101879"))) {
             strainedPenalty = -1;
         }
-        int bcanPenalty = 0;
-        if (definition().affectsUncontrolledVampire()
-                && game().views().anyMatch(v -> v.isActiveInPlay()
-                && v.hasCardId("100198"))) {
-            bcanPenalty = -1;
-        }
         int hexapedBonus = hexapedLinkBonus(actor);
         int aaronEquipStealth = actionKind() == ActionKind.EQUIP
                 && sourceCard().map(c -> c.optionalBoolean(Attributes.AARON_STORED_EQUIPMENT, false)).orElse(false)
                 ? 1
                 : 0;
         return inherentStealth + actionStealth + minionStealth + turnStealth + putVampStealth
-                + modifierStealth + strainedPenalty + bcanPenalty + hexapedBonus + aaronEquipStealth;
+                + modifierStealth + strainedPenalty + hexapedBonus + aaronEquipStealth;
     }
 
     private int hexapedLinkBonus(View actor) {
@@ -3011,7 +3006,9 @@ public class ActionView extends View {
         // Millicent Smith, Puritan Vampire Hunter (101210): if the acting vampire is blocked,
         // burn both Millicent Smith and the acting vampire immediately before any reaction cards
         // or action modifiers (ACTION_BLOCKED) can be played.
-        if (applyMillicentSmithIfBlocked(game(), this)) {
+        if (applyMillicentSmithIfBlocked(game(), this)
+                || net.vekn.vtes.cards.library.event.EventCardHelpers
+                        .applyDrMarisaFletcherIfBlocked(game(), this)) {
             set("millicentBurned", true);
             enterResolving(ActionOutcome.BLOCKED);
             context.leave();

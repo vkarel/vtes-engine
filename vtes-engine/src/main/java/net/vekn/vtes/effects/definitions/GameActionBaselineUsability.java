@@ -103,8 +103,13 @@ final class GameActionBaselineUsability {
     }
 
     private static BiPredicate<Game, View> masterUsability(GameActionConfig config) {
+        String cardId = config.rawCardId();
+        BiPredicate<Game, View> boonGuard = (!config.inPlayProvidedAbility() && cardId != null && !cardId.isBlank())
+                ? (game, subject) -> !isBoonCardBlockedByBloodTrade(game, cardId)
+                : (game, subject) -> true;
         if (!config.outOfTurn()) {
             return CardRequirements.allOf(
+                    boonGuard,
                     CardRequirements.inPhase(Phase.MASTER),
                     CardRequirements.isActivePlayer(),
                     CardRequirements.hasMasterAction(),
@@ -114,6 +119,7 @@ final class GameActionBaselineUsability {
         }
         boolean allowOwnTurn = config.outOfTurnAllowOwnTurn();
         return CardRequirements.allOf(
+                boonGuard,
                 allowOwnTurn
                         ? (game, subject) -> true
                         : CardRequirements.not(CardRequirements.isActivePlayer()),
@@ -228,6 +234,34 @@ final class GameActionBaselineUsability {
                 base = base.and((game, subject) -> subject == null
                         || !subject.booleanValue(Attributes.CANNOT_HUNT, false).value());
             }
+            // Restricted Vitae (101614): vampires cannot hunt unless they must hunt.
+            base = base.and((game, subject) -> subject == null
+                    || !net.vekn.vtes.cards.library.event.EventCardHelpers.isRestrictedVitaeInPlay(game)
+                    || !CardRequirements.isVampire().test(game, subject)
+                    || net.vekn.vtes.cards.library.event.EventCardHelpers.mustVampireHunt(subject));
+        }
+        // Edge Explosion (100612): an imbued can have at most ONE power card for which they don't
+        // meet the requirements.
+        if (!config.inPlayProvidedAbility() && cardId != null && !cardId.isBlank()) {
+            base = base.and((game, subject) -> {
+                if (game == null || subject == null
+                        || !CardRequirements.isImbued().test(game, subject)
+                        || !net.vekn.vtes.cards.library.event.EventCardHelpers.isEdgeExplosionInPlay(game)) {
+                    return true;
+                }
+                try {
+                    Card c = game.cards().byId(cardId);
+                    if (c == null || !"Power".equalsIgnoreCase(c.get(Card.TYPE))) {
+                        return true;
+                    }
+                    return net.vekn.vtes.cards.library.event.EventCardHelpers
+                            .imbuedMeetsPowerVirtues(game, subject, c)
+                            || net.vekn.vtes.cards.library.event.EventCardHelpers
+                            .countAttachedUnmetPowers(game, subject) < 1;
+                } catch (RuntimeException ignored) {
+                    return true;
+                }
+            });
         }
         if (StandardGameActions.RESCUE_SELF.equals(actionId)
                 || (actionDef != null
@@ -453,8 +487,24 @@ final class GameActionBaselineUsability {
                     || game.view().currentAction().isEmpty()
                     || CardRequirements.notPlayedReactionInAction(cardId).test(game, subject));
             base = base.and((game, subject) -> !isForbiddenByHidingInTheOpen(game, cardId));
+            if (!config.inPlayProvidedAbility()) {
+                base = base.and((game, subject) -> !isBoonCardBlockedByBloodTrade(game, cardId));
+            }
         }
         return base;
+    }
+
+    private static boolean isBoonCardBlockedByBloodTrade(Game game, String cardId) {
+        if (game == null || cardId == null || cardId.isBlank()
+                || !net.vekn.vtes.cards.library.event.EventCardHelpers.areBoonsInPlayBlocked(game)) {
+            return false;
+        }
+        try {
+            Card card = game.cards().byId(cardId);
+            return card != null && card.isBoon();
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
 
     private static BiPredicate<Game, View> buildReactionWindowBase(
@@ -1000,14 +1050,20 @@ final class GameActionBaselineUsability {
                 return false;
             }
             boolean isEventCard;
+            boolean isGehennaEvent = false;
             try {
                 Card c = game.cards().byId(cardId);
                 isEventCard = c != null && "Event".equals(c.get(Card.TYPE));
+                isGehennaEvent = isEventCard && c.isGehenna();
             } catch (RuntimeException ignored) {
                 isEventCard = false;
             }
             if (!isEventCard) {
                 return true;
+            }
+            if (isGehennaEvent
+                    && net.vekn.vtes.cards.library.event.EventCardHelpers.areGehennaEventsBlocked(game)) {
+                return false;
             }
             return CardRequirements.isPlayer().test(game, subject)
                     && CardRequirements.inPhase(Phase.DISCARD).test(game, subject)

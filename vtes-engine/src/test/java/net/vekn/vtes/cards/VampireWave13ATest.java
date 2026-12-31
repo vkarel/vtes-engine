@@ -35,7 +35,7 @@ class VampireWave13ATest {
     private static final String CARD_THE_EMBRACE = "100633";    // putsVampireInPlay (2 blood)
     private static final String CARD_BASTARD_SWORD = "100139";  // Melee weapon Equipment (1 pool)
     private static final String CARD_SER_ACTION = "100395";     // Concordance ([ser] Action, 1 blood)
-    private static final String CARD_GEHENNA = "100011";        // Absimiliard's Army (Gehenna Event)
+    private static final String CARD_GEHENNA = "100215";        // Blood Trade (Gehenna Event)
     private static final String CARD_POLITICAL = "100059";      // Anarchist Uprising (Political Action)
     private static final String CARD_ORUN = "101331";           // Orun (Master)
     private static final String CARD_FILLER = "100199";         // Blood Doll (Master)

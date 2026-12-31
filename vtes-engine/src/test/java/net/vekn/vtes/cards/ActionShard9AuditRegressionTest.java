@@ -171,6 +171,7 @@ class ActionShard9AuditRegressionTest {
         anarch.set(Disciplines.QUIETUS, DisciplineLevel.INFERIOR.name());
         CardView uncOwn = t.spawnUncontrolled(t.alice(), VAMP_NOSFERATU_2, 0);
         CardView uncBob = t.spawnUncontrolled(t.bob(), VAMP_PRINCE_8, 3);
+        CardView readyImbued = t.spawnVampire(t.bob(), "200907", 4); // Maman Boumba (Imbued, required for BCAN)
         CardView bcan = t.spawnInPlayCard(t.bob(), CARD_BCAN);
         CardView ui1 = t.spawnHandCard(t.alice(), "102067");
         CardView ui2 = t.spawnHandCard(t.alice(), "102067");

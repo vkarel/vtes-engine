@@ -1333,6 +1333,7 @@ public class ReferendumView extends View {
                 || action().map(a -> "100265".equals(a.optionalCardId().orElse(null))).orElse(false);
         int politicalActionVote = (actionId().isPresent() && !isBujo) ? 1 : 0;
         return Math.max(0, politicalActionVote + initialVotesFor() + castVotesFor() + priscusVotesFor()
+                + net.vekn.vtes.effects.ReferendumModifier.referendumVoteDelta(game(), this, VoteSide.FOR)
                 + doubledActingVotesForSide(VoteSide.FOR)
                 + multipliedMinionVotesDeltaForSide(VoteSide.FOR)
                 - nonPathPenaltyExcessForSide(VoteSide.FOR)
@@ -1365,6 +1366,7 @@ public class ReferendumView extends View {
      */
     public int effectiveVotesAgainst() {
         return Math.max(0, initialVotesAgainst() + castVotesAgainst() + priscusVotesAgainst()
+                + net.vekn.vtes.effects.ReferendumModifier.referendumVoteDelta(game(), this, VoteSide.AGAINST)
                 + doubledActingVotesForSide(VoteSide.AGAINST)
                 + multipliedMinionVotesDeltaForSide(VoteSide.AGAINST)
                 - nonPathPenaltyExcessForSide(VoteSide.AGAINST)

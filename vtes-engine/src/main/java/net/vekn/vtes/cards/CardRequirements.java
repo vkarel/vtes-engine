@@ -1302,6 +1302,7 @@ public final class CardRequirements {
                 || subject.optionalBoolean(Attributes.SETS_CURSE_ALLY, false)
                 || subject.optionalBoolean(Attributes.SPELL_OF_LIFE_MUMMY_ALLY, false)
                 || subject.optionalBoolean(Attributes.IMBUED_CONVERTED_TO_ALLY, false)
+                || subject.optionalBoolean(Attributes.ABSIMILIARD_GHOUL, false)
                 || "Ally".equals(subject.get(Card.TYPE)));
     }
 
@@ -4944,7 +4945,13 @@ public final class CardRequirements {
      * @return composite Imbued + virtue requirement predicate
      */
     public static BiPredicate<Game, View> imbuedWith(String discipline) {
-        return allOf(isImbued(), hasDiscipline(discipline));
+        BiPredicate<Game, View> virtueReq = hasDiscipline(discipline);
+        BiPredicate<Game, View> combined = (game, subject) -> isImbued().test(game, subject)
+                && (virtueReq.test(game, subject)
+                || net.vekn.vtes.cards.library.event.EventCardHelpers
+                        .isEdgeExplosionInPlay(game));
+        java.util.List<String> tagged = extractDisciplines(virtueReq);
+        return tagged.isEmpty() ? combined : new DisciplineTaggedPredicate(combined, tagged);
     }
 
     /**

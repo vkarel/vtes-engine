@@ -3851,6 +3851,8 @@ public final class StandardGameActions {
                 CombatContinuationActions.anarchFreePressHunt(),
                 mobRuleBurnBloodAction(),
                 rutorsHandDecision()));
+        definitions.addAll(net.vekn.vtes.cards.library.event.EventCardsWave2.followUpDefinitions());
+        definitions.addAll(net.vekn.vtes.cards.library.event.EventCardsWave3.followUpDefinitions());
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }

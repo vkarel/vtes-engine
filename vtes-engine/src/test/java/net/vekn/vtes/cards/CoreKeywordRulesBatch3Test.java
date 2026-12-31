@@ -23,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class CoreKeywordRulesBatch3Test {
 
-    private static final String ABSIMILIARDS_ARMY_GEHENNA = "100011"; // Gehenna Event
-    private static final String NON_GEHENNA_EVENT = "100198"; // Blood Cult Awareness Network (Non-Gehenna Event)
+    private static final String ABSIMILIARDS_ARMY_GEHENNA = "100215"; // Blood Trade (unconditional Gehenna Event)
+    private static final String NON_GEHENNA_EVENT = "100163"; // The Bitter and Sweet Story (unconditional Non-Gehenna Event)
     private static final String AMBROGINO_BASE = "200068"; // Ambrogino Giovanni (G2): aus DOM NEC POT THA
     private static final String AMBROGINO_ADV = "200069"; // Ambrogino Giovanni (G2 ADV), Red List
     private static final String ANASTASIA = "200077"; // Gangrel, cap 3, ani pro

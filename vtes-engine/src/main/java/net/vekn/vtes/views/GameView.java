@@ -902,6 +902,9 @@ public class GameView extends View {
 
         GameActionView actionView = game().getView(actionEntityId, GameActionView.class);
         actionView.initGameAction();
+        if (!game().hasView(actionEntityId)) {
+            return actionView;
+        }
         if (def.type() == GameActionType.ACTION
                 && usabilityTarget != null
                 && Optional.of(usabilityTarget.id()).equals(optionalId(Attributes.ENKIL_COG_ACTION_MINION))) {
@@ -2599,12 +2602,12 @@ public class GameView extends View {
             victoryPoints += 1;
         }
 
-        // Award victory points and +6 pool to predator (or Political Flux override), plus any in-play predator oust pool bonuses
+        // Award victory points BEFORE +6 oust pool so The Rising (101640) [LSJ 20100208] lets the
+        // predator gain their VP first and receive the +6 pool.
         int baseOustPool = optionalInteger(Attributes.POLITICAL_FLUX_OUST_POOL, 6);
         if (optionalInteger(Attributes.POLITICAL_FLUX_OUST_POOL, -1) > 0) {
             set(Attributes.POLITICAL_FLUX_OUST_POOL, (String) null);
         }
-        predator.set(Attributes.POOL, predator.pool() + baseOustPool);
         int remainingPredatorVps = victoryPoints;
         // Life Boon (101103) [RTR 19951017] [RTR 19991206] [RTR 20000501]:
         // Next VP(s) predator gains from ousting another Methuselah go to creditor(s) instead.
@@ -2645,9 +2648,18 @@ public class GameView extends View {
             predator.set(Attributes.VICTORY_POINTS, predator.victoryPoints() + remainingPredatorVps);
             predator.set(Attributes.LAST_VP_GAINED_TURN, turnNumber());
         }
+        predator.set(Attributes.POOL, predator.pool() + baseOustPool);
         if (victoryPoints > 0) {
             currentAction().ifPresent(act -> act.recordVpGained(predatorId));
         }
+        // Release Event delayed replacements gated on oust (Absimiliard's Army 100011, The Rising 101640)
+        net.vekn.vtes.cards.library.event.EventCardHelpers.releaseConditionalReplacementForAllPlayers(
+                game(), net.vekn.vtes.cards.library.event.EventCardHelpers.COND_OUST);
+        net.vekn.vtes.cards.library.event.EventCardHelpers.releaseConditionalReplacementForPlayer(
+                game(), predatorId, net.vekn.vtes.cards.library.event.EventCardHelpers.COND_PREY_OUST);
+        // Absimiliard's Army (100011): burn this card after a Methuselah is ousted.
+        game().activeInPlayViewsWithCardId("100011").toList()
+                .forEach(army -> StandardGameActions.burnPermanentToAshHeap(game(), army));
         // Last Stand (101074) [LSJ 20090731]: When any Methuselah is ousted while > 1 remain,
         // the current turn ends (after current action/post-action) and the ousted player's predator takes next turn.
         if (!predatorId.equals(preyId)) {

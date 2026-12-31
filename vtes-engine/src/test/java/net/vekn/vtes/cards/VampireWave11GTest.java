@@ -25,7 +25,7 @@ class VampireWave11GTest {
     private static final String CARD_MAGNUM = "100001";         // .44 Magnum (weapon, 2 pool)
     private static final String CARD_POTENCE = "101424";        // Potence (Master: Discipline)
     private static final String CARD_CONTRACT = "100420";       // Contract (Master)
-    private static final String CARD_GEHENNA_EVENT = "100148";  // Becoming of Ennoia (Gehenna Event)
+    private static final String CARD_GEHENNA_EVENT = "100215";  // Blood Trade (unconditional Gehenna Event)
     private static final String CARD_HUNTING_GROUND = "100015"; // Academic Hunting Ground
     private static final String CARD_WEREWOLF = "100170";       // Black Spiral Buddy (Werewolf ally)
     private static final String CARD_ANCILLA_EMP = "100065";    // Ancilla Empowerment (Political Action)
