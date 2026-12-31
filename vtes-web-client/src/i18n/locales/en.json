@@ -496,6 +496,8 @@
     "emailPlaceholder": "you@example.com",
     "submitting": "Submitting...",
     "orContinueWith": "Or continue with:",
+    "orDivider": "or",
+    "closeAria": "Close authentication dialog",
     "guestMode": "Local Guest / Dev ID",
     "hideGuestMode": "Hide Guest ID",
     "signInRequiredHint": "Sign in or create an account to create or join games.",

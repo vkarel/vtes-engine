@@ -1728,6 +1728,104 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   border-top: 1px solid #2b2238;
 }
 
+.auth-modal {
+  width: min(420px, 100%);
+}
+
+.auth-modal-body {
+  gap: 16px;
+}
+
+.auth-modal-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form .field-group {
+  width: 100%;
+}
+
+.auth-form input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.auth-submit-btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 9px 14px;
+  font-weight: 600;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #9e91b3;
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: #352a45;
+}
+
+.auth-sso-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth-sso-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 14px;
+  border-radius: 6px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid #453759;
+  background: #251d33;
+  color: #f4effa;
+  transition: filter 0.15s ease, background-color 0.15s ease;
+}
+
+.auth-sso-btn:hover {
+  filter: brightness(1.08);
+}
+
+.auth-sso-btn.is-google {
+  background: #ffffff;
+  color: #1f1f1f;
+  border-color: #dadce0;
+}
+
+.auth-sso-btn.is-discord {
+  background: #5865f2;
+  color: #ffffff;
+  border-color: #4752c4;
+}
+
+.auth-sso-icon {
+  flex-shrink: 0;
+}
+
 .version-badge {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.78em;

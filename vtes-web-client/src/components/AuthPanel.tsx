@@ -1,16 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useAppDispatch, useAppSelector } from '../store';
-import {
-  clearAuthError,
-  loginAccount,
-  logoutAccount,
-  oauthStartUrl,
-  registerAccount,
-  setAuthError,
-} from '../store/authSlice';
+import { clearAuthError, logoutAccount, setAuthError } from '../store/authSlice';
 import { setLobbyIdentity } from '../store/lobbySlice';
+import { AuthModal, type AuthModalMode } from './AuthModal';
 import { DismissibleAlert } from './DismissibleAlert';
 
 export function AuthPanel() {
@@ -19,11 +13,8 @@ export function AuthPanel() {
   const { providers, user, busy, error } = useAppSelector((state) => state.auth);
   const { playerExternalId, playerName } = useAppSelector((state) => state.lobby);
 
-  const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
-  const [email, setEmail] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<AuthModalMode>('login');
   const [showGuestDev, setShowGuestDev] = useState(false);
 
   // Surface any OAuth redirect error query param (/?authError=...) once and clean the URL
@@ -42,28 +33,9 @@ export function AuthPanel() {
     }
   }, [dispatch, t]);
 
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!username.trim() || !password) {
-      return;
-    }
-    if (mode === 'register') {
-      void dispatch(
-        registerAccount({
-          username: username.trim(),
-          password,
-          displayName: displayName.trim() || undefined,
-          email: email.trim() || undefined,
-        }),
-      );
-    } else {
-      void dispatch(
-        loginAccount({
-          username: username.trim(),
-          password,
-        }),
-      );
-    }
+  const openAuthModal = (mode: AuthModalMode) => {
+    setModalMode(mode);
+    setModalOpen(true);
   };
 
   if (user) {
@@ -95,28 +67,31 @@ export function AuthPanel() {
     );
   }
 
+  const hasAuthMethods = providers.passwordEnabled || providers.oauthProviders.length > 0;
+
   return (
     <div className="lobby-card identity-bar">
       <div className="lobby-header">
-        <h3>{t('auth.signInOrRegister')}</h3>
+        <div>
+          <h3>{t('auth.signInOrRegister')}</h3>
+          {!providers.guestDevEnabled && (
+            <div className="muted">{t('auth.signInRequiredHint')}</div>
+          )}
+        </div>
         <div className="prompt-row">
+          {hasAuthMethods && (
+            <button type="button" onClick={() => openAuthModal('login')}>
+              {t('auth.signIn')}
+            </button>
+          )}
           {providers.passwordEnabled && (
-            <>
-              <button
-                type="button"
-                className={mode === 'login' ? '' : 'secondary-btn'}
-                onClick={() => setMode('login')}
-              >
-                {t('auth.signIn')}
-              </button>
-              <button
-                type="button"
-                className={mode === 'register' ? '' : 'secondary-btn'}
-                onClick={() => setMode('register')}
-              >
-                {t('auth.createAccount')}
-              </button>
-            </>
+            <button
+              type="button"
+              className="secondary-btn"
+              onClick={() => openAuthModal('register')}
+            >
+              {t('auth.createAccount')}
+            </button>
           )}
           {providers.guestDevEnabled && (
             <button
@@ -130,103 +105,12 @@ export function AuthPanel() {
         </div>
       </div>
 
-      {error && (
+      {!modalOpen && error && (
         <DismissibleAlert
           message={error}
           actionLabel={t('lobby.dismiss')}
           onAction={() => dispatch(clearAuthError())}
         />
-      )}
-
-      {providers.passwordEnabled && (
-        <form onSubmit={handleSubmit}>
-          <div className="field-row">
-            <div className="field-group">
-              <label htmlFor="auth-username">{t('auth.username')}</label>
-              <input
-                id="auth-username"
-                type="text"
-                autoComplete="username"
-                minLength={3}
-                maxLength={32}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder={t('auth.usernamePlaceholder')}
-              />
-            </div>
-            <div className="field-group">
-              <label htmlFor="auth-password">{t('auth.password')}</label>
-              <input
-                id="auth-password"
-                type="password"
-                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                minLength={mode === 'register' ? 8 : 1}
-                maxLength={128}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t('auth.passwordPlaceholder')}
-              />
-            </div>
-            {mode === 'register' && (
-              <>
-                <div className="field-group">
-                  <label htmlFor="auth-display-name">{t('auth.displayNameOptional')}</label>
-                  <input
-                    id="auth-display-name"
-                    type="text"
-                    maxLength={64}
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder={t('lobby.displayNamePlaceholder')}
-                  />
-                </div>
-                <div className="field-group">
-                  <label htmlFor="auth-email">{t('auth.emailOptional')}</label>
-                  <input
-                    id="auth-email"
-                    type="email"
-                    autoComplete="email"
-                    maxLength={255}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={t('auth.emailPlaceholder')}
-                  />
-                </div>
-              </>
-            )}
-            <button
-              type="submit"
-              disabled={
-                busy ||
-                !username.trim() ||
-                !password ||
-                (mode === 'register' && password.length < 8)
-              }
-            >
-              {busy
-                ? t('auth.submitting')
-                : mode === 'register'
-                  ? t('auth.createAccount')
-                  : t('auth.signIn')}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {providers.oauthProviders.length > 0 && (
-        <div className="prompt-row">
-          <span className="muted">{t('auth.orContinueWith')}</span>
-          {providers.oauthProviders.map((provider) => (
-            <a
-              key={provider}
-              href={oauthStartUrl(provider)}
-              className="secondary-btn"
-              style={{ textDecoration: 'none', display: 'inline-block' }}
-            >
-              {t(`auth.continueWith.${provider}`, { defaultValue: provider })}
-            </a>
-          ))}
-        </div>
       )}
 
       {providers.guestDevEnabled && showGuestDev && (
@@ -263,9 +147,7 @@ export function AuthPanel() {
         </div>
       )}
 
-      {!providers.guestDevEnabled && (
-        <div className="muted">{t('auth.signInRequiredHint')}</div>
-      )}
+      <AuthModal open={modalOpen} initialMode={modalMode} onClose={() => setModalOpen(false)} />
     </div>
   );
 }

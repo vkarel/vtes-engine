@@ -496,6 +496,8 @@
     "emailPlaceholder": "vas@email.cz",
     "submitting": "Odesílání...",
     "orContinueWith": "Nebo pokračujte přes:",
+    "orDivider": "nebo",
+    "closeAria": "Zavřít přihlašovací okno",
     "guestMode": "Lokální host / Dev ID",
     "hideGuestMode": "Skrýt Dev ID",
     "signInRequiredHint": "Pro vytvoření nebo připojení ke hře se přihlaste nebo si vytvořte účet.",
