@@ -1066,6 +1066,18 @@ public final class MinionActionResolvers {
         if (amount <= 0) {
             return;
         }
+        // Surge (101908) [LSJ 20040812-2] [PIB 20130327]: burn surge counters to prevent
+        // non-aggravated damage (never aggravated damage).
+        if (!aggravated && target.optionalInteger(Attributes.SURGE_COUNTERS, 0) > 0) {
+            int surge = target.optionalInteger(Attributes.SURGE_COUNTERS, 0);
+            int prevented = Math.min(surge, amount);
+            int remainingSurge = surge - prevented;
+            target.set(Attributes.SURGE_COUNTERS, remainingSurge > 0 ? Integer.toString(remainingSurge) : null);
+            amount -= prevented;
+            if (amount <= 0) {
+                return;
+            }
+        }
         if (damageSource != null
                 && net.vekn.vtes.effects.CombatModifier.isImmuneToSourceDamage(game, target, damageSource)) {
             return;

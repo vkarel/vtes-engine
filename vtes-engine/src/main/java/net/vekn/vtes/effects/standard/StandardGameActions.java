@@ -3173,7 +3173,13 @@ public final class StandardGameActions {
     }
 
     /**
-     * Adds {@code amount} conviction counters to an Imbued minion.
+     * Maximum number of convictions (counters + attached Conviction cards) an Imbued may hold.
+     */
+    public static final int MAX_IMBUED_CONVICTIONS = 5;
+
+    /**
+     * Adds {@code amount} conviction counters to an Imbued minion, capped so total convictions
+     * (counters + attached Conviction cards) never exceed {@link #MAX_IMBUED_CONVICTIONS} (5).
      *
      * @param minion the Imbued minion, may be {@code null}
      * @param amount positive number of conviction counters to add
@@ -3182,8 +3188,14 @@ public final class StandardGameActions {
         if (minion == null || amount <= 0) {
             return;
         }
+        int total = convictionCount(minion);
+        int room = Math.max(0, MAX_IMBUED_CONVICTIONS - total);
+        int toAdd = Math.min(amount, room);
+        if (toAdd <= 0) {
+            return;
+        }
         int current = Math.max(0, minion.optionalInteger(Attributes.CONVICTION, 0));
-        minion.set(Attributes.CONVICTION, current + amount);
+        minion.set(Attributes.CONVICTION, current + toAdd);
     }
 
     /**
@@ -3195,34 +3207,63 @@ public final class StandardGameActions {
      * @param amount positive conviction cost to pay
      */
     public static void payConviction(View minion, int amount) {
+        payConvictionReturningCards(minion, amount, false);
+    }
+
+    /**
+     * Deducts {@code amount} conviction from an Imbued minion and returns the UUIDs of any
+     * attached {@code Conviction} cards burned to the ash heap to pay the cost.
+     *
+     * @param minion              the Imbued minion paying conviction, may be {@code null}
+     * @param amount              positive conviction cost to pay
+     * @param preferAttachedCards when {@code true}, burns attached Conviction cards before
+     *                            spending generic {@link Attributes#CONVICTION} counters
+     * @return list of burned Conviction card UUIDs (may be empty if paid solely from counters)
+     */
+    public static List<UUID> payConvictionReturningCards(View minion, int amount, boolean preferAttachedCards) {
         if (minion == null || amount <= 0) {
-            return;
+            return List.of();
         }
         int remaining = amount;
+        List<UUID> burnedCards = new ArrayList<>();
+        if (preferAttachedCards) {
+            remaining = burnAttachedConvictions(minion, remaining, burnedCards);
+        }
         int currentCounters = Math.max(0, minion.optionalInteger(Attributes.CONVICTION, 0));
-        if (currentCounters > 0) {
+        if (remaining > 0 && currentCounters > 0) {
             int spentFromCounters = Math.min(currentCounters, remaining);
             minion.set(Attributes.CONVICTION, currentCounters - spentFromCounters);
             remaining -= spentFromCounters;
         }
-        if (remaining > 0) {
-            List<View> attachedConvictions = minion.attachedViews().stream()
-                    .filter(v -> v.isInPlay() && !v.isContested())
-                    .filter(v -> v.optionalCard()
-                            .map(c -> "Conviction".equals(c.get(Card.TYPE)))
-                            .orElse(false))
-                    .toList();
-            for (View conv : attachedConvictions) {
-                if (remaining <= 0) {
-                    break;
-                }
-                burnPermanentToAshHeap(minion.game(), conv);
-                remaining--;
-            }
-            if (minion.game() != null) {
-                minion.game().reconcile();
-            }
+        if (!preferAttachedCards && remaining > 0) {
+            burnAttachedConvictions(minion, remaining, burnedCards);
         }
+        if (!burnedCards.isEmpty() && minion.game() != null) {
+            minion.game().reconcile();
+        }
+        return List.copyOf(burnedCards);
+    }
+
+    private static int burnAttachedConvictions(View minion, int remaining, List<UUID> burnedCards) {
+        if (remaining <= 0) {
+            return 0;
+        }
+        List<View> attachedConvictions = minion.attachedViews().stream()
+                .filter(v -> v.isInPlay() && !v.isContested())
+                .filter(v -> v.optionalCard()
+                        .map(c -> "Conviction".equals(c.get(Card.TYPE)))
+                        .orElse(false))
+                .toList();
+        int left = remaining;
+        for (View conv : attachedConvictions) {
+            if (left <= 0) {
+                break;
+            }
+            burnPermanentToAshHeap(minion.game(), conv);
+            burnedCards.add(conv.id());
+            left--;
+        }
+        return left;
     }
 
     /**
@@ -3853,6 +3894,7 @@ public final class StandardGameActions {
                 rutorsHandDecision()));
         definitions.addAll(net.vekn.vtes.cards.library.event.EventCardsWave2.followUpDefinitions());
         definitions.addAll(net.vekn.vtes.cards.library.event.EventCardsWave3.followUpDefinitions());
+        definitions.addAll(net.vekn.vtes.cards.library.imbued.ImbuedPowerHelpers.followUpDefinitions());
         definitions.addAll(cards.gameActionDefinitions());
         return new GameActionDefinitionsRepository(definitions);
     }

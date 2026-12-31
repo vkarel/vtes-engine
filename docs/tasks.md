@@ -37,8 +37,8 @@
 - [x] Finish remaining near-100% library categories (18 cards total): `Reaction` (7 stubs), `Combat` (5 stubs), `Combat/Reaction` (4 stubs), `Action/Reaction` (1 stub), `Action/Combat` (1 stub)
 - [x] Finish remaining `Retainer` (15 stubs), `Action Modifier/Combat` (9 stubs), and `Action Modifier/Reaction` (15 stubs) cards
 - [ ] Complete near-ready classic precon sets to 100%: `KSU` (1 left), `SP` (6 left), `BH` (8 left), `LoB` (8 left), `CE` (11 left), `Third` (15 left), `SW` (15 left), `KoT` (16 left)
-- [ ] Implement remaining library waves: `Action` (193 stubs), `Event` (40 stubs), `Power` (14 stubs) (`Action Modifier` 270/270, `Reaction` 156/156, `Combat` 379/379, `Equipment` 166/166, `Master` 536/536, `Ally` 125/125, `Retainer` 54/54, `Conviction` 3/3 complete)
-- [ ] Implement remaining crypt special abilities across Groups 2–4 + Imbued (**Groups 1, 5, 6, and 7 are 100% complete**; 556 remaining across Groups 2–4 + Imbued — Waves 9A–9F completed all 113 Group 5 special-text vampires)
+- [x] Implement remaining library waves: `Action` (469/469), `Event` (40/40), `Power` (14/14) — **all 2,390/2,390 Library cards complete**
+- [x] Implement remaining crypt special abilities across all Groups 1–7 + Imbued (**all 1,822/1,822 Crypt cards complete**)
 
 ## Cards
 - [ ] Spying Mission is playeable for stealth even when stealth is not needed

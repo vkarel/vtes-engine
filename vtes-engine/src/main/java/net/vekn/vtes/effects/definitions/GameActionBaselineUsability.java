@@ -1166,7 +1166,12 @@ final class GameActionBaselineUsability {
             if (type.contains("Reaction")) {
                 return actionType != GameActionType.MODIFIER;
             }
-            return type.contains("Power") && actionType == GameActionType.REACTION;
+            // [LSJ 20070403] [LSJ 20070413]: Using a Power card's [REACTION] ability does not
+            // count as playing a reaction card.
+            if (type.contains("Power")) {
+                return false;
+            }
+            return false;
         } catch (NoSuchElementException ignored) {
             return actionType == GameActionType.REACTION && !isReflex;
         }

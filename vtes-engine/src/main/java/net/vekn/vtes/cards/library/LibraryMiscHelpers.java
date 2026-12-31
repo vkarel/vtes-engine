@@ -85,7 +85,10 @@ public final class LibraryMiscHelpers {
                 .usable(allOf(
                         inPhase(Phase.INFLUENCE),
                         isActivePlayer(),
-                        isReady()))
+                        isReady(),
+                        (game, subject) -> subject != null
+                                && StandardGameActions.convictionCount(subject)
+                                < StandardGameActions.MAX_IMBUED_CONVICTIONS))
                 .evaluate((game, av) -> {
                     View host = av.subject().orElse(null);
                     View card = av.provider().orElse(null);

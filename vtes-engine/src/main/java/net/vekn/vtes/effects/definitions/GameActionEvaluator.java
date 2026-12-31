@@ -231,6 +231,10 @@ final class GameActionEvaluator {
         if (config.evaluator() != null) {
             config.evaluator().accept(game, actionView);
         }
+        if (!game.hasView(combat.id())) {
+            movePlayedCardsToAshHeap(game, actionView);
+            return true;
+        }
         CombatStep stepBeforeAttach = combat.step();
         CombatEffectView effectView = attachCombatEffectIfPresent(config, game, actionView, combat, playedDiscs);
         movePlayedCardsToAshHeap(game, actionView);

@@ -5418,4 +5418,22 @@ public interface Attributes {
      */
     String EDGE_EXPLOSION_CONVICTION_READY = MarkerLifetime.DISCARD_PHASE_END_GLOBAL
             .key("edgeExplosionConvictionReady");
+
+    /**
+     * Boolean flag on an {@link ActionView} indicating that a successful Imbued Power-play
+     * action must unlock the acting imbued at the end of the action.
+     */
+    String UNLOCK_IMBUED_AT_END_OF_ACTION = "unlockImbuedAtEndOfAction";
+
+    /**
+     * Integer count of surge counters on an imbued placed by {@code Surge} ({@code 101908});
+     * burn any number to prevent non-aggravated damage, and all burn at end of action.
+     */
+    String SURGE_COUNTERS = "surgeCounters";
+
+    /**
+     * Action-scoped integer strength bonus granted to a mortal combatant by {@code Donate}
+     * ({@code 100575}); cleared at the end of the action.
+     */
+    String DONATE_STRENGTH_BONUS = "donateStrengthBonus";
 }

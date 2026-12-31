@@ -1535,6 +1535,7 @@ public class CombatView extends View {
         UUID opponentId = isActingMinion(minionId) ? defendingMinionId() : actingMinionId();
         View opponent = opponentId != null ? findViewById(opponentId).orElse(null) : null;
         delta += CombatModifier.strengthDelta(game(), this, minion, opponent);
+        delta += minion.optionalInteger(Attributes.DONATE_STRENGTH_BONUS, 0);
         delta += game().view().currentAction().map(a -> a.actionStrengthBonus(minionId)).orElse(0);
         delta -= CombatStateSupport.actionStrengthPenalty(this, minionId);
         return Math.max(0, baseStrength + delta);
@@ -2586,6 +2587,71 @@ public class CombatView extends View {
         setImpulsePlayer(actingPlayerId());
         setStep(CombatStep.END_OF_COMBAT);
         recordCombatLog("COMBAT_END", null, "Combat ended");
+    }
+
+    /**
+     * Enqueues preventable normal environmental damage onto {@code targetMinionId} (e.g.,
+     * {@code Shame} {@code 101752} per {@code [RTR 19970630]}) and enters
+     * {@link CombatStep#DAMAGE_RESOLUTION} returning directly to {@link CombatStep#END_OF_COMBAT}
+     * (or enters {@link CombatStep#END_OF_COMBAT} directly when {@code amount <= 0}).
+     *
+     * @param targetMinionId combatant receiving environmental damage
+     * @param sourceEntityId source entity UUID
+     * @param sourceCardId   KRCG card ID of the damage source
+     * @param amount         damage amount (non-negative)
+     */
+    public void dealEnvironmentalDamageAndEndCombat(
+            UUID targetMinionId, UUID sourceEntityId, String sourceCardId, int amount) {
+        if (amount > 0 && targetMinionId != null) {
+            addPendingDamagePacket(DamagePacket.builder()
+                    .packetId(nextDamageSequence())
+                    .targetMinionId(targetMinionId)
+                    .sourceKind(DamageSourceKind.CARD)
+                    .sourceEntityId(sourceEntityId != null ? sourceEntityId : id())
+                    .sourceCardId(sourceCardId)
+                    .damageType(DamageType.NORMAL)
+                    .initialAmount(amount)
+                    .unpreventable(false)
+                    .build());
+            if (hasUnpreventedDamage()) {
+                set(Attributes.RETURN_COMBAT_STEP, CombatStep.END_OF_COMBAT);
+                set(Attributes.CONSECUTIVE_PASSES, 0);
+                setImpulsePlayer(actingPlayerId());
+                setStep(CombatStep.DAMAGE_RESOLUTION);
+                return;
+            }
+        }
+        enterEndOfCombat();
+    }
+
+    /**
+     * Cancels this combat (e.g., {@code Foresee} {@code 100764}) and, when a parent block-induced
+     * action is present, continues that action as if unblocked ({@code [ANK 20190116]} /
+     * {@code [LSJ 20070808-1]}: returns any ash-heap action card to limbo, keeps declined blockers
+     * declined, and preserves active modifiers/reactions).
+     */
+    public void cancelCombatAndContinueActionAsIfUnblocked() {
+        Optional<ActionView> actionOpt = parentAction();
+        recordCombatLog("COMBAT_END", null, "Combat canceled (Foresee)");
+        List<CombatEffectView> effects = List.copyOf(attachedEffects());
+        for (CombatEffectView effect : effects) {
+            if (game().hasView(effect.id())) {
+                game().removeEntity(effect.id());
+            }
+        }
+        if (game().hasView(id())) {
+            game().removeEntity(id());
+        }
+        game().view().set(Attributes.CURRENT_COMBAT, (UUID) null);
+        if (actionOpt.isPresent()) {
+            ActionView action = actionOpt.get();
+            // [LSJ 20070808-1]: Return played action card from ash heap to AS_IS_PLAYED (limbo)
+            action.sourceCard()
+                    .filter(c -> c.isInRegion(Region.ASH_HEAP))
+                    .ifPresent(c -> c.moveTo(Region.AS_IS_PLAYED));
+            action.continueAsIfUnblocked();
+        }
+        game().reconcile();
     }
 
     /**

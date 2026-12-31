@@ -30,97 +30,23 @@ public final class ImbuedCards {
      * @param cards destination map keyed by card ID
      */
     public static void registerPart1(Map<String, Card> cards) {
-        add(cards, CardBuilder.create("100007")
-                .name("Abjure")
-                .type("Power")
-                .disciplines("red")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("red"))));
+        add(cards, ImbuedPowersWave2.abjure("100007"));
 
-        add(cards, CardBuilder.create("100322")
-                .name("Champion")
-                .type("Power")
-                .disciplines("def")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(imbuedWith("def"))
-                        .usable(allOf(isReady(), canPayConviction(2)))));
+        add(cards, ImbuedPowersWave2.champion("100322"));
 
-        add(cards, CardBuilder.create("100551")
-                .name("Discern")
-                .type("Power")
-                .disciplines("jud")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(imbuedWith("jud"))
-                        .usable(isReady())));
+        add(cards, ImbuedPowerHelpers.discern("100551"));
 
-        add(cards, CardBuilder.create("100575")
-                .name("Donate")
-                .type("Power")
-                .disciplines("mar")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(imbuedWith("mar"))
-                        .usable(allOf(isReady(), canPayConviction(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(imbuedWith("mar"))
-                        .usable(allOf(isReady(), canPayConviction(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("mar"))
-                        .usable(canPayConviction(1))));
+        add(cards, ImbuedPowersWave2.donate("100575"));
 
-        add(cards, CardBuilder.create("100764")
-                .name("Foresee")
-                .type("Power")
-                .disciplines("viz")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("viz"))
-                        .usable(canPayConviction(1))));
+        add(cards, ImbuedPowersWave2.foresee("100764"));
 
-        add(cards, CardBuilder.create("100919")
-                .name("Hide")
-                .type("Power")
-                .disciplines("inn")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(imbuedWith("inn"))
-                        .usable(allOf(isReady(), canPayConviction(1))))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(imbuedWith("inn"))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+        add(cards, ImbuedPowersWave2.hide("100919"));
 
-        add(cards, CardBuilder.create("100953")
-                .name("Illuminate")
-                .type("Power")
-                .disciplines("inn")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .use()
-                        .assignable(imbuedWith("inn"))
-                        .usable(isReady())));
+        add(cards, ImbuedPowerHelpers.illuminate("100953"));
 
-        add(cards, CardBuilder.create("100991")
-                .name("Inspire")
-                .type("Power")
-                .disciplines("inn")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(imbuedWith("inn"))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+        add(cards, ImbuedPowerHelpers.inspire("100991"));
 
-        add(cards, CardBuilder.create("101492")
-                .name("Project")
-                .type("Power")
-                .disciplines("mar")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(imbuedWith("mar"))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+        add(cards, ImbuedPowerHelpers.project("101492"));
 
         add(cards, CardBuilder.create("101557")
                 .name("React with Conviction")
@@ -144,27 +70,9 @@ public final class ImbuedCards {
                             game.reconcile();
                         })));
 
-        add(cards, CardBuilder.create("101592")
-                .name("Rejuvenate")
-                .type("Power")
-                .disciplines("def")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(imbuedWith("def"))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+        add(cards, ImbuedPowerHelpers.rejuvenate("101592"));
 
-        add(cards, CardBuilder.create("101611")
-                .name("Respire")
-                .type("Power")
-                .disciplines("red")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(imbuedWith("red"))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .action()
-                        .assignable(imbuedWith("red"))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+        add(cards, ImbuedPowerHelpers.respire("101611"));
 
         add(cards, CardBuilder.create("101705")
                 .name("Second Sight")
@@ -213,14 +121,7 @@ public final class ImbuedCards {
                             game.reconcile();
                         })));
 
-        add(cards, CardBuilder.create("101752")
-                .name("Shame")
-                .type("Power")
-                .disciplines("red")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("red"))
-                        .usable(canPayConviction(2))));
+        add(cards, ImbuedPowersWave2.shame("101752"));
 
         add(cards, CardBuilder.create("101886")
                 .name("Strike with Conviction")
@@ -272,30 +173,8 @@ public final class ImbuedCards {
                                 && game.view().currentAction().isEmpty()
                                 && game.view().currentCombat().isEmpty())));
 
-        add(cards, CardBuilder.create("101908")
-                .name("Surge")
-                .type("Power")
-                .disciplines("ven")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .combat()
-                        .assignable(imbuedWith("ven"))
-                        .usable(canPayConviction(1)))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(imbuedWith("ven"))
-                        .usable(allOf(isReady(), canPayConviction(1)))));
+        add(cards, ImbuedPowersWave2.surge("101908"));
 
-        add(cards, CardBuilder.create("102120")
-                .name("Vigilance")
-                .type("Power")
-                .disciplines("jud")
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .modifier()
-                        .assignable(imbuedWith("jud"))
-                        .usable(isReady()))
-                .gameAction(GameActionDefinitionBuilder.create()
-                        .reaction()
-                        .assignable(imbuedWith("jud"))
-                        .usable(allOf(isReady(), isLocked(), canPayConviction(1)))));
+        add(cards, ImbuedPowerHelpers.vigilance("102120"));
     }
 }

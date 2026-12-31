@@ -3059,6 +3059,7 @@ public class GameEventHandler {
                 .filter(View::isInPlay)
                 .ifPresent(ally -> handleBurnPermanent(game, Events.burnPermanent(ally.id(), Region.ASH_HEAP)));
         applySpiderBlockedEndOfActionBurn(game, action, outcome);
+        net.vekn.vtes.cards.library.imbued.ImbuedPowerHelpers.onActionClosed(game, action);
         if (outcome == ActionOutcome.SUCCESSFUL) {
             View successfulActor = action.actingMinion();
             if (successfulActor != null && successfulActor.isInPlay()) {
@@ -4009,6 +4010,7 @@ public class GameEventHandler {
                 .filter(View::isInPlay)
                 .ifPresent(ally -> handleBurnPermanent(game, Events.burnPermanent(ally.id(), Region.ASH_HEAP)));
         applySpiderBlockedEndOfActionBurn(game, action, outcome);
+        net.vekn.vtes.cards.library.imbued.ImbuedPowerHelpers.onActionClosed(game, action);
         if (outcome == ActionOutcome.SUCCESSFUL) {
             View successfulActor = action.actingMinion();
             if (successfulActor != null && successfulActor.isInPlay()) {

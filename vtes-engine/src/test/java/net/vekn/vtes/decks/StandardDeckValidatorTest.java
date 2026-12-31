@@ -247,26 +247,38 @@ class StandardDeckValidatorTest {
         assertThat(standardCards.byId("100265").isImplemented()).isTrue(); // Bujo
         assertThat(standardCards.byId("100011").isImplemented()).isTrue();  // Absimiliard's Army (Event)
         assertThat(standardCards.byId("100217").isImplemented()).isTrue();  // Blood Weakens (Event)
-        assertThat(standardCards.byId("100007").isImplemented()).isFalse(); // Abjure (Imbued Power stub)
-        assertThat(standardCards.byId("100322").isImplemented()).isFalse(); // Champion (Imbued Power stub)
+        assertThat(standardCards.byId("100007").isImplemented()).isTrue();  // Abjure (Imbued Power)
+        assertThat(standardCards.byId("100322").isImplemented()).isTrue();  // Champion (Imbued Power)
+
+        // All standard library & crypt cards are implemented; verify validator enforcement with a synthetic stub
+        Card syntheticStub = CardBuilder.create("999901")
+                .name("Synthetic Stub Card")
+                .type(CardTypes.ACTION)
+                .gameAction(net.vekn.vtes.effects.definitions.GameActionDefinitionBuilder.create().action())
+                .build();
+        assertThat(syntheticStub.isImplemented()).isFalse();
+        java.util.Map<String, Card> repoWithStub = new java.util.HashMap<>();
+        standardCards.all().forEach(c -> repoWithStub.put(c.id(), c));
+        repoWithStub.put(syntheticStub.id(), syntheticStub);
+        Cards cardsWithStub = new CardsRepository(repoWithStub);
 
         Deck deckWithStub = Deck.builder()
                 .card("200016", 12)
                 .card("100845", 50)
-                .card("100007", 10)
+                .card("999901", 10)
                 .build();
 
         StandardDeckValidator strictValidator = StandardDeckValidator.standard().withRequireImplementedCards(true);
         assertThat(strictValidator.requiresImplementedCards()).isTrue();
-        assertThat(strictValidator.findUnimplementedCards(deckWithStub, standardCards))
+        assertThat(strictValidator.findUnimplementedCards(deckWithStub, cardsWithStub))
                 .extracting(Card::id)
-                .containsExactly("100007");
-        assertThat(strictValidator.validateWithReason(deckWithStub, standardCards))
+                .containsExactly("999901");
+        assertThat(strictValidator.validateWithReason(deckWithStub, cardsWithStub))
                 .isPresent()
                 .get()
                 .asString()
                 .contains("unimplemented card")
-                .contains("Abjure");
+                .contains("Synthetic Stub Card");
 
         Deck implementedDeck = Deck.builder()
                 .card("200016", 12)

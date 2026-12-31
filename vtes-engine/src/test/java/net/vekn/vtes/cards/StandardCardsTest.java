@@ -140,7 +140,7 @@ class StandardCardsTest {
             "100020, 2", // Acrobatics: [cel], [CEL]
             "102385, 3", // Meia Lua: [cel][pot] dodge / hand+1, [CEL][POT]
             "102381, 2", // Hálito Negro: [obl] or [tha], [OBL] or [THA]
-            "100575, 3", // Donate: modifier/reaction/combat
+            "100575, 4", // Donate: play + modifier/reaction/combat
             "100395, 4", // Concordance: [ser], [dai]+infernal, [DAI]+infernal, + provided influence unlock
             "100878, 5", // Hall of Hades' Court: [dom], [tem] cancel mod/react, [TEM] mod/react multiplier
             "100022, 3", // Adhocracy: ani / chi / pot
@@ -209,7 +209,7 @@ class StandardCardsTest {
             "102137, REACTION, princeMinion, true",
             "101886, USE, imbuedMinion, true",
             "101886, USE, caineMinion, false",
-            "100322, REACTION, imbuedMinion, false",
+            "100322, ACTION, imbuedMinion, false",
             "100395, ACTION, ministryMinion, true",
             "100395, ACTION, caineMinion, false",
             "100395_2, ACTION, caineMinion, false",

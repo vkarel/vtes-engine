@@ -194,6 +194,8 @@ final class EventCardsWave4 {
                             if (provider == null || !provider.isActiveInPlay()
                                     || subject == null || !subject.isInReadyRegion()
                                     || !isImbued().test(game, subject)
+                                    || StandardGameActions.convictionCount(subject)
+                                    >= StandardGameActions.MAX_IMBUED_CONVICTIONS
                                     || subject.isUsedThisTurn("100612:conviction")
                                     || !subject.optionalBoolean(Attributes.EDGE_EXPLOSION_CONVICTION_READY, false)
                                     || game.view().currentGameAction().isPresent()) {
