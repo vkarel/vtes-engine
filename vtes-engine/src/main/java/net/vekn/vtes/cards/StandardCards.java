@@ -198,15 +198,23 @@ public final class StandardCards {
     private StandardCards() {
     }
 
+    private static final class Holder {
+        private static final Cards INSTANCE = buildStandardCards();
+    }
+
+    private static Cards buildStandardCards() {
+        Map<String, Card> cards = new HashMap<>();
+        runRegistrars(cards, REGISTRARS);
+        return new CardsRepository(ImmutableMap.copyOf(cards));
+    }
+
     /**
-     * Initializes and returns a {@link Cards} repository containing all standard VTES cards.
+     * Returns the shared immutable {@link Cards} repository containing all standard VTES cards.
      *
      * @return the populated standard cards repository
      */
     public static Cards create() {
-        Map<String, Card> cards = new HashMap<>();
-        runRegistrars(cards, REGISTRARS);
-        return new CardsRepository(ImmutableMap.copyOf(cards));
+        return Holder.INSTANCE;
     }
 
     /**

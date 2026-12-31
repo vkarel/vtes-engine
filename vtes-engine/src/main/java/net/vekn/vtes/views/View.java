@@ -272,12 +272,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
      *                                        cannot be cast to the specified class
      */
     public <U extends View> U as(Class<U> javaClass) {
+        if (javaClass != null && javaClass.isInstance(this)) {
+            return javaClass.cast(this);
+        }
         TraceContext context = TraceContext.of(this, "as")
                 .argument("targetClass", javaClass != null ? javaClass.getName() : null)
                 .requireNonNull(javaClass, "Target class is null");
-        if (javaClass.isInstance(this)) {
-            return javaClass.cast(this);
-        }
         throw context.invalidArgument("Cannot cast to ${targetClass}")
                 .build();
     }
@@ -1580,11 +1580,12 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
 
     @Override
     public String get(String attribute) {
-        String entityValue = getEntity().get(attribute);
+        Entity entity = getEntity();
+        String entityValue = entity.get(attribute);
         if (entityValue != null) {
             return entityValue;
         }
-        String cardId = getEntity().get(Attributes.CARD_ID);
+        String cardId = entity.get(Attributes.CARD_ID);
         if (cardId != null && game != null && game.cards() != null) {
             Card card = game.cards().byId(cardId);
             if (card != null) {
@@ -1846,25 +1847,25 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
     }
 
     private <T> T convert(String attribute, Function<String, T> converter) {
-        TraceContext context = TraceContext.of(this, "convert")
-                .argument("attribute", attribute);
         String raw = get(attribute);
         if (raw == null || raw.isEmpty()) {
-            throw context.noSuchElement("Conversion failed for attribute '${attribute}'")
+            throw TraceContext.of(this, "convert")
+                    .argument("attribute", attribute)
+                    .noSuchElement("Conversion failed for attribute '${attribute}'")
                     .build();
         }
         try {
             return converter.apply(raw);
         } catch (ValueFormatException e) {
-            throw context.invalidArgument("Conversion failed for attribute '${attribute}'")
+            throw TraceContext.of(this, "convert")
+                    .argument("attribute", attribute)
+                    .invalidArgument("Conversion failed for attribute '${attribute}'")
                     .cause(e)
                     .build();
         }
     }
 
     private <T> Optional<T> convertOptional(String attribute, Function<String, T> converter) {
-        TraceContext context = TraceContext.of(this, "convertOptional")
-                .argument("attribute", attribute);
         String raw = get(attribute);
         if (raw == null || raw.isEmpty()) {
             return Optional.empty();
@@ -1872,7 +1873,9 @@ public abstract class View implements AttributeProvider, IdProvider, GameProvide
         try {
             return Optional.of(converter.apply(raw));
         } catch (ValueFormatException e) {
-            throw context.invalidArgument("Conversion failed for attribute '${attribute}'")
+            throw TraceContext.of(this, "convertOptional")
+                    .argument("attribute", attribute)
+                    .invalidArgument("Conversion failed for attribute '${attribute}'")
                     .cause(e)
                     .build();
         }

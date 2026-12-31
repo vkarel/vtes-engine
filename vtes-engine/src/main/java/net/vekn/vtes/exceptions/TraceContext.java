@@ -10,6 +10,7 @@ import net.vekn.vtes.utils.TextFormatter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -25,11 +26,16 @@ public final class TraceContext {
      * Default message template prefix including game ID, entity ID, class, and method name.
      */
     public static final String PREFIX = "[${game}]::[${this}] - ${fullClass}::${method} => ";
+    private static final UUID TRACE_ENTITY_ID = new UUID(0L, 0L);
+    private static final TextFormatter DEFAULT_TEXT_FORMATTER = TextFormatter.builder().build();
 
     private final TextFormatter textFormatter;
-    private final Entity traceEntity;
-    private final Logger logger;
-    private final List<String> arguments;
+    private final Object instance;
+    private final String methodName;
+    private Logger logger;
+    private Entity traceEntity;
+    private List<String> argumentNames;
+    private List<Object> argumentValues;
 
     /**
      * Constructs a trace context with a custom text formatter, target instance, and
@@ -40,27 +46,9 @@ public final class TraceContext {
      * @param methodName    the executing method name
      */
     protected TraceContext(TextFormatter textFormatter, Object instance, String methodName) {
-        this.textFormatter = textFormatter != null ? textFormatter : TextFormatter.builder().build();
-        this.arguments = new ArrayList<>();
-
-        Builder builder = Entity.builder()
-                .type(EntityType.CONTEXT)
-                .attribute("method", methodName)
-                .attribute("class", instance.getClass().getSimpleName())
-                .attribute("fullClass", instance.getClass().getName());
-        if (instance instanceof GameProvider gameProvider && gameProvider.game() != null) {
-            builder.attribute("game", gameProvider.game().id());
-        }
-        if (instance instanceof IdProvider idProvider) {
-            builder.attribute("this", idProvider.id());
-        }
-        if (instance instanceof LoggerProvider loggerProvider) {
-            this.logger = loggerProvider.logger();
-        } else {
-            // probably something I want to get rid of
-            this.logger = Logger.getLogger(instance.getClass().getName());
-        }
-        this.traceEntity = builder.build();
+        this.textFormatter = textFormatter != null ? textFormatter : DEFAULT_TEXT_FORMATTER;
+        this.instance = instance;
+        this.methodName = methodName;
     }
 
     /**
@@ -95,8 +83,15 @@ public final class TraceContext {
      */
     public TraceContext argument(String name, Object value) {
         if (name != null) {
-            arguments.add(name);
-            traceEntity.set(name, value != null ? value.toString() : null);
+            if (argumentNames == null) {
+                argumentNames = new ArrayList<>(4);
+                argumentValues = new ArrayList<>(4);
+            }
+            argumentNames.add(name);
+            argumentValues.add(value);
+            if (traceEntity != null) {
+                traceEntity.set(name, value != null ? value.toString() : null);
+            }
         }
         return this;
     }
@@ -110,6 +105,43 @@ public final class TraceContext {
         return textFormatter;
     }
 
+    private Logger logger() {
+        if (logger == null) {
+            if (instance instanceof LoggerProvider loggerProvider) {
+                logger = loggerProvider.logger();
+            } else {
+                logger = Logger.getLogger(instance.getClass().getName());
+            }
+        }
+        return logger;
+    }
+
+    private Entity traceEntity() {
+        if (traceEntity == null) {
+            Builder builder = Entity.builder()
+                    .id(TRACE_ENTITY_ID)
+                    .type(EntityType.CONTEXT)
+                    .attribute("method", methodName)
+                    .attribute("class", instance.getClass().getSimpleName())
+                    .attribute("fullClass", instance.getClass().getName());
+            if (instance instanceof GameProvider gameProvider && gameProvider.game() != null) {
+                builder.attribute("game", gameProvider.game().id());
+            }
+            if (instance instanceof IdProvider idProvider) {
+                builder.attribute("this", idProvider.id());
+            }
+            Entity entity = builder.build();
+            if (argumentNames != null) {
+                for (int i = 0; i < argumentNames.size(); i++) {
+                    Object value = argumentValues.get(i);
+                    entity.set(argumentNames.get(i), value != null ? value.toString() : null);
+                }
+            }
+            traceEntity = entity;
+        }
+        return traceEntity;
+    }
+
     /**
      * Formats the given message template against the internal trace entity.
      *
@@ -117,7 +149,7 @@ public final class TraceContext {
      * @return the formatted string
      */
     public String format(String message) {
-        return textFormatter().format(message, traceEntity);
+        return textFormatter().format(message, traceEntity());
     }
 
     /**
@@ -236,7 +268,10 @@ public final class TraceContext {
      * @return this trace context
      */
     public TraceContext log(Level level, String message) {
-        logger.log(level, format(PREFIX + message));
+        Logger log = logger();
+        if (log.isLoggable(level)) {
+            log.log(level, format(PREFIX + message));
+        }
         return this;
     }
 
@@ -246,7 +281,10 @@ public final class TraceContext {
      * @return this trace context
      */
     public TraceContext enter() {
-        logger.log(Level.FINER, format(PREFIX + arguments()));
+        Logger log = logger();
+        if (log.isLoggable(Level.FINER)) {
+            log.log(Level.FINER, format(PREFIX + arguments()));
+        }
         return this;
     }
 
@@ -254,7 +292,10 @@ public final class TraceContext {
      * Logs void method exit at {@link Level#FINER}.
      */
     public void leave() {
-        logger.log(Level.FINER, format(PREFIX + "void"));
+        Logger log = logger();
+        if (log.isLoggable(Level.FINER)) {
+            log.log(Level.FINER, format(PREFIX + "void"));
+        }
     }
 
     /**
@@ -265,7 +306,10 @@ public final class TraceContext {
      * @return the unchanged {@code result}
      */
     public <T> T leave(T result) {
-        logger.log(Level.FINER, format(PREFIX + result));
+        Logger log = logger();
+        if (log.isLoggable(Level.FINER)) {
+            log.log(Level.FINER, format(PREFIX + result));
+        }
         return result;
     }
 
@@ -353,7 +397,10 @@ public final class TraceContext {
      * @return the formatted argument template list enclosed in parentheses
      */
     protected String arguments() {
-        return arguments.stream()
+        if (argumentNames == null || argumentNames.isEmpty()) {
+            return "()";
+        }
+        return argumentNames.stream()
                 .map(arg -> String.format("%s='${%s}'", arg, arg))
                 .collect(Collectors.joining(",", "(", ")"));
     }

@@ -336,13 +336,16 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @throws EngineNoSuchElementException   if no view exists for the given ID
      */
     public View getView(UUID entityId) {
+        if (entityId != null) {
+            View view = views.get(entityId);
+            if (view != null) {
+                return view;
+            }
+        }
         TraceContext context = TraceContext.of(this, "getView")
                 .argument("entityId", entityId)
                 .requireNonNull(entityId, "Entity ID is null");
-        if (!views.containsKey(entityId)) {
-            throw context.noSuchElement("View not found").build();
-        }
-        return views.get(entityId);
+        throw context.noSuchElement("View not found").build();
     }
 
     /**
@@ -358,6 +361,9 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @throws EngineNoSuchElementException   if no view exists for the ID
      */
     public <T extends View> T getView(UUID entityId, Class<T> type) {
+        if (entityId != null && type != null) {
+            return getView(entityId).as(type);
+        }
         TraceContext.of(this, "getView")
                 .argument("entityId", entityId)
                 .argument("type", type)
@@ -424,13 +430,16 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @throws EngineNoSuchElementException   if no entity exists for the given ID
      */
     public Entity getEntity(UUID entityId) {
+        if (entityId != null) {
+            Entity entity = entities.get(entityId);
+            if (entity != null) {
+                return entity;
+            }
+        }
         TraceContext context = TraceContext.of(this, "getEntity")
                 .argument("entityId", entityId)
                 .requireNonNull(entityId, "Entity ID is null");
-        if (!entities.containsKey(entityId)) {
-            throw context.noSuchElement("Entity not found").build();
-        }
-        return entities.get(entityId);
+        throw context.noSuchElement("Entity not found").build();
     }
 
     /**
@@ -442,27 +451,34 @@ public class Game implements EntitiesProvider, GameProvider, IdProvider, LoggerP
      * @throws EngineNoSuchElementException   if the entity is not found
      */
     public void markDirty(UUID entityId) {
+        if (entityId != null && entities.containsKey(entityId)) {
+            dirtyEntities.add(entityId);
+            return;
+        }
         TraceContext context = TraceContext.of(this, "markDirty")
                 .argument("entityId", entityId)
                 .requireNonNull(entityId, "Entity ID is null");
-        if (!entities.containsKey(entityId)) {
-            throw context.noSuchElement("Entity not found").build();
-        }
-        dirtyEntities.add(entityId);
+        throw context.noSuchElement("Entity not found").build();
     }
 
     void markDirty(View view) {
+        if (view != null) {
+            markDirty(view.id());
+            return;
+        }
         TraceContext.of(this, "markDirty")
-                .argument("view", view)
-                .requireNonNull(view, "View is null");
-        markDirty(view.id());
+                .argument("view", null)
+                .requireNonNull(null, "View is null");
     }
 
     void markDirty(Entity entity) {
+        if (entity != null) {
+            markDirty(entity.id());
+            return;
+        }
         TraceContext.of(this, "markDirty")
-                .argument("entity", entity)
-                .requireNonNull(entity, "Entity is null");
-        markDirty(entity.id());
+                .argument("entity", null)
+                .requireNonNull(null, "Entity is null");
     }
 
     /**
