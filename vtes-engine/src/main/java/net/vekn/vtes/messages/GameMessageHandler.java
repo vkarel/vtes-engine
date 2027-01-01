@@ -672,6 +672,23 @@ public final class GameMessageHandler implements GameInput, GameProvider, Logger
         context.leave();
     }
 
+    /**
+     * Handles a {@link SendChatMessage} from any seated player (regardless of turn, phase, impulse,
+     * or ousted status) by recording a persisted chat {@link ActionLogView} entry on the game.
+     *
+     * @param message chat message payload, must not be null
+     */
+    public void handleSendChatMessage(SendChatMessage message) {
+        TraceContext context = TraceContext.of(this, "handleSendChatMessage")
+                .argument("message", message)
+                .requireNonNull(message, "Message is null")
+                .enter();
+        PlayerView sender = game.getView(message.playerId(), PlayerView.class);
+        ActionLogView logView = game.view().recordChatLog(sender, message.message());
+        context.fine("Recorded in-game chat log " + logView.id() + " for player " + sender.id());
+        context.leave();
+    }
+
     private ActionView requireActiveAction(TraceContext context) {
         return game.view().currentAction()
                 .orElseThrow(() -> context.noSuchElement("No active minion action in game").build());

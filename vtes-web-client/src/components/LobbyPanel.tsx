@@ -23,6 +23,7 @@ import { connectWs } from '../store/wsMiddleware';
 import type { DeckValidatorType, GameMode, LobbyState } from '../types/protocol';
 import { AuthPanel } from './AuthPanel';
 import { DismissibleAlert } from './DismissibleAlert';
+import { LobbyChatPanel } from './LobbyChatPanel';
 import { groupPreconsBySet, PreconDeckSelect } from './PreconDeckSelect';
 
 function formatGameTitle(lobby: LobbyState, t: TFunction): string {
@@ -658,6 +659,8 @@ export function LobbyPanel() {
           )}
         </div>
       )}
+
+      <LobbyChatPanel />
     </main>
   );
 }

@@ -51,6 +51,13 @@ import net.vekn.vtes.protocol.*;
         PlayerAuth.OAuthLoginRequest.class,
         PlayerAuth.SessionTokenRequest.class,
         PlayerAuth.AuthSessionResponse.class,
+        LobbyChat.OnlinePlayer.class,
+        LobbyChat.PresenceHeartbeatRequest.class,
+        LobbyChat.PublicHeartbeatRequest.class,
+        LobbyChat.ChatMessage.class,
+        LobbyChat.SendChatRequest.class,
+        LobbyChat.PublicSendChatRequest.class,
+        LobbyChat.CommunityState.class,
         ErrorResponse.class
 })
 public final class ProtocolReflectionConfig {

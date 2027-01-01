@@ -498,9 +498,109 @@ body.is-resizing-sidebar .pixi-table-wrapper {
 
 .game-log-section {
   flex: 1 1 0;
-  min-height: 120px;
+  min-height: 150px;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.game-log-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.game-log-header h3 {
+  margin: 0;
+}
+
+.game-log-filters {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: #161022;
+  border: 1px solid #352949;
+}
+
+.game-log-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #b7a8cc;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.game-log-filter-btn:hover {
+  color: #f0e6ff;
+}
+
+.game-log-filter-btn.active {
+  background: #3a2b52;
+  color: #f4d38a;
+}
+
+.game-log-filter-count {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(244, 211, 138, 0.2);
+  color: #f4d38a;
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+.game-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.game-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 5px;
+  border: 1px solid #3d2f54;
+  background: #140f1e;
+  color: #f0eaf7;
+  font-size: 0.8125rem;
+}
+
+.game-chat-input:focus {
+  outline: none;
+  border-color: #d4a84f;
+}
+
+.game-chat-send {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 5px;
+  border: 1px solid #59447a;
+  background: #312445;
+  color: #f4d38a;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.game-chat-send:hover:not(:disabled) {
+  background: #402f59;
+}
+
+.game-chat-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .panel-section h3 {
@@ -1076,6 +1176,30 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   color: #a8c7e8;
 }
 
+.badge-chat {
+  background: #1f423d;
+  color: #8ee6d4;
+}
+
+.action-log-chat-row {
+  background: rgba(31, 66, 61, 0.22);
+  border-left: 2px solid #48b39e;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.action-log-chat-time {
+  font-size: 0.72rem;
+  color: #9e90b3;
+  font-variant-numeric: tabular-nums;
+}
+
+.action-log-chat-text {
+  color: #eef6f4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .action-log-toggle {
   background: transparent;
   border: none;
@@ -1273,6 +1397,126 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 16px;
+}
+
+.community-panel {
+  margin-top: 4px;
+}
+
+.community-layout {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .community-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.online-players-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-right: 1px solid #352a45;
+  padding-right: 14px;
+}
+
+@media (max-width: 720px) {
+  .online-players-pane {
+    border-right: none;
+    border-bottom: 1px solid #352a45;
+    padding-right: 0;
+    padding-bottom: 12px;
+  }
+}
+
+.online-players-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.online-player-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.online-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4cd97b;
+  flex-shrink: 0;
+}
+
+.online-dot.is-in-game {
+  background: #d4a84f;
+}
+
+.online-player-name {
+  font-weight: 500;
+  color: #f0eaf7;
+}
+
+.lobby-chat-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lobby-chat-feed {
+  background: #14101c;
+  border: 1px solid #2d233b;
+  border-radius: 6px;
+  padding: 10px 12px;
+  height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.lobby-chat-msg {
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.lobby-chat-time {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.78em;
+  color: #8c7fa3;
+  margin-right: 6px;
+}
+
+.lobby-chat-author {
+  color: #f0c878;
+}
+
+.lobby-chat-text {
+  color: #e8e1f0;
+  white-space: pre-wrap;
+}
+
+.lobby-chat-form {
+  display: flex;
+  gap: 8px;
+}
+
+.lobby-chat-form input {
+  flex: 1;
+  min-width: 0;
 }
 
 .lobby-card {

@@ -9,6 +9,10 @@ import {
   countPhaseGroupEntries,
   countRoundGroupEntries,
   EMPTY_ACTION_LOG_COLLAPSE_STATE,
+  filterActionLogEntries,
+  formatChatLogTimestamp,
+  GAME_CHAT_ACTION_ID,
+  isChatLogEntry,
   parseActionLogDetailSegments,
   reconcileActionLogCollapseState,
   resolveActionLogDetailCardMention,
@@ -388,5 +392,45 @@ describe('ActionLogTree helpers', () => {
     // Cards without artwork URL or non-card player names do not produce broken hover targets
     expect(resolveActionLogDetailCardMention('target: Govern the Unaligned', index)).toBeNull();
     expect(resolveActionLogDetailCardMention('target: Bob', index)).toBeNull();
+  });
+
+  it('identifies and filters in-game chat entries and formats chat timestamps', () => {
+    const bleedEntry: ClientActionLogEntry = {
+      id: 'act-1',
+      parentId: null,
+      sequence: 1,
+      round: 1,
+      phase: 'MINION',
+      actionType: 'ACTION',
+      gameActionId: 'standard_bleed',
+      label: 'Bleed',
+      playerId: 'p1',
+      playerName: 'Alice',
+      cancelled: false,
+    };
+    const chatEntry: ClientActionLogEntry = {
+      id: 'chat-1',
+      parentId: null,
+      sequence: 2,
+      round: 1,
+      phase: 'MINION',
+      actionType: 'USE',
+      gameActionId: GAME_CHAT_ACTION_ID,
+      label: 'Deal? No bleed next turn.',
+      playerId: 'p2',
+      playerName: 'Bob',
+      detail: '1767225600000',
+      cancelled: false,
+    };
+
+    expect(isChatLogEntry(bleedEntry)).toBe(false);
+    expect(isChatLogEntry(chatEntry)).toBe(true);
+    expect(filterActionLogEntries([bleedEntry, chatEntry], 'all')).toEqual([bleedEntry, chatEntry]);
+    expect(filterActionLogEntries([bleedEntry, chatEntry], 'chat')).toEqual([chatEntry]);
+
+    expect(formatChatLogTimestamp('1767225600000')).toMatch(/^\d{2}:\d{2}$/);
+    expect(formatChatLogTimestamp('not-a-timestamp')).toBeNull();
+    expect(formatChatLogTimestamp(null)).toBeNull();
+    expect(formatChatLogTimestamp('')).toBeNull();
   });
 });

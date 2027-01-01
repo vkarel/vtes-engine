@@ -527,6 +527,18 @@
       "discord": "Pokračovat přes Discord"
     }
   },
+  "community": {
+    "title": "Online hráči a chat",
+    "onlinePlayers": "Online hráči ({{count}})",
+    "noOnlinePlayers": "Momentálně není nikdo online.",
+    "inGameBadge": "VE HŘE",
+    "chatTitle": "Chat",
+    "noMessages": "Zatím žádné zprávy. Pozdravte ostatní!",
+    "messagePlaceholder": "Napište zprávu...",
+    "send": "Odeslat",
+    "sending": "Odesílání...",
+    "signInToChat": "Pro psaní do chatu se přihlaste nebo pokračujte jako host."
+  },
   "lobby": {
     "playerIdentity": "Identita hráče",
     "displayName": "Zobrazované jméno",
@@ -660,6 +672,12 @@
   },
   "actionLog": {
     "empty": "Zatím nejsou zaznamenány žádné herní akce.",
+    "emptyChat": "Zatím žádné zprávy v chatu.",
+    "filterComplete": "Kompletní",
+    "filterChatOnly": "Pouze chat",
+    "chatBadge": "CHAT",
+    "chatPlaceholder": "Napište zprávu ke stolu...",
+    "sendChat": "Odeslat",
     "cancelled": "Zrušeno",
     "roundLabel": "Kolo {{round}}",
     "expandGroup": "Rozbalit skupinu záznamů",

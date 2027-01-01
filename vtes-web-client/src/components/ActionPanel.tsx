@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import i18n, {
@@ -35,7 +35,7 @@ import type {
   ClientPlayer,
   KrcgCard,
 } from '../types/protocol';
-import { ActionLogTree } from './ActionLogTree';
+import { ActionLogTree, isChatLogEntry, type ActionLogFilter } from './ActionLogTree';
 import { ActionWindowImpulseControls } from './ActionWindowImpulseControls';
 import { ArgumentPromptForm } from './ArgumentPromptForm';
 import { resolveAutoPassCommand, resolveCommittedCombatCommand } from './autoPassUtils';
@@ -185,6 +185,13 @@ export function ActionPanel() {
   const autoPassOnlyOption = useAppSelector((state) => state.settings.autoPassOnlyOption);
   const showClientEventLog = useAppSelector((state) => state.settings.showClientEventLog);
   const [clientEventLogCollapsed, setClientEventLogCollapsed] = useState(false);
+  const [logFilter, setLogFilter] = useState<ActionLogFilter>('all');
+  const [chatDraft, setChatDraft] = useState('');
+
+  const chatMessageCount = useMemo(
+    () => actionLog.reduce((count, entry) => count + (isChatLogEntry(entry) ? 1 : 0), 0),
+    [actionLog],
+  );
 
   const lastAutoPassKeyRef = useRef<string | null>(null);
   const lastCommittedCombatKeyRef = useRef<string | null>(null);
@@ -1305,7 +1312,34 @@ export function ActionPanel() {
       <PlayersSummaryPanel />
 
       <section className="panel-section game-log-section">
-        <h3>{t('actionPanel.gameActionLogTitle')}</h3>
+        <div className="game-log-header">
+          <h3>{t('actionPanel.gameActionLogTitle')}</h3>
+          <div
+            className="game-log-filters"
+            role="group"
+            aria-label={t('actionPanel.gameActionLogTitle')}
+          >
+            <button
+              type="button"
+              className={`game-log-filter-btn${logFilter === 'all' ? ' active' : ''}`}
+              aria-pressed={logFilter === 'all'}
+              onClick={() => setLogFilter('all')}
+            >
+              {t('actionLog.filterComplete')}
+            </button>
+            <button
+              type="button"
+              className={`game-log-filter-btn${logFilter === 'chat' ? ' active' : ''}`}
+              aria-pressed={logFilter === 'chat'}
+              onClick={() => setLogFilter('chat')}
+            >
+              {t('actionLog.filterChatOnly')}
+              {chatMessageCount > 0 && (
+                <span className="game-log-filter-count">{chatMessageCount}</span>
+              )}
+            </button>
+          </div>
+        </div>
         <ActionLogTree
           entries={actionLog}
           cardsById={cardsById}
@@ -1313,7 +1347,50 @@ export function ActionPanel() {
           activeLogIds={activeLogIds}
           currentRound={currentRound}
           currentPhase={phase ?? null}
+          filter={logFilter}
         />
+        {gameId && viewerPlayerId && !isSpectator && (
+          <form
+            className="game-chat-form"
+            onSubmit={(event: FormEvent<HTMLFormElement>) => {
+              event.preventDefault();
+              if (connectionStatus !== 'connected') {
+                return;
+              }
+              const trimmed = chatDraft.trim();
+              if (!trimmed) {
+                return;
+              }
+              dispatch(
+                sendGameMessage({
+                  type: 'SEND_CHAT_MESSAGE',
+                  gameId,
+                  playerId: viewerPlayerId,
+                  message: trimmed,
+                }),
+              );
+              setChatDraft('');
+            }}
+          >
+            <input
+              type="text"
+              className="game-chat-input"
+              value={chatDraft}
+              onChange={(event) => setChatDraft(event.target.value)}
+              placeholder={t('actionLog.chatPlaceholder')}
+              maxLength={500}
+              disabled={connectionStatus !== 'connected'}
+              aria-label={t('actionLog.chatPlaceholder')}
+            />
+            <button
+              type="submit"
+              className="game-chat-send"
+              disabled={connectionStatus !== 'connected' || !chatDraft.trim()}
+            >
+              {t('actionLog.sendChat')}
+            </button>
+          </form>
+        )}
       </section>
 
       {showClientEventLog && (

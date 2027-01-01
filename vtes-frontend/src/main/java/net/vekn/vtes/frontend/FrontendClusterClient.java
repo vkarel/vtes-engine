@@ -414,4 +414,44 @@ public interface FrontendClusterClient {
     default List<GameSnapshot.ActiveGameSummary> listPlayerActiveGames(UUID playerId) {
         return List.of();
     }
+
+    /**
+     * Fetches the current online player roster and recent lobby chat messages from
+     * {@code vtes-registry}.
+     *
+     * @param sinceId optional lower bound message ID ({@code 0} for full retained history)
+     * @return current community state
+     */
+    default LobbyChat.CommunityState getCommunityState(long sinceId) {
+        return new LobbyChat.CommunityState(List.of(), List.of());
+    }
+
+    /**
+     * Sends an authenticated player's online presence heartbeat to {@code vtes-registry}.
+     *
+     * @param request heartbeat payload, must not be null
+     * @return updated community state
+     */
+    default LobbyChat.CommunityState sendCommunityHeartbeat(LobbyChat.PresenceHeartbeatRequest request) {
+        return new LobbyChat.CommunityState(List.of(), List.of());
+    }
+
+    /**
+     * Posts a lobby chat message to {@code vtes-registry}.
+     *
+     * @param request chat send payload, must not be null
+     * @return raw HTTP status and JSON body returned by {@code vtes-registry}
+     */
+    default ProxyHttpResponse postCommunityChat(LobbyChat.SendChatRequest request) {
+        return new ProxyHttpResponse(503, "{\"code\":\"COMMUNITY_UNAVAILABLE\",\"message\":\"Chat unavailable\"}");
+    }
+
+    /**
+     * Immediately removes a player from the online roster in {@code vtes-registry}.
+     *
+     * @param playerId player UUID, must not be null
+     */
+    default void removeCommunityPresence(UUID playerId) {
+        // Default no-op for test stubs
+    }
 }

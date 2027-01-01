@@ -38,6 +38,7 @@ import net.vekn.vtes.model.Entity;
         PreventDamage.class,
         DeclarePress.class,
         PassCombatImpulse.class,
+        SendChatMessage.class,
         GameStateMessage.class,
         ClientGameUpdate.class,
         ClientGame.class,

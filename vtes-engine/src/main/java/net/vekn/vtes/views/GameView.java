@@ -1070,6 +1070,51 @@ public class GameView extends View {
     }
 
     /**
+     * Static {@link Attributes#GAME_ACTION_ID} value identifying in-game chat entries stored in the
+     * persisted {@link EntityType#ACTION_LOG} history.
+     */
+    public static final String CHAT_LOG_ACTION_ID = "game_chat";
+
+    /**
+     * Records a serialized {@link ActionLogView} entry for a player's in-game chat message so that
+     * chat history is persisted inside the match snapshot and interleaved chronologically with game
+     * actions.
+     *
+     * @param sender seated player posting the message, must not be null
+     * @param text   trimmed chat message text, must not be null or blank
+     * @return the newly recorded {@link ActionLogView}
+     */
+    public ActionLogView recordChatLog(PlayerView sender, String text) {
+        Objects.requireNonNull(sender, "sender is null");
+        Objects.requireNonNull(text, "text is null");
+        String trimmed = text.replace("\r\n", "\n").replace('\r', '\n').trim();
+        if (trimmed.isEmpty()) {
+            throw new IllegalArgumentException("Chat message must not be blank");
+        }
+        int seq = optionalInteger(Attributes.ACTION_LOG_SEQUENCE, 0) + 1;
+        set(Attributes.ACTION_LOG_SEQUENCE, seq);
+
+        String playerName = sender.optionalString(Attributes.PLAYER_NAME).orElse("Player");
+        UUID logId = UUID.randomUUID();
+        Entity entity = Entity.builder()
+                .id(logId)
+                .type(EntityType.ACTION_LOG)
+                .attribute(Attributes.OWNER, id())
+                .attribute(Attributes.CONTROLLER, sender.id())
+                .attribute(Attributes.INDEX, seq)
+                .attribute(Attributes.ROUND, optionalInteger(Attributes.ROUND, 1))
+                .attribute(Attributes.PHASE, phase())
+                .attribute(Attributes.ACTION_TYPE, GameActionType.USE)
+                .attribute(Attributes.GAME_ACTION_ID, CHAT_LOG_ACTION_ID)
+                .attribute(Attributes.LOG_LABEL, trimmed)
+                .attribute(Attributes.PLAYER_NAME, playerName)
+                .attribute(Attributes.LOG_DETAIL, Long.toString(System.currentTimeMillis()))
+                .build();
+        game().registerEntity(entity);
+        return game().getView(logId, ActionLogView.class);
+    }
+
+    /**
      * Clears the active root master log reference on this game view, if set.
      */
     public void clearCurrentMasterLog() {

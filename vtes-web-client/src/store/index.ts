@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 
 import authReducer from './authSlice';
 import cardsReducer from './cardsSlice';
+import communityReducer from './communitySlice';
 import gameReducer from './gameSlice';
 import lobbyReducer from './lobbySlice';
 import settingsReducer from './settingsSlice';
@@ -13,6 +14,7 @@ export function createAppStore(wsFactory?: WebSocketFactory) {
     reducer: {
       auth: authReducer,
       cards: cardsReducer,
+      community: communityReducer,
       game: gameReducer,
       lobby: lobbyReducer,
       settings: settingsReducer,

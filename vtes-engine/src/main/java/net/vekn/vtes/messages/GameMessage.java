@@ -30,6 +30,7 @@ import java.util.UUID;
         @JsonSubTypes.Type(value = PreventDamage.class, name = "PREVENT_DAMAGE"),
         @JsonSubTypes.Type(value = DeclarePress.class, name = "DECLARE_PRESS"),
         @JsonSubTypes.Type(value = PassCombatImpulse.class, name = "PASS_COMBAT_IMPULSE"),
+        @JsonSubTypes.Type(value = SendChatMessage.class, name = "SEND_CHAT_MESSAGE"),
         @JsonSubTypes.Type(value = GameStateMessage.class, name = "GAME_STATE"),
 })
 public interface GameMessage {

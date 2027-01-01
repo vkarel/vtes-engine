@@ -616,10 +616,19 @@ export interface CancelGameActionCommand {
   correlationId?: string;
 }
 
+export interface SendChatMessageCommand {
+  type: 'SEND_CHAT_MESSAGE';
+  gameId: string;
+  playerId: string;
+  message: string;
+  correlationId?: string;
+}
+
 export type OutboundGameplayCommand =
   | ChooseGameActionCommand
   | ProvideGameActionArgumentCommand
   | CancelGameActionCommand
+  | SendChatMessageCommand
   | PassImpulseCommand
   | ChooseStrikeCommand
   | DeclareManeuverCommand
@@ -886,4 +895,27 @@ export interface ActiveGameSummary {
   phase?: string | null;
   updatedAtEpochMs: number;
   participants: GameParticipant[];
+}
+
+export type PresenceStatus = 'LOBBY' | 'IN_GAME';
+
+export interface OnlinePlayer {
+  playerId: string;
+  displayName: string;
+  guest: boolean;
+  status: PresenceStatus;
+  lastSeenEpochMs: number;
+}
+
+export interface LobbyChatMessage {
+  id: number;
+  senderId: string;
+  senderName: string;
+  text: string;
+  sentAtEpochMs: number;
+}
+
+export interface LobbyCommunityState {
+  onlinePlayers: OnlinePlayer[];
+  messages: LobbyChatMessage[];
 }

@@ -10,6 +10,55 @@ import {
   type EntityDisciplineIcon,
 } from './vtesIcons';
 
+export const GAME_CHAT_ACTION_ID = 'game_chat';
+
+export type ActionLogFilter = 'all' | 'chat';
+
+/**
+ * Returns true if the given action log entry represents an in-game player chat message.
+ */
+export function isChatLogEntry(entry: ClientActionLogEntry): boolean {
+  return entry.gameActionId === GAME_CHAT_ACTION_ID;
+}
+
+/**
+ * Filters action log entries according to the active log view filter ({@code 'all'} or {@code 'chat'}).
+ */
+export function filterActionLogEntries(
+  entries: ClientActionLogEntry[],
+  filter: ActionLogFilter,
+): ClientActionLogEntry[] {
+  if (filter === 'chat') {
+    return entries.filter(isChatLogEntry);
+  }
+  return entries;
+}
+
+/**
+ * Formats an epoch-millisecond timestamp stored in a chat entry's {@code detail} field into
+ * a local {@code HH:MM} clock label, or returns {@code null} when absent or invalid.
+ */
+export function formatChatLogTimestamp(detail?: string | null): string | null {
+  if (!detail) {
+    return null;
+  }
+  const trimmed = detail.trim();
+  if (!/^\d{10,15}$/.test(trimmed)) {
+    return null;
+  }
+  const ms = Number.parseInt(trimmed, 10);
+  if (!Number.isFinite(ms)) {
+    return null;
+  }
+  const date = new Date(ms);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${hours}:${minutes}`;
+}
+
 export interface ActionLogTreeNode {
   entry: ClientActionLogEntry;
   children: ActionLogTreeNode[];
@@ -460,6 +509,18 @@ const BLOCK_STATUS_IDS = new Set([
   'block_failed',
 ]);
 
+function ChatLogRow({ entry, t }: { entry: ClientActionLogEntry; t: TFunction }) {
+  const timestamp = formatChatLogTimestamp(entry.detail);
+  return (
+    <div className="action-log-row action-log-chat-row">
+      {timestamp && <span className="action-log-chat-time">{timestamp}</span>}
+      <span className="action-log-badge badge-chat">{t('actionLog.chatBadge')}</span>
+      <span className="action-log-actor">{entry.playerName}:</span>
+      <span className="action-log-chat-text">{entry.label}</span>
+    </div>
+  );
+}
+
 function ActionLogBranch({
   node,
   collapsedIds,
@@ -484,6 +545,13 @@ function ActionLogBranch({
   t: TFunction;
 }) {
   const { entry, children } = node;
+  if (isChatLogEntry(entry)) {
+    return (
+      <li className="action-log-child">
+        <ChatLogRow entry={entry} t={t} />
+      </li>
+    );
+  }
   const hasChildren = children.length > 0;
   const isCollapsed = hasChildren && collapsedIds.has(entry.id);
   const isBlockStatus = BLOCK_STATUS_IDS.has(entry.gameActionId);
@@ -701,6 +769,7 @@ export function ActionLogTree({
   activeLogIds,
   currentRound = null,
   currentPhase = null,
+  filter = 'all',
 }: {
   entries: ClientActionLogEntry[];
   cardsById?: Record<string, KrcgCard>;
@@ -711,6 +780,8 @@ export function ActionLogTree({
   currentRound?: number | null;
   /** Current active phase code (kept expanded until the phase completes). */
   currentPhase?: string | null;
+  /** Active view filter: complete game log (actions + chat) or only chat messages. */
+  filter?: ActionLogFilter;
 }) {
   const { t } = useTranslation();
   const [collapseState, setCollapseState] = useState<ActionLogCollapseState>(
@@ -723,21 +794,34 @@ export function ActionLogTree({
     left: number;
   } | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
-  const roundGroups = useMemo(() => buildActionLogHierarchy(entries), [entries]);
+  const roundGroups = useMemo(
+    () => (filter === 'chat' ? [] : buildActionLogHierarchy(entries)),
+    [entries, filter],
+  );
+  const chatEntries = useMemo(
+    () =>
+      filter === 'chat'
+        ? [...filterActionLogEntries(entries, 'chat')].sort((a, b) => a.sequence - b.sequence)
+        : [],
+    [entries, filter],
+  );
   const cardNameIndex = useMemo(() => buildCardNameIndex(cardsById), [cardsById]);
 
   useEffect(() => {
+    if (filter === 'chat') {
+      return;
+    }
     setCollapseState((prev) =>
       reconcileActionLogCollapseState(prev, roundGroups, activeLogIds, currentRound, currentPhase),
     );
-  }, [roundGroups, activeLogIds, currentRound, currentPhase]);
+  }, [roundGroups, activeLogIds, currentRound, currentPhase, filter]);
 
   useEffect(() => {
     const el = listRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [entries, collapseState.collapsedIds]);
+  }, [entries, collapseState.collapsedIds, filter]);
 
   const handleToggleCollapse = (id: string) => {
     setCollapseState((prev) => {
@@ -789,6 +873,21 @@ export function ActionLogTree({
 
     setHoveredPreview({ card, top, left });
   };
+
+  if (filter === 'chat') {
+    if (chatEntries.length === 0) {
+      return <div className="muted">{t('actionLog.emptyChat')}</div>;
+    }
+    return (
+      <ul ref={listRef} className="action-log-tree action-log-chat-only">
+        {chatEntries.map((entry) => (
+          <li key={entry.id} className="action-log-child">
+            <ChatLogRow entry={entry} t={t} />
+          </li>
+        ))}
+      </ul>
+    );
+  }
 
   if (entries.length === 0) {
     return <div className="muted">{t('actionLog.empty')}</div>;

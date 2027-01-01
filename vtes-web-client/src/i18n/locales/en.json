@@ -527,6 +527,18 @@
       "discord": "Continue with Discord"
     }
   },
+  "community": {
+    "title": "Online Players & Chat",
+    "onlinePlayers": "Online Players ({{count}})",
+    "noOnlinePlayers": "No players online right now.",
+    "inGameBadge": "IN GAME",
+    "chatTitle": "Lobby Chat",
+    "noMessages": "No messages yet. Say hello!",
+    "messagePlaceholder": "Type a message...",
+    "send": "Send",
+    "sending": "Sending...",
+    "signInToChat": "Sign in or play as guest to join the chat."
+  },
   "lobby": {
     "playerIdentity": "Player Identity",
     "displayName": "Display Name",
@@ -660,6 +672,12 @@
   },
   "actionLog": {
     "empty": "No game actions recorded yet.",
+    "emptyChat": "No chat messages yet.",
+    "filterComplete": "Complete",
+    "filterChatOnly": "Only Chat",
+    "chatBadge": "CHAT",
+    "chatPlaceholder": "Send a message to the table...",
+    "sendChat": "Send",
     "cancelled": "Cancelled",
     "roundLabel": "Round {{round}}",
     "expandGroup": "Expand log group",

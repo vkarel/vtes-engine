@@ -459,6 +459,67 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
         }
     }
 
+    @Override
+    public LobbyChat.CommunityState getCommunityState(long sinceId) {
+        String url = registryBaseUrl + "/api/v1/registry/community?sinceId=" + Math.max(0L, sinceId);
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(3))
+                .header("Accept", "application/json")
+                .GET());
+        try {
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                return readJson(response.body(), LobbyChat.CommunityState.class);
+            }
+            return new LobbyChat.CommunityState(List.of(), List.of());
+        } catch (IOException | InterruptedException | JacksonException e) {
+            restoreInterrupt(e);
+            return new LobbyChat.CommunityState(List.of(), List.of());
+        }
+    }
+
+    @Override
+    public LobbyChat.CommunityState sendCommunityHeartbeat(LobbyChat.PresenceHeartbeatRequest request) {
+        Objects.requireNonNull(request, "request is null");
+        String url = registryBaseUrl + "/api/v1/registry/community/heartbeat";
+        try {
+            String json = objectMapper.writeValueAsString(request);
+            HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(3))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json)));
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                return readJson(response.body(), LobbyChat.CommunityState.class);
+            }
+            return new LobbyChat.CommunityState(List.of(), List.of());
+        } catch (IOException | InterruptedException | JacksonException e) {
+            restoreInterrupt(e);
+            return new LobbyChat.CommunityState(List.of(), List.of());
+        }
+    }
+
+    @Override
+    public ProxyHttpResponse postCommunityChat(LobbyChat.SendChatRequest request) {
+        Objects.requireNonNull(request, "request is null");
+        return proxyToBackend("POST", registryBaseUrl + "/api/v1/registry/community/chat", request, null);
+    }
+
+    @Override
+    public void removeCommunityPresence(UUID playerId) {
+        Objects.requireNonNull(playerId, "playerId is null");
+        String url = registryBaseUrl + "/api/v1/registry/community/presence/" + playerId;
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(3))
+                .DELETE());
+        try {
+            httpClient.send(req, HttpResponse.BodyHandlers.discarding());
+        } catch (IOException | InterruptedException e) {
+            restoreInterrupt(e);
+        }
+    }
+
     private BackendCallResult postToBackend(String url, Object body) {
         try {
             String json = objectMapper.writeValueAsString(body);
