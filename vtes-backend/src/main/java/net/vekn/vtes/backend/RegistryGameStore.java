@@ -80,10 +80,16 @@ public final class RegistryGameStore implements GameStore {
 
     @Override
     public StoredGameSnapshot create(UUID gameId, long leaseEpoch, String stateJson) {
+        return create(gameId, leaseEpoch, stateJson, null);
+    }
+
+    @Override
+    public StoredGameSnapshot create(
+            UUID gameId, long leaseEpoch, String stateJson, GameSnapshot.Metadata metadata) {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(stateJson, "stateJson is null");
         HttpResponse<String> response = sendSnapshotJson(
-                "POST", snapshotUrl(gameId), new GameSnapshot.CreateRequest(leaseEpoch, stateJson));
+                "POST", snapshotUrl(gameId), new GameSnapshot.CreateRequest(leaseEpoch, stateJson, metadata));
         if (response.statusCode() == 409) {
             throw new IllegalStateException("Game snapshot already exists: " + gameId);
         }
@@ -93,10 +99,22 @@ public final class RegistryGameStore implements GameStore {
 
     @Override
     public StoredGameSnapshot save(UUID gameId, long leaseEpoch, long expectedVersion, String stateJson) {
+        return save(gameId, leaseEpoch, expectedVersion, stateJson, null);
+    }
+
+    @Override
+    public StoredGameSnapshot save(
+            UUID gameId,
+            long leaseEpoch,
+            long expectedVersion,
+            String stateJson,
+            GameSnapshot.Metadata metadata) {
         Objects.requireNonNull(gameId, "gameId is null");
         Objects.requireNonNull(stateJson, "stateJson is null");
         HttpResponse<String> response = sendSnapshotJson(
-                "PUT", snapshotUrl(gameId), new GameSnapshot.SaveRequest(leaseEpoch, expectedVersion, stateJson));
+                "PUT",
+                snapshotUrl(gameId),
+                new GameSnapshot.SaveRequest(leaseEpoch, expectedVersion, stateJson, metadata));
         if (response.statusCode() == 404) {
             throw new GameNotFoundException(gameId);
         }

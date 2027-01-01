@@ -413,7 +413,7 @@ class FrontendEndpointTest {
                 .then()
                 .statusCode(204);
 
-        assertThat(closedCode.get(5, TimeUnit.SECONDS)).isEqualTo(1000);
+        assertThat(closedCode.get(5, TimeUnit.SECONDS)).isEqualTo(FrontendSessionManager.WS_CLOSE_SUPERSEDED);
     }
 
     @Test

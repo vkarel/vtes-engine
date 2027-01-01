@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="004-create-game-participants" author="vtes">
+        <comment>Add summary metadata columns to game_snapshots and create game_participants index for player game reconnection</comment>
+
+        <addColumn tableName="game_snapshots">
+            <column name="game_name" type="VARCHAR(128)"/>
+            <column name="status" type="VARCHAR(16)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="round" type="INT" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="phase" type="VARCHAR(32)"/>
+        </addColumn>
+
+        <createTable tableName="game_participants">
+            <column name="game_id" type="VARCHAR(36)">
+                <constraints primaryKey="true"
+                             nullable="false"
+                             foreignKeyName="fk_game_participants_snapshot"
+                             referencedTableName="game_snapshots"
+                             referencedColumnNames="game_id"
+                             deleteCascade="true"/>
+            </column>
+            <column name="player_id" type="VARCHAR(36)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="player_name" type="VARCHAR(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="seat_index" type="INT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ousted" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <createIndex tableName="game_participants" indexName="idx_game_participants_player">
+            <column name="player_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

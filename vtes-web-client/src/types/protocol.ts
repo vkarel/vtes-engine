@@ -870,3 +870,20 @@ export interface LoginAccountPayload {
 export interface GuestLoginPayload {
   displayName: string;
 }
+
+export interface GameParticipant {
+  playerId: string;
+  playerName: string;
+  seatIndex: number;
+  ousted: boolean;
+}
+
+export interface ActiveGameSummary {
+  gameId: string;
+  gameName?: string | null;
+  status: string;
+  round: number;
+  phase?: string | null;
+  updatedAtEpochMs: number;
+  participants: GameParticipant[];
+}

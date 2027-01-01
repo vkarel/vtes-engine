@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
 import type {
+  ActiveGameSummary,
   ApiErrorResponse,
   CreateGameResponse,
   CreateLobbyPayload,
@@ -21,6 +22,8 @@ export interface LobbyUiState {
   activeLobby: LobbyState | null;
   openLobbies: LobbyState[];
   loadingLobbies: boolean;
+  myActiveGames: ActiveGameSummary[];
+  loadingActiveGames: boolean;
   preconsByValidator: Partial<Record<PreconCatalogFilter, PreconstructedDeckSummary[]>>;
   loadingPrecons: boolean;
   playerExternalId: string;
@@ -36,6 +39,8 @@ const initialState: LobbyUiState = {
   activeLobby: null,
   openLobbies: [],
   loadingLobbies: false,
+  myActiveGames: [],
+  loadingActiveGames: false,
   preconsByValidator: {},
   loadingPrecons: false,
   playerExternalId: '',
@@ -108,6 +113,16 @@ export const fetchOpenLobbies = createAsyncThunk<
   return lobbyApiRequest<LobbyState[]>(apiUrl('/api/v1/frontend/lobbies', arg?.apiBaseUrl), {
     method: 'GET',
   });
+});
+
+export const fetchMyActiveGames = createAsyncThunk<
+  ActiveGameSummary[],
+  { apiBaseUrl?: string } | undefined
+>('lobby/fetchMyActiveGames', async (arg) => {
+  return lobbyApiRequest<ActiveGameSummary[]>(
+    apiUrl('/api/v1/frontend/games/mine', arg?.apiBaseUrl),
+    { method: 'GET' },
+  );
 });
 
 export const createLobby = createAsyncThunk<
@@ -270,6 +285,17 @@ const lobbySlice = createSlice({
       })
       .addCase(fetchOpenLobbies.rejected, (state) => {
         state.loadingLobbies = false;
+      })
+      .addCase(fetchMyActiveGames.pending, (state) => {
+        state.loadingActiveGames = true;
+      })
+      .addCase(fetchMyActiveGames.fulfilled, (state, action) => {
+        state.loadingActiveGames = false;
+        state.myActiveGames = action.payload;
+      })
+      .addCase(fetchMyActiveGames.rejected, (state) => {
+        state.loadingActiveGames = false;
+        state.myActiveGames = [];
       })
       .addCase(fetchPreconstructedDecks.pending, (state) => {
         state.loadingPrecons = true;

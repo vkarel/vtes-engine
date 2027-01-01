@@ -176,6 +176,19 @@ public interface FrontendClusterClient {
     Optional<GameRoute> claimGame(UUID gameId);
 
     /**
+     * Atomically retrieves or fails over a {@code vtes-backend} host route for {@code gameId},
+     * optionally reporting {@code failedBackendId} as unreachable so the registry immediately
+     * reassigns the lease to a healthy peer.
+     *
+     * @param gameId          target game UUID, must not be null
+     * @param failedBackendId optional unreachable backend instance ID, may be null
+     * @return optional assigned game route, or empty if no backend is available
+     */
+    default Optional<GameRoute> claimGame(UUID gameId, String failedBackendId) {
+        return claimGame(gameId);
+    }
+
+    /**
      * Notifies a peer {@code vtes-frontend} instance to close a superseded WebSocket session for
      * {@code playerExternalId}.
      *
@@ -389,5 +402,16 @@ public interface FrontendClusterClient {
      */
     default void logoutSession(String sessionToken) {
         // Default no-op for test stubs
+    }
+
+    /**
+     * Lists active (non-finished) persisted matches in which {@code playerId} is seated from
+     * {@code vtes-registry}.
+     *
+     * @param playerId canonical external player UUID, must not be null
+     * @return immutable list of active game summaries
+     */
+    default List<GameSnapshot.ActiveGameSummary> listPlayerActiveGames(UUID playerId) {
+        return List.of();
     }
 }

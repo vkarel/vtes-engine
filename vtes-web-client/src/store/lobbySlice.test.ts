@@ -5,6 +5,7 @@ import { createAppStore } from './index';
 import {
   createLobby,
   createScenario,
+  fetchMyActiveGames,
   fetchOpenLobbies,
   fetchPreconstructedDecks,
   joinLobby,
@@ -230,6 +231,22 @@ describe('lobbySlice & ws URL resolution', () => {
     );
     expect(store.getState().lobby.loadingLobbies).toBe(false);
     expect(store.getState().lobby.openLobbies).toEqual([waitingLobby]);
+
+    const activeGame = {
+      gameId: '00000000-0000-0000-0000-000000000088',
+      gameName: 'Friday Night VTES',
+      status: 'ACTIVE',
+      round: 3,
+      phase: 'MINION',
+      updatedAtEpochMs: 1_700_000_000_000,
+      participants: [
+        { playerId: 'p1', playerName: 'Alice', seatIndex: 0, ousted: false },
+        { playerId: 'p2', playerName: 'Bob', seatIndex: 1, ousted: false },
+      ],
+    };
+    fetchSpy.mockResolvedValueOnce(jsonResponse([activeGame]));
+    await store.dispatch(fetchMyActiveGames({ apiBaseUrl: 'http://localhost:8080' }));
+    expect(store.getState().lobby.myActiveGames).toEqual([activeGame]);
   });
 
   it('fetches preconstructed decks filtered by validator format', async () => {

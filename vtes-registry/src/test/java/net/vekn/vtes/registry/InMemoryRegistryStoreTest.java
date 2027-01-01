@@ -147,4 +147,33 @@ class InMemoryRegistryStoreTest {
         Optional<PlayerRoute> afterTtl = store.findPlayer(playerId);
         assertThat(afterTtl).isEmpty();
     }
+
+    @Test
+    void shouldFailOverImmediatelyWhenFailedBackendIdIsReportedBeforeLeaseExpiry() {
+        MutableClock clock = new MutableClock(Instant.ofEpochMilli(1_700_000_000_000L));
+        InMemoryRegistryStore store = new InMemoryRegistryStore(clock);
+
+        store.registerBackend(new BackendInstanceRegistration("backend-1", "http://be1:8082", 0, 30_000L));
+        store.registerBackend(new BackendInstanceRegistration("backend-2", "http://be2:8083", 5, 30_000L));
+
+        UUID gameId = UUID.randomUUID();
+        GameRoute initial = store.claimGame(new ClaimGameRequest(gameId, null, 30_000L), 30_000L).orElseThrow();
+        assertThat(initial.backendInstanceId()).isEqualTo("backend-1");
+        assertThat(initial.leaseEpoch()).isEqualTo(1L);
+
+        // Even while backend-1's 30s lease is still live, reporting failedBackendId="backend-1"
+        // immediately moves the lease to backend-2 with leaseEpoch=2.
+        GameRoute failedOver = store.claimGame(
+                new ClaimGameRequest(gameId, null, 30_000L, "backend-1"), 30_000L).orElseThrow();
+        assertThat(failedOver.backendInstanceId()).isEqualTo("backend-2");
+        assertThat(failedOver.leaseEpoch()).isEqualTo(2L);
+
+        // Unregister backend-1; if backend-2 is the only remaining backend and reported failed,
+        // keep returning backend-2 rather than dropping the game route completely.
+        store.unregisterBackend("backend-1");
+        GameRoute solo = store.claimGame(
+                new ClaimGameRequest(gameId, null, 30_000L, "backend-2"), 30_000L).orElseThrow();
+        assertThat(solo.backendInstanceId()).isEqualTo("backend-2");
+        assertThat(solo.leaseEpoch()).isEqualTo(2L);
+    }
 }

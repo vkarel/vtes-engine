@@ -45,6 +45,11 @@ import java.util.concurrent.atomic.AtomicReference;
 public class FrontendSessionManager {
     private static final Logger LOG = LoggerFactory.getLogger(FrontendSessionManager.class);
     private static final int WS_CLOSE_NORMAL = 1000;
+    /**
+     * Custom WebSocket close code signaling that a newer tab or device superseded this session,
+     * instructing clients not to auto-reconnect in a loop.
+     */
+    public static final int WS_CLOSE_SUPERSEDED = 4001;
     private static final int DELIVERY_KEY_BYTES = 32;
     private volatile SecureRandom secureRandom;
 
@@ -118,7 +123,8 @@ public class FrontendSessionManager {
             long connectionEpoch,
             String deliveryKey,
             ClientSocket socket,
-            Set<UUID> subscribedGames) {
+            Set<UUID> subscribedGames,
+            Set<UUID> spectatedGames) {
     }
 
     @FunctionalInterface
@@ -307,12 +313,17 @@ public class FrontendSessionManager {
             if (response.currentRoute().connectionEpoch() > epoch) {
                 LOG.info("Rejecting superseded connect attempt player={} epoch={} authoritativeEpoch={}",
                         playerExternalId, epoch, response.currentRoute().connectionEpoch());
-                safeClose(socket, WS_CLOSE_NORMAL, "Superseded by newer connection");
+                safeClose(socket, WS_CLOSE_SUPERSEDED, "Superseded by newer connection");
                 return epoch;
             }
 
             PlayerSession newSession = new PlayerSession(
-                    playerExternalId, epoch, deliveryKey, socket, ConcurrentHashMap.newKeySet());
+                    playerExternalId,
+                    epoch,
+                    deliveryKey,
+                    socket,
+                    ConcurrentHashMap.newKeySet(),
+                    ConcurrentHashMap.newKeySet());
             AtomicReference<PlayerSession> replaced = new AtomicReference<>();
             sessions.compute(playerExternalId, (ignored, existing) -> {
                 if (existing != null && existing.connectionEpoch() >= epoch) {
@@ -326,7 +337,7 @@ public class FrontendSessionManager {
             if (olderLocal != null) {
                 LOG.info("Closing superseded local WebSocket player={} oldEpoch={} newEpoch={}",
                         playerExternalId, olderLocal.connectionEpoch(), epoch);
-                safeClose(olderLocal.socket(), WS_CLOSE_NORMAL, "Superseded by newer connection");
+                safeClose(olderLocal.socket(), WS_CLOSE_SUPERSEDED, "Superseded by newer connection");
             }
 
             PlayerRoute previousRemote = response.previousRoute();
@@ -392,7 +403,7 @@ public class FrontendSessionManager {
         if (oldSession != null) {
             LOG.info("Superseded local WebSocket player={} oldEpoch={} supersededByEpoch={}",
                     playerExternalId, oldSession.connectionEpoch(), supersededByEpoch);
-            safeClose(oldSession.socket(), WS_CLOSE_NORMAL, "Superseded by newer connection");
+            safeClose(oldSession.socket(), WS_CLOSE_SUPERSEDED, "Superseded by newer connection");
         }
         return resultRef.get();
     }
@@ -411,7 +422,7 @@ public class FrontendSessionManager {
         if (oldSession != null) {
             LOG.info("Superseded local WebSocket player={} oldEpoch={} supersededByEpoch={}",
                     playerExternalId, oldSession.connectionEpoch(), supersededByEpoch);
-            safeClose(oldSession.socket(), WS_CLOSE_NORMAL, "Superseded by newer connection");
+            safeClose(oldSession.socket(), WS_CLOSE_SUPERSEDED, "Superseded by newer connection");
             return true;
         }
         return false;
@@ -695,6 +706,11 @@ public class FrontendSessionManager {
                                 spectator)));
         if (result.status() == FrontendClusterClient.BackendStatus.OK) {
             session.subscribedGames().add(gameId);
+            if (spectator) {
+                session.spectatedGames().add(gameId);
+            } else {
+                session.spectatedGames().remove(gameId);
+            }
             LOG.info("Subscribed player={} game={} spectator={}", session.playerExternalId(), gameId, spectator);
             return;
         }
@@ -709,6 +725,7 @@ public class FrontendSessionManager {
         }
         bindGameContext(gameId, span);
         session.subscribedGames().remove(gameId);
+        session.spectatedGames().remove(gameId);
         GameRoute cached = gameRouteCache.get(gameId);
         if (cached != null) {
             clusterClient.unsubscribeGame(cached.backendBaseUrl(), gameId, session.playerExternalId());
@@ -775,13 +792,38 @@ public class FrontendSessionManager {
             LOG.info("Retrying stale backend route game={} staleBackend={} reason={}",
                     gameId, first.backendInstanceId(), firstResult.errorCode());
             gameRouteCache.remove(gameId, first);
-            Optional<GameRoute> freshRoute = claimAndCacheRoute(gameId);
+            Optional<GameRoute> freshRoute = claimAndCacheRoute(gameId, first.backendInstanceId());
             if (freshRoute.isEmpty()) {
                 return firstResult;
             }
-            return call.call(freshRoute.get());
+            GameRoute target = freshRoute.get();
+            FrontendClusterClient.BackendCallResult retryResult = call.call(target);
+            if (retryResult.status() == FrontendClusterClient.BackendStatus.OK
+                    && !target.backendInstanceId().equals(first.backendInstanceId())) {
+                resubscribeLocalSpectators(gameId, target);
+            }
+            return retryResult;
         } finally {
             sample.stop(forwardTimer);
+        }
+    }
+
+    private void resubscribeLocalSpectators(UUID gameId, GameRoute route) {
+        for (PlayerSession session : sessions.values()) {
+            if (session.socket().isOpen() && session.spectatedGames().contains(gameId)) {
+                try {
+                    clusterClient.subscribeGame(
+                            route.backendBaseUrl(),
+                            new SubscribeGameRequest(
+                                    session.playerExternalId(),
+                                    gameId,
+                                    route.leaseEpoch(),
+                                    true));
+                } catch (RuntimeException e) {
+                    LOG.debug("Ignoring spectator resubscribe failure on failover game={} spectator={}: {}",
+                            gameId, session.playerExternalId(), e.getMessage());
+                }
+            }
         }
     }
 
@@ -793,11 +835,13 @@ public class FrontendSessionManager {
         if (cached != null) {
             gameRouteCache.remove(gameId, cached);
         }
-        return claimAndCacheRoute(gameId);
+        return claimAndCacheRoute(gameId, null);
     }
 
-    private Optional<GameRoute> claimAndCacheRoute(UUID gameId) {
-        Optional<GameRoute> claimed = clusterClient.claimGame(gameId);
+    private Optional<GameRoute> claimAndCacheRoute(UUID gameId, String failedBackendId) {
+        Optional<GameRoute> claimed = failedBackendId != null
+                ? clusterClient.claimGame(gameId, failedBackendId)
+                : clusterClient.claimGame(gameId);
         claimed.ifPresent(route -> gameRouteCache.put(gameId, route));
         return claimed;
     }

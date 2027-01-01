@@ -137,10 +137,15 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
 
     @Override
     public Optional<GameRoute> claimGame(UUID gameId) {
+        return claimGame(gameId, null);
+    }
+
+    @Override
+    public Optional<GameRoute> claimGame(UUID gameId, String failedBackendId) {
         Objects.requireNonNull(gameId, "gameId is null");
         String url = registryBaseUrl + "/api/v1/registry/games/" + gameId + "/claim";
         HttpResponse<String> response = sendJson(
-                "POST", url, new ClaimGameRequest(gameId, null, 0L), false);
+                "POST", url, new ClaimGameRequest(gameId, null, 0L, failedBackendId), false);
         if (response.statusCode() == 404 || response.statusCode() == 503) {
             return Optional.empty();
         }
@@ -430,6 +435,27 @@ public class HttpFrontendClusterClient implements FrontendClusterClient {
             httpClient.send(req, HttpResponse.BodyHandlers.discarding());
         } catch (IOException | InterruptedException | JacksonException e) {
             restoreInterrupt(e);
+        }
+    }
+
+    @Override
+    public List<GameSnapshot.ActiveGameSummary> listPlayerActiveGames(UUID playerId) {
+        Objects.requireNonNull(playerId, "playerId is null");
+        String url = registryBaseUrl + "/api/v1/registry/players/" + playerId + "/games";
+        HttpRequest req = buildRequest(HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(3))
+                .header("Accept", "application/json")
+                .GET());
+        try {
+            HttpResponse<String> response = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+                return List.copyOf(objectMapper.readValue(
+                        response.body(), new TypeReference<List<GameSnapshot.ActiveGameSummary>>() {}));
+            }
+            return List.of();
+        } catch (IOException | InterruptedException | JacksonException e) {
+            restoreInterrupt(e);
+            return List.of();
         }
     }
 

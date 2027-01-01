@@ -71,7 +71,21 @@ public interface GameSnapshotStore {
      * @return the persisted initial snapshot
      * @throws SnapshotAlreadyExistsException if a snapshot already exists for {@code gameId}
      */
-    GameSnapshot.Snapshot create(UUID gameId, long leaseEpoch, String stateJson);
+    default GameSnapshot.Snapshot create(UUID gameId, long leaseEpoch, String stateJson) {
+        return create(gameId, leaseEpoch, stateJson, null);
+    }
+
+    /**
+     * Atomically creates the initial version {@code 1} snapshot and optional indexed match metadata.
+     *
+     * @param gameId     target game UUID, must not be null
+     * @param leaseEpoch owning backend's fencing epoch ({@code >= 1})
+     * @param stateJson  serialized JSON snapshot, must not be null or blank
+     * @param metadata   optional match summary metadata and seated participants
+     * @return the persisted initial snapshot
+     * @throws SnapshotAlreadyExistsException if a snapshot already exists for {@code gameId}
+     */
+    GameSnapshot.Snapshot create(UUID gameId, long leaseEpoch, String stateJson, GameSnapshot.Metadata metadata);
 
     /**
      * Atomically updates an existing snapshot while verifying both {@code leaseEpoch >= storedEpoch}
@@ -85,7 +99,25 @@ public interface GameSnapshotStore {
      * @throws SnapshotNotFoundException if no snapshot exists for {@code gameId}
      * @throws StaleLeaseException       if a newer lease epoch or unexpected version exists
      */
-    GameSnapshot.Snapshot save(UUID gameId, long leaseEpoch, long expectedVersion, String stateJson);
+    default GameSnapshot.Snapshot save(UUID gameId, long leaseEpoch, long expectedVersion, String stateJson) {
+        return save(gameId, leaseEpoch, expectedVersion, stateJson, null);
+    }
+
+    /**
+     * Atomically updates an existing snapshot and optional indexed match metadata while verifying
+     * both {@code leaseEpoch >= storedEpoch} and {@code expectedVersion == storedVersion}.
+     *
+     * @param gameId          target game UUID, must not be null
+     * @param leaseEpoch      caller's active fencing lease epoch ({@code >= 1})
+     * @param expectedVersion expected currently stored snapshot version ({@code >= 1})
+     * @param stateJson       updated serialized JSON snapshot, must not be null or blank
+     * @param metadata        optional updated match metadata and participant states
+     * @return updated snapshot with incremented version
+     * @throws SnapshotNotFoundException if no snapshot exists for {@code gameId}
+     * @throws StaleLeaseException       if a newer lease epoch or unexpected version exists
+     */
+    GameSnapshot.Snapshot save(
+            UUID gameId, long leaseEpoch, long expectedVersion, String stateJson, GameSnapshot.Metadata metadata);
 
     /**
      * Removes any stored snapshot for {@code gameId}.
@@ -100,6 +132,15 @@ public interface GameSnapshotStore {
      * @return immutable list of snapshot summaries
      */
     List<GameSnapshot.Summary> listSummaries();
+
+    /**
+     * Lists active (non-finished) persisted matches in which {@code playerId} is seated, ordered
+     * by most recently updated first.
+     *
+     * @param playerId canonical external player UUID, must not be null
+     * @return immutable list of active game summaries
+     */
+    List<GameSnapshot.ActiveGameSummary> listActiveGamesForPlayer(UUID playerId);
 
     /**
      * Removes all stored snapshots (intended for tests).

@@ -52,6 +52,10 @@ export function ConnectionBar() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
+  const reconnecting = useAppSelector((state) => state.game.reconnecting);
+  const reconnectAttempt = useAppSelector((state) => state.game.reconnectAttempt);
+  const superseded = useAppSelector((state) => state.game.superseded);
+  const subscribedGameId = useAppSelector((state) => state.game.subscribedGameId);
   const game = useAppSelector((state) => state.game.game);
   const playersById = useAppSelector((state) => state.game.playersById);
   const playerOrder = useAppSelector((state) => state.game.playerOrder);
@@ -332,6 +336,57 @@ export function ConnectionBar() {
             </button>
             <button type="button" className="secondary-btn" onClick={clientUpdate.dismiss}>
               {t('updateBanner.later')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {reconnecting && (
+        <div className="update-banner" role="status" aria-live="polite">
+          <span>{t('connectionBar.reconnectingBanner', { attempt: reconnectAttempt })}</span>
+          <div className="update-banner-actions">
+            <button
+              type="button"
+              onClick={() => {
+                if (effectivePlayerId) {
+                  dispatch(
+                    connectWs({
+                      wsUrl: DEFAULT_WS_URL,
+                      playerExternalId: effectivePlayerId,
+                      gameId: subscribedGameId || effectiveGameId || undefined,
+                      asSpectator,
+                    }),
+                  );
+                }
+              }}
+            >
+              {t('connectionBar.reconnectNow')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {superseded && (
+        <div className="update-banner" role="status" aria-live="polite">
+          <span>{t('connectionBar.supersededBanner')}</span>
+          <div className="update-banner-actions">
+            <button
+              type="button"
+              disabled={!effectivePlayerId}
+              onClick={() => {
+                if (effectivePlayerId) {
+                  dispatch(
+                    connectWs({
+                      wsUrl: DEFAULT_WS_URL,
+                      playerExternalId: effectivePlayerId,
+                      gameId: subscribedGameId || effectiveGameId || undefined,
+                      asSpectator,
+                    }),
+                  );
+                }
+              }}
+            >
+              {t('connectionBar.takeOverHere')}
             </button>
           </div>
         </div>

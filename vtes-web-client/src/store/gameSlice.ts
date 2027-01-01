@@ -22,6 +22,9 @@ export type ConnectionStatus = 'disconnected' | 'connecting' | 'connected';
 
 export interface GameUiState {
   connectionStatus: ConnectionStatus;
+  reconnecting: boolean;
+  reconnectAttempt: number;
+  superseded: boolean;
   wsUrl: string | null;
   playerExternalId: string | null;
   subscribedGameId: string | null;
@@ -51,6 +54,9 @@ export interface GameUiState {
 
 const initialState: GameUiState = {
   connectionStatus: 'disconnected',
+  reconnecting: false,
+  reconnectAttempt: 0,
+  superseded: false,
   wsUrl: null,
   playerExternalId: null,
   subscribedGameId: null,
@@ -117,6 +123,7 @@ const gameSlice = createSlice({
       }>,
     ) => {
       state.connectionStatus = 'connecting';
+      state.superseded = false;
       state.wsUrl = action.payload.wsUrl;
       state.playerExternalId = action.payload.playerExternalId;
       state.subscribedGameId = action.payload.gameId ?? state.subscribedGameId;
@@ -126,11 +133,36 @@ const gameSlice = createSlice({
     },
     wsConnected: (state) => {
       state.connectionStatus = 'connected';
+      state.reconnecting = false;
+      state.reconnectAttempt = 0;
+      state.superseded = false;
       state.lastError = null;
       appendLog(state, 'WebSocket connected');
     },
+    wsReconnecting: (state, action: PayloadAction<{ attempt: number; delayMs: number }>) => {
+      state.connectionStatus = 'disconnected';
+      state.reconnecting = true;
+      state.reconnectAttempt = action.payload.attempt;
+      state.superseded = false;
+      appendLog(
+        state,
+        `Connection lost; reconnecting (attempt ${action.payload.attempt} in ${Math.round(action.payload.delayMs / 1000)}s)`,
+      );
+    },
+    wsSuperseded: (state, action: PayloadAction<{ reason?: string } | undefined>) => {
+      state.connectionStatus = 'disconnected';
+      state.reconnecting = false;
+      state.reconnectAttempt = 0;
+      state.superseded = true;
+      appendLog(
+        state,
+        `Session superseded${action.payload?.reason ? `: ${action.payload.reason}` : ''}`,
+      );
+    },
     wsDisconnected: (state, action: PayloadAction<{ reason?: string } | undefined>) => {
       state.connectionStatus = 'disconnected';
+      state.reconnecting = false;
+      state.reconnectAttempt = 0;
       appendLog(state, `WebSocket disconnected${action.payload?.reason ? `: ${action.payload.reason}` : ''}`);
     },
     wsSubscriptionRequested: (
@@ -326,6 +358,8 @@ const gameSlice = createSlice({
 export const {
   wsConnecting,
   wsConnected,
+  wsReconnecting,
+  wsSuperseded,
   wsDisconnected,
   wsSubscriptionRequested,
   wsErrorReceived,

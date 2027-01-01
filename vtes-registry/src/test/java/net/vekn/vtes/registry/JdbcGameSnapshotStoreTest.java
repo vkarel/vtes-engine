@@ -41,7 +41,7 @@ class JdbcGameSnapshotStoreTest {
                 appliedIds.add(rs.getString(1));
             }
         }
-        assertThat(appliedIds).contains("001-create-game-snapshots");
+        assertThat(appliedIds).contains("001-create-game-snapshots", "004-create-game-participants");
     }
 
     @Test
@@ -99,5 +99,57 @@ class JdbcGameSnapshotStoreTest {
         assertThat(snapshotStore.listSummaries())
                 .extracting(GameSnapshot.Summary::gameId)
                 .containsExactly(game2);
+    }
+
+    @Test
+    void shouldIndexActiveGameParticipantsAndHideFinishedGames() {
+        UUID gameId = UUID.randomUUID();
+        UUID alice = UUID.randomUUID();
+        UUID bob = UUID.randomUUID();
+
+        GameSnapshot.Metadata initialMeta = new GameSnapshot.Metadata(
+                "Friday Night VTES",
+                GameSnapshot.STATUS_ACTIVE,
+                1,
+                "UNLOCK",
+                null,
+                List.of(
+                        new GameSnapshot.Participant(alice, "Alice", 0, false),
+                        new GameSnapshot.Participant(bob, "Bob", 1, false)));
+        snapshotStore.create(gameId, 1L, "[{\"id\":\"g1\"}]", initialMeta);
+
+        List<GameSnapshot.ActiveGameSummary> aliceGames = snapshotStore.listActiveGamesForPlayer(alice);
+        assertThat(aliceGames).hasSize(1);
+        assertThat(aliceGames.getFirst().gameName()).isEqualTo("Friday Night VTES");
+        assertThat(aliceGames.getFirst().round()).isEqualTo(1);
+        assertThat(aliceGames.getFirst().participants()).hasSize(2);
+        assertThat(snapshotStore.listActiveGamesForPlayer(bob)).hasSize(1);
+
+        // Saving updated round/phase reflects immediately
+        GameSnapshot.Metadata round3Meta = new GameSnapshot.Metadata(
+                "Friday Night VTES",
+                GameSnapshot.STATUS_ACTIVE,
+                3,
+                "MINION",
+                null,
+                List.of(
+                        new GameSnapshot.Participant(alice, "Alice", 0, false),
+                        new GameSnapshot.Participant(bob, "Bob", 1, true)));
+        snapshotStore.save(gameId, 1L, 1L, "[{\"id\":\"g1\",\"r\":3}]", round3Meta);
+        GameSnapshot.ActiveGameSummary updated = snapshotStore.listActiveGamesForPlayer(alice).getFirst();
+        assertThat(updated.round()).isEqualTo(3);
+        assertThat(updated.phase()).isEqualTo("MINION");
+        assertThat(updated.participants().get(1).ousted()).isTrue();
+
+        // Finishing the game hides it from active games
+        GameSnapshot.Metadata finishedMeta = new GameSnapshot.Metadata(
+                "Friday Night VTES",
+                GameSnapshot.STATUS_FINISHED,
+                4,
+                "MINION",
+                alice,
+                round3Meta.participants());
+        snapshotStore.save(gameId, 1L, 2L, "[{\"id\":\"g1\",\"done\":true}]", finishedMeta);
+        assertThat(snapshotStore.listActiveGamesForPlayer(alice)).isEmpty();
     }
 }

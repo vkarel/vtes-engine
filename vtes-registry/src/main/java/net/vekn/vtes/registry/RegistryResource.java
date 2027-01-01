@@ -361,6 +361,18 @@ public class RegistryResource {
     }
 
     /**
+     * Lists active (non-finished) persisted matches in which {@code playerId} is seated.
+     *
+     * @param playerId canonical external player UUID
+     * @return {@code 200 OK} with ordered list of {@link GameSnapshot.ActiveGameSummary}
+     */
+    @GET
+    @Path("/players/{playerId}/games")
+    public List<GameSnapshot.ActiveGameSummary> listPlayerActiveGames(@PathParam("playerId") UUID playerId) {
+        return snapshotStore.listActiveGamesForPlayer(playerId);
+    }
+
+    /**
      * Lists metadata summaries for all saved game snapshots in the database.
      *
      * @return {@code 200 OK} with ordered list of {@link GameSnapshot.Summary}
@@ -403,7 +415,8 @@ public class RegistryResource {
             return badRequest("INVALID_SNAPSHOT_REQUEST", "Snapshot create payload must not be null", gameId);
         }
         try {
-            GameSnapshot.Snapshot created = snapshotStore.create(gameId, request.leaseEpoch(), request.stateJson());
+            GameSnapshot.Snapshot created = snapshotStore.create(
+                    gameId, request.leaseEpoch(), request.stateJson(), request.metadata());
             snapshotsCreatedCounter.increment();
             LOG.info("Created game snapshot game={} leaseEpoch={} version={}",
                     gameId, created.leaseEpoch(), created.version());
@@ -436,7 +449,7 @@ public class RegistryResource {
         }
         try {
             GameSnapshot.Snapshot updated = snapshotStore.save(
-                    gameId, request.leaseEpoch(), request.expectedVersion(), request.stateJson());
+                    gameId, request.leaseEpoch(), request.expectedVersion(), request.stateJson(), request.metadata());
             snapshotsSavedCounter.increment();
             LOG.debug("Saved game snapshot game={} leaseEpoch={} version={}",
                     gameId, updated.leaseEpoch(), updated.version());

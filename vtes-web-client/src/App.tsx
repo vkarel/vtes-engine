@@ -15,10 +15,12 @@ import { LobbyPanel } from './components/LobbyPanel';
 import { PixiTableCanvas } from './components/PixiTableCanvas';
 import { SecretChoiceModal } from './components/SecretChoiceModal';
 import { ScenarioBuilderPanel } from './components/ScenarioBuilderPanel';
-import { KRCG_DATA_URL } from './config';
+import { DEFAULT_WS_URL, KRCG_DATA_URL } from './config';
 import i18n from './i18n';
 import { useAppDispatch, useAppSelector } from './store';
 import { loadKrcgCards } from './store/cardsSlice';
+import { setViewMode } from './store/lobbySlice';
+import { connectWs } from './store/wsMiddleware';
 import {
   clampSidebarWidthPx,
   DEFAULT_SIDEBAR_WIDTH_PX,
@@ -33,16 +35,38 @@ const RESIZER_WIDTH_PX = 6;
 const KEYBOARD_RESIZE_STEP_PX = 20;
 const KEYBOARD_RESIZE_FAST_STEP_PX = 50;
 
+function parseGameHash(): { gameId: string; asSpectator: boolean } | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  const match = /^#\/game\/([^/?#]+)(?:\?(.*))?$/.exec(window.location.hash);
+  if (!match) {
+    return null;
+  }
+  const gameId = decodeURIComponent(match[1]).trim();
+  if (!gameId) {
+    return null;
+  }
+  const params = new URLSearchParams(match[2] ?? '');
+  return { gameId, asSpectator: params.get('spectator') === '1' };
+}
+
 export function App() {
   const { t } = useTranslation();
   const dispatch = useAppDispatch();
   const viewMode = useAppSelector((state) => state.lobby.viewMode);
+  const authUser = useAppSelector((state) => state.auth.user);
+  const sessionChecked = useAppSelector((state) => state.auth.sessionChecked);
+  const subscribedGameId = useAppSelector((state) => state.game.subscribedGameId);
+  const asSpectator = useAppSelector((state) => state.game.asSpectator);
+  const connectionStatus = useAppSelector((state) => state.game.connectionStatus);
   const language = useAppSelector((state) => state.settings.language);
   const textScale = useAppSelector((state) => state.settings.textScale);
   const sidebarWidthPx = useAppSelector((state) => state.settings.sidebarWidthPx);
 
   const workspaceRef = useRef<HTMLElement | null>(null);
   const dragWidthRef = useRef<number | null>(null);
+  const hashAutoRejoinedRef = useRef(false);
   const [dragWidthPx, setDragWidthPx] = useState<number | null>(null);
   const isResizingSidebar = dragWidthPx !== null;
   const effectiveSidebarWidthPx = dragWidthPx ?? sidebarWidthPx;
@@ -50,6 +74,42 @@ export function App() {
   useEffect(() => {
     void dispatch(loadKrcgCards(KRCG_URL));
   }, [dispatch]);
+
+  // Auto-rejoin #/game/<gameId> after page reload or clicking the Update banner
+  useEffect(() => {
+    if (hashAutoRejoinedRef.current || !sessionChecked || !authUser) {
+      return;
+    }
+    const target = parseGameHash();
+    if (!target) {
+      return;
+    }
+    hashAutoRejoinedRef.current = true;
+    dispatch(
+      connectWs({
+        wsUrl: DEFAULT_WS_URL,
+        playerExternalId: authUser.playerId,
+        gameId: target.gameId,
+        asSpectator: target.asSpectator,
+      }),
+    );
+    dispatch(setViewMode('table'));
+  }, [authUser, dispatch, sessionChecked]);
+
+  // Keep #/game/<gameId> URL hash synced with active table session
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    if (viewMode === 'table' && subscribedGameId) {
+      const nextHash = `#/game/${encodeURIComponent(subscribedGameId)}${asSpectator ? '?spectator=1' : ''}`;
+      if (window.location.hash !== nextHash) {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash}`);
+      }
+    } else if (viewMode !== 'table' && connectionStatus === 'disconnected' && window.location.hash.startsWith('#/game/')) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+  }, [asSpectator, connectionStatus, subscribedGameId, viewMode]);
 
   useEffect(() => {
     if (i18n.language !== language) {

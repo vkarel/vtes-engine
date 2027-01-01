@@ -714,6 +714,68 @@ class GameManagerTest {
                 .hasMessageContaining("Unknown preconstructedDeckId");
     }
 
+    @Test
+    void shouldReconstituteGameOnPeerBackendAfterCrashPreservingSequenceAndFencingOldBackend() throws Exception {
+        InMemoryGameStore sharedStore = new InMemoryGameStore();
+        StubClusterClient cluster1 = new StubClusterClient();
+        StubClusterClient cluster2 = new StubClusterClient();
+        Clock fixedClock = Clock.fixed(Instant.ofEpochMilli(1_700_000_000_000L), ZoneOffset.UTC);
+
+        GameManager backend1 = new GameManager(
+                sharedStore, cluster1, "backend-1", "http://backend-1:8082", 30_000L, fixedClock);
+        GameManager backend2 = new GameManager(
+                sharedStore, cluster2, "backend-2", "http://backend-2:8083", 30_000L, fixedClock);
+
+        UUID aliceExt = UUID.randomUUID();
+        UUID bobExt = UUID.randomUUID();
+        cluster1.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 1L);
+        cluster1.registerPlayerRoute(bobExt, "fe-1", "http://fe-1:8080", 1L);
+        cluster2.registerPlayerRoute(aliceExt, "fe-1", "http://fe-1:8080", 1L);
+        cluster2.registerPlayerRoute(bobExt, "fe-1", "http://fe-1:8080", 1L);
+
+        CreateGameResponse created = backend1.createGame(new CreateGameRequest(
+                null,
+                List.of(
+                        new CreateGameRequest.PlayerSeat(
+                                aliceExt, "Alice", List.of("201557"), java.util.Collections.nCopies(9, "100845")),
+                        new CreateGameRequest.PlayerSeat(
+                                bobExt, "Bob", List.of("201529"), java.util.Collections.nCopies(9, "100845")))));
+        UUID gameId = created.gameId();
+
+        // Alice connects on backend-1 and ends Unlock phase -> Master phase
+        backend1.subscribe(new SubscribeGameRequest(aliceExt, gameId, 1L, false));
+        GameStateMessage initialAll = assertStateMessage(cluster1.delivered.getFirst().payloadJson());
+        UUID aliceEntityId = initialAll.playerId();
+        cluster1.delivered.clear();
+
+        String endPhaseJson = String.format(
+                "{\"type\":\"CHOOSE_GAME_ACTION\",\"gameId\":\"%s\",\"playerId\":\"%s\","
+                        + "\"actionId\":\"%s\",\"subjectId\":null,\"providerId\":null}",
+                gameId, aliceEntityId, StandardGameActions.END_PHASE);
+        backend1.handleInboundMessage(new InboundMessageEnvelope(aliceExt, gameId, 1L, endPhaseJson));
+        long seqBeforeCrash = assertStateMessage(cluster1.delivered.getFirst().payloadJson()).sequence();
+        assertThat(seqBeforeCrash).isGreaterThanOrEqualTo(1L);
+
+        // Simulate backend-1 crash: registry fails over gameId to backend-2 with leaseEpoch=2.
+        // Alice reconnects and subscribes on backend-2 -> reconstitutes from sharedStore cleanly.
+        backend2.subscribe(new SubscribeGameRequest(aliceExt, gameId, 2L, false));
+        GameStateMessage reconstitutedAll = assertStateMessage(cluster2.delivered.getFirst().payloadJson());
+        assertThat(reconstitutedAll.state().mode()).isEqualTo(ClientSerializationMode.ALL);
+        assertThat(reconstitutedAll.state().game().attributes().get("phase")).isEqualTo("MASTER");
+        cluster2.delivered.clear();
+
+        // Alice continues playing on backend-2 (ends Master phase -> Minion phase); sequence advances monotonically
+        backend2.handleInboundMessage(new InboundMessageEnvelope(aliceExt, gameId, 2L, endPhaseJson));
+        GameStateMessage afterFailoverMove = assertStateMessage(cluster2.delivered.getFirst().payloadJson());
+        assertThat(afterFailoverMove.sequence()).isGreaterThan(seqBeforeCrash);
+        assertThat(afterFailoverMove.state().game().attributes().get("phase")).isEqualTo("MINION");
+
+        // Zombie backend-1 attempting a stale write under leaseEpoch=1 is fenced cleanly
+        assertThatThrownBy(() -> backend1.handleInboundMessage(
+                new InboundMessageEnvelope(aliceExt, gameId, 1L, endPhaseJson)))
+                .isInstanceOf(GameStore.StaleLeaseException.class);
+    }
+
     private static GameStateMessage assertStateMessage(String json) {
         try {
             return (GameStateMessage) MAPPER.readValue(json, GameMessage.class);

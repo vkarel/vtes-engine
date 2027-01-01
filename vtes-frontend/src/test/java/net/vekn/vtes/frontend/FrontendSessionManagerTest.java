@@ -198,7 +198,7 @@ class FrontendSessionManagerTest {
         long epoch2 = manager.onConnect(aliceExt, socket2);
         assertThat(epoch2).isGreaterThan(epoch1);
         assertThat(socket1.isOpen()).isFalse();
-        assertThat(socket1.closeCode).isEqualTo(1000);
+        assertThat(socket1.closeCode).isEqualTo(FrontendSessionManager.WS_CLOSE_SUPERSEDED);
         String key2 = cluster.playerRoutes.get(aliceExt).deliveryKey();
         assertThat(key2).isNotBlank().isNotEqualTo(key1);
 
@@ -232,15 +232,21 @@ class FrontendSessionManagerTest {
                 offlineExt, gameId, 1L, "{\"type\":\"GAME_STATE\"}"), key2))
                 .isEqualTo(FrontendSessionManager.DeliveryResult.OFFLINE);
 
-        // Subscribe to game routed to backend-1
+        // Subscribe Alice as player and a local spectator to game routed to backend-1
+        UUID spectatorExt = UUID.randomUUID();
+        FakeClientSocket spectatorSocket = new FakeClientSocket();
+        long spectatorEpoch = manager.onConnect(spectatorExt, spectatorSocket);
         cluster.gameRoutes.put(gameId, new GameRoute(
                 gameId, "backend-1", "http://be-1:8082", 1L, 2_000_000_000_000L));
         manager.onClientText(aliceExt, epoch2,
                 "{\"type\":\"SUBSCRIBE_GAME\",\"gameId\":\"" + gameId + "\",\"asSpectator\":false}");
-        assertThat(cluster.subscribed).hasSize(1);
+        manager.onClientText(spectatorExt, spectatorEpoch,
+                "{\"type\":\"SUBSCRIBE_GAME\",\"gameId\":\"" + gameId + "\",\"asSpectator\":true}");
+        assertThat(cluster.subscribed).hasSize(2);
         assertThat(cluster.subscribed.getFirst().leaseEpoch()).isEqualTo(1L);
 
-        // Cached backend-1 returns STALE_ROUTE -> invalidates cache, claims backend-2 (epoch=2), retries & succeeds
+        // Cached backend-1 returns STALE_ROUTE -> invalidates cache, claims backend-2 (epoch=2),
+        // retries & succeeds, and proactively re-subscribes local spectators on backend-2
         cluster.messageResultsByUrl.put("http://be-1:8082",
                 FrontendClusterClient.BackendCallResult.staleRoute("STALE_LEASE", "Fenced"));
         cluster.gameRoutes.put(gameId, new GameRoute(
@@ -251,6 +257,10 @@ class FrontendSessionManagerTest {
         assertThat(cluster.forwarded).hasSize(2);
         assertThat(cluster.forwarded.get(0).leaseEpoch()).isEqualTo(1L);
         assertThat(cluster.forwarded.get(1).leaseEpoch()).isEqualTo(2L);
+        assertThat(cluster.subscribed).hasSize(3);
+        assertThat(cluster.subscribed.getLast().playerExternalId()).isEqualTo(spectatorExt);
+        assertThat(cluster.subscribed.getLast().leaseEpoch()).isEqualTo(2L);
+        assertThat(cluster.subscribed.getLast().spectator()).isTrue();
 
         // Client validation error emits structured ERROR frame without retrying
         cluster.messageResultsByUrl.put("http://be-2:8083",
@@ -280,6 +290,7 @@ class FrontendSessionManagerTest {
         assertThat(manager.supersedeLocalSession(aliceExt, epoch2 + 1L, key2))
                 .isEqualTo(FrontendSessionManager.SupersedeResult.SUPERSEDED);
         assertThat(socket2.isOpen()).isFalse();
+        manager.onDisconnect(spectatorExt, spectatorEpoch);
         assertThat(manager.activeSessionCount()).isZero();
     }
 }

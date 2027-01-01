@@ -241,10 +241,31 @@ public class InMemoryRegistryStore implements RegistryStore {
         long ttl = request.leaseTtlMs() > 0L ? request.leaseTtlMs() : defaultLeaseTtlMs;
 
         GameRoute assigned = gameRoutes.compute(request.gameId(), (id, existing) -> {
+            String failedBackendId = request.failedBackendId();
             if (existing != null && isGameRouteLive(existing, now)) {
-                return existing;
+                boolean reportedFailed = failedBackendId != null
+                        && existing.backendInstanceId().equals(failedBackendId);
+                if (!reportedFailed) {
+                    return existing;
+                }
+                BackendEntry replacement = selectBackend(request.preferredBackendId(), failedBackendId, now);
+                if (replacement == null) {
+                    return existing;
+                }
+                long nextEpoch = gameEpochs
+                        .computeIfAbsent(request.gameId(), ignored -> new AtomicLong(0L))
+                        .incrementAndGet();
+                return new GameRoute(
+                        request.gameId(),
+                        replacement.instanceId(),
+                        replacement.baseUrl(),
+                        nextEpoch,
+                        now + ttl);
             }
-            BackendEntry chosen = selectBackend(request.preferredBackendId(), now);
+            BackendEntry chosen = selectBackend(request.preferredBackendId(), failedBackendId, now);
+            if (chosen == null && failedBackendId != null) {
+                chosen = selectBackend(request.preferredBackendId(), null, now);
+            }
             if (chosen == null) {
                 return null;
             }
@@ -340,8 +361,8 @@ public class InMemoryRegistryStore implements RegistryStore {
         return backend != null && backend.expiresAtEpochMs() > now;
     }
 
-    private BackendEntry selectBackend(String preferredBackendId, long now) {
-        if (preferredBackendId != null) {
+    private BackendEntry selectBackend(String preferredBackendId, String excludedBackendId, long now) {
+        if (preferredBackendId != null && !preferredBackendId.equals(excludedBackendId)) {
             BackendEntry preferred = backends.get(preferredBackendId);
             if (preferred != null && preferred.expiresAtEpochMs() > now) {
                 return preferred;
@@ -349,6 +370,7 @@ public class InMemoryRegistryStore implements RegistryStore {
         }
         return backends.values().stream()
                 .filter(entry -> entry.expiresAtEpochMs() > now)
+                .filter(entry -> excludedBackendId == null || !entry.instanceId().equals(excludedBackendId))
                 .min(Comparator.comparingInt(BackendEntry::activeGames)
                         .thenComparing(BackendEntry::instanceId))
                 .orElse(null);

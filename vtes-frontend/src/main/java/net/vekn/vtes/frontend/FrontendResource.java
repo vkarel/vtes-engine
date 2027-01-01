@@ -212,6 +212,35 @@ public class FrontendResource {
     }
 
     /**
+     * Lists active (non-finished) persisted matches in which the authenticated player is seated so
+     * they can reconnect with one click across browser restarts or backend failovers.
+     *
+     * @param sessionCookie optional {@code vtes_session} cookie
+     * @param rawViewerId   optional {@code X-Player-Id} header (honored only when {@code guestDevEnabled} is true)
+     * @return {@code 200 OK} with ordered list of {@link GameSnapshot.ActiveGameSummary}, or {@code 401}
+     */
+    @GET
+    @Path("/games/mine")
+    public Response listMyActiveGames(
+            @CookieParam(FrontendAuthResource.SESSION_COOKIE) String sessionCookie,
+            @HeaderParam("X-Player-Id") String rawViewerId) {
+        Optional<PlayerAuth.PlayerProfile> sessionProfile = resolveSessionProfile(sessionCookie);
+        UUID playerId = sessionProfile.map(PlayerAuth.PlayerProfile::playerId).orElse(null);
+        if (playerId == null && authConfig.guestDevEnabled()) {
+            playerId = parseOptionalUuid(rawViewerId);
+        }
+        if (playerId == null) {
+            return errorResponse(
+                    Response.Status.UNAUTHORIZED,
+                    "UNAUTHENTICATED",
+                    "Sign in to view your active games",
+                    null);
+        }
+        MDC.put(TraceHeaders.MDC_PLAYER_ID, playerId.toString());
+        return Response.ok(clusterClient.listPlayerActiveGames(playerId)).build();
+    }
+
+    /**
      * Lists all open pre-game lobbies currently waiting for players across live backends.
      *
      * @return {@code 200 OK} with aggregated list of open {@link GameLobby.LobbyState} instances

@@ -96,6 +96,21 @@ public interface GameStore {
     StoredGameSnapshot create(UUID gameId, long leaseEpoch, String stateJson);
 
     /**
+     * Atomically creates the initial version {@code 1} snapshot together with optional indexed
+     * match metadata (name, round, phase, participants).
+     *
+     * @param gameId     target game UUID, must not be null
+     * @param leaseEpoch owning backend's fencing epoch ({@code >= 1})
+     * @param stateJson  serialized JSON snapshot, must not be null or blank
+     * @param metadata   optional indexed match metadata for reconnect discovery
+     * @return the persisted initial snapshot
+     */
+    default StoredGameSnapshot create(
+            UUID gameId, long leaseEpoch, String stateJson, net.vekn.vtes.protocol.GameSnapshot.Metadata metadata) {
+        return create(gameId, leaseEpoch, stateJson);
+    }
+
+    /**
      * Atomically updates an existing snapshot while verifying both {@code leaseEpoch >= storedEpoch}
      * and {@code expectedVersion == storedVersion}.
      *
@@ -108,6 +123,25 @@ public interface GameStore {
      * @throws StaleLeaseException   if a newer lease epoch or unexpected version exists
      */
     StoredGameSnapshot save(UUID gameId, long leaseEpoch, long expectedVersion, String stateJson);
+
+    /**
+     * Atomically updates an existing snapshot together with optional indexed match metadata.
+     *
+     * @param gameId          target game UUID, must not be null
+     * @param leaseEpoch      caller's active fencing lease epoch ({@code >= 1})
+     * @param expectedVersion expected current snapshot version ({@code >= 1})
+     * @param stateJson       updated serialized JSON snapshot, must not be null or blank
+     * @param metadata        optional indexed match metadata for reconnect discovery
+     * @return updated snapshot with incremented version
+     */
+    default StoredGameSnapshot save(
+            UUID gameId,
+            long leaseEpoch,
+            long expectedVersion,
+            String stateJson,
+            net.vekn.vtes.protocol.GameSnapshot.Metadata metadata) {
+        return save(gameId, leaseEpoch, expectedVersion, stateJson);
+    }
 
     /**
      * Removes any stored snapshot for {@code gameId}.

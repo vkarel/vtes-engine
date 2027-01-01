@@ -459,7 +459,8 @@ public class GameManager {
             String ownerBackendUrl,
             int playerCount,
             Game game) {
-        GameStore.StoredGameSnapshot saved = gameStore.create(gameId, leaseEpoch, game.toJson());
+        GameStore.StoredGameSnapshot saved = gameStore.create(
+                gameId, leaseEpoch, game.toJson(), extractSnapshotMetadata(game));
         if (instanceId.equals(ownerBackendId)) {
             games.put(gameId, new ManagedGame(game, leaseEpoch, saved.version()));
         }
@@ -578,7 +579,8 @@ public class GameManager {
                             envelope.gameId(),
                             managed.leaseEpoch,
                             managed.version,
-                            game.toJson());
+                            game.toJson(),
+                            extractSnapshotMetadata(game));
                     managed.version = saved.version();
                     messagesOkCounter.increment();
                     LOG.info("Processed inbound message game={} player={} type={} newVersion={}",
@@ -793,6 +795,30 @@ public class GameManager {
         Optional<PlayerRoute> fresh = clusterClient.findPlayer(playerExternalId);
         fresh.ifPresent(route -> playerRouteCache.put(playerExternalId, route));
         return fresh;
+    }
+
+    private static GameSnapshot.Metadata extractSnapshotMetadata(Game game) {
+        var view = game.view();
+        String gameName = view.optionalString(Attributes.GAME_NAME).orElse(null);
+        Optional<UUID> winnerEntityId = view.winnerId();
+        String status = winnerEntityId.isPresent()
+                ? GameSnapshot.STATUS_FINISHED
+                : GameSnapshot.STATUS_ACTIVE;
+        int round = view.optionalInteger(Attributes.ROUND, 1);
+        String phase = view.phase() != null ? view.phase().name() : null;
+        List<PlayerView> playerViews = view.players();
+        List<GameSnapshot.Participant> participants = new ArrayList<>(playerViews.size());
+        UUID winnerExternalId = null;
+        for (int i = 0; i < playerViews.size(); i++) {
+            PlayerView p = playerViews.get(i);
+            UUID externalId = p.mandatoryId(Attributes.PLAYER_EXTERNAL_ID);
+            String name = p.optionalString(Attributes.PLAYER_NAME).orElse("Player");
+            participants.add(new GameSnapshot.Participant(externalId, name, i, p.isOusted()));
+            if (winnerEntityId.isPresent() && winnerEntityId.get().equals(p.id())) {
+                winnerExternalId = externalId;
+            }
+        }
+        return new GameSnapshot.Metadata(gameName, status, round, phase, winnerExternalId, participants);
     }
 
     private ManagedGame loadOrReconstitute(UUID gameId, long expectedLeaseEpoch) {

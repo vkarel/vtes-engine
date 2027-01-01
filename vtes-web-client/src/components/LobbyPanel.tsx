@@ -3,10 +3,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DEFAULT_WS_URL } from '../config';
+import { translatePhase } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
 import {
   clearLobbyError,
   createLobby,
+  fetchMyActiveGames,
   fetchOpenLobbies,
   fetchPreconstructedDecks,
   joinLobby,
@@ -57,6 +59,8 @@ export function LobbyPanel() {
     activeLobby,
     openLobbies,
     loadingLobbies,
+    myActiveGames,
+    loadingActiveGames,
     preconsByValidator,
     loadingPrecons,
     playerExternalId,
@@ -126,6 +130,13 @@ export function LobbyPanel() {
   }, [authUser, dispatch, guestDevEnabled, playerExternalId, playerName]);
 
   useEffect(() => {
+    if (activeLobby || !authUser) {
+      return;
+    }
+    void dispatch(fetchMyActiveGames());
+  }, [activeLobby, authUser, dispatch]);
+
+  useEffect(() => {
     if (activeLobby) {
       return;
     }
@@ -181,6 +192,21 @@ export function LobbyPanel() {
         deckValidator: gameMode === 'TWO_PLAYER' ? 'TWO_PLAYER' : deckValidator,
       }),
     );
+  };
+
+  const handleReconnectActiveGame = (gameId: string) => {
+    if (!effectivePlayerId) {
+      return;
+    }
+    dispatch(
+      connectWs({
+        wsUrl: DEFAULT_WS_URL,
+        playerExternalId: effectivePlayerId,
+        gameId,
+        asSpectator: false,
+      }),
+    );
+    dispatch(setViewMode('table'));
   };
 
   const handleJoinLobbyById = (gameId: string) => {
@@ -253,6 +279,58 @@ export function LobbyPanel() {
           actionLabel={t('lobby.dismiss')}
           onAction={() => dispatch(clearLobbyError())}
         />
+      )}
+
+      {!activeLobby && authUser && myActiveGames.length > 0 && (
+        <div className="lobby-card">
+          <div className="lobby-header">
+            <h3>{t('lobby.yourActiveGames')}</h3>
+            <button
+              type="button"
+              className="secondary-btn"
+              disabled={loadingActiveGames}
+              onClick={() => void dispatch(fetchMyActiveGames())}
+            >
+              {loadingActiveGames ? t('lobby.refreshing') : t('lobby.refresh')}
+            </button>
+          </div>
+          <div className="seat-list">
+            {myActiveGames.map((activeGame) => {
+              const title =
+                activeGame.gameName?.trim() ||
+                t('lobby.hostTable', {
+                  host: activeGame.participants[0]?.playerName ?? t('lobby.hostFallback'),
+                });
+              const playerNames = activeGame.participants
+                .map((p) => (p.ousted ? `${p.playerName} (${t('lobby.oustedShort')})` : p.playerName))
+                .join(', ');
+              return (
+                <div key={activeGame.gameId} className="seat-row">
+                  <div>
+                    <div className="seat-title">
+                      <strong>{title}</strong>
+                      <span className="pill pill-ready">
+                        {t('connectionBar.roundPhase', {
+                          round: activeGame.round,
+                          phase: translatePhase(t, activeGame.phase ?? undefined),
+                        })}
+                      </span>
+                    </div>
+                    <div className="seat-meta">
+                      {playerNames} | <code>{activeGame.gameId}</code>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleReconnectActiveGame(activeGame.gameId)}
+                  >
+                    {t('lobby.reconnectGame')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {!activeLobby ? (
