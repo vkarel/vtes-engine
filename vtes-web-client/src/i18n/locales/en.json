@@ -37,6 +37,12 @@
       "disconnected": "DISCONNECTED"
     }
   },
+  "updateBanner": {
+    "available": "A new version (v{{version}}) has been deployed.",
+    "updateNow": "Update",
+    "later": "Later",
+    "badgeTitle": "New version v{{version}} is available — click to reload"
+  },
   "settings": {
     "ariaLabel": "User configuration",
     "title": "Settings",

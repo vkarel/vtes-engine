@@ -7,6 +7,9 @@ export const KRCG_DATA_URL: string | undefined = import.meta.env.VITE_KRCG_DATA_
 /** Default relative endpoint returning live backend & gateway versions. */
 export const SERVER_VERSION_URL = '/api/v1/frontend/version';
 
+/** Static manifest emitted at build time describing the latest deployed web-client version. */
+export const CLIENT_VERSION_URL = '/version.json';
+
 /**
  * Formats a semantic version string with an optional CI build number as
  * {@code <baseVersion>+<buildNumber>}, or {@code <baseVersion>} when absent.

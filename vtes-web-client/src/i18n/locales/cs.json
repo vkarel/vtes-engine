@@ -37,6 +37,12 @@
       "disconnected": "ODPOJENO"
     }
   },
+  "updateBanner": {
+    "available": "Byla nasazena nová verze (v{{version}}).",
+    "updateNow": "Aktualizovat",
+    "later": "Později",
+    "badgeTitle": "Je dostupná nová verze v{{version}} — kliknutím obnovte aplikaci"
+  },
   "settings": {
     "ariaLabel": "Nastavení uživatele",
     "title": "Nastavení",

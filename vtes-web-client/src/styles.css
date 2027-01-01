@@ -1836,6 +1836,42 @@ body.is-resizing-sidebar .pixi-table-wrapper {
   white-space: nowrap;
 }
 
+.update-banner {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 12px;
+  margin-top: 4px;
+  border-radius: 6px;
+  background: #2b2116;
+  border: 1px solid #d4a84f;
+  color: #f6e4ba;
+  font-size: 0.875rem;
+}
+
+.update-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.update-pill-btn {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  border-radius: 999px;
+  background: #d4a84f;
+  color: #16111e;
+  border: 1px solid #f0c878;
+  font-weight: 600;
+}
+
+.update-pill-btn:hover {
+  filter: brightness(1.08);
+}
+
 .context-overlay {
   position: absolute;
   top: 14px;

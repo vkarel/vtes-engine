@@ -6,6 +6,7 @@ import {
   FRONTEND_VERSION,
   KRCG_DATA_URL as DEFAULT_KRCG_URL,
 } from '../config';
+import { useClientUpdateCheck } from '../hooks/useClientUpdateCheck';
 import { useServerVersions } from '../hooks/useServerVersions';
 import { translatePhase } from '../i18n';
 import { useAppDispatch, useAppSelector } from '../store';
@@ -76,6 +77,7 @@ export function ConnectionBar() {
   const [autoFollowImpulse, setAutoFollowImpulse] = useState(true);
   const lastAutoSwitchKeyRef = useRef<string | null>(null);
   const serverVersions = useServerVersions(connectionStatus);
+  const clientUpdate = useClientUpdateCheck(FRONTEND_VERSION);
 
   const effectivePlayerId = authUser?.playerId || lobbyPlayerId.trim();
   const effectiveGameId = gameId.trim() || activeLobby?.gameId || scenarioGameId || '';
@@ -272,7 +274,8 @@ export function ConnectionBar() {
               : t('connectionBar.krcgStatus', { status: cardsStatus })}
           </span>
         )}
-        <span className="meta version-badge"
+        <span
+          className="meta version-badge"
           title={t('connectionBar.versionTooltip', {
             webClient: FRONTEND_VERSION,
             frontend: serverVersions.gateway ?? t('connectionBar.versionUnavailable'),
@@ -283,6 +286,16 @@ export function ConnectionBar() {
             version: FRONTEND_VERSION,
           })}
         </span>
+        {clientUpdate.availableVersion && clientUpdate.isDismissed && (
+          <button
+            type="button"
+            className="update-pill-btn"
+            title={t('updateBanner.badgeTitle', { version: clientUpdate.availableVersion })}
+            onClick={clientUpdate.applyUpdate}
+          >
+            {t('updateBanner.updateNow')}
+          </button>
+        )}
         {authUser && (
           <>
             <span className="meta" title={authUser.username ? `@${authUser.username}` : authUser.displayName}>
@@ -307,6 +320,22 @@ export function ConnectionBar() {
       </div>
 
       <SettingsModal open={showSettings} onClose={() => setShowSettings(false)} />
+
+      {clientUpdate.availableVersion && !clientUpdate.isDismissed && (
+        <div className="update-banner" role="status" aria-live="polite">
+          <span>
+            {t('updateBanner.available', { version: clientUpdate.availableVersion })}
+          </span>
+          <div className="update-banner-actions">
+            <button type="button" onClick={clientUpdate.applyUpdate}>
+              {t('updateBanner.updateNow')}
+            </button>
+            <button type="button" className="secondary-btn" onClick={clientUpdate.dismiss}>
+              {t('updateBanner.later')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {scenarioGameId && scenarioSeats.length > 0 && (
         <div className="scenario-switcher">
