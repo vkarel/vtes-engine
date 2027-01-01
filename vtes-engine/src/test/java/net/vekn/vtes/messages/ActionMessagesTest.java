@@ -210,6 +210,7 @@ class ActionMessagesTest {
                 "PREVENT_DAMAGE",
                 "DECLARE_PRESS",
                 "PASS_COMBAT_IMPULSE",
+                "SEND_CHAT_MESSAGE",
                 "GAME_STATE");
     }
 
